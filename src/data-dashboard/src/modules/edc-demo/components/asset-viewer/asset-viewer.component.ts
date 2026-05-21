@@ -3,7 +3,7 @@ import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { first } from 'rxjs/operators';
 import { MatDialog } from '@angular/material/dialog';
 import { AssetInput, Asset } from "../../../mgmt-api-client/model";
-import { AssetService, QUERY_LIMIT } from "../../../mgmt-api-client";
+import { AssetService } from "../../../mgmt-api-client";
 import { AssetEditorDialog } from "../asset-editor-dialog/asset-editor-dialog.component";
 import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation-dialog/confirmation-dialog.component";
 import { NotificationService, SorterService, UtilService } from "../../services";
@@ -28,6 +28,7 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
     pageSize: 20
   };
   allAssets: Asset[] = [];
+  totalAssets = 0;
   searchText = '';
   isTransferring = false;
   isUnauthorized = false;
@@ -45,23 +46,29 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
   ) { }
 
   loadAssets() {
-    this.assetService.requestAssets({ 
-      limit: QUERY_LIMIT,
-      offset: 0 
+    const { pageIndex, pageSize } = this.paginationState;
+    this.assetService.requestAssets({
+      limit: pageSize + 1,   // fetch one extra to detect if there's a next page
+      offset: pageIndex * pageSize,
     }).subscribe({
-      next: assets => {
-      this.allAssets = assets.sort((a, b) =>
-        this.sorterService.naturalSort(
-          a.properties.optionalValue<string>('edc', 'name') || a['@id'],
-          b.properties.optionalValue<string>('edc', 'name') || b['@id'] 
-        )
-      );
-      this.utilService.applyFilterAndPagination(
-        [...this.allAssets],
-        this.filterAssets.bind(this),
-        this.searchText,
-        this.paginationState
-      );
+      next: (assets: Asset[]) => {
+        // If we got pageSize+1 results, there is at least one more page
+        const hasMore = assets.length > pageSize;
+        const page = hasMore ? assets.slice(0, pageSize) : assets;
+
+        this.paginationState.pagedList = page.sort((a, b) =>
+          this.sorterService.naturalSort(
+            a.properties.optionalValue('edc', 'name') || a.id,
+            b.properties.optionalValue('edc', 'name') || b.id
+          )
+        );
+        // totalAssets drives the paginator length:
+        // show at least up to the next page if there are more results
+        this.totalAssets = hasMore
+          ? (pageIndex + 2) * pageSize
+          : pageIndex * pageSize + page.length;
+        // keep filteredList in sync (used for paginator [length] binding)
+        this.paginationState.filteredList = this.paginationState.pagedList;
       },
       error: (err: HttpErrorResponse) => {
         if (this.unauthorizedState.isUnauthorized('management')) {
@@ -108,22 +115,13 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
 
   onSearch() {
     this.paginationState.pageIndex = 0;
-    this.utilService.applyFilterAndPagination(
-      [...this.allAssets],
-      this.filterAssets.bind(this),
-      this.searchText,
-      this.paginationState
-    );
+    this.loadAssets();
   }
 
   onPageChange(event: PageEvent) {
-    this.utilService.onPageChange(
-      event, 
-      [...this.allAssets],
-      this.filterAssets.bind(this), 
-      this.searchText,
-      this.paginationState
-    );
+    this.paginationState.pageIndex = event.pageIndex;
+    this.paginationState.pageSize = event.pageSize;
+    this.loadAssets();
   }
 
   onDelete(asset: Asset) {
@@ -172,18 +170,17 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
     dialogRef.afterClosed().subscribe( );
   }
   
-  shouldDisplayMetadata(asset : Asset) : boolean {
-    if (!asset) return false;
-    const metadata = this.findMetadataForAsset(asset)
-    for (var prop in metadata) {
-      if(metadata.hasOwnProperty(prop) && metadata[prop] !== null )
-        return true;
-    }
-    return false;
+  shouldDisplayMetadata(asset: any) : boolean {
+    const metadata = this.findMetadataForAsset(asset);
+    if (!metadata || typeof metadata !== 'object') return false;
+    return Object.keys(metadata).some(prop => metadata[prop] !== null && metadata[prop] !== undefined);
   }
 
-  findMetadataForAsset(asset: Asset) {
-    return asset.properties[METADATA_CONTEXT]?.[0]
+  findMetadataForAsset(asset: any) {
+    // v5beta returns plain "metadata" key; fall back to old expanded JSON-LD key
+    return asset.properties?.['metadata']
+      ?? asset.properties?.[METADATA_CONTEXT]?.[0]
+      ?? null;
   }
 
   /**

@@ -154,11 +154,14 @@ services:
         condition: service_started
       fc-ih-vault:
         condition: service_started
+      virtual-vault:
+        condition: service_started
     environment:
       DSH_VAULT_ADDR: http://data-space-hub-vault:8200
       PROVIDER_VAULT_ADDR: http://provider-ih-vault:8200
       CONSUMER_VAULT_ADDR: http://consumer-ih-vault:8200
       FC_VAULT_ADDR: http://fc-ih-vault:8200
+      VIRTUAL_VAULT_ADDR: http://virtual-vault:8200
     volumes:
       - ../bin/vault-init-unseal.sh:/work/vault-init-unseal.sh:ro
       - ../compose/vaults.json:/work/vaults.json:ro

@@ -26,6 +26,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatDialogModule } from '@angular/material/dialog';
 import { HTTP_INTERCEPTORS } from '@angular/common/http';
 import { UnauthorizedHttpInterceptor } from './auth/unauthorized-http.interceptor';
+import { AuthHttpInterceptor } from './auth/auth-http.interceptor';
 
 
 @NgModule({
@@ -54,6 +55,11 @@ import { UnauthorizedHttpInterceptor } from './auth/unauthorized-http.intercepto
     {
       provide: HTTP_INTERCEPTORS,
       useClass: UnauthorizedHttpInterceptor,
+      multi: true
+    },
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: AuthHttpInterceptor,
       multi: true
     },
     {

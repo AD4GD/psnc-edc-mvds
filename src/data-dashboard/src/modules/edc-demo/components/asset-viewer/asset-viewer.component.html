@@ -13,7 +13,7 @@
       </mat-form-field>
   
       <mat-paginator *ngIf="!isUnauthorized"
-        [length]="paginationState.filteredList.length"
+        [length]="totalAssets"
         [hidePageSize]="false"
         [pageIndex]="paginationState.pageIndex"
         [pageSize]="paginationState.pageSize"

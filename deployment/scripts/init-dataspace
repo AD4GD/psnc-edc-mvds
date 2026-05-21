@@ -230,6 +230,38 @@ phase_wait_for_vaults() {
 phase_bootstrap_identity_hubs() {
     log "=== Phase 2: Bootstrapping Identity Hubs (super-user creation) ==="
 
+    # Seed AES encryption keys into each IH vault before bootstrapping
+    local seeded_vaults=""
+    while IFS= read -r config_file; do
+        local vault_addr vault_token aes_alias
+        vault_addr=$(jq -r '.identity_hub.vault_address // empty' "$config_file")
+        vault_token=$(jq -r '.identity_hub.vault_token // empty' "$config_file")
+        aes_alias=$(jq -r '.identity_hub.aes_key_alias // empty' "$config_file")
+        if [ -n "$vault_addr" ] && [ -n "$vault_token" ] && [ -n "$aes_alias" ]; then
+            local vault_key="${vault_addr}/${aes_alias}"
+            if echo "$seeded_vaults" | grep -qF "$vault_key"; then
+                continue  # already seeded for this vault+alias
+            fi
+            seeded_vaults="${seeded_vaults} ${vault_key}"
+            # Generate a 256-bit AES key (base64-encoded)
+            local aes_key
+            aes_key=$(openssl rand -base64 32)
+            log "Seeding AES key '${aes_alias}' into vault at ${vault_addr}..."
+            local seed_resp seed_status
+            seed_resp=$(curl -sk -w "\n%{http_code}" \
+                -X POST "${vault_addr}/v1/secret/data/${aes_alias}" \
+                -H "X-Vault-Token: ${vault_token}" \
+                -H "Content-Type: application/json" \
+                -d "{\"data\":{\"content\":\"${aes_key}\"}}")
+            seed_status=$(echo "$seed_resp" | tail -1)
+            if [ "$seed_status" = "200" ] || [ "$seed_status" = "204" ]; then
+                ok "AES key '${aes_alias}' seeded into vault at ${vault_addr}"
+            else
+                log "WARNING: Failed to seed AES key (HTTP ${seed_status}) — may already exist"
+            fi
+        fi
+    done < <(participant_config_files)
+
     # Collect unique IH bootstrap URLs from selected participant configs
     local ih_configs
     ih_configs=$(participant_config_files | xargs jq -r '.identity_hub.base_url // empty' 2>/dev/null | sort -u)
@@ -378,13 +410,15 @@ process_participant() {
                 }
             ],
             "active": true,
-            "participantId": $did,
+            "participantContextId": $did,
             "did": $did,
-            "key": {
-                "keyId": ($did + "#key-1"),
-                "privateKeyAlias": "key-1",
-                "publicKeyPem": $pem
-            },
+            "keys": [
+                {
+                    "keyId": ($did + "#key-1"),
+                    "privateKeyAlias": "key-1",
+                    "publicKeyPem": $pem
+                }
+            ],
             "additionalProperties": {
                 "clientSecret": $secret_alias
             }

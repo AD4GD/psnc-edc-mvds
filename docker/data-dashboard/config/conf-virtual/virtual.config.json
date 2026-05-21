@@ -1,0 +1,9 @@
+{
+  "managementApiUrl": "/management",
+  "catalogUrl": "/catalog-proxy/catalog/request",
+  "theme": "theme-2",
+  "deploymentMode": "local",
+  "oauthIssuer": "http://localhost:48081/realms/Organizations",
+  "oauthClientId": "data-space-users",
+  "connectorId": "virtual"
+}
