@@ -3,10 +3,10 @@ import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { first } from 'rxjs/operators';
 import { MatDialog } from '@angular/material/dialog';
 import { ContractDefinitionEditorDialog } from '../contract-definition-editor-dialog/contract-definition-editor-dialog.component';
-import { ContractDefinitionService, QUERY_LIMIT } from "../../../mgmt-api-client";
+import { ContractDefinitionService } from "../../../mgmt-api-client";
 import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation-dialog/confirmation-dialog.component";
 import { NotificationService, SorterService, UtilService } from "../../services";
-import { ContractDefinitionInput, ContractDefinition } from "../../../mgmt-api-client/model"
+import { ContractDefinitionInput } from "../../../mgmt-api-client/model"
 import { PageEvent } from '@angular/material/paginator';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -20,14 +20,13 @@ import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-stat
 })
 export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
   paginationState = {
-    filteredList: [] as ContractDefinition[],
-    pagedList: [] as ContractDefinition[],
+    filteredList: [] as any[],
+    pagedList: [] as any[],
     pageIndex: 0,
     pageSize: 20
   };
+  totalContractDefinitions = 0;
   searchText = '';
-  allContractDefinitions: ContractDefinition[] = [];
-  pagedContractDefinitions: ContractDefinition[] = [];
   isUnauthorized = false;
   private readonly destroy$ = new Subject<void>();
 
@@ -42,20 +41,22 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
   ) { }
 
   loadContractDefinitions() {
-    this.contractDefinitionService.queryAllContractDefinitions({ 
-      limit: QUERY_LIMIT,
-      offset: 0 
+    const { pageIndex, pageSize } = this.paginationState;
+    this.contractDefinitionService.queryAllContractDefinitions({
+      limit: pageSize + 1,
+      offset: pageIndex * pageSize,
     }).subscribe({
-      next: contractDefinitions => {
-        this.allContractDefinitions = contractDefinitions.sort((a, b) =>
-          this.sorterService.naturalSort( a.id, b.id )
+      next: (contractDefinitions: any[]) => {
+        const hasMore = contractDefinitions.length > pageSize;
+        const page = hasMore ? contractDefinitions.slice(0, pageSize) : contractDefinitions;
+
+        this.paginationState.pagedList = page.sort((a: any, b: any) =>
+          this.sorterService.naturalSort(a.id, b.id)
         );
-        this.utilService.applyFilterAndPagination(
-          [...this.allContractDefinitions],
-          this.filterContractDefinitions.bind(this),
-          this.searchText,
-          this.paginationState
-        );
+        this.paginationState.filteredList = this.paginationState.pagedList;
+        this.totalContractDefinitions = hasMore
+          ? (pageIndex + 2) * pageSize
+          : pageIndex * pageSize + page.length;
       },
       error: (err: HttpErrorResponse) => {
         if (this.unauthorizedState.isUnauthorized('management')) {
@@ -67,12 +68,6 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
     });
   }
 
-  filterContractDefinitions(mainList: ContractDefinition[]): ContractDefinition[] {
-    return mainList.filter(contractDefinition =>
-      contractDefinition.id.toLowerCase().includes(this.searchText.toLowerCase())
-    );
-  }
-
   ngOnInit(): void {
     this.unauthorizedState
       .isUnauthorized$('management')
@@ -80,7 +75,6 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
       .subscribe((isUnauthorized) => {
         this.isUnauthorized = isUnauthorized;
         if (isUnauthorized) {
-          this.allContractDefinitions = [];
           this.paginationState.filteredList = [];
           this.paginationState.pagedList = [];
         }
@@ -96,36 +90,31 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
 
   onSearch() {
     this.paginationState.pageIndex = 0;
-    this.utilService.applyFilterAndPagination(
-      [...this.allContractDefinitions],
-      this.filterContractDefinitions.bind(this),
-      this.searchText,
-      this.paginationState
-    );
+    this.loadContractDefinitions();
   }
-  
+
   onPageChange(event: PageEvent) {
-    this.utilService.onPageChange(
-      event, 
-      [...this.allContractDefinitions],
-      this.filterContractDefinitions.bind(this),
-      this.searchText,
-      this.paginationState
-    );
+    this.paginationState.pageIndex = event.pageIndex;
+    this.paginationState.pageSize = event.pageSize;
+    this.loadContractDefinitions();
   }
 
-  onDelete(contractDefinition: ContractDefinition) {
+  onDelete(contractDefinition: any) {
     const dialogData = ConfirmDialogModel.forDelete("contract definition", contractDefinition.id);
-
     const ref = this.dialog.open(ConfirmationDialogComponent, {data: dialogData});
 
     ref.afterClosed().subscribe(res => {
       if (res) {
         this.contractDefinitionService.deleteContractDefinition(contractDefinition.id)
-          .subscribe(() => this.loadContractDefinitions());
+          .subscribe({
+            next: () => {
+              this.notificationService.showInfo("Contract definition deleted");
+              this.loadContractDefinitions();
+            },
+            error: () => this.notificationService.showError("Contract definition cannot be deleted"),
+          });
       }
     });
-
   }
 
   onCreate() {
@@ -135,9 +124,11 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
       if (newContractDefinition) {
         this.contractDefinitionService.createContractDefinition(newContractDefinition)
           .subscribe({
-              next: () => this.loadContractDefinitions(),
-              error: () => this.notificationService.showError("Contract definition cannot be created"),
-              complete: () => this.notificationService.showInfo("Contract definition created")
+            next: () => {
+              this.notificationService.showInfo("Contract definition created");
+              this.loadContractDefinitions();
+            },
+            error: () => this.notificationService.showError("Contract definition cannot be created"),
           });
       }
     });
