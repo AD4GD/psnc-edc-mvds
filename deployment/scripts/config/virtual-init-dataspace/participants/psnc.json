@@ -1,0 +1,19 @@
+{
+  "did": "did:web:virtual-ih%3A7113:psnc",
+  "sts_client_secret_alias": "psnc-sts-secret",
+  "identity_hub": {
+    "base_url": "http://localhost:7110",
+    "identity_api_url": "http://virtual-ih:7112/api/identity",
+    "credentials_api_url": "http://virtual-ih:7111/api/credentials",
+    "api_key": "c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=",
+    "vault_address": "http://localhost:8208",
+    "vault_token": "hvs.X2fIoWjNPSYQIBtSBWotHcVn",
+    "aes_key_alias": "ih-aes-key",
+    "public_key_pem_path": "certs/psnc_public.pem"
+  },
+  "connector": {
+    "management_api_url": "http://localhost:8391/api/management",
+    "bearer_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJ3Z1JoSzVtaUxmdVdxdUM2RlotRHhsaUk3eVVfX1EyT2NwTE5MSnFrSXRnIn0.eyJleHAiOjE3Nzk5MTI3MjgsImlhdCI6MTc3OTkxMjEyOCwianRpIjoib25ydHJvOjA2OTBjMmZjLWE2YjEtN2Y1OS1hMzUyLTEyNzBiMGJhZjkwMSIsImlzcyI6Imh0dHA6Ly9sb2NhbGhvc3Q6NDgwODEvcmVhbG1zL09yZ2FuaXphdGlvbnMiLCJhdWQiOlsiY29uc3VtZXItY29ubmVjdG9yIiwiZmVkZXJhdGVkLWNhdGFsb2ciLCJhY2NvdW50IiwidmlydHVhbC1jb25uZWN0b3IiXSwic3ViIjoiMzRmNDRjM2EtMWEwZC00OTU2LWJmYzEtMTk2Yzc3ZGFlODNkIiwidHlwIjoiQmVhcmVyIiwiYXpwIjoiZGF0YS1zcGFjZS11c2VycyIsInNpZCI6ImxKMGxCS1o4SUNjcFJuaEp3OW5mR0NxNyIsImFjciI6IjEiLCJhbGxvd2VkLW9yaWdpbnMiOlsiKiIsIi8qIl0sInJlYWxtX2FjY2VzcyI6eyJyb2xlcyI6WyJkZWZhdWx0LXJvbGVzLW9yZ2FuaXphdGlvbnMiLCJvZmZsaW5lX2FjY2VzcyIsInVtYV9hdXRob3JpemF0aW9uIl19LCJyZXNvdXJjZV9hY2Nlc3MiOnsiY29uc3VtZXItY29ubmVjdG9yIjp7InJvbGVzIjpbImFjY2Vzcy1jb25uZWN0b3IiXX0sImZlZGVyYXRlZC1jYXRhbG9nIjp7InJvbGVzIjpbImFjY2Vzcy1jYXRhbG9nIl19LCJhY2NvdW50Ijp7InJvbGVzIjpbIm1hbmFnZS1hY2NvdW50IiwibWFuYWdlLWFjY291bnQtbGlua3MiLCJ2aWV3LXByb2ZpbGUiXX0sInZpcnR1YWwtY29ubmVjdG9yIjp7InJvbGVzIjpbImFjY2Vzcy1jb25uZWN0b3IiXX19LCJzY29wZSI6Im1hbmFnZW1lbnQtYXBpOnJlYWQgcHJvZmlsZSBlbWFpbCBtYW5hZ2VtZW50LWFwaTp3cml0ZSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJyb2xlIjoicHJvdmlzaW9uZXIiLCJuYW1lIjoiZWRjIGVkYyIsInByZWZlcnJlZF91c2VybmFtZSI6InN1cGVydXNlciIsImdpdmVuX25hbWUiOiJlZGMiLCJmYW1pbHlfbmFtZSI6ImVkYyIsImVtYWlsIjoidGVzdEB0ZXN0MS5jb20ifQ.t5fcLGT0ZXYjlNjTFDJH_5FgdLEG5M0kGqRET7qiO0dlpa1dU4rnLKvdkR9_nzkRgVch459AEJzwZcwH1GUVQz3jYbjBPWChX6AGT5vBNeDnlFOibTQIQeQ8dsEqmQQyQQLVFmZt-IKwvvgsN7D5fzgHTqYA6hLHotB82hwcNCTywAjDF-xjfuFvq1iuVhKoEuaP0NDQoXNqByGz90k-ki6_etckvwtXQvFExKDjBauIqAKa2OZ-GOioF86C9FcfnrXpZXjNbjFMGgIgBoQrE6i4r7w6okZp_D3opJDIurqNt5hQOmJkTq2nhewlAqp99BoWq4IIOU-W1g5DzRnGHQ",
+    "dsp_url": "http://virtual-connector:8392/api/dsp"
+  }
+}

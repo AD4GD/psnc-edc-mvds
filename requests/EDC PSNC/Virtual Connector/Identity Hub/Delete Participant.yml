@@ -1,0 +1,18 @@
+info:
+  name: Delete Participant
+  type: http
+  seq: 2
+
+http:
+  method: DELETE
+  url: "{{VIRTUAL_IH_IDENTITY_URL}}/v1alpha/participants/{{VIRTUAL_IH_PARTICIPANT_DID}}"
+  headers:
+    - name: x-api-key
+      value: "{{VIRTUAL_IH_API_KEY}}"
+  auth: none
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

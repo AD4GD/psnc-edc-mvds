@@ -1,0 +1,7 @@
+info:
+  name: Virtual Connector
+  type: folder
+  seq: 7
+
+request:
+  auth: inherit

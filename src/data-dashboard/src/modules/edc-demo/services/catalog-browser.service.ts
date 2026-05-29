@@ -12,6 +12,7 @@ import {
 import {CONNECTOR_CATALOG_API, CONNECTOR_MANAGEMENT_API} from "../../app/variables";
 import { OAuthService } from 'angular-oauth2-oidc';
 import { AppConfigService } from '../../app/app-config.service';
+import { TokenClaimsService } from '../../app/auth/token-claims.service';
 // import TypeEnum = Policy.TypeEnum; //TODO Use TypeEnum https://github.com/Think-iT-Labs/edc-connector-client/issues/103
 import {
   ContractNegotiationRequest,
@@ -40,7 +41,8 @@ export class CatalogBrowserService {
     @Inject(CONNECTOR_CATALOG_API) private catalogApiUrl: string,
     private appConfig: AppConfigService,
     private oauthService: OAuthService,
-    private edcConnectorClient: EdcConnectorClient
+    private edcConnectorClient: EdcConnectorClient,
+    private tokenClaims: TokenClaimsService
   ) { }
 
   getContractOffers(): Observable<ContractOffer[]> {
@@ -161,21 +163,47 @@ export class CatalogBrowserService {
 
   requestDatasetById(counterPartyAddress: string, counterPartyId: string, datasetId: string): Observable<any> {
     const baseUrl = this.managementApiUrl.replace(/\/$/, "");
-    const url = `${baseUrl}/v3/catalog/dataset/request`;
-    const body = {
-      "@context": {
-        "edc": "https://w3id.org/edc/v0.0.1/ns/"
-      },
-      "@type": "DatasetRequest",
-      counterPartyAddress: counterPartyAddress,
-      counterPartyId: counterPartyId,
-      "@id": datasetId,
-      protocol: "dataspace-protocol-http"
-    };
+    const participantContextId = this.tokenClaims.getParticipantContextId();
+    const url = participantContextId
+      ? `${baseUrl}/v5beta/participants/${encodeURIComponent(participantContextId)}/catalog/dataset/request`
+      : `${baseUrl}/v3/catalog/dataset/request`;
+    const body = participantContextId
+      ? {
+          "@context": ['https://w3id.org/edc/connector/management/v2'],
+          "@type": "DatasetRequest",
+          counterPartyAddress: counterPartyAddress,
+          counterPartyId: counterPartyId,
+          "@id": datasetId,
+          profile: "http-dsp-profile-2025-1"
+        }
+      : {
+          "@context": {
+            "edc": "https://w3id.org/edc/v0.0.1/ns/"
+          },
+          "@type": "DatasetRequest",
+          counterPartyAddress: counterPartyAddress,
+          counterPartyId: counterPartyId,
+          "@id": datasetId,
+          protocol: "dataspace-protocol-http"
+        };
 
     return this.httpClient.post<any>(url, body, {
       headers: this.buildCatalogRequestAuthHeaders()
     });
+  }
+
+  /**
+   * Picks the best profile ID from the list returned by the profiles endpoint.
+   * Prefers a DSP profile; falls back to the first available entry.
+   */
+  private resolveProfileId(profiles: any[]): string | null {
+    if (!Array.isArray(profiles) || profiles.length === 0) return null;
+    // Profile objects have an "@id" field
+    const ids: string[] = profiles
+      .map(p => p?.['@id'] ?? p?.['id'] ?? (typeof p === 'string' ? p : null))
+      .filter(Boolean);
+    const dsp = ids.find(id => id.toLowerCase().includes('dataspace-protocol') || id.toLowerCase().includes('dsp'));
+    return dsp ?? ids[0] ?? null;
   }
 
   requestDatasetOfferById(counterPartyAddress: string, datasetId: string, participantId: string): Observable<ContractOffer> {

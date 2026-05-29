@@ -49,10 +49,28 @@ variables:
   - name: contract-definition-id
     value: cdef-test
   - name: FEDERATED_CATALOG_TARGETS_URL
-    value: http://fc.localhost
-  - name: CONSUMER_IH_BASE64
-    value: ZGlkOndlYjpjb25zdW1lci5paC5sb2NhbGhvc3Q6YWxpY2U=
-  - name: PROVIDER_IH_BASE64
-    value: ZGlkOndlYjpwcm92aWRlci5paC5sb2NhbGhvc3Q6Ym9i
-  - name: FC_IH_BASE64
-    value: ZGlkOndlYjpmYy5paC5sb2NhbGhvc3Q6cGlvdHI=
+    value: http://localhost:8296
+  - name: VIRTUAL_CONNECTOR_URL
+    value: http://localhost:8391
+  - name: VIRTUAL_CONNECTOR_BEARER_TOKEN
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: VIRTUAL_CONNECTOR_KEYCLOAK_TOKEN_URL
+    value: http://localhost:48081/realms/Organizations/protocol/openid-connect/token
+  - name: VIRTUAL_CONNECTOR_CLIENT_ID
+    value: data-space-users
+  - name: VIRTUAL_CONNECTOR_USERNAME
+    value: superuser
+  - name: VIRTUAL_CONNECTOR_PASSWORD
+    value: edc
+  - name: participant-id
+    value: 7c1b3b35-e5ab-442b-9802-4f5b1da92bde
+  - name: participant-context-id
+    value: psnc
+  - name: STS_TOKEN_URL
+    value: http://virtual-ih:7116/api/sts/token
+  - name: VIRTUAL_IH_IDENTITY_URL
+    value: http://localhost:7112/api/identity
+  - name: VIRTUAL_IH_API_KEY
+    value: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=
+  - name: VIRTUAL_IH_PARTICIPANT_DID
+    value: did:web:virtual-ih%3A7113:psnc

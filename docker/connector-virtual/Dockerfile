@@ -8,7 +8,7 @@ ARG HARICA_CERT_URL="https://repo.harica.gr/certs/HARICA-TLS-Root-2021-RSA.pem"
 ARG HARICA_CERT_ALIAS="harica-tls-root-2021-rsa"
 
 ENV PROJECT_PATH="src/edc-connector-virtual"
-ENV SHARED_EXTENSIONS_PATH="src/shared-extensions"
+ENV SHARED_EXTENSIONS_PATH="src/shared-extensions-v0.18.0-snapshot"
 
 ENV ORG_GRADLE_PROJECT_persistence=true
 

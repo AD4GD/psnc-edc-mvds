@@ -1,0 +1,22 @@
+info:
+  name: List Participant Assets
+  type: http
+  seq: 4
+
+# Requests the list of assets for a given participant context.
+# The bearer token must carry the participant context id claim.
+http:
+  method: POST
+  url: "{{VIRTUAL_CONNECTOR_URL}}/api/management/v5beta/participants/{{participant-id}}/assets/request"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{VIRTUAL_CONNECTOR_BEARER_TOKEN}}"
+  auth: none
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
