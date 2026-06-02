@@ -65,7 +65,7 @@ export class CatalogBrowserService {
     // and @vocab terms like "name"), not expanded-IRI keys.
     const dcatPrefix = "dcat:";
     const odrlPrefix = "odrl:";
-    const dspacePrefix = "dspace:";
+    const dspacePrefix = "https://w3id.org/dspace/2025/1/";
 
     return catalogs$
       .pipe(map(catalogs => catalogs.map(catalog => {
@@ -76,8 +76,11 @@ export class CatalogBrowserService {
           datasets = [datasets];
         }
 
-        // console.log(catalog);
-        // console.log(datasets);
+        // Skip catalogs that have no datasets (e.g. federated catalog service entries)
+        datasets = datasets.filter((d: any) => d != null && d["@id"] != null);
+        if (datasets.length === 0) {
+          return arr;
+        }
 
         for(let i = 0; i < datasets.length; i++) {
           const dataSet: any = datasets[i];
@@ -96,6 +99,11 @@ export class CatalogBrowserService {
 
           const hasPolicy = this.getFirstPolicy(this.getItemProperty(dataSet, "hasPolicy", odrlPrefix));
           // console.log(hasPolicy);
+
+          // Skip datasets with no policy
+          if (!hasPolicy) {
+            continue;
+          }
 
           const policy: PolicyInput = {
             //currently hardcoded to Set since parsed type is {"@policytype": "set"}
@@ -339,6 +347,8 @@ export class CatalogBrowserService {
         ? [rawDatasets]
         : [dataset];
 
+    console.log(this.getItemProperty(payload, "participantId", dspacePrefix)["@id"]);
+
     return {
       assetId: dataset["@id"] ?? datasetId,
       properties: properties,
@@ -347,7 +357,7 @@ export class CatalogBrowserService {
       id: hasPolicy?.["@id"] ?? datasetId,
       originator: this.getItemProperty(payload, "originator", "") ?? originator,
       policy: policy,
-      participantId: this.getItemProperty(payload, "participantId", dspacePrefix) ?? participantId,
+      participantId: this.getItemProperty(payload, "participantId", dspacePrefix)["@id"] ?? participantId,
     };
   }
 

@@ -4,6 +4,7 @@ format.version = "1.1"
 [versions]
 awaitility = "4.3.0"
 edc = "0.14.0"
+edcup = "0.15.0"
 edc-build = "1.0.0"
 jackson = "2.18.2"
 jakarta-json = "2.1.3"
@@ -80,11 +81,15 @@ edc-lib-transform = { module = "org.eclipse.edc:transform-lib", version.ref = "e
 # did-example-resolver
 edc-ih-spi-did = { module = "org.eclipse.edc:did-spi", version.ref = "edc" }
 
+# dsp 2025
+edc-dsp-spi-v2025 = { module = "org.eclipse.edc:dsp-spi-2025", version.ref = "edc" }
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+
 # federated catalog modules
 edc-fc-spi-crawler = { module = "org.eclipse.edc:crawler-spi", version.ref = "edc" }
+edc-fc-spi = { module = "org.eclipse.edc:federated-catalog-spi", version.ref = "edc" }
 edc-fc-core = { module = "org.eclipse.edc:federated-catalog-core", version.ref = "edc" }
 edc-fc-core2025 = { module = "org.eclipse.edc:federated-catalog-core-2025", version.ref = "edc" }
-edc-fc-core08 = { module = "org.eclipse.edc:federated-catalog-core-08", version.ref = "edc" }
 edc-fc-api = { module = "org.eclipse.edc:federated-catalog-api", version.ref = "edc" }
 
 [bundles]

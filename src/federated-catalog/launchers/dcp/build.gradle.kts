@@ -36,9 +36,10 @@ dependencies {
 
     implementation(libs.edc.configuration.filesystem)
 
-    runtimeOnly(libs.edc.fc.core)
-    runtimeOnly(libs.edc.fc.core08)
+    //runtimeOnly(libs.edc.fc.core)
+    runtimeOnly(libs.edc.fc.core2025)
     runtimeOnly(libs.edc.fc.api)
+    runtimeOnly(project(":extensions:catalog-dsp-2025-registration"))
 
     if (project.properties.getOrDefault("persistence", "false") == "true") {
         runtimeOnly(libs.edc.vault.hashicorp)

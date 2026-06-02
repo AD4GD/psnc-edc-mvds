@@ -1,0 +1,29 @@
+info:
+  name: Query DID Documents (consumer)
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{CONSUMER_IH_IDENTITY_URL}}/v1alpha/participants/{{CONSUMER_PARTICIPANT_CONTEXT_ID}}/dids/query"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: x-api-key
+      value: "{{VIRTUAL_IH_API_KEY}}"
+  body:
+    type: json
+    data: "{}"
+
+runtime:
+  variables:
+    - name: CONSUMER_IH_IDENTITY_URL
+      value: http://localhost:7082/api/identity
+    - name: CONSUMER_PARTICIPANT_CONTEXT_ID
+      value: ZGlkOndlYjpjb25zdW1lci1paCUzQTcwODM6YWxpY2U=
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

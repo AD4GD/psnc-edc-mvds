@@ -3,8 +3,6 @@ info:
   type: http
   seq: 2
 
-# Associates a dataspace profile with a participant context.
-# Required so the connector can resolve DID documents correctly.
 http:
   method: PUT
   url: "{{VIRTUAL_CONNECTOR_URL}}/api/management/v5beta/participants/{{participant-id}}/profiles"
@@ -12,16 +10,15 @@ http:
     - name: Content-Type
       value: application/json
     - name: Authorization
-      value: "Bearer {{VIRTUAL_CONNECTOR_BEARER_TOKEN}}"
+      value: Bearer {{VIRTUAL_CONNECTOR_BEARER_TOKEN}}
   body:
     type: json
     data: |-
       {
         "@context": ["https://w3id.org/edc/connector/management/v2"],
         "@type": "AssociateDataspaceProfile",
-        "profiles": ["http-dsp-profile-2025-1"]
+        "profiles": ["http-dsp-profile-2025-1","dataspace-protocol-http"]
       }
-  auth: none
 
 settings:
   encodeUrl: false

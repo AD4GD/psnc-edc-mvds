@@ -3,17 +3,12 @@ info:
   type: http
   seq: 2
 
-# Sets the profile context entries required for DID resolution (profile context).
-# Key entries:
-#   edc.dataspace.profiles     – active dataspace profile
-#   edc.participant.id         – DID of the participant
-#   edc.iam.sts.*              – STS / Keycloak token endpoint and credentials
 http:
   method: PUT
   url: "{{VIRTUAL_CONNECTOR_URL}}/api/management/v5beta/participants/{{participant-id}}/config"
   headers:
     - name: Authorization
-      value: "Bearer {{VIRTUAL_CONNECTOR_BEARER_TOKEN}}"
+      value: Bearer {{VIRTUAL_CONNECTOR_BEARER_TOKEN}}
     - name: Content-Type
       value: application/json
   body:
@@ -31,7 +26,6 @@ http:
         },
         "privateEntries": {}
       }
-  auth: none
 
 settings:
   encodeUrl: false

@@ -19,6 +19,7 @@ class ConnectorRequest(BaseModel):
 
 class InsertVcRequest(BaseModel):
     connector_did: str = Field(..., description="DID of participant owning the connector")
+    participant_context_id: str = Field(..., description="Participant context ID (GUID) used in the Identity Hub")
     connector_dsp_url: str = Field(..., description="Connector DSP protocol URL (for FC target node registration)")
     identity_hub_identity_url: str = Field(..., description="Identity Hub identity API URL")
     identity_hub_api_key: Optional[str] = Field(None, description="Identity Hub super-user API key (omit to skip IH push)")

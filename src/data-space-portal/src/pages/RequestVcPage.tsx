@@ -8,6 +8,7 @@ interface VcForm {
   connector_dsp_url: string;
   identity_hub_identity_url: string;
   identity_hub_api_key: string;
+  participant_context_id: string;
 }
 
 const emptyForm: VcForm = {
@@ -15,6 +16,7 @@ const emptyForm: VcForm = {
   connector_dsp_url: "",
   identity_hub_identity_url: "",
   identity_hub_api_key: "",
+  participant_context_id: "",
 };
 function formatDate(iso: string): string {
   const d = new Date(iso);
@@ -63,6 +65,7 @@ export function RequestVcPage() {
         connector_did: form.connector_did,
         connector_dsp_url: form.connector_dsp_url,
         identity_hub_identity_url: form.identity_hub_identity_url,
+        participant_context_id: form.participant_context_id,
         ...(pushToIH ? { identity_hub_api_key: form.identity_hub_api_key } : {}),
       };
       const result = await api.requestVc(payload);
@@ -187,6 +190,15 @@ export function RequestVcPage() {
                 value={form.identity_hub_identity_url}
                 onChange={(e) => update("identity_hub_identity_url", e.target.value)}
                 placeholder="https://your-ih/api/identity"
+              />
+            </div>
+            <div className="form-field">
+              <label>Participant Context ID *</label>
+              <input
+                required
+                value={form.participant_context_id}
+                onChange={(e) => update("participant_context_id", e.target.value)}
+                placeholder="e.g. piotr"
               />
             </div>
           </div>

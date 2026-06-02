@@ -11,7 +11,6 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from api.templates.template_filler import render_jinja_template
 import json
-import base64
 import time
 from uuid import uuid4
 from api.models.dto.requests import InsertVcRequest, GenerateVcRequest
@@ -38,7 +37,7 @@ class VcSaverService:
 
       if ctx.identity_hub_api_key:
         vcs = await self._store_credential_in_identity_hub(
-          ctx.connector_did, [], ctx.identity_hub_identity_url, ctx.identity_hub_api_key)
+          ctx, [], ctx.identity_hub_identity_url, ctx.identity_hub_api_key)
       else:
         logger.info("No IH API key provided — generating VCs without pushing to Identity Hub")
         vcs = await vc_generator_service.create_vc_set(GenerateVcRequest(
@@ -70,14 +69,12 @@ class VcSaverService:
 
       return [vc for vc, _ in vcs]
 
-    async def _store_credential_in_identity_hub(self, participant_id: str, vcs, identity_hub_identity_url, identity_hub_api_key):
-      participant_context_base64 = self._encode_participant_context_id(participant_id)
-      
-      url = f"{identity_hub_identity_url}/v1alpha/participants/{participant_context_base64}/credentials"
+    async def _store_credential_in_identity_hub(self, ctx: InsertVcRequest, vcs, identity_hub_identity_url, identity_hub_api_key):
+      url = f"{identity_hub_identity_url}/v1alpha/participants/{ctx.participant_context_id}/credentials"
       headers = {"x-api-key": identity_hub_api_key, "Content-Type": "application/json"}
 
       vcs = await vc_generator_service.create_vc_set(GenerateVcRequest(
-          connector_did=participant_id,
+          connector_did=ctx.connector_did,
           vc_format="VC1_0_JWT",
           credential_type="MembershipCredential",
       ))
@@ -92,9 +89,5 @@ class VcSaverService:
             raise HTTPException(status_code=502, detail={"store_credential_error": r.text})
 
       return vcs
-      
-    def _encode_participant_context_id(self, participant_id: str) -> str:
-      # Base64-encode the exact participantId string used at creation time
-      return base64.b64encode(participant_id.encode("utf-8")).decode("ascii")
     
 vc_saver_service = VcSaverService()

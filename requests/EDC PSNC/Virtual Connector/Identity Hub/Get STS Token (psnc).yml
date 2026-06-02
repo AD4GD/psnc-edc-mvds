@@ -1,0 +1,47 @@
+info:
+  name: Get STS Token (psnc)
+  type: http
+  seq: 13
+
+http:
+  method: POST
+  url: http://localhost:7116/api/sts/token
+  headers:
+    - name: Content-Type
+      value: application/x-www-form-urlencoded
+  body:
+    type: form-urlencoded
+    data:
+      - name: grant_type
+        value: client_credentials
+      - name: client_id
+        value: did:web:virtual-ih%3A7113:psnc
+      - name: client_secret
+        value: ROT2bAsZoiHTzQRp
+      - name: audience
+        value: did:web:provider-ih%3A7093:bob
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 200 && res.body.access_token) {
+          bru.setEnvVar("VIRTUAL_STS_ACCESS_TOKEN", res.body.access_token);
+          console.log("✅ VIRTUAL_STS_ACCESS_TOKEN updated");
+          // Decode and print JWT claims for quick inspection
+          try {
+            const parts = res.body.access_token.split(".");
+            const claims = JSON.parse(atob(parts[1]));
+            console.log("📋 JWT claims:", JSON.stringify(claims, null, 2));
+          } catch(e) {
+            console.warn("Could not decode JWT:", e.message);
+          }
+        } else {
+          console.error("❌ STS token request failed:", res.status, JSON.stringify(res.body));
+        }
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

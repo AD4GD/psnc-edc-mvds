@@ -39,7 +39,7 @@ variables:
   - name: PROVIDER_DID
     value: did:web:provider.ih.localhost:bob
   - name: PROVIDER_DSP_URL
-    value: http://provider.connector.localhost/api/dsp
+    value: http://provider.connector.localhost/api/dsp/2025-1
   - name: PROVIDER_CONNECTOR_MANAGEMENT_URL
     value: http://provider.connector.localhost/api/management
   - name: policy-id
@@ -70,7 +70,19 @@ variables:
     value: http://virtual-ih:7116/api/sts/token
   - name: VIRTUAL_IH_IDENTITY_URL
     value: http://localhost:7112/api/identity
+  - name: PROVIDER_IH_IDENTITY_URL
+    value: http://localhost:7092/api/identity
+  - name: FEDERATED_CATALOG_IH_IDENTITY_URL
+    value: http://localhost:7102/api/identity
   - name: VIRTUAL_IH_API_KEY
     value: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=
   - name: VIRTUAL_IH_PARTICIPANT_DID
     value: did:web:virtual-ih%3A7113:psnc
+  - name: VIRTUAL_PARTICIPANT_CONTEXT_ID
+    value: 7c1b3b35-e5ab-442b-9802-4f5b1da92bde
+  - name: PROVIDER_PARTICIPANT_CONTEXT_ID
+    value: 4f8a1c2e-9b73-4d5f-8c61-2e7a9f0b3d42
+  - name: FEDERATED_CATALOG_CONTEXT_ID
+    value: 9d4f2a81-6c3e-4b79-a12f-0e8c5d7b3a64
+  - name: VIRTUAL_STS_ACCESS_TOKEN
+    value: eyJraWQiOiJkaWQ6d2ViOnZpcnR1YWwtaWglM0E3MTEzOnBzbmMja2V5LTEiLCJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJkaWQ6d2ViOnZpcnR1YWwtaWglM0E3MTEzOnBzbmMiLCJhdWQiOiJkaWQ6d2ViOnByb3ZpZGVyLWloJTNBNzA5Mzpib2IiLCJuYmYiOjE3ODAzMzA5MDQsImlzcyI6ImRpZDp3ZWI6dmlydHVhbC1paCUzQTcxMTM6cHNuYyIsImV4cCI6MTc4MDMzMTIwNCwiaWF0IjoxNzgwMzMwOTA0LCJqdGkiOiJmZmZkY2ZiZS03OWYxLTRhMzYtYjNjZS1iMDBlMWM0YzhjNzcifQ.vYV93crThp3b6ZKFm-usAkb4riJy_bCzBaOFATjGfrLm_mEVk8mRVeDeW7ZM1ZoTzk3xlIlfyI8gpQ7RLTou9Q

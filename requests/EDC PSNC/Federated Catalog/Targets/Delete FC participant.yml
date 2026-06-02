@@ -8,6 +8,11 @@ http:
   url: "{{FEDERATED_CATALOG_TARGETS_URL}}/api/targets/v1/targets/{{CONSUMER_IH_BASE64}}"
   auth: inherit
 
+runtime:
+  variables:
+    - name: CONSUMER_IH_BASE64
+      value: ZGlkOndlYjp2aXJ0dWFsLWloJTNBNzExMzpwc25j
+
 settings:
   encodeUrl: true
   timeout: 0

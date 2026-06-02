@@ -5,6 +5,7 @@ services:
       - ../docker/mail-service/config/configuration.properties:/app/.env:ro
   federated-catalog:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/federated-catalog:${IMAGE_TAG}
+    entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
     volumes:
       - ./.generated/docker/federated-catalog/config/configuration.properties:/app/configuration.properties:ro
       - 'federated-catalog-postgresql:/bitnami/postgresql'
@@ -20,7 +21,15 @@ services:
       fc-ih:
         condition: service_started
   fc-ih:
-    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
+    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub-v0.18.0-snapshot:${IMAGE_TAG}
+    entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
+    ports:
+      - "7100:7100"
+      - "7101:7101"
+      - "7102:7102"
+      - "7103:7103"
+      - "7105:7105"
+      - "7106:7106"
     volumes:
       - ./.generated/docker/identity-hub/config/configuration-fc.properties:/app/configuration.properties:ro
       - ../docker/identity-hub/credentials/federated-catalog:/app/credentials/federated-catalog:ro

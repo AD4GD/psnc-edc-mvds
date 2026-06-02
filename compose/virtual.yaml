@@ -1,6 +1,7 @@
 services:
   virtual-connector:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/connector-virtual:${IMAGE_TAG}
+    entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
     ports:
       - "8390:8390"
       - "8391:8391"
@@ -25,7 +26,7 @@ services:
       - "8480:80"
     volumes:
       - ../docker/data-dashboard/config/conf-virtual/virtual.nginx.conf:/etc/nginx/nginx.conf
-      - ../docker/data-dashboard/config/conf-virtual/virtual.config.json:/usr/share/nginx/html/assets/config/app.config.json
+      - ../docker/data-dashboard/config/conf-virtual/virtual.config.json:/usr/share/ngRinx/html/assets/config/app.config.json
     user: "root"
     depends_on:
       - virtual-connector
@@ -51,7 +52,8 @@ services:
 
   # Shared Identity Hub for all virtual connector participants
   virtual-ih:
-    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub-virtual:${IMAGE_TAG}
+    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub-v0.18.0-snapshot:${IMAGE_TAG}
+    entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
     ports:
       - "7110:7110"
       - "7111:7111"
@@ -60,8 +62,8 @@ services:
       - "7115:7115"
       - "7116:7116"
     volumes:
-      - ./.generated/docker/identity-hub-virtual/config/configuration-virtual-ih.properties:/app/configuration.properties:ro
-      - ../docker/identity-hub-virtual/credentials/virtual:/app/credentials/virtual:ro
+      - ./.generated/docker/identity-hub-v0.18.0-snapshot/config/configuration-virtual-ih.properties:/app/configuration.properties:ro
+      - ../docker/identity-hub-v0.18.0-snapshot/credentials/virtual:/app/credentials/virtual:ro
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
     depends_on:
