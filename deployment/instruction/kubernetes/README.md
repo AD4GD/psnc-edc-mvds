@@ -98,9 +98,9 @@ kubectl get secret dockerhub-creds
 5. `make deploy-env` - renderes `.env` files from `vars/` catalog to allow automatic scripts run later
 6. `make deploy-vault` - step to create vault for the first time. You can skip 6 and 7 if vault is already up & running 
 7. `make init-vault` - initializes vault, creates tokens and saves it to local secret file
-8. `make sync-vault` - synchronizes vault tokens with the repository variables
 8. `make deploy` - creates all of the containers \
 ... Usually it takes several minutes to fully launch services
+9. `make sync-vault` - synchronizes vault tokens with the repository variables. Needs to be executed after all services that use key-vault are up.
 10. `make configure-keycloak` - configures keycloak
 11. `make init-identity-hub` - configures identity-hub 
 12. `make verify-identity-hub`
