@@ -17,7 +17,7 @@ http:
       {
         "@context": ["https://w3id.org/edc/connector/management/v2"],
         "@type": "AssociateDataspaceProfile",
-        "profiles": ["http-dsp-profile-2025-1","dataspace-protocol-http"]
+        "profiles": ["http-dsp-profile-2025-1"]
       }
 
 settings:

@@ -10,6 +10,7 @@ services:
       - "8394:8394"
       - "8395:8395"
       - "8396:8396"
+      - "8397:8397"
       - "12101:12101"
     volumes:
       - ./.generated/docker/connector-virtual/config/configuration-virtual.properties:/app/configuration.properties:ro

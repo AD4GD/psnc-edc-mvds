@@ -1,0 +1,21 @@
+[
+  {
+    "context": ["/api/management"],
+    "target": "http://localhost:8391",
+    "secure": false,
+    "changeOrigin": true
+  },
+  {
+    "context": ["/api/catalog-proxy"],
+    "target": "http://localhost:8396",
+    "secure": false,
+    "changeOrigin": true
+  },
+  {
+    "context": ["/w3c"],
+    "target": "http://www.w3.org",
+    "secure": false,
+    "changeOrigin": true,
+    "pathRewrite": { "^/w3c": "" }
+  }
+]

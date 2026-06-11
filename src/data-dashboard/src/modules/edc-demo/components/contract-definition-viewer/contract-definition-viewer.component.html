@@ -13,7 +13,7 @@
             </mat-form-field>
     
             <mat-paginator
-                [length]="totalContractDefinitions"
+                [length]="paginationState.filteredList.length"
                 [hidePageSize]="false"
                 [pageIndex]="paginationState.pageIndex"
                 [pageSize]="paginationState.pageSize"

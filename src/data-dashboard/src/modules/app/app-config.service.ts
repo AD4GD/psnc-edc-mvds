@@ -13,6 +13,7 @@ export interface AppConfig {
   // present if oauth2.0 is used
   oauthIssuer?: string;
   oauthClientId?: string;
+  deploymentMode?: 'local' | 'production';
   // present if api key is required by backend, and 
   // the website is protected by reverse-proxy with OAuth handling
   edcApiKey?: string;
@@ -27,10 +28,7 @@ export class AppConfigService {
   config?: AppConfig;
   authConfig?: AuthConfig;
 
-  constructor(
-    private http: HttpClient,
-    private locationStrategy: LocationStrategy,
-  ) {}
+  constructor(private http: HttpClient, private locationStrategy: LocationStrategy) {}
 
   loadConfig(): Promise<void> {
     let appConfigUrl = this.locationStrategy.prepareExternalUrl('assets/config/app.config.json');
@@ -53,7 +51,7 @@ export class AppConfigService {
             clientId: data.oauthClientId,
             redirectUri: window.location.origin,
             responseType: 'code',
-            //scope: 'openid profile email offline_access management-api:read management-api:write',
+            scope: 'openid profile email offline_access',
             showDebugInformation: true,
             sessionChecksEnabled: false,
             strictDiscoveryDocumentValidation: false, 

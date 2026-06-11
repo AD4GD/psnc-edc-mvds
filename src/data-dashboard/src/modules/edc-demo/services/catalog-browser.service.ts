@@ -12,7 +12,6 @@ import {
 import {CONNECTOR_CATALOG_API, CONNECTOR_MANAGEMENT_API} from "../../app/variables";
 import { OAuthService } from 'angular-oauth2-oidc';
 import { AppConfigService } from '../../app/app-config.service';
-import { TokenClaimsService } from '../../app/auth/token-claims.service';
 // import TypeEnum = Policy.TypeEnum; //TODO Use TypeEnum https://github.com/Think-iT-Labs/edc-connector-client/issues/103
 import {
   ContractNegotiationRequest,
@@ -41,8 +40,7 @@ export class CatalogBrowserService {
     @Inject(CONNECTOR_CATALOG_API) private catalogApiUrl: string,
     private appConfig: AppConfigService,
     private oauthService: OAuthService,
-    private edcConnectorClient: EdcConnectorClient,
-    private tokenClaims: TokenClaimsService
+    private edcConnectorClient: EdcConnectorClient
   ) { }
 
   getContractOffers(): Observable<ContractOffer[]> {
@@ -65,7 +63,7 @@ export class CatalogBrowserService {
     // and @vocab terms like "name"), not expanded-IRI keys.
     const dcatPrefix = "dcat:";
     const odrlPrefix = "odrl:";
-    const dspacePrefix = "https://w3id.org/dspace/2025/1/";
+    const dspacePrefix = "dspace:";
 
     return catalogs$
       .pipe(map(catalogs => catalogs.map(catalog => {
@@ -76,11 +74,8 @@ export class CatalogBrowserService {
           datasets = [datasets];
         }
 
-        // Skip catalogs that have no datasets (e.g. federated catalog service entries)
-        datasets = datasets.filter((d: any) => d != null && d["@id"] != null);
-        if (datasets.length === 0) {
-          return arr;
-        }
+        // console.log(catalog);
+        // console.log(datasets);
 
         for(let i = 0; i < datasets.length; i++) {
           const dataSet: any = datasets[i];
@@ -99,11 +94,6 @@ export class CatalogBrowserService {
 
           const hasPolicy = this.getFirstPolicy(this.getItemProperty(dataSet, "hasPolicy", odrlPrefix));
           // console.log(hasPolicy);
-
-          // Skip datasets with no policy
-          if (!hasPolicy) {
-            continue;
-          }
 
           const policy: PolicyInput = {
             //currently hardcoded to Set since parsed type is {"@policytype": "set"}
@@ -171,47 +161,21 @@ export class CatalogBrowserService {
 
   requestDatasetById(counterPartyAddress: string, counterPartyId: string, datasetId: string): Observable<any> {
     const baseUrl = this.managementApiUrl.replace(/\/$/, "");
-    const participantContextId = this.tokenClaims.getParticipantContextId();
-    const url = participantContextId
-      ? `${baseUrl}/v5beta/participants/${encodeURIComponent(participantContextId)}/catalog/dataset/request`
-      : `${baseUrl}/v3/catalog/dataset/request`;
-    const body = participantContextId
-      ? {
-          "@context": ['https://w3id.org/edc/connector/management/v2'],
-          "@type": "DatasetRequest",
-          counterPartyAddress: counterPartyAddress,
-          counterPartyId: counterPartyId,
-          "@id": datasetId,
-          profile: "http-dsp-profile-2025-1"
-        }
-      : {
-          "@context": {
-            "edc": "https://w3id.org/edc/v0.0.1/ns/"
-          },
-          "@type": "DatasetRequest",
-          counterPartyAddress: counterPartyAddress,
-          counterPartyId: counterPartyId,
-          "@id": datasetId,
-          protocol: "dataspace-protocol-http"
-        };
+    const url = `${baseUrl}/v3/catalog/dataset/request`;
+    const body = {
+      "@context": {
+        "edc": "https://w3id.org/edc/v0.0.1/ns/"
+      },
+      "@type": "DatasetRequest",
+      counterPartyAddress: counterPartyAddress,
+      counterPartyId: counterPartyId,
+      "@id": datasetId,
+      protocol: "dataspace-protocol-http"
+    };
 
     return this.httpClient.post<any>(url, body, {
       headers: this.buildCatalogRequestAuthHeaders()
     });
-  }
-
-  /**
-   * Picks the best profile ID from the list returned by the profiles endpoint.
-   * Prefers a DSP profile; falls back to the first available entry.
-   */
-  private resolveProfileId(profiles: any[]): string | null {
-    if (!Array.isArray(profiles) || profiles.length === 0) return null;
-    // Profile objects have an "@id" field
-    const ids: string[] = profiles
-      .map(p => p?.['@id'] ?? p?.['id'] ?? (typeof p === 'string' ? p : null))
-      .filter(Boolean);
-    const dsp = ids.find(id => id.toLowerCase().includes('dataspace-protocol') || id.toLowerCase().includes('dsp'));
-    return dsp ?? ids[0] ?? null;
   }
 
   requestDatasetOfferById(counterPartyAddress: string, datasetId: string, participantId: string): Observable<ContractOffer> {
@@ -347,8 +311,6 @@ export class CatalogBrowserService {
         ? [rawDatasets]
         : [dataset];
 
-    console.log(this.getItemProperty(payload, "participantId", dspacePrefix)["@id"]);
-
     return {
       assetId: dataset["@id"] ?? datasetId,
       properties: properties,
@@ -357,7 +319,7 @@ export class CatalogBrowserService {
       id: hasPolicy?.["@id"] ?? datasetId,
       originator: this.getItemProperty(payload, "originator", "") ?? originator,
       policy: policy,
-      participantId: this.getItemProperty(payload, "participantId", dspacePrefix)["@id"] ?? participantId,
+      participantId: this.getItemProperty(payload, "participantId", dspacePrefix) ?? participantId,
     };
   }
 

@@ -2,6 +2,7 @@ import {ChangeDetectorRef, Component, Inject, OnInit} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {
   AssetService, PolicyService,
+  QUERY_LIMIT
 } from "../../../mgmt-api-client";
 import { Asset, ContractDefinitionInput, PolicyDefinition } from "../../../mgmt-api-client/model"
 import { UtilService } from '../../services';
@@ -44,7 +45,7 @@ export class ContractDefinitionEditorDialog implements OnInit {
 
   ngOnInit(): void {
     this.policyService.queryAllPolicies({
-      limit: 500,
+      limit: QUERY_LIMIT,
       offset: 0,
     }).subscribe(policyDefinitions => {
       this.policies = policyDefinitions;
@@ -52,7 +53,7 @@ export class ContractDefinitionEditorDialog implements OnInit {
       this.contractPolicy = this.policies.find(policy => policy['@id'] === this.contractDefinition.contractPolicyId);
     });
     this.assetService.requestAssets({
-      limit: 500,
+      limit: QUERY_LIMIT,
       offset: 0,
       sortField: 'createdAt',
       sortOrder: 'DESC'

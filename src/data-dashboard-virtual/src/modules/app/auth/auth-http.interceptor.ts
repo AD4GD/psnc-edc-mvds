@@ -31,6 +31,7 @@ export class AuthHttpInterceptor implements HttpInterceptor {
     }
 
     const isBackend =
+      req.url.includes("management") ||
       req.url.startsWith(config.managementApiUrl) ||
       req.url.startsWith(config.catalogUrl);
 

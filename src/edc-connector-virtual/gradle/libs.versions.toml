@@ -2,7 +2,7 @@
 format.version = "1.1"
 
 [versions]
-edc = "0.18.0-SNAPSHOT"
+edc = "0.17.0"
 awaitility = "4.3.0"
 edc-build = "1.5.2"
 jackson = "2.18.2"
@@ -15,6 +15,7 @@ shared-extensions = "1.0.0"
 jakartaRs = "3.1.0"
 wiremock = "3.10.0"
 testcontainers = "1.20.4"
+dataplane-sdk = "0.0.10-SNAPSHOT"
 
 [libraries]
 # PSNC libs
@@ -30,7 +31,9 @@ edc-configuration-filesystem = { module = "org.eclipse.edc:configuration-filesys
 edc-api-secrets = { module = "org.eclipse.edc:secrets-api", version.ref = "edc" }
 
 # core
+edc-transfer-data-plane-signaling = { module = "org.eclipse.edc:transfer-data-plane-signaling", version.ref = "edc" }
 edc-dataplane-v2 = { module = "org.eclipse.edc:data-plane-signaling-api", version.ref = "edc" }
+edc-dataplane-client = { module = "org.eclipse.edc:data-plane-signaling-client", version.ref = "edc" }
 
 # dcp
 edc-dcp = { module = "org.eclipse.edc:identity-trust-service", version.ref = "edc" }
@@ -57,6 +60,9 @@ edc-sts-remote-client = { module = "org.eclipse.edc:identity-trust-sts-remote-cl
 
 # third-party libs
 postgres = { module = "org.postgresql:postgresql", version.ref = "postgres" }
+tink = { module = "com.google.crypto.tink:tink", version = "1.21.0" }
+nimbus-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus" }
+dataplane-sdk = { module = "org.eclipse.dataplane-core:dataplane-sdk", version.ref = "dataplane-sdk" }
 
 # catalog proxy
 edc-spi-core = { module = "org.eclipse.edc:core-spi", version.ref = "edc" }
@@ -97,6 +103,9 @@ edc-bom-controlplane = { module = "org.eclipse.edc:controlplane-dcp-bom", versio
 edc-bom-controlplane-sql = { module = "org.eclipse.edc:controlplane-feature-sql-bom", version.ref = "edc" }
 
 # spi for custom extensions
+edc-http-spi = { module = "org.eclipse.edc:http-spi", version.ref = "edc" }
+edc-web-spi = { module = "org.eclipse.edc:web-spi", version.ref = "edc" }
+
 edc-token-spi = { module = "org.eclipse.edc:token-spi", version.ref = "edc" }
 edc-jwt-spi = { module = "org.eclipse.edc:jwt-spi", version.ref = "edc" }
 edc-oauth2-spi = { module = "org.eclipse.edc:oauth2-spi", version.ref = "edc" }
@@ -108,6 +117,27 @@ edc-json-ld = { module = "org.eclipse.edc:json-ld", version.ref = "edc" }
 
 # data plane
 edc-data-plane-http = { module = "org.eclipse.edc:data-plane-http", version.ref = "edc" }
+edc-data-plane-signaling-api = { module = "org.eclipse.edc:data-plane-signaling-api", version.ref = "edc" }
+edc-data-plane-signaling-client = { module = "org.eclipse.edc:data-plane-signaling-client", version.ref = "edc" }
+edc-data-plane-core = { module = "org.eclipse.edc:data-plane-core", version.ref = "edc" }
+edc-data-plane-iam = { module = "org.eclipse.edc:data-plane-iam", version.ref = "edc" }
+edc-control-plane-api-client = { module = "org.eclipse.edc:control-plane-api-client", version.ref = "edc" }
+edc-control-plane-api-configuration = { module = "org.eclipse.edc:control-api-configuration", version.ref = "edc" }
+edc-data-plane-util = { module = "org.eclipse.edc:data-plane-util", version.ref = "edc" }
+edc-edr-cache-api = { module = "org.eclipse.edc:edr-cache-api", version.ref = "edc" }
+edc-edr-store-core = { module = "org.eclipse.edc:edr-store-core", version.ref = "edc" }
+edc-edr-store-receiver = { module = "org.eclipse.edc:edr-store-receiver", version.ref = "edc" }
+
+edc-util-lib = { module = "org.eclipse.edc:util-lib", version.ref = "edc" }
+
+edc-spi-token = { module = "org.eclipse.edc:token-spi", version.ref = "edc" }
+edc-lib-token = { module = "org.eclipse.edc:token-lib", version.ref = "edc" }
+edc-boot = { module = "org.eclipse.edc:boot", version.ref = "edc" }
+edc-ext-http = { module = "org.eclipse.edc:http", version.ref = "edc" }
+edc-lib-crypto = { module = "org.eclipse.edc:crypto-common-lib", version.ref = "edc" }
+edc-lib-keys = { module = "org.eclipse.edc:keys-lib", version.ref = "edc" }
+edc-spi-boot = { module = "org.eclipse.edc:boot-spi", version.ref = "edc" }
+edc-spi-dataplane-signaling = { module = "org.eclipse.edc:data-plane-signaling-spi", version.ref = "edc" }
 
 # control plane
 edc-connector-core = { module = "org.eclipse.edc:connector-core", version.ref = "edc" }
@@ -169,7 +199,6 @@ restAssured = { module = "io.rest-assured:rest-assured", version.ref = "restAssu
 testcontainers-postgres = { module = "org.testcontainers:postgresql", version.ref = "testcontainers" }
 testcontainers-vault = { module = "org.testcontainers:vault", version.ref = "testcontainers" }
 testcontainers-junit = { module = "org.testcontainers:junit-jupiter", version.ref = "testcontainers" }
-nimbus-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus" }
 parsson = { module = "org.eclipse.parsson:parsson", version.ref = "parsson" }
 wiremock = { module = "org.wiremock:wiremock-jetty12", version.ref = "wiremock" }
 

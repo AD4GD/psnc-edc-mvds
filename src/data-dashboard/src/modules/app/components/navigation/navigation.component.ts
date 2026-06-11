@@ -26,10 +26,9 @@ export class NavigationComponent {
     public titleService: Title,
     private breakpointObserver: BreakpointObserver,
     private oauthService: OAuthService,
-    private authSession: AuthSessionService,
-  ) {
+    private authSession: AuthSessionService) {
   }
-
+  
   logout() {
     this.authSession.logout();
   }

@@ -32,10 +32,55 @@ dependencies {
     //runtimeOnly(project(":extensions:policy-engine"))
     implementation(project(":extensions:catalog-proxy"))
 
-    // data plane part
+    // legacy data plane part
     runtimeOnly(libs.edc.bom.dataplane)
-    runtimeOnly(libs.edc.dataplane.v2)
+
+    // data plane implementation
+    // data plane extension required
+    //implementation(project(":extensions:signaling-auth-none"))
+    implementation(libs.edc.boot)
+    implementation(libs.edc.core.runtime)
+    implementation(libs.edc.ext.http)
+    implementation(libs.dataplane.sdk)
+    implementation(libs.edc.spi.token)
+    implementation(libs.edc.lib.token)
+    implementation(libs.edc.lib.crypto)
+    implementation(libs.edc.lib.keys)
+    
+    // key seed
+    runtimeOnly(libs.tink)
+    implementation(libs.nimbus.jwt)
+
+    //already in bom
+    //implementation(libs.edc.data.plane.signaling.api)
+    //implementation(libs.edc.data.plane.core)
+    //implementation(libs.edc.control.plane.api.client)
+
+    // previous
+    runtimeOnly(libs.edc.bom.dataplane)
+    implementation(project(":extensions:data-plane-public-api-v2"))
+
+    //runtimeOnly(libs.edc.dataplane.client)
+    //runtimeOnly(libs.edc.dataplane.v2)
+    //runtimeOnly(libs.edc.transfer.data.plane.signaling)
+
+    // try fix
+   // implementation(libs.edc.edr.cache.api)
+   // implementation(libs.edc.edr.store.core)
+   // implementation(libs.edc.edr.store.receiver)
+
+/*
+    implementation(libs.edc.data.plane.signaling.api)
+    implementation(libs.edc.data.plane.signaling.client)
+    implementation(libs.edc.data.plane.core)
+    implementation(libs.edc.data.plane.http)
+    implementation(libs.edc.data.plane.iam)
+    implementation(libs.edc.transfer.data.plane.signaling)
+    implementation(libs.edc.control.plane.api.client)
+    implementation(libs.edc.control.plane.api.configuration)
     implementation(libs.edc.configuration.filesystem)
+*/
+
 
     // custom extensions
     //implementation(libs.psnc.auth.composite)

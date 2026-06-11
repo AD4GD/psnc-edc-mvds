@@ -1,7 +1,7 @@
 info:
   name: Get STS Token (psnc)
   type: http
-  seq: 13
+  seq: 15
 
 http:
   method: POST

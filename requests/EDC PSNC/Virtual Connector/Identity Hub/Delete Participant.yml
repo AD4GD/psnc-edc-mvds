@@ -5,7 +5,7 @@ info:
 
 http:
   method: DELETE
-  url: "{{VIRTUAL_IH_IDENTITY_URL}}/v1alpha/participants/{{VIRTUAL_IH_PARTICIPANT_DID}}"
+  url: "{{VIRTUAL_IH_IDENTITY_URL}}/v1alpha/participants/a9f0c6d2-3b74-4f2e-9c18-6e7d52a8b931"
   headers:
     - name: x-api-key
       value: "{{VIRTUAL_IH_API_KEY}}"

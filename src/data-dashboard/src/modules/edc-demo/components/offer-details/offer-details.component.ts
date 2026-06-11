@@ -158,34 +158,23 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             return;
         }
 
-        // Fallback: a single unconditional "use" permission (no constraints = always true)
-        const USE_PERMISSION = [{ action: 'use' }];
-
-        const toArray = (v: any): any[] =>
-          v == null ? [] : Array.isArray(v) ? v : [v];
-
-        const permission  = toArray(this.offer.policy.permission);
-        const prohibition = toArray(this.offer.policy.prohibition);
-        const obligation  = toArray(this.offer.policy.obligation);
-
-        const policyFields: Record<string, any> = {};
-        policyFields['permission']  = permission.length  > 0 ? permission  : USE_PERMISSION;
-        policyFields['prohibition'] = prohibition.length > 0 ? prohibition : USE_PERMISSION;
-        if (obligation.length > 0) policyFields['obligation'] = obligation;
-
         const initiateRequest: any = {
-                "@context": ['https://w3id.org/edc/connector/management/v2'],
-                "@type": "ContractRequest",
-                counterPartyAddress: this.offer.originator,
-                profile: "dataspace-protocol-http",
-                policy: {
-                    "@context": "http://www.w3.org/ns/odrl.jsonld",
-                    "@id": `${this.offer.id}`,
-                    "@type": "Offer",
-                    assigner: `${this.offer.participantId}`,
-                    target: `${this.offer.assetId}`,
-                    ...policyFields,
-                }
+            "@context": {
+                "edc": "https://w3id.org/edc/v0.0.1/ns/"
+            },
+            "@type": "ContractRequest",
+            counterPartyAddress: this.offer.originator,
+            protocol: "dataspace-protocol-http",
+            policy: {
+                "@context": "http://www.w3.org/ns/odrl.jsonld",
+                "@id": `${this.offer.id}`,
+                "@type": "Offer",
+                assigner: `${this.offer.participantId}`,
+                target: `${this.offer.assetId}`,
+                obligation: this.offer.policy.obligation,
+                permission: this.offer.policy.permission,
+                prohibition: this.offer.policy.prohibition,
+            }
         };
 
         const finishedNegotiationStates = [

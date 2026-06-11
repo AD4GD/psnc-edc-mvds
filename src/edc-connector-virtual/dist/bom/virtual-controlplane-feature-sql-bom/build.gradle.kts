@@ -24,5 +24,7 @@ dependencies {
     runtimeOnly(libs.edc.bom.controlplane.sql)
     runtimeOnly(libs.edc.participantcontext.store.sql)
     runtimeOnly(libs.edc.participantcontext.config.store.sql)
+
+    runtimeOnly(libs.edc.sql.edrcache)
 }
 

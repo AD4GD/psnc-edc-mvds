@@ -63,9 +63,9 @@ variables:
   - name: VIRTUAL_CONNECTOR_PASSWORD
     value: edc
   - name: participant-id
-    value: 7c1b3b35-e5ab-442b-9802-4f5b1da92bde
+    value: 55a9df55-2030-4024-b448-9fe4c5a999bd
   - name: participant-context-id
-    value: psnc
+    value: did:web:virtual-ih%3A7113:atos
   - name: STS_TOKEN_URL
     value: http://virtual-ih:7116/api/sts/token
   - name: VIRTUAL_IH_IDENTITY_URL

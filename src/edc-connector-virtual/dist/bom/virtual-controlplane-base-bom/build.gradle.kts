@@ -22,8 +22,17 @@ dependencies {
     runtimeOnly(libs.edc.core.controlplane.transfer.tasks)
     runtimeOnly(libs.edc.core.tasks)
     runtimeOnly(libs.edc.core.dsp.virtual)
-    runtimeOnly(libs.edc.core.dps)
-    runtimeOnly(libs.edc.core.dps.oauth)
+    //runtimeOnly(libs.edc.core.dps)
+    //runtimeOnly(libs.edc.core.dps.oauth)
+    runtimeOnly(libs.edc.transfer.data.plane.signaling)
+    runtimeOnly(libs.edc.data.plane.signaling.client)
+    runtimeOnly(libs.edc.data.plane.signaling.api)
+
+    runtimeOnly(libs.edc.edr.cache.api)
+    runtimeOnly(libs.edc.edr.store.core)
+    runtimeOnly(libs.edc.edr.store.receiver)
+
+
     runtimeOnly(libs.edc.mgmtapi.v5)
     runtimeOnly(libs.edc.core.mgmtapi.jsonschema)
     runtimeOnly(libs.edc.mgmtapi.authn.oauth2) // replaced by auth-composite extension

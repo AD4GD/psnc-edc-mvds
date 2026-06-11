@@ -1,0 +1,19 @@
+info:
+  name: Delete participant dataplane
+  type: http
+  seq: 2
+
+http:
+  method: DELETE
+  url: "{{VIRTUAL_CONNECTOR_URL}}/api/management/v5beta/participants/{{participant-id}}/dataplanes/virtual-http-dataplane-1"
+  headers:
+    - name: Authorization
+      value: Bearer {{VIRTUAL_CONNECTOR_BEARER_TOKEN}}
+    - name: Content-Type
+      value: application/json
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

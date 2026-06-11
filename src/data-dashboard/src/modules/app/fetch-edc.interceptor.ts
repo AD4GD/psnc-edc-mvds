@@ -3,7 +3,6 @@ import { OAuthService } from 'angular-oauth2-oidc';
 import { AppConfig, AppConfigService } from './app-config.service';
 import { UnauthorizedScope, UnauthorizedStateService } from './auth/unauthorized-state.service';
 import { AuthSessionService } from './auth/auth-session.service';
-import { TokenClaimsService } from './auth/token-claims.service';
 
 /* 
 we need to use this service as a workaround,
@@ -18,35 +17,11 @@ export class FetchInterceptorService {
     private appConfig: AppConfigService,
     private oauthService: OAuthService,
     private unauthorizedState: UnauthorizedStateService,
-    private authSession: AuthSessionService,
-    private tokenClaims: TokenClaimsService,
+    private authSession: AuthSessionService
   ) {}
 
   isBackendUrl = (url: string, config: AppConfig) => {
     return url.startsWith(config.catalogUrl) || url.startsWith(config.managementApiUrl);
-  };
-
-  /**
-   * Rewrites a management API URL to include the participant context ID.
-   *
-   * The EDC connector client library appends versioned paths to the base managementApiUrl,
-   * so by the time this interceptor sees the request, the URL looks like:
-   *   <managementApiUrl>/v5beta/assets  →  <managementApiUrl>/v5beta/participants/<id>/assets
-   *
-   * Falls back to inserting right after the base URL if no version segment is found:
-   *   <managementApiUrl>/assets  →  <managementApiUrl>/participants/<id>/assets
-   */
-  injectParticipantContextId = (url: string, managementApiUrl: string, participantContextId: string): string => {
-    const path = url.slice(managementApiUrl.length);
-    // Try to match a version segment at the start of the path (e.g. /v5beta/, /v3/, /v2/)
-    const withVersion = path.replace(/^\/(v[^/]+)\//, `/$1/participants/${participantContextId}/`);
-    if (withVersion !== path) {
-      // Version segment was found and rewritten
-      return managementApiUrl + withVersion;
-    }
-    // No version segment — insert participants right after the base URL
-    const separator = path.startsWith('/') ? '' : '/';
-    return `${managementApiUrl}/participants/${participantContextId}${separator}${path}`;
   };
 
   convertInputToUrlString = (input: any) => {
@@ -110,24 +85,12 @@ export class FetchInterceptorService {
         return originalFetch(input, init);
       }
 
-      // Rewrite management API URL to include the participant context ID from the token claim
-      if (url.startsWith(config.managementApiUrl)) {
-        const participantContextId = this.tokenClaims.getParticipantContextId();
-        if (participantContextId) {
-          url = this.injectParticipantContextId(url, config.managementApiUrl, participantContextId);
-          // Also rewrite the input so the request goes to the updated URL
-          input = url;
-        } else {
-          console.warn('FetchInterceptorService: participant_context_id claim is missing from the token; sending request without participant path segment.');
-        }
-      }
-
       const accessToken = this.oauthService.getAccessToken();
 
       if (this.isNoAuthConfigured(accessToken, config)) {
         // assume that there's no authentication, all endpoints are public
         return originalFetch(input, init);
-      }
+      } 
 
       const modifiedInit = this.cloneHeadersAndAddAuth(accessToken, url, config, init);
 

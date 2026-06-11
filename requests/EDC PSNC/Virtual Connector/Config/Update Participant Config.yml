@@ -19,13 +19,20 @@ http:
         "@type": "ParticipantContextConfig",
         "entries": {
           "edc.dataspace.profiles": "http-dsp-profile-2025-1",
-          "edc.participant.id": "did:web:virtual-ih%3A7113:{{participant-context-id}}",
+          "edc.participant.id": "did:web:virtual-ih%3A7113:{{participant-name}}",
           "edc.iam.sts.oauth.token.url": "{{STS_TOKEN_URL}}",
-          "edc.iam.sts.oauth.client.id": "did:web:virtual-ih%3A7113:{{participant-context-id}}",
-          "edc.iam.sts.oauth.client.secret.alias": "{{participant-context-id}}-sts-secret"
+          "edc.iam.sts.oauth.client.id": "did:web:virtual-ih%3A7113:{{participant-name}}",
+          "edc.iam.sts.oauth.client.secret.alias": "{{participant-name}}-sts-secret",
+          "edc.transfer.proxy.token.verifier.publickey.alias": "did:web:virtual-ih%3A7113:{{participant-name}}#key-1",
+          "edc.transfer.proxy.token.signer.privatekey.alias": "key-1"
         },
         "privateEntries": {}
       }
+
+runtime:
+  variables:
+    - name: participant-name
+      value: psnc
 
 settings:
   encodeUrl: false
