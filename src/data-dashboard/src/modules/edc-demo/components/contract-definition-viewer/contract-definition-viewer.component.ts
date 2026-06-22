@@ -3,10 +3,10 @@ import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { first } from 'rxjs/operators';
 import { MatDialog } from '@angular/material/dialog';
 import { ContractDefinitionEditorDialog } from '../contract-definition-editor-dialog/contract-definition-editor-dialog.component';
-import { ContractDefinitionService } from "../../../mgmt-api-client";
+import { ContractDefinitionService } from "../../../management-api-client";
 import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation-dialog/confirmation-dialog.component";
 import { NotificationService, SorterService, UtilService } from "../../services";
-import { ContractDefinitionInput } from "../../../mgmt-api-client/model"
+import { ContractDefinitionInput } from "../../../management-api-client/model"
 import { PageEvent } from '@angular/material/paginator';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';

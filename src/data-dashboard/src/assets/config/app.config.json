@@ -6,5 +6,6 @@
   "backendUrl": "http://consumer.backend.localhost/edr-endpoint",
   "oauthIssuer": "http://provider.keycloak.localhost/realms/Organizations",
   "oauthClientId": "data-space-users",
-  "connectorId": "virtual"
+  "connectorId": "virtual",
+  "isVirtualConnector": true
 }

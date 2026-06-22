@@ -10,10 +10,10 @@ import {
     IdResponse,
     TransferProcess,
     TransferProcessInput
-} from '../../../mgmt-api-client/model';
-import { MIME_TO_EXTENSION, TransferProcessService } from '../../../mgmt-api-client';
-import { EdrService } from 'src/modules/mgmt-api-client/api/edr.service';
-import { PublicService } from 'src/modules/mgmt-api-client/api/public.service';
+} from '../../../management-api-client/model';
+import { MIME_TO_EXTENSION, TransferProcessService } from '../../../management-api-client';
+import { EdrService } from 'src/modules/management-api-client/api/edr.service';
+import { PublicService } from 'src/modules/management-api-client/api/public.service';
 import { AppConfigService } from 'src/modules/app/app-config.service';
 import { DATASET_CONTEXT, METADATA_CONTEXT, STORAGE_TYPE } from 'src/modules/app/variables';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';

@@ -15,6 +15,8 @@ import { map } from 'rxjs/operators';
 import { ContractDefinitionInput, ContractDefinition, IdResponse, QuerySpec } from '../model';
 import { TokenClaimsService } from '../../app/auth/token-claims.service';
 import { CONNECTOR_MANAGEMENT_API } from '../../app/variables';
+import { ManagementRouteService } from '../common/managementRoute.service';
+import { MANAGEMENT_API_CONTEXT } from '../variables';
 
 @Injectable({
   providedIn: 'root',
@@ -22,8 +24,7 @@ import { CONNECTOR_MANAGEMENT_API } from '../../app/variables';
 export class ContractDefinitionService {
   constructor(
     private readonly http: HttpClient,
-    private readonly tokenClaims: TokenClaimsService,
-    @Inject(CONNECTOR_MANAGEMENT_API) private readonly managementApiUrl: string,
+    private readonly managementRoute: ManagementRouteService
   ) {}
 
   // ── Overloads kept for backward-compat ───────────────────────────────────────
@@ -32,9 +33,8 @@ export class ContractDefinitionService {
   public createContractDefinition(input: ContractDefinitionInput, observe?: 'response', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpResponse<IdResponse>>;
   public createContractDefinition(input: ContractDefinitionInput, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<IdResponse>>;
   public createContractDefinition(input: ContractDefinitionInput): Observable<any> {
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.post<IdResponse>(`${base}`, this.toJsonLdInput(input));
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.post<IdResponse>(`${url}/contractdefinitions`, this.toJsonLdInput(input));
   }
 
   public deleteContractDefinition(id: string, observe?: 'body', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<any>;
@@ -42,9 +42,9 @@ export class ContractDefinitionService {
   public deleteContractDefinition(id: string, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<any>>;
   public deleteContractDefinition(id: string): Observable<any> {
     if (!id) throw new Error('Required parameter id was null or undefined when calling deleteContractDefinition.');
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.delete(`${base}/${encodeURIComponent(id)}`);
+    
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.delete(`${url}/contractdefinitions/${encodeURIComponent(id)}`);
   }
 
   public getContractDefinition(id: string, observe?: 'body', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<ContractDefinition>;
@@ -52,9 +52,9 @@ export class ContractDefinitionService {
   public getContractDefinition(id: string, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<ContractDefinition>>;
   public getContractDefinition(id: string): Observable<any> {
     if (!id) throw new Error('Required parameter id was null or undefined when calling getContractDefinition.');
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.get<any>(`${base}/${encodeURIComponent(id)}`).pipe(
+    
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.get<any>(`${url}/contractdefinitions/${encodeURIComponent(id)}`).pipe(
       map(item => this.toContractDefinitionInstance(item))
     );
   }
@@ -63,43 +63,25 @@ export class ContractDefinitionService {
   public queryAllContractDefinitions(querySpec?: QuerySpec, observe?: 'response', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpResponse<Array<ContractDefinition>>>;
   public queryAllContractDefinitions(querySpec?: QuerySpec, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<Array<ContractDefinition>>>;
   public queryAllContractDefinitions(querySpec?: QuerySpec): Observable<any> {
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.post<any[]>(`${base}/request`, this.toJsonLdQuerySpec(querySpec)).pipe(
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.post<any[]>(`${url}/contractdefinitions/request`, this.toJsonLdQuerySpec(querySpec)).pipe(
       map(items => items.map(item => this.toContractDefinitionInstance(item)))
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────────────
-
-  /**
-   * Wraps a ContractDefinitionInput with the JSON-LD @context and @type required
-   * by the v5beta API.
-   *
-   * Each criterion in `assetsSelector` must carry `@type: "Criterion"` or the
-   * API returns 400 "required property '@type' not found".
-   */
   private toJsonLdInput(input: ContractDefinitionInput): Record<string, any> {
     const assetsSelector = (input.assetsSelector ?? []).map((c: any) => ({
       '@type': 'Criterion',
       ...c,
     }));
     return {
-      '@context': ['https://w3id.org/edc/connector/management/v2'],
+      '@context': [MANAGEMENT_API_CONTEXT],
       '@type': 'ContractDefinition',
       ...input,
       assetsSelector,
     };
   }
 
-  /**
-   * Adapts a compacted JSON-LD ContractDefinition response (v5beta) into a shape
-   * compatible with the existing template.
-   *
-   * v5beta returns plain keys: `accessPolicyId`, `contractPolicyId`, `assetsSelector`.
-   * The `assetsSelector` items are plain objects — we attach a `mandatoryValue` shim
-   * so the template's `criterion.mandatoryValue('edc', 'operandLeft')` calls still work.
-   */
   private toContractDefinitionInstance(raw: any): any {
     const withCriterionShim = (criterion: any) => ({
       ...criterion,
@@ -121,9 +103,6 @@ export class ContractDefinitionService {
     };
   }
 
-  /**
-   * Converts a plain QuerySpec into the JSON-LD format required by the v5beta API.
-   */
   private toJsonLdQuerySpec(querySpec?: QuerySpec): Record<string, any> {
     const body: Record<string, any> = {
       '@context': ['https://w3id.org/edc/connector/management/v2'],
@@ -135,22 +114,5 @@ export class ContractDefinitionService {
     if (querySpec?.sortField)              body['sortField']        = querySpec.sortField;
     if (querySpec?.filterExpression?.length) body['filterExpression'] = querySpec.filterExpression;
     return body;
-  }
-
-  /**
-   * Builds the base URL for the current participant:
-   *   <managementApiUrl>/v5beta/participants/<participantContextId>/contractdefinitions
-   */
-  private participantBase(): string | null {
-    const participantContextId = this.tokenClaims.getParticipantContextId();
-    if (!participantContextId) {
-      console.warn('ContractDefinitionService: no participant_context_id in token — cannot build API URL');
-      return null;
-    }
-    return `${this.managementApiUrl}/v5beta/participants/${encodeURIComponent(participantContextId)}/contractdefinitions`;
-  }
-
-  private missingParticipant(): Observable<never> {
-    return throwError(() => new Error('No participant context ID available in token'));
   }
 }

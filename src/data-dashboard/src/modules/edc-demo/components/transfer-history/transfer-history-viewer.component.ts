@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { QUERY_LIMIT, TransferProcessService } from "../../../mgmt-api-client";
-import { TransferProcess } from "../../../mgmt-api-client/model";
+import { QUERY_LIMIT, TransferProcessService } from "../../../management-api-client";
+import { TransferProcess } from "../../../management-api-client/model";
 import { AppConfigService } from "../../../app/app-config.service";
 import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation-dialog/confirmation-dialog.component";
 import { MatDialog } from "@angular/material/dialog";

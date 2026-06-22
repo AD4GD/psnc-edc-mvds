@@ -18,6 +18,8 @@ import { map, Observable, throwError} from 'rxjs';
 import { AssetInput, ContractAgreement, QuerySpec } from '../model'
 import { CONNECTOR_MANAGEMENT_API } from '../../app/variables';
 import { TokenClaimsService } from '../../app/auth/token-claims.service';
+import { MANAGEMENT_API_CONTEXT } from '../variables';
+import { ManagementRouteService } from '../common/managementRoute.service';
 
 @Injectable({
   providedIn: 'root'
@@ -26,8 +28,7 @@ export class ContractAgreementService {
 
     constructor(
         private readonly http: HttpClient,
-        private readonly tokenClaims: TokenClaimsService,
-        @Inject(CONNECTOR_MANAGEMENT_API) private readonly managementApiUrl: string,
+        private readonly managementRoute: ManagementRouteService
       ) {}
 
     /**
@@ -40,9 +41,9 @@ export class ContractAgreementService {
     public queryAllAgreements(querySpec?: QuerySpec, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext}): Observable<HttpResponse<Array<ContractAgreement>>>;
     public queryAllAgreements(querySpec?: QuerySpec, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext}): Observable<HttpEvent<Array<ContractAgreement>>>;
     public queryAllAgreements(querySpec?: QuerySpec): Observable<any> {
-      const base = this.participantBase();
-      if (!base) return this.missingParticipant();
-      return this.http.post<any[]>(`${base}/request`, this.toJsonLdQuerySpec(querySpec)).pipe(
+      
+      const url = this.managementRoute.getManagementBaseUrl();
+      return this.http.post<any[]>(`${url}/contractagreements/request`, this.toJsonLdQuerySpec(querySpec)).pipe(
         map(items => items.map(item => this.toContractAgreementInstance(item)))
       );
     }
@@ -57,28 +58,11 @@ export class ContractAgreementService {
     };
   }
 
-    /**
-       * Wraps an AssetInput with the JSON-LD @context and @type required by the v5beta API.
-       */
-    private toJsonLdQuerySpec(querySpec?: QuerySpec): Record<string, any> {
-      return {
-        '@context': ['https://w3id.org/edc/connector/management/v2'],
-        '@type': 'QuerySpec',
-        ...querySpec,
-      };
-    }
-
-    private participantBase(): string | null {
-      const participantContextId = this.tokenClaims.getParticipantContextId();
-      if (!participantContextId) {
-        console.warn('AssetService: participant_context_id claim is missing from the token.');
-        return null;
-      }
-      const base = this.managementApiUrl.replace(/\/$/, '');
-      return `${base}/v5beta/participants/${encodeURIComponent(participantContextId)}/contractagreements`;
-    }
-    
-    private missingParticipant(): Observable<never> {
-      return throwError(() => new Error('Cannot perform asset operation: participant_context_id claim is missing from the access token.'));
-    }
+  private toJsonLdQuerySpec(querySpec?: QuerySpec): Record<string, any> {
+    return {
+      '@context': [MANAGEMENT_API_CONTEXT],
+      '@type': 'QuerySpec',
+      ...querySpec,
+    };
+  }
 }

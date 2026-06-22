@@ -22,7 +22,7 @@ export class FetchInterceptorService {
     private tokenClaims: TokenClaimsService,
   ) {}
 
-  isBackendUrl = (url: string, config: AppConfig) => {
+  static isBackendUrl = (url: string, config: AppConfig) => {
     return url.startsWith(config.catalogUrl) || url.startsWith(config.managementApiUrl);
   };
 
@@ -106,12 +106,12 @@ export class FetchInterceptorService {
 
       let url = this.convertInputToUrlString(input);
 
-      if (!this.isBackendUrl(url, config)) {
+      if (!FetchInterceptorService.isBackendUrl(url, config)) {
         return originalFetch(input, init);
       }
 
       // Rewrite management API URL to include the participant context ID from the token claim
-      if (url.startsWith(config.managementApiUrl)) {
+      if (config.isVirtualConnector && url.startsWith(config.managementApiUrl)) {
         const participantContextId = this.tokenClaims.getParticipantContextId();
         if (participantContextId) {
           url = this.injectParticipantContextId(url, config.managementApiUrl, participantContextId);

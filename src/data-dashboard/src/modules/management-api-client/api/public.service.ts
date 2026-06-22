@@ -3,8 +3,6 @@ import { HttpResponse, HttpEvent, HttpContext } from '@angular/common/http';
 import { Observable, asyncScheduler, scheduled } from 'rxjs';
 import {EdcConnectorClient, EdcConnectorClientContext} from "@think-it-labs/edc-connector-client";
 
-
-
 @Injectable({
   providedIn: 'root'
 })

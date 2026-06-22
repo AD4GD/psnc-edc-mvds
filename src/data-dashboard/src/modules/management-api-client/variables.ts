@@ -1,5 +1,7 @@
 import { InjectionToken } from '@angular/core';
 
+export const MANAGEMENT_API_CONTEXT = 'https://w3id.org/edc/connector/management/v2';
+
 export const BASE_PATH = new InjectionToken<string>('basePath');
 
 export const QUERY_LIMIT = 1000;

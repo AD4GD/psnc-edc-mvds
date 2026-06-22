@@ -1,5 +1,5 @@
 import {Component, Inject, OnInit} from '@angular/core';
-import { PolicyDefinitionInput } from "../../../mgmt-api-client/model";
+import { PolicyDefinitionInput } from "../../../management-api-client/model";
 import { MatDialogRef } from "@angular/material/dialog";
 import { JsonLdObject, Policy } from '@think-it-labs/edc-connector-client';
 import { PolicyPresetType } from '../../models/policy-preset-type';

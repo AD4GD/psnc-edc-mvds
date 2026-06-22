@@ -10,13 +10,12 @@
  */
 /* tslint:disable:no-unused-variable member-ordering */
 
-import { Inject, Injectable } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext, HttpEvent, HttpResponse } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable } from 'rxjs';
 import { ContractNegotiation, ContractNegotiationRequest, ContractNegotiationState, IdResponse, QuerySpec } from '../model';
-import { TokenClaimsService } from '../../app/auth/token-claims.service';
-import { CONNECTOR_MANAGEMENT_API } from '../../app/variables';
+import { ManagementRouteService } from '../common/managementRoute.service';
+import { MANAGEMENT_API_CONTEXT } from '../variables';
 
 @Injectable({
   providedIn: 'root'
@@ -25,8 +24,7 @@ export class ContractNegotiationService {
 
   constructor(
     private readonly http: HttpClient,
-    private readonly tokenClaims: TokenClaimsService,
-    @Inject(CONNECTOR_MANAGEMENT_API) private readonly managementApiUrl: string,
+    private readonly managementRoute: ManagementRouteService
   ) {}
 
   /**
@@ -59,9 +57,8 @@ export class ContractNegotiationService {
   public getNegotiation(id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext}): Observable<HttpResponse<ContractNegotiation>>;
   public getNegotiation(id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext}): Observable<HttpEvent<ContractNegotiation>>;
   public getNegotiation(id: string): Observable<any> {
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.get<ContractNegotiation>(`${base}/${encodeURIComponent(id)}`);
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.get<ContractNegotiation>(`${url}/contractnegotiations/${encodeURIComponent(id)}`);
   }
 
   /**
@@ -72,9 +69,8 @@ export class ContractNegotiationService {
   public getNegotiationState(id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext}): Observable<HttpResponse<ContractNegotiationState>>;
   public getNegotiationState(id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext}): Observable<HttpEvent<ContractNegotiationState>>;
   public getNegotiationState(id: string): Observable<any> {
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.get<ContractNegotiationState>(`${base}/${encodeURIComponent(id)}/state`);
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.get<ContractNegotiationState>(`${url}/contractnegotiations/${encodeURIComponent(id)}/state`);
   }
 
   /**
@@ -87,10 +83,9 @@ export class ContractNegotiationService {
   public initiateContractNegotiation(negotiationInitiateRequest: ContractNegotiationRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext}): Observable<HttpResponse<IdResponse>>;
   public initiateContractNegotiation(negotiationInitiateRequest: ContractNegotiationRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext}): Observable<HttpEvent<IdResponse>>;
   public initiateContractNegotiation(negotiationInitiateRequest: ContractNegotiationRequest): Observable<any> {
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
+    const url = this.managementRoute.getManagementBaseUrl();
     const body = this.toJsonLdContractRequest(negotiationInitiateRequest);
-    return this.http.post<IdResponse>(`${base}`, body);
+    return this.http.post<IdResponse>(`${url}/contractnegotiations`, body);
   }
 
   /**
@@ -101,9 +96,8 @@ export class ContractNegotiationService {
   public queryNegotiations(querySpec: QuerySpec, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext}): Observable<HttpResponse<Array<ContractNegotiation>>>;
   public queryNegotiations(querySpec: QuerySpec, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext}): Observable<HttpEvent<Array<ContractNegotiation>>>;
   public queryNegotiations(querySpec: QuerySpec): Observable<any> {
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.post<ContractNegotiation[]>(`${base}/request`, this.toJsonLdQuerySpec(querySpec));
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.post<ContractNegotiation[]>(`${url}/contractnegotiations/request`, this.toJsonLdQuerySpec(querySpec));
   }
 
   // ── Private helpers ──────────────────────────────────────────────────────────
@@ -112,14 +106,13 @@ export class ContractNegotiationService {
    * POST /v5beta/participants/{participantContextId}/contractnegotiations/{id}/terminate
    */
   private terminate(id: string, reason: string): Observable<any> {
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
+    const url = this.managementRoute.getManagementBaseUrl();
     const body = {
-      '@context': ['https://w3id.org/edc/connector/management/v2'],
+      '@context': [MANAGEMENT_API_CONTEXT],
       '@type': 'TerminateNegotiation',
       reason,
     };
-    return this.http.post(`${base}/${encodeURIComponent(id)}/terminate`, body);
+    return this.http.post(`${url}/contractnegotiations/${encodeURIComponent(id)}/terminate`, body);
   }
 
   /**
@@ -142,7 +135,7 @@ export class ContractNegotiationService {
 
   private toJsonLdQuerySpec(querySpec?: QuerySpec): Record<string, any> {
     const body: Record<string, any> = {
-      '@context': ['https://w3id.org/edc/connector/management/v2'],
+      '@context': [MANAGEMENT_API_CONTEXT],
       '@type': 'QuerySpec',
       offset: querySpec?.offset ?? 0,
       limit: querySpec?.limit ?? 50,
@@ -151,23 +144,5 @@ export class ContractNegotiationService {
     if (querySpec?.sortField) body['sortField'] = querySpec.sortField;
     if (querySpec?.filterExpression?.length) body['filterExpression'] = querySpec.filterExpression;
     return body;
-  }
-
-  /**
-   * Builds the base URL for the current participant:
-   *   <managementApiUrl>/v5beta/participants/<participantContextId>/contractnegotiations
-   */
-  private participantBase(): string | null {
-    const participantContextId = this.tokenClaims.getParticipantContextId();
-    if (!participantContextId) {
-      console.warn('ContractNegotiationService: participant_context_id claim is missing from the token.');
-      return null;
-    }
-    const base = this.managementApiUrl.replace(/\/$/, '');
-    return `${base}/v5beta/participants/${encodeURIComponent(participantContextId)}/contractnegotiations`;
-  }
-
-  private missingParticipant(): Observable<never> {
-    return throwError(() => new Error('Cannot perform contract negotiation operation: participant_context_id claim is missing from the access token.'));
   }
 }

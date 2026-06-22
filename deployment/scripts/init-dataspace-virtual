@@ -365,7 +365,7 @@ process_participant() {
                 },
                 {
                     "type": "ProtocolEndpoint",
-                    "serviceEndpoint": $dsp_url,
+                    "serviceEndpoint": ($dsp_url + "/" + $participant_context_id),
                     "id": "dsp"
                 }
             ],

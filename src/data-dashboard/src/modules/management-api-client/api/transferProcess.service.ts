@@ -9,13 +9,13 @@
  * Auth headers are added by AuthHttpInterceptor.
  */
 
-import { Inject, Injectable } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext, HttpResponse, HttpEvent } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
+import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { TransferProcessState, TransferProcess, TransferProcessInput, QuerySpec, IdResponse } from '../model';
-import { TokenClaimsService } from '../../app/auth/token-claims.service';
-import { CONNECTOR_MANAGEMENT_API } from '../../app/variables';
+import { ManagementRouteService } from '../common/managementRoute.service';
+import { MANAGEMENT_API_CONTEXT } from '../variables';
 
 @Injectable({
   providedIn: 'root',
@@ -23,8 +23,7 @@ import { CONNECTOR_MANAGEMENT_API } from '../../app/variables';
 export class TransferProcessService {
   constructor(
     private readonly http: HttpClient,
-    private readonly tokenClaims: TokenClaimsService,
-    @Inject(CONNECTOR_MANAGEMENT_API) private readonly managementApiUrl: string,
+    private readonly managementRoute: ManagementRouteService
   ) {}
 
   // ── Overloads kept for backward-compat with callers that pass observe param ──
@@ -34,9 +33,9 @@ export class TransferProcessService {
   public cancelTransferProcess(id: string, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<any>>;
   public cancelTransferProcess(id: string): Observable<any> {
     if (!id) throw new Error('Required parameter id was null or undefined when calling cancelTransferProcess.');
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.post(`${base}/${encodeURIComponent(id)}/terminate`, {
+    
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.post(`${url}/transferprocesses/${encodeURIComponent(id)}/terminate`, {
       '@context': ['https://w3id.org/edc/connector/management/v2'],
       '@type': 'TerminateTransfer',
       reason: 'Call by DataDashboard.',
@@ -48,9 +47,9 @@ export class TransferProcessService {
   public deprovisionTransferProcess(id: string, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<any>>;
   public deprovisionTransferProcess(id: string): Observable<any> {
     if (!id) throw new Error('Required parameter id was null or undefined when calling deprovisionTransferProcess.');
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.post(`${base}/${encodeURIComponent(id)}/deprovision`, null);
+    
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.post(`${url}/transferprocesses/${encodeURIComponent(id)}/deprovision`, null);
   }
 
   public getTransferProcess(id: string, observe?: 'body', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<TransferProcess>;
@@ -58,9 +57,9 @@ export class TransferProcessService {
   public getTransferProcess(id: string, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<TransferProcess>>;
   public getTransferProcess(id: string): Observable<any> {
     if (!id) throw new Error('Required parameter id was null or undefined when calling getTransferProcess.');
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.get<any>(`${base}/${encodeURIComponent(id)}`).pipe(
+    
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.get<any>(`${url}/transferprocesses/${encodeURIComponent(id)}`).pipe(
       map(item => this.toTransferProcessInstance(item))
     );
   }
@@ -70,18 +69,18 @@ export class TransferProcessService {
   public getTransferProcessState(id: string, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<TransferProcessState>>;
   public getTransferProcessState(id: string): Observable<any> {
     if (!id) throw new Error('Required parameter id was null or undefined when calling getTransferProcessState.');
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.get<TransferProcessState>(`${base}/${encodeURIComponent(id)}/state`);
+
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.get<TransferProcessState>(`${url}/transferprocesses/${encodeURIComponent(id)}/state`);
   }
 
   public initiateTransfer(transferRequestInput: TransferProcessInput, observe?: 'body', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<IdResponse>;
   public initiateTransfer(transferRequestInput: TransferProcessInput, observe?: 'response', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpResponse<IdResponse>>;
   public initiateTransfer(transferRequestInput: TransferProcessInput, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<IdResponse>>;
   public initiateTransfer(transferRequestInput: TransferProcessInput): Observable<any> {
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.post<any>(`${base}`, this.toJsonLdTransferRequest(transferRequestInput)).pipe(
+    
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.post<any>(`${url}/transferprocesses`, this.toJsonLdTransferRequest(transferRequestInput)).pipe(
       map(response => ({
         ...response,
         id: response['@id'] ?? response['id'],
@@ -93,24 +92,13 @@ export class TransferProcessService {
   public queryAllTransferProcesses(querySpec?: QuerySpec, observe?: 'response', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpResponse<Array<TransferProcess>>>;
   public queryAllTransferProcesses(querySpec?: QuerySpec, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<Array<TransferProcess>>>;
   public queryAllTransferProcesses(querySpec?: QuerySpec): Observable<any> {
-    const base = this.participantBase();
-    if (!base) return this.missingParticipant();
-    return this.http.post<any[]>(`${base}/request`, this.toJsonLdQuerySpec(querySpec)).pipe(
+    
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.post<any[]>(`${url}/transferprocesses/request`, this.toJsonLdQuerySpec(querySpec)).pipe(
       map(items => items.map(item => this.toTransferProcessInstance(item)))
     );
   }
 
-  // ────────────────────────────────────────────────────────────────────────────
-
-  /**
-   * Normalizes a v5beta JSON-LD transfer process response into a shape
-   * compatible with the existing templates and components.
-   *
-   * The v5beta API returns compacted JSON-LD (plain keys like "state",
-   * "contractId", etc.) plus "@id" for the resource ID.
-   * We surface `id` from `@id` and attach a `mandatoryValue()` shim so that
-   * template calls like `item.mandatoryValue('edc', 'stateTimestamp')` work.
-   */
   private toTransferProcessInstance(raw: any): any {
     const id = raw['@id'] ?? raw['id'];
     const withAccessor = (obj: Record<string, any>) => ({
@@ -134,28 +122,20 @@ export class TransferProcessService {
     };
   }
 
-  /**
-   * Wraps a TransferProcessInput with the JSON-LD @context and @type required
-   * by the v5beta API. If the caller already embedded @context (i.e. built the
-   * payload explicitly), it is passed through unchanged.
-   */
   private toJsonLdTransferRequest(input: TransferProcessInput | Record<string, any>): Record<string, any> {
     if ((input as any)['@context']) {
       return input as Record<string, any>;
     }
     return {
-      '@context': ['https://w3id.org/edc/connector/management/v2'],
+      '@context': [MANAGEMENT_API_CONTEXT],
       '@type': 'TransferRequest',
       ...(input as Record<string, any>),
     };
   }
 
-  /**
-   * Converts a plain QuerySpec into the JSON-LD format required by the v5beta API.
-   */
   private toJsonLdQuerySpec(querySpec?: QuerySpec): Record<string, any> {
     const body: Record<string, any> = {
-      '@context': ['https://w3id.org/edc/connector/management/v2'],
+      '@context': [MANAGEMENT_API_CONTEXT],
       '@type': 'QuerySpec',
       offset: querySpec?.offset ?? 0,
       limit: querySpec?.limit ?? 50,
@@ -170,23 +150,5 @@ export class TransferProcessService {
       body['filterExpression'] = querySpec.filterExpression;
     }
     return body;
-  }
-
-  /**
-   * Builds the base URL for the current participant:
-   *   <managementApiUrl>/v5beta/participants/<participantContextId>/transferprocesses
-   */
-  private participantBase(): string | null {
-    const participantContextId = this.tokenClaims.getParticipantContextId();
-    if (!participantContextId) {
-      console.warn('TransferProcessService: participant_context_id claim is missing from the token.');
-      return null;
-    }
-    const base = this.managementApiUrl.replace(/\/$/, '');
-    return `${base}/v5beta/participants/${encodeURIComponent(participantContextId)}/transferprocesses`;
-  }
-
-  private missingParticipant(): Observable<never> {
-    return throwError(() => new Error('Cannot perform transfer process operation: participant_context_id claim is missing from the access token.'));
   }
 }

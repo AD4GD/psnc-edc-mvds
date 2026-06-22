@@ -5,6 +5,9 @@ import { OAuthService } from 'angular-oauth2-oidc';
   providedIn: 'root',
 })
 export class TokenClaimsService {
+
+  static readonly PARTICIPANT_CONTEXT_ID: string = 'participant_context_id';
+  
   constructor(private oauthService: OAuthService) {}
 
   /**
@@ -38,6 +41,6 @@ export class TokenClaimsService {
    * or null if the claim is absent or the token is unavailable.
    */
   getParticipantContextId(): string | null {
-    return this.getClaims()?.['participant_context_id'] ?? null;
+    return this.getClaims()?.[TokenClaimsService.PARTICIPANT_CONTEXT_ID] ?? null;
   }
 }

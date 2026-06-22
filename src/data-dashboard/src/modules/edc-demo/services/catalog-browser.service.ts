@@ -8,7 +8,7 @@ import {
   ContractNegotiationService,
   QUERY_LIMIT,
   TransferProcessService,
-} from "../../mgmt-api-client";
+} from "../../management-api-client";
 import {CONNECTOR_CATALOG_API, CONNECTOR_MANAGEMENT_API} from "../../app/variables";
 import { OAuthService } from 'angular-oauth2-oidc';
 import { AppConfigService } from '../../app/app-config.service';
@@ -20,7 +20,7 @@ import {
   PolicyInput,
   TransferProcess,
   TransferProcessInput
-} from "../../mgmt-api-client/model";
+} from "../../management-api-client/model";
 import { EdcConnectorClient } from '@think-it-labs/edc-connector-client';
 
 

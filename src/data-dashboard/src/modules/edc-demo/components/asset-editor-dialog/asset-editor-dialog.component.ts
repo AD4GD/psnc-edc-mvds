@@ -3,9 +3,9 @@ import { AssetInput, JsonLdObject } from "@think-it-labs/edc-connector-client";
 import { MatDialogRef } from "@angular/material/dialog";
 import { StorageType } from "../../models/storage-type";
 import { MatTabChangeEvent } from '@angular/material/tabs';
-import { getMediaTypes } from 'src/modules/mgmt-api-client';
+import { getMediaTypes } from 'src/modules/management-api-client';
 import { OAuth2AssetProps } from '../../models/oauth2-asset-props';
-
+import { MANAGEMENT_API_CONTEXT } from 'src/modules/management-api-client/variables';
 
 @Component({
   selector: 'edc-demo-asset-editor-dialog',
@@ -18,10 +18,6 @@ export class AssetEditorDialog implements OnInit {
   version: string = '';
   name: string = '';
 
-  storageTypeId: string = 'AzureStorage';
-  account: string = '';
-  container: string = 'src-container';
-  blobname: string = '';
   baseUrl: string = '';
 
   authToken: string = '';
@@ -120,9 +116,9 @@ export class AssetEditorDialog implements OnInit {
 
     const dataAddress = {
       "@context": [
-        "https://w3id.org/edc/connector/management/v2"
+        MANAGEMENT_API_CONTEXT,
       ],
-      "type": "HttpData", // this.storageTypeId,
+      "type": "HttpData",
       "baseUrl": this.baseUrl,
       "proxyPath": this.isProxyPath.toString(),
       "proxyQueryParams": this.isProxyQueryParams.toString(),

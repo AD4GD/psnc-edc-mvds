@@ -8,6 +8,7 @@ import {
 import { Observable } from 'rxjs';
 import { OAuthService } from 'angular-oauth2-oidc';
 import { AppConfigService } from '../app-config.service';
+import { FetchInterceptorService } from '../fetch-edc.interceptor';
 
 /**
  * Attaches the Bearer token (or API key fallback) to outgoing HttpClient requests
@@ -30,10 +31,7 @@ export class AuthHttpInterceptor implements HttpInterceptor {
       return next.handle(req);
     }
 
-    const isBackend =
-      req.url.includes("management") ||
-      req.url.startsWith(config.managementApiUrl) ||
-      req.url.startsWith(config.catalogUrl);
+    const isBackend = FetchInterceptorService.isBackendUrl(req.url, config);
 
     if (!isBackend) {
       return next.handle(req);

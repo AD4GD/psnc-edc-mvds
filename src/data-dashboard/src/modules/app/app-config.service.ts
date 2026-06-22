@@ -19,6 +19,8 @@ export interface AppConfig {
   edcApiKey?: string;
   // connector identifier for this dashboard instance (e.g., 'consumer', 'provider')
   connectorId?: string;
+  // if true -> use management api v5, if not use v3/v4
+  isVirtualConnector?: boolean;
 }
 
 @Injectable({
@@ -46,15 +48,13 @@ export class AppConfigService {
           if (data.oauthIssuer.includes("https")) {
             requireHttps = true;
           }
-          console.log(requireHttps);
 
-          const useRefreshToken = true;
           this.authConfig = {
             issuer: data.oauthIssuer,
             clientId: data.oauthClientId,
             redirectUri: window.location.origin,
             responseType: 'code',
-            //scope: 'openid profile email offline_access management-api:read management-api:write',
+            scope: 'openid profile email offline_access management-api:read management-api:write',
             showDebugInformation: true,
             sessionChecksEnabled: false,
             strictDiscoveryDocumentValidation: false, 

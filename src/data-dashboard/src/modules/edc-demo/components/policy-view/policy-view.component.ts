@@ -1,11 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
-import { PolicyService } from "../../../mgmt-api-client";
+import { PolicyService } from "../../../management-api-client";
 import { first } from "rxjs/operators";
 import { MatDialog } from "@angular/material/dialog";
 import { NewPolicyDialogComponent } from "../new-policy-dialog/new-policy-dialog.component";
 import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation-dialog/confirmation-dialog.component";
-import { PolicyDefinition, PolicyDefinitionInput } from "../../../mgmt-api-client/model";
+import { PolicyDefinition, PolicyDefinitionInput } from "../../../management-api-client/model";
 import { NotificationService, SorterService, UtilService } from '../../services';
 import { PageEvent } from '@angular/material/paginator';
 import { Subject } from 'rxjs';

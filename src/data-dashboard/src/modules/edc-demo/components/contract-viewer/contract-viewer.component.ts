@@ -5,9 +5,9 @@ import {
   MIME_TO_EXTENSION,
   QUERY_LIMIT,
   TransferProcessService
-} from "../../../mgmt-api-client";
+} from "../../../management-api-client";
 import { asyncScheduler, forkJoin, Observable, scheduled } from "rxjs";
-import { ContractAgreement, TransferProcessInput, IdResponse, TransferProcess } from "../../../mgmt-api-client/model";
+import { ContractAgreement, TransferProcessInput, IdResponse, TransferProcess } from "../../../management-api-client/model";
 import { ContractOffer } from "../../models/contract-offer";
 import { filter, first, map, switchMap, tap } from "rxjs/operators";
 import { CatalogBrowserTransferDialog } from "../catalog-browser-transfer-dialog/catalog-browser-transfer-dialog.component";
@@ -16,8 +16,8 @@ import { Router } from "@angular/router";
 import { TransferProcessStates } from "../../models/transfer-process-states";
 import { AppConfigService } from '../../../app/app-config.service';
 import { DATASET_CONTEXT, METADATA_CONTEXT, STORAGE_TYPE } from 'src/modules/app/variables';
-import { EdrService } from 'src/modules/mgmt-api-client/api/edr.service';
-import { PublicService } from 'src/modules/mgmt-api-client/api/public.service';
+import { EdrService } from 'src/modules/management-api-client/api/edr.service';
+import { PublicService } from 'src/modules/management-api-client/api/public.service';
 import { EdcConnectorClientContext } from '@think-it-labs/edc-connector-client';
 import { SorterService, CatalogBrowserService, NotificationService, UtilService } from '../../services';
 import { MetadataDisplayComponent } from '../common/metadata-display/metadata-display.component';
