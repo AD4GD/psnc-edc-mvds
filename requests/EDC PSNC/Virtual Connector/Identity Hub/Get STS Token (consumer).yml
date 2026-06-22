@@ -1,7 +1,7 @@
 info:
   name: Get STS Token (consumer)
   type: http
-  seq: 16
+  seq: 17
 
 http:
   method: POST

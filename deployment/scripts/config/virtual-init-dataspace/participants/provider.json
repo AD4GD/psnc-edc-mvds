@@ -1,6 +1,6 @@
 {
   "did": "did:web:provider-ih%3A7093:bob",
-  "participant_context_id": "ZGlkOndlYjpwcm92aWRlci1paCUzQTcwOTM6Ym9i",
+  "participant_context_id": "4f8a1c2e-9b73-4d5f-8c61-2e7a9f0b3d42",
   "sts_client_secret_alias": "provider-sts-secret",
   "identity_hub": {
     "base_url": "http://localhost:7090",

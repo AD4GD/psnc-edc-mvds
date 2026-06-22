@@ -1,7 +1,7 @@
 info:
   name: Query DID Documents (consumer)
   type: http
-  seq: 12
+  seq: 13
 
 http:
   method: POST
@@ -20,7 +20,7 @@ runtime:
     - name: CONSUMER_IH_IDENTITY_URL
       value: http://localhost:7082/api/identity
     - name: CONSUMER_PARTICIPANT_CONTEXT_ID
-      value: ZGlkOndlYjpjb25zdW1lci1paCUzQTcwODM6YWxpY2U=
+      value: 7c9e2f14-6a83-4d91-b25f-8e3a0d67c1b9
 
 settings:
   encodeUrl: false

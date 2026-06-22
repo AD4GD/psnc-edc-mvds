@@ -1,7 +1,7 @@
 info:
   name: Query DID Documents (provider)
   type: http
-  seq: 10
+  seq: 11
 
 http:
   method: POST
