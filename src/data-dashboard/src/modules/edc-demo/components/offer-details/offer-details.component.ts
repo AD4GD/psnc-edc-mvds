@@ -158,23 +158,38 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             return;
         }
 
+        // Fallback: a single unconditional "use" permission (no constraints = always true)
+        const USE_PERMISSION = [{ action: 'use' }];
+
+        const toArray = (v: any): any[] =>
+          v == null ? [] : Array.isArray(v) ? v : [v];
+
+        const permission  = toArray(this.offer.policy.permission);
+        const prohibition = toArray(this.offer.policy.prohibition);
+        const obligation  = toArray(this.offer.policy.obligation);
+
+        const policyFields: Record<string, any> = {};
+        policyFields['permission']  = permission.length  > 0 ? this.normalizeRules(permission)  : USE_PERMISSION;
+        policyFields['prohibition'] = prohibition.length > 0 ? this.normalizeRules(prohibition) : USE_PERMISSION;
+        if (obligation.length > 0) policyFields['obligation'] = this.normalizeRules(obligation);
+
+        const originator = this.offer.originator.includes('2025-1') ? 
+                            this.offer.originator : 
+                            `${this.offer.originator}/2025-1`;
+
         const initiateRequest: any = {
-            "@context": {
-                "edc": "https://w3id.org/edc/v0.0.1/ns/"
-            },
-            "@type": "ContractRequest",
-            counterPartyAddress: this.offer.originator,
-            protocol: "dataspace-protocol-http",
-            policy: {
-                "@context": "http://www.w3.org/ns/odrl.jsonld",
-                "@id": `${this.offer.id}`,
-                "@type": "Offer",
-                assigner: `${this.offer.participantId}`,
-                target: `${this.offer.assetId}`,
-                obligation: this.offer.policy.obligation,
-                permission: this.offer.policy.permission,
-                prohibition: this.offer.policy.prohibition,
-            }
+                "@context": ['https://w3id.org/edc/connector/management/v2'],
+                "@type": "ContractRequest",
+                counterPartyAddress: originator,
+            protocol: 'dataspace-protocol-http:2025-1',
+                policy: {
+                    "@context": "http://www.w3.org/ns/odrl.jsonld",
+                    "@id": `${this.offer.id}`,
+                    "@type": "Offer",
+                    assigner: `${this.offer.participantId}`,
+                    target: `${this.offer.assetId}`,
+                    ...policyFields,
+                }
         };
 
         const finishedNegotiationStates = [
@@ -188,7 +203,8 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         this.negotiationState = 'REQUESTED';
 
         this.catalogService.initiateNegotiation(initiateRequest).subscribe(negotiationId => {
-        if (!this.pollingHandleNegotiation) {
+            console.log(negotiationId);
+            if (!this.pollingHandleNegotiation) {
             this.pollingHandleNegotiation = setInterval(() => {
                 this.catalogService.getNegotiationState(negotiationId).subscribe(updatedNegotiation => {
                     this.negotiation = updatedNegotiation;
@@ -230,6 +246,66 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             this.notificationService.showError('Error starting negotiation');
         });
     }
+
+    private normalizeRules(rules: any): any[] {
+    return this.asArray(rules).map((rule: any) => this.normalizeRule(rule));
+  }
+
+  private asArray<T>(value: T | T[] | null | undefined): T[] {
+    if (value == null) {
+      return [];
+    }
+
+    return Array.isArray(value) ? value : [value];
+  }
+
+  private normalizeRule(rawRule: any): any {
+    if (!rawRule) {
+      return rawRule;
+    }
+
+    const normalized: any = {};
+
+    for (const [key, value] of Object.entries(rawRule)) {
+      if (key === 'odrl:action' || key === 'action') {
+        normalized.action = this.normalizeOdrlValue(value);
+        continue;
+      }
+
+      if (key.startsWith('odrl:')) {
+        normalized[this.stripPrefix(key)] = this.normalizeOdrlValue(value);
+        continue;
+      }
+
+      normalized[key] = this.normalizeOdrlValue(value);
+    }
+
+    return normalized;
+  }
+
+  private normalizeOdrlValue(value: any): any {
+    if (value == null) {
+      return value;
+    }
+
+    if (typeof value === 'string') {
+      return this.stripPrefix(value);
+    }
+
+    if (Array.isArray(value)) {
+      return value.map((x) => this.normalizeOdrlValue(x));
+    }
+
+    if (typeof value === 'object' && '@id' in value) {
+      return this.stripPrefix(value['@id']);
+    }
+
+    return value;
+  }
+
+  private stripPrefix(value: string): string {
+    return value.includes(':') ? value.split(':').pop()! : value;
+  }
 
     onTransferClicked(): void {
         if (!this.offer || !this.contractAgreementId || this.isTransferInProgress()) {
@@ -346,15 +422,17 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         );
         }
 
+        const counterPartyAddress = this.offer?.originator.includes('2025-1') ? 
+                            this.offer?.originator : 
+                            `${this.offer?.originator}/2025-1`;
+
         const initiateTransfer: any = {
-            connectorId: this.offer?.participantId,
-            counterPartyAddress: this.offer?.originator,
+            '@context': ['https://w3id.org/edc/connector/management/v2'],
+            '@type': 'TransferRequest',
+            counterPartyAddress: counterPartyAddress,
             contractId: contractId,
-            assetId: this.offer?.assetId,
             transferType: 'HttpData-PULL',
-            dataDestination: {
-                "type": storageTypeId,
-            },
+            protocol: 'dataspace-protocol-http:2025-1',
             callbackAddresses: callbackAddresses
         };
         console.log('[Transfer] Request payload:', initiateTransfer);
@@ -448,8 +526,8 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             const address = await this.edrService.requestDataAddress(transfer.id).toPromise();
             console.log('[EDR] Received address:', address);
 
-            const endpoint = address["https://w3id.org/edc/v0.0.1/ns/endpoint"][0]["@value"];
-            const authCode = address["https://w3id.org/edc/v0.0.1/ns/authorization"][0]["@value"];
+            const endpoint = address.endpoint;
+            const authCode = address.authorization;
             console.log('[EDR] Endpoint:', endpoint);
             console.log('[EDR] AuthCode:', authCode);
             console.log('[EDR] Proxy options:', proxyDataAddressOptions);

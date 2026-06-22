@@ -166,6 +166,16 @@ export class NewPolicyDialogComponent implements OnInit {
     this.policy.prohibition = rulesDictionary[PROHIBITION_RULE.id];
     this.policy.obligation = rulesDictionary[OBLIGATION_RULE.id];
 
+    const USE_PERMISSION = [{ action: 'use' }];
+
+    if (this.policy.permission.length == 0) {
+      this.policy.permission.push(...USE_PERMISSION);
+    }
+
+    if (this.policy.prohibition.length == 0) {
+      this.policy.prohibition.push(...USE_PERMISSION);
+    }
+
     this.policy["@type"]="Set";
     this.policy["@context"]="http://www.w3.org/ns/odrl.jsonld";
 

@@ -119,6 +119,9 @@ export class AssetEditorDialog implements OnInit {
     }
 
     const dataAddress = {
+      "@context": [
+        "https://w3id.org/edc/connector/management/v2"
+      ],
       "type": "HttpData", // this.storageTypeId,
       "baseUrl": this.baseUrl,
       "proxyPath": this.isProxyPath.toString(),

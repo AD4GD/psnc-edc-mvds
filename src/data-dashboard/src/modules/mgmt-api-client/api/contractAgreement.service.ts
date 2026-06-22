@@ -11,24 +11,24 @@
  */
 /* tslint:disable:no-unused-variable member-ordering */
 
-import { Injectable } from '@angular/core';
-import { HttpResponse, HttpEvent, HttpContext } from '@angular/common/http';
-import { Observable, scheduled, asyncScheduler } from 'rxjs';
+import { Inject, Injectable } from '@angular/core';
+import { HttpClient, HttpResponse, HttpEvent, HttpContext } from '@angular/common/http';
+import { map, Observable, throwError} from 'rxjs';
 
-import { EdcConnectorClient } from '@think-it-labs/edc-connector-client';
-import { ContractAgreement, QuerySpec } from '../model'
-
+import { AssetInput, ContractAgreement, QuerySpec } from '../model'
+import { CONNECTOR_MANAGEMENT_API } from '../../app/variables';
+import { TokenClaimsService } from '../../app/auth/token-claims.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class ContractAgreementService {
 
-    private contractAgreements = this.edcConnectorClient.management.contractAgreements;
-
-    constructor(private edcConnectorClient: EdcConnectorClient) {
-
-    }
+    constructor(
+        private readonly http: HttpClient,
+        private readonly tokenClaims: TokenClaimsService,
+        @Inject(CONNECTOR_MANAGEMENT_API) private readonly managementApiUrl: string,
+      ) {}
 
     /**
      * Gets all contract agreements according to a particular query
@@ -40,7 +40,45 @@ export class ContractAgreementService {
     public queryAllAgreements(querySpec?: QuerySpec, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext}): Observable<HttpResponse<Array<ContractAgreement>>>;
     public queryAllAgreements(querySpec?: QuerySpec, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext}): Observable<HttpEvent<Array<ContractAgreement>>>;
     public queryAllAgreements(querySpec?: QuerySpec): Observable<any> {
-        return scheduled(this.contractAgreements.queryAll(querySpec), asyncScheduler)
+      const base = this.participantBase();
+      if (!base) return this.missingParticipant();
+      return this.http.post<any[]>(`${base}/request`, this.toJsonLdQuerySpec(querySpec)).pipe(
+        map(items => items.map(item => this.toContractAgreementInstance(item)))
+      );
     }
 
+    private toContractAgreementInstance(raw: any): any {
+    const withAccessor = (obj: Record<string, any>) => ({
+      ...obj,
+      optionalValue: (_prefix: string, name: string) => obj?.[name] ?? null,
+    });
+    return {
+      ...raw
+    };
+  }
+
+    /**
+       * Wraps an AssetInput with the JSON-LD @context and @type required by the v5beta API.
+       */
+    private toJsonLdQuerySpec(querySpec?: QuerySpec): Record<string, any> {
+      return {
+        '@context': ['https://w3id.org/edc/connector/management/v2'],
+        '@type': 'QuerySpec',
+        ...querySpec,
+      };
+    }
+
+    private participantBase(): string | null {
+      const participantContextId = this.tokenClaims.getParticipantContextId();
+      if (!participantContextId) {
+        console.warn('AssetService: participant_context_id claim is missing from the token.');
+        return null;
+      }
+      const base = this.managementApiUrl.replace(/\/$/, '');
+      return `${base}/v5beta/participants/${encodeURIComponent(participantContextId)}/contractagreements`;
+    }
+    
+    private missingParticipant(): Observable<never> {
+      return throwError(() => new Error('Cannot perform asset operation: participant_context_id claim is missing from the access token.'));
+    }
 }
