@@ -49,12 +49,18 @@ export class AppConfigService {
             requireHttps = true;
           }
 
+          let scopes = 'openid profile email offline_access';
+          
+          if (data.isVirtualConnector) {
+            scopes += ' management-api:read management-api:write';
+          }
+
           this.authConfig = {
             issuer: data.oauthIssuer,
             clientId: data.oauthClientId,
             redirectUri: window.location.origin,
             responseType: 'code',
-            scope: 'openid profile email offline_access management-api:read management-api:write',
+            scope: scopes,
             showDebugInformation: true,
             sessionChecksEnabled: false,
             strictDiscoveryDocumentValidation: false, 

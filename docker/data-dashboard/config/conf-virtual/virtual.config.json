@@ -1,8 +1,9 @@
 {
-  "managementApiUrl": "/management",
-  "catalogUrl": "/catalog-proxy/catalog/request",
+  "managementApiUrl": "http://localhost:8391/api/management",
+  "catalogUrl": "http://localhost:8396/api/catalog-proxy/catalog/request",
   "theme": "theme-2",
   "deploymentMode": "local",
+  "backendUrl": "http://consumer-backend:4000/edr-endpoint",
   "oauthIssuer": "http://localhost:48081/realms/Organizations",
   "oauthClientId": "data-space-users",
   "connectorId": "virtual",

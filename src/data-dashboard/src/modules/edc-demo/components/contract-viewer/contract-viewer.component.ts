@@ -315,8 +315,6 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       isTransferStarted: false,
     });
 
-    console.log(this.runningTransfers);
-
     if (!this.pollingHandleTransfer) {
       console.log(proxyDataAddressOptions.proxyPath);
       this.pollingHandleTransfer = setInterval(this.pollRunningTransfers(), 1000);

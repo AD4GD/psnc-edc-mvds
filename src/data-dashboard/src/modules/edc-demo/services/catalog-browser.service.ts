@@ -6,6 +6,7 @@ import {Catalog} from '../models/catalog';
 import {ContractOffer} from '../models/contract-offer';
 import {
   ContractNegotiationService,
+  MANAGEMENT_API_CONTEXT,
   QUERY_LIMIT,
   TransferProcessService,
 } from "../../management-api-client";
@@ -22,6 +23,7 @@ import {
   TransferProcessInput
 } from "../../management-api-client/model";
 import { EdcConnectorClient } from '@think-it-labs/edc-connector-client';
+import { ManagementRouteService } from 'src/modules/management-api-client/common/managementRoute.service';
 
 
 
@@ -37,7 +39,7 @@ export class CatalogBrowserService {
     private httpClient: HttpClient,
     private transferProcessService: TransferProcessService,
     private negotiationService: ContractNegotiationService,
-    @Inject(CONNECTOR_MANAGEMENT_API) private managementApiUrl: string,
+    private managementRouteService: ManagementRouteService,
     @Inject(CONNECTOR_CATALOG_API) private catalogApiUrl: string,
     private appConfig: AppConfigService,
     private oauthService: OAuthService,
@@ -174,49 +176,21 @@ export class CatalogBrowserService {
   }
 
   requestDatasetById(counterPartyAddress: string, counterPartyId: string, datasetId: string): Observable<any> {
-    const baseUrl = this.managementApiUrl.replace(/\/$/, "");
-    const participantContextId = this.tokenClaims.getParticipantContextId();
-    const url = participantContextId
-      ? `${baseUrl}/v5beta/participants/${encodeURIComponent(participantContextId)}/catalog/dataset/request`
-      : `${baseUrl}/v3/catalog/dataset/request`;
+    const baseUrl = this.managementRouteService.getManagementBaseUrl();
+    const url = `${baseUrl}/catalog/dataset/request`;
 
-    const body = participantContextId
-      ? {
-          "@context": ['https://w3id.org/edc/connector/management/v2'],
-          "@type": "DatasetRequest",
-          counterPartyAddress: counterPartyAddress,
-          counterPartyId: counterPartyId,
-          "@id": datasetId,
-            protocol: 'dataspace-protocol-http:2025-1',
-        }
-      : {
-          "@context": {
-            "edc": "https://w3id.org/edc/v0.0.1/ns/"
-          },
-          "@type": "DatasetRequest",
-          counterPartyAddress: counterPartyAddress,
-          counterPartyId: counterPartyId,
-          "@id": datasetId,
-          protocol: "dataspace-protocol-http"
-        };
+    const body = {
+      "@context": [MANAGEMENT_API_CONTEXT],
+      "@type": "DatasetRequest",
+      counterPartyAddress: counterPartyAddress,
+      counterPartyId: counterPartyId,
+      "@id": datasetId,
+      protocol: 'dataspace-protocol-http:2025-1',
+    };
 
     return this.httpClient.post<any>(url, body, {
       headers: this.buildCatalogRequestAuthHeaders()
     });
-  }
-
-  /**
-   * Picks the best profile ID from the list returned by the profiles endpoint.
-   * Prefers a DSP profile; falls back to the first available entry.
-   */
-  private resolveProfileId(profiles: any[]): string | null {
-    if (!Array.isArray(profiles) || profiles.length === 0) return null;
-    // Profile objects have an "@id" field
-    const ids: string[] = profiles
-      .map(p => p?.['@id'] ?? p?.['id'] ?? (typeof p === 'string' ? p : null))
-      .filter(Boolean);
-    const dsp = ids.find(id => id.toLowerCase().includes('dataspace-protocol') || id.toLowerCase().includes('dsp'));
-    return dsp ?? ids[0] ?? null;
   }
 
   requestDatasetOfferById(counterPartyAddress: string, datasetId: string, participantId: string): Observable<ContractOffer> {
