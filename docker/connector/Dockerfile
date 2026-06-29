@@ -1,14 +1,14 @@
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
 
-# available types: dcp
-ARG LAUNCHER_TYPE="dcp"
+# available types: virtual
+ARG LAUNCHER_TYPE="virtual"
 ARG JVM_ARGS=""
 ARG HARICA_CERT_URL="https://repo.harica.gr/certs/HARICA-TLS-Root-2021-RSA.pem"
 ARG HARICA_CERT_ALIAS="harica-tls-root-2021-rsa"
 
 ENV PROJECT_PATH="src/edc-connector"
-ENV SHARED_EXTENSIONS_PATH="src/shared-extensions"
+ENV SHARED_EXTENSIONS_PATH="src/shared-extensions-v0.18.0-snapshot"
 
 ENV ORG_GRADLE_PROJECT_persistence=true
 
@@ -34,11 +34,10 @@ WORKDIR /app
 COPY $PROJECT_PATH/gradlew /app/
 COPY $PROJECT_PATH/gradle /app/gradle
 RUN chmod +x /app/gradlew
-# Cache gradlew wrapper
-RUN ./gradlew init
-RUN ./gradlew wrapper
+# Cache gradlew wrapper download
+RUN ./gradlew --version
 
-# Publish local maven packages
+# Publish local maven packages (temporarily disabled)
 WORKDIR /libs
 COPY $SHARED_EXTENSIONS_PATH/ /libs/
 RUN chmod +x /libs/gradlew

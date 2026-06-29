@@ -18,10 +18,6 @@ build-postgres: BASE_IMAGE_SUFFIX_REPOSITORY_SUFFIX=postgres:11
 build-connector: BUILDER_IMAGE=bellsoft/liberica-openjdk-debian:17
 build-connector: CONTEXT_PATH=../
 
-build-connector-virtual: BUILDER_IMAGE=bellsoft/liberica-openjdk-debian:17
-build-connector-virtual: CONTEXT_PATH=../
-build-connector-virtual: BASE_IMAGE=$(BUILDER_IMAGE)
-
 build-base build-postgres: BASE_IMAGE=$(BASE_IMAGE_REGISTRY_DOMAIN)/$(BASE_IMAGE_REGISTRY_PROJECT)/$(BASE_IMAGE_SUFFIX_REPOSITORY_SUFFIX)
 build-connector: BASE_IMAGE=$(BUILDER_IMAGE)
 

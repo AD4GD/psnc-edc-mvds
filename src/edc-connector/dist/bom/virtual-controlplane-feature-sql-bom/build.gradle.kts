@@ -17,9 +17,13 @@ plugins {
 }
 
 dependencies {
-    runtimeOnly(libs.edc.tasks.nats.publisher.negotiation)
-    runtimeOnly(libs.edc.tasks.nats.publisher.transfer)
-    runtimeOnly(libs.edc.tasks.nats.subscriber.negotiation)
-    runtimeOnly(libs.edc.tasks.nats.subscriber.transfer)
+    api(project(":dist:bom:virtual-controlplane-base-bom"))
+    runtimeOnly(libs.edc.cel.store.sql)
+    runtimeOnly(libs.edc.tasks.store.sql)
+    runtimeOnly(libs.edc.bom.controlplane.sql)
+    runtimeOnly(libs.edc.participantcontext.store.sql)
+    runtimeOnly(libs.edc.participantcontext.config.store.sql)
+
+    runtimeOnly(libs.edc.sql.edrcache)
 }
 

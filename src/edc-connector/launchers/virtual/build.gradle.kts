@@ -23,21 +23,21 @@ dependencies {
     implementation(project(":dist:bom:virtual-controlplane-base-bom"))
     implementation(project(":dist:bom:virtual-controlplane-memory-bom"))
     implementation(project(":dist:bom:virtual-controlplane-feature-dcp-bom"))
-    //implementation(project(":dist:bom:virtual-controlplane-feature-nats-bom"))
 
     // custom extensions
     //runtimeOnly(project(":extensions:did-example-resolver"))
     runtimeOnly(libs.psnc.dcp.impl) // some patches/impls for DCP
+    //implementation(libs.psnc.auth.composite)
     //runtimeOnly(project(":extensions:data-plane-oauth2-access-token"))
     //runtimeOnly(project(":extensions:policy-engine"))
     implementation(project(":extensions:catalog-proxy"))
 
     // legacy data plane part
+    implementation(project(":extensions:data-plane-public-api-v2"))
+
     runtimeOnly(libs.edc.bom.dataplane)
 
     // data plane implementation
-    // data plane extension required
-    //implementation(project(":extensions:signaling-auth-none"))
     implementation(libs.edc.boot)
     implementation(libs.edc.core.runtime)
     implementation(libs.edc.ext.http)
@@ -51,39 +51,10 @@ dependencies {
     runtimeOnly(libs.tink)
     implementation(libs.nimbus.jwt)
 
-    //already in bom
-    //implementation(libs.edc.data.plane.signaling.api)
-    //implementation(libs.edc.data.plane.core)
-    //implementation(libs.edc.control.plane.api.client)
-
-    // previous
-    runtimeOnly(libs.edc.bom.dataplane)
-    implementation(project(":extensions:data-plane-public-api-v2"))
-
-    //runtimeOnly(libs.edc.dataplane.client)
-    //runtimeOnly(libs.edc.dataplane.v2)
-    //runtimeOnly(libs.edc.transfer.data.plane.signaling)
-
-    // try fix
-   // implementation(libs.edc.edr.cache.api)
-   // implementation(libs.edc.edr.store.core)
-   // implementation(libs.edc.edr.store.receiver)
-
-/*
-    implementation(libs.edc.data.plane.signaling.api)
-    implementation(libs.edc.data.plane.signaling.client)
-    implementation(libs.edc.data.plane.core)
-    implementation(libs.edc.data.plane.http)
-    implementation(libs.edc.data.plane.iam)
-    implementation(libs.edc.transfer.data.plane.signaling)
-    implementation(libs.edc.control.plane.api.client)
-    implementation(libs.edc.control.plane.api.configuration)
-    implementation(libs.edc.configuration.filesystem)
-*/
-
-
-    // custom extensions
-    //implementation(libs.psnc.auth.composite)
+    // include single participant management api and persistence
+    implementation(libs.edc.mgmtapi.v3)
+    implementation(libs.edc.participant.context.connector.classic.core)
+    implementation(libs.edc.dsp.single)
 
     if (project.properties.getOrDefault("persistence", "false") == "true") {
         // virtual connector — per-context SQL stores
