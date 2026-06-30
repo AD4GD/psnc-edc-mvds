@@ -3,12 +3,11 @@ format.version = "1.1"
 
 [versions]
 awaitility = "4.3.0"
-edc = "0.14.0"
-edcup = "0.15.0"
-edc-build = "1.0.0"
+edc = "0.17.0"
+edc-build = "1.5.2"
 jackson = "2.18.2"
 jakarta-json = "2.1.3"
-parsson = "1.1.6"
+parsson = "1.1.7"
 postgres = "42.7.3"
 restAssured = "5.5.6"
 shared-extensions = "1.0.0"
@@ -34,7 +33,8 @@ edc-controlplane-services = { module = "org.eclipse.edc:control-plane-aggregate-
 
 # core
 edc-core-edrstore = { module = "org.eclipse.edc:edr-store-core", version.ref = "edc" }
-edc-dsp = { module = "org.eclipse.edc:dsp", version.ref = "edc" }
+# dsp-2025 is the 0.17.0 name for the DSP protocol bundle (was "dsp" in 0.14.0)
+edc-dsp = { module = "org.eclipse.edc:dsp-2025", version.ref = "edc" }
 edc-api-dsp-config = { module = "org.eclipse.edc:dsp-http-api-configuration-2025", version.ref = "edc" }
 
 edc-boot = { module = "org.eclipse.edc:boot", version.ref = "edc" }
@@ -47,12 +47,26 @@ edc-ext-jsonld = { module = "org.eclipse.edc:json-ld", version.ref = "edc" }
 edc-core-token = { module = "org.eclipse.edc:token-core", version.ref = "edc" }
 edc-config-fs = { module = "org.eclipse.edc:configuration-filesystem", version.ref = "edc" }
 edc-oauth2-client = { module = "org.eclipse.edc:oauth2-client", version.ref = "edc" }
-edc-dcp-core = { module = "org.eclipse.edc:identity-trust-core", version.ref = "edc" }
 
-# dcp
-edc-dcp = { module = "org.eclipse.edc:identity-trust-service", version.ref = "edc" }
-edc-did-core = { module = "org.eclipse.edc:identity-did-core", version.ref = "edc" }
-edc-did-web = { module = "org.eclipse.edc:identity-did-web", version.ref = "edc" }
+# dcp (new module names for 0.17.0)
+edc-dcp-core = { module = "org.eclipse.edc:decentralized-claims-core", version.ref = "edc" }
+edc-dcp = { module = "org.eclipse.edc:decentralized-identity", version.ref = "edc" }
+edc-spi-identity-trust = { module = "org.eclipse.edc:decentralized-claims-spi", version.ref = "edc" }
+edc-iam-dcp-trustedissuers = { module = "org.eclipse.edc:decentralized-claims-issuers-configuration", version.ref = "edc" }
+edc-iam-dcp-cel = { module = "org.eclipse.edc:decentralized-claims-cel", version.ref = "edc" }
+edc-crypto-vc = { module = "org.eclipse.edc:verifiable-credentials", version.ref = "edc" }
+edc-crypto-vc-jwt = { module = "org.eclipse.edc:jwt-verifiable-credentials", version.ref = "edc" }
+edc-crypto-vc-ldp = { module = "org.eclipse.edc:ldp-verifiable-credentials", version.ref = "edc" }
+
+# task-based executors (0.17.0 requirement — provide DataFlowController)
+edc-core-tasks = { module = "org.eclipse.edc:task-core", version.ref = "edc" }
+edc-controlplane-transfer-tasks = { module = "org.eclipse.edc:control-plane-transfer-task-executor", version.ref = "edc" }
+edc-controlplane-contract-tasks = { module = "org.eclipse.edc:control-plane-contract-task-executor", version.ref = "edc" }
+
+# participant context (classic = single-tenant)
+edc-participant-context-classic = { module = "org.eclipse.edc:participant-context-connector-classic-core", version.ref = "edc" }
+edc-participantcontext-store-sql = { module = "org.eclipse.edc:participantcontext-store-sql", version.ref = "edc" }
+edc-participantcontext-config-store-sql = { module = "org.eclipse.edc:participantcontext-config-store-sql", version.ref = "edc" }
 
 # EDC Postgres modules
 edc-sql-core = { module = "org.eclipse.edc:sql-core", version.ref = "edc" }
@@ -71,7 +85,6 @@ edc-sts-remote-client = { module = "org.eclipse.edc:identity-trust-sts-remote-cl
 postgres = { module = "org.postgresql:postgresql", version.ref = "postgres" }
 
 # dcp-impl
-edc-spi-identity-trust = { module = "org.eclipse.edc:identity-trust-spi", version.ref = "edc" }
 edc-spi-transform = { module = "org.eclipse.edc:transform-spi", version.ref = "edc" }
 edc-spi-catalog = { module = "org.eclipse.edc:catalog-spi", version.ref = "edc" }
 edc-spi-identity-did = { module = "org.eclipse.edc:identity-did-spi", version.ref = "edc" }
@@ -79,16 +92,15 @@ edc-lib-jws2020 = { module = "org.eclipse.edc:jws2020-lib", version.ref = "edc" 
 edc-lib-transform = { module = "org.eclipse.edc:transform-lib", version.ref = "edc" }
 
 # did-example-resolver
+edc-did-core = { module = "org.eclipse.edc:identity-did-core", version.ref = "edc" }
 edc-ih-spi-did = { module = "org.eclipse.edc:did-spi", version.ref = "edc" }
 
-# dsp 2025
-edc-dsp-spi-v2025 = { module = "org.eclipse.edc:dsp-spi-2025", version.ref = "edc" }
-jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+# catalog-node-management-api
+edc-web-spi = { module = "org.eclipse.edc:web-spi", version.ref = "edc" }
 
 # federated catalog modules
 edc-fc-spi-crawler = { module = "org.eclipse.edc:crawler-spi", version.ref = "edc" }
 edc-fc-spi = { module = "org.eclipse.edc:federated-catalog-spi", version.ref = "edc" }
-edc-fc-core = { module = "org.eclipse.edc:federated-catalog-core", version.ref = "edc" }
 edc-fc-core2025 = { module = "org.eclipse.edc:federated-catalog-core-2025", version.ref = "edc" }
 edc-fc-api = { module = "org.eclipse.edc:federated-catalog-api", version.ref = "edc" }
 
@@ -116,13 +128,15 @@ edc-sql-federatedcatalog = [
 ]
 
 dcp = [
-    "edc-dcp",
-    "edc-did-core",
-    "edc-did-web",
-    "edc-oauth2-client",
+    "edc-crypto-vc",
+    "edc-crypto-vc-jwt",
+    "edc-crypto-vc-ldp",
     "edc-dcp-core",
+    "edc-oauth2-client",
+    "edc-dcp",
+    "edc-iam-dcp-trustedissuers",
 ]
 
 [plugins]
-shadow = { id = "com.gradleup.shadow", version = "8.3.6" }
+shadow = { id = "com.gradleup.shadow", version = "9.0.0" }
 edc-build = { id = "org.eclipse.edc.edc-build", version.ref = "edc-build" }

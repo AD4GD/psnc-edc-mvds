@@ -8,7 +8,7 @@ ARG HARICA_CERT_URL="https://repo.harica.gr/certs/HARICA-TLS-Root-2021-RSA.pem"
 ARG HARICA_CERT_ALIAS="harica-tls-root-2021-rsa"
 
 ENV PROJECT_PATH="src/federated-catalog"
-ENV SHARED_EXTENSIONS_PATH="src/shared-extensions"
+ENV SHARED_EXTENSIONS_PATH="src/shared-extensions-v0.18.0-snapshot"
 
 ENV ORG_GRADLE_PROJECT_persistence=true
 
@@ -34,9 +34,8 @@ WORKDIR /app
 COPY $PROJECT_PATH/gradlew /app/
 COPY $PROJECT_PATH/gradle /app/gradle
 RUN chmod +x /app/gradlew
-# Need for gradlew wrapper
-RUN ./gradlew init
-RUN ./gradlew wrapper
+# Cache gradlew wrapper download
+RUN ./gradlew --version
 
 # Publish local maven packages
 WORKDIR /libs

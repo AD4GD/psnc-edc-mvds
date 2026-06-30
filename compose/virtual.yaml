@@ -1,6 +1,6 @@
 services:
   virtual-connector:
-    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/connector-virtual:${IMAGE_TAG}
+    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/connector:${IMAGE_TAG}
     entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
     ports:
       - "8390:8390"
@@ -13,7 +13,7 @@ services:
       - "8397:8397"
       - "12101:12101"
     volumes:
-      - ./.generated/docker/connector-virtual/config/configuration-virtual.properties:/app/configuration.properties:ro
+      - ./.generated/docker/connector/config/configuration-virtual.properties:/app/configuration.properties:ro
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
     user: "root"

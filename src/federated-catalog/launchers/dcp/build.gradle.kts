@@ -27,23 +27,32 @@ dependencies {
     runtimeOnly(libs.bundles.connector) // base runtime
     runtimeOnly(libs.edc.api.management)
     runtimeOnly(libs.edc.api.management.config)
-    runtimeOnly(libs.edc.controlplane.core) //default store impls, etc.
+    runtimeOnly(libs.edc.controlplane.core) // default store impls, etc.
     runtimeOnly(libs.edc.controlplane.services) // aggregate services
     runtimeOnly(libs.edc.core.edrstore)
-    runtimeOnly(libs.edc.dsp) // protocol webhook
+    runtimeOnly(libs.edc.dsp) // DSP 2025/1 protocol (was "dsp" in 0.14.0, renamed to dsp-2025 in 0.17.0)
     runtimeOnly(libs.bundles.dcp) // DCP protocol impl
     runtimeOnly(libs.edc.api.dsp.config) // json-ld expansion
 
+    // 0.17.0: task-based executors provide DataFlowController (split from control-plane-core)
+    runtimeOnly(libs.edc.core.tasks)
+    runtimeOnly(libs.edc.controlplane.transfer.tasks)
+    runtimeOnly(libs.edc.controlplane.contract.tasks)
+
+    // 0.17.0: classic (single-tenant) participant context — provides SingleParticipantContextSupplier + ParticipantContextConfig
+    runtimeOnly(libs.edc.participant.context.classic)
+
     implementation(libs.edc.configuration.filesystem)
 
-    //runtimeOnly(libs.edc.fc.core)
     runtimeOnly(libs.edc.fc.core2025)
     runtimeOnly(libs.edc.fc.api)
-    runtimeOnly(project(":extensions:catalog-dsp-2025-registration"))
 
     if (project.properties.getOrDefault("persistence", "false") == "true") {
         runtimeOnly(libs.edc.vault.hashicorp)
         runtimeOnly(libs.bundles.edc.sql.federatedcatalog)
+        // 0.17.0: participant context SQL stores (needed by classic participant context in persistence mode)
+        runtimeOnly(libs.edc.participantcontext.store.sql)
+        runtimeOnly(libs.edc.participantcontext.config.store.sql)
     } else {
         runtimeOnly(project(":extensions:catalog-node-resolver"))
     }
