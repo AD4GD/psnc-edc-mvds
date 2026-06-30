@@ -183,7 +183,7 @@ class VaultService:
         return response.get("data", {}).get("keys", [])
 
     def prepare_did_document(self):
-        """
+        """ 
         Prepare a DID Document publishing the public key of EVERY retained
         Transit key version.
 
