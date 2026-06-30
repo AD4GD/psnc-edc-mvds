@@ -184,26 +184,38 @@ class VaultService:
 
     def prepare_did_document(self):
         """
-        Prepare a DID Document using the public key from Vault.
+        Prepare a DID Document publishing the public key of EVERY retained
+        Transit key version.
+
         Returns:
             DID Document dict
         """
-        key_info = self.get_public_key(self.key_name)
-        public_key_pem = b64url(base64.b64decode(key_info["public_key"]))
-        version = key_info["version"]
+        response = self.transit.read_key(name=self.key_name, mount_point=self.transit_mount)
+        key_data = response["data"]
+        keys = key_data.get("keys", {})
 
-        verification_method = render_json_template_string(
-            verification_method_template,
-            VerificationMethodDict(
-                issuer=ProjectSettings.issuer_did, issuer_key_id=f"{ProjectSettings.issuer_did}#key-{version}", key_hash=public_key_pem
-            ),
-        )
+        verification_methods = []
+        key_ids = []
+        for version, key_info in sorted(keys.items(), key=lambda kv: int(kv[0])):
+            public_key_pem = b64url(base64.b64decode(key_info["public_key"]))
+            verification_methods.append(
+                render_json_template_string(
+                    verification_method_template,
+                    VerificationMethodDict(
+                        issuer=ProjectSettings.issuer_did,
+                        issuer_key_id=f"{ProjectSettings.issuer_did}#key-{version}",
+                        key_hash=public_key_pem,
+                    ),
+                )
+            )
+            key_ids.append(f"key-{version}")
+
         did_k8s = render_json_template_string(
             did_k8s_template,
             DIDK8sDict(
                 issuer=ProjectSettings.issuer_did,
-                list_of_verification_methods=[verification_method],
-                list_of_key_ids=[f"key-{version}"],
+                list_of_verification_methods=verification_methods,
+                list_of_key_ids=key_ids,
             ),
         )
         return did_k8s
