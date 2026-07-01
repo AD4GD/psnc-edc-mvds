@@ -32,14 +32,8 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/request-vc"
-            element={
-              <ProtectedRoute>
-                <RequestVcPage />
-              </ProtectedRoute>
-            }
-          />
+          {/* Open to external users — no auth required */}
+          <Route path="/request-vc" element={<RequestVcPage />} />
 
           {/* Admin routes */}
           <Route

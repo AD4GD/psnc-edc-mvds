@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useApi, type IssuedVc } from "../api/apiClient";
+import { useApi, type IssuedVc, type GeneratedVc } from "../api/apiClient";
 import { useAuth } from "../auth/AuthContext";
 import { DataTable } from "../components/DataTable";
 
@@ -27,13 +27,20 @@ export function RequestVcPage() {
   const [submitStatus, setSubmitStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
   const [issuedVcs, setIssuedVcs] = useState<IssuedVc[]>([]);
+  const [generatedVcs, setGeneratedVcs] = useState<GeneratedVc[]>([]);
+  const [pushedToIH, setPushedToIH] = useState(false);
   const [vcsLoading, setVcsLoading] = useState(true);
   const [vcsError, setVcsError] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
   const api = useApi();
-  const { refreshUser } = useAuth();
+  const { refreshUser, authenticated } = useAuth();
 
   const fetchVcs = useCallback(async () => {
+    // The issued-VCs history is participant-scoped and requires auth.
+    if (!authenticated) {
+      setVcsLoading(false);
+      return;
+    }
     try {
       setVcsLoading(true);
       const data = await api.getMyVcs();
@@ -46,7 +53,7 @@ export function RequestVcPage() {
     } finally {
       setVcsLoading(false);
     }
-  }, []);
+  }, [authenticated]);
 
   useEffect(() => { fetchVcs(); }, [fetchVcs]);
 
@@ -68,6 +75,8 @@ export function RequestVcPage() {
       const result = await api.requestVc(payload);
       setSubmitStatus("success");
       setMessage(result.message || "VCs issued successfully!");
+      setPushedToIH(pushToIH);
+      setGeneratedVcs(result.credentials ?? []);
       await refreshUser();
       await fetchVcs();
     } catch (err: any) {
@@ -94,6 +103,16 @@ export function RequestVcPage() {
   -H "x-api-key: <API_KEY>" \\
   -H "Content-Type: application/json" \\
   -d '${rawVc}'`;
+  };
+
+  const buildCurlForGenerated = (vc: GeneratedVc): string => {
+    const ihUrl = form.identity_hub_identity_url || "<IDENTITY_HUB_URL>";
+    const did = vc.connector_did ?? form.connector_did ?? "<CONNECTOR_DID>";
+    const b64did = btoa(did);
+    return `curl -X POST "${ihUrl}/v1alpha/participants/${b64did}/credentials" \\
+  -H "x-api-key: <API_KEY>" \\
+  -H "Content-Type: application/json" \\
+  -d '${vc.raw_vc}'`;
   };
 
   const vcColumns = [
@@ -229,17 +248,69 @@ export function RequestVcPage() {
         </button>
       </form>
 
+      {submitStatus === "success" && pushedToIH && (
+        <div style={{ marginTop: "2.5rem" }}>
+          <div className="success-banner">
+            Your credentials were generated and pushed to your Identity Hub — no further action is needed.
+          </div>
+        </div>
+      )}
+
+      {submitStatus === "success" && !pushedToIH && generatedVcs.length > 0 && (
+        <div style={{ marginTop: "2.5rem" }}>
+          <h2>Generated Credentials</h2>
+          <p className="subtitle">
+            These credentials were <strong>not</strong> pushed to an Identity Hub. You will need to insert
+            them manually. Copy the raw VC, or use the ready-to-run curl command (fill in your Identity Hub
+            API key) to install each credential.
+          </p>
+          {generatedVcs.map((vc, i) => (
+            <div key={`gen-${i}`} className="card" style={{ padding: "1rem", marginBottom: "1rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                <strong>{vc.credential_type ?? "Credential"}</strong>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => copyToClipboard(vc.raw_vc, `gen-vc-${i}`)}
+                  >
+                    {copied === `gen-vc-${i}` ? "✓ Copied" : "Copy VC"}
+                  </button>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => copyToClipboard(buildCurlForGenerated(vc), `gen-curl-${i}`)}
+                  >
+                    {copied === `gen-curl-${i}` ? "✓ Copied" : "Copy curl"}
+                  </button>
+                </div>
+              </div>
+              {vc.connector_did && (
+                <code style={{ fontSize: "0.8em", wordBreak: "break-all", display: "block", marginTop: "8px" }}>
+                  {vc.connector_did}
+                </code>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div style={{ marginTop: "2.5rem" }}>
-        <DataTable
-          title="Issued VCs"
-          columns={vcColumns}
-          rows={issuedVcs}
-          keyFn={(vc) => vc.id}
-          loading={vcsLoading}
-          error={vcsError}
-          emptyMessage="No VCs have been issued yet."
-          onRefresh={fetchVcs}
-        />
+        {authenticated ? (
+          <DataTable
+            title="Issued VCs"
+            columns={vcColumns}
+            rows={issuedVcs}
+            keyFn={(vc) => vc.id}
+            loading={vcsLoading}
+            error={vcsError}
+            emptyMessage="No VCs have been issued yet."
+            onRefresh={fetchVcs}
+          />
+        ) : (
+          <div className="card" style={{ padding: "1rem" }}>
+            <h2>Issued VCs</h2>
+            <p className="subtitle">Log in to view your previously issued credentials.</p>
+          </div>
+        )}
       </div>
     </div>
   );

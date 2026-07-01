@@ -103,6 +103,21 @@ class VCResponse(BaseModel):
     connector_token: str = Field(..., description="Token that is used by participant to check integration")
 
 
+class GeneratedCredential(BaseModel):
+    """A single generated Verifiable Credential returned to the requester."""
+
+    credential_type: str
+    raw_vc: str
+    connector_did: Optional[str] = None
+
+
+class RequestVcResponse(BaseModel):
+    """Response model for the VC request endpoint."""
+
+    message: str
+    credentials: List[GeneratedCredential] = []
+
+
 class DIDResponse(BaseModel):
     """Response model for DID document."""
 

@@ -67,6 +67,17 @@ export interface IssuedVc {
   } | null;
 }
 
+export interface GeneratedVc {
+  credential_type: string;
+  raw_vc: string;
+  connector_did?: string;
+}
+
+export interface RequestVcResult {
+  message: string;
+  credentials: GeneratedVc[];
+}
+
 export interface FcTarget {
   id: string;
   url: string;
@@ -234,7 +245,7 @@ export function useApi() {
     connector_dsp_url: string;
     identity_hub_identity_url: string;
     identity_hub_api_key?: string;
-  }) {
+  }): Promise<RequestVcResult> {
     const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/request`, {
       method: "POST",
       headers: authHeaders(),

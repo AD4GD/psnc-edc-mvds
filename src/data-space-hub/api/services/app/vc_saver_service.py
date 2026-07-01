@@ -46,10 +46,17 @@ class VcSaverService:
           vc_format="VC1_0_JWT",
           credential_type="MembershipCredential",
         ))
-      # Persist to DB if we have a participant_id
-      if participant_id and vcs:
-        for vc_token, credential_type in vcs:
-          vc_str = json.dumps(vc_token) if not isinstance(vc_token, str) else vc_token
+      generated = []
+      for vc_token, credential_type in vcs:
+        vc_str = json.dumps(vc_token) if not isinstance(vc_token, str) else vc_token
+        generated.append({
+          "credential_type": credential_type,
+          "raw_vc": vc_str,
+          "connector_did": ctx.connector_did,
+        })
+
+        # Persist to DB if we have a participant_id
+        if participant_id:
           vc_hash = hashlib.sha256(vc_str.encode()).hexdigest()
           try:
             await async_postgres_service.create_issued_credential({
@@ -68,7 +75,7 @@ class VcSaverService:
           except Exception as e:
             logger.error(f"Failed to save issued credential to DB: {e}", exc_info=True)
 
-      return [vc for vc, _ in vcs]
+      return generated
 
     async def _store_credential_in_identity_hub(self, participant_id: str, vcs, identity_hub_identity_url, identity_hub_api_key):
       participant_context_base64 = self._encode_participant_context_id(participant_id)
