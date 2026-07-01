@@ -23,6 +23,11 @@ export function Layout() {
             Home
           </NavLink>
 
+          {/* Open to everyone, including external / logged-out users */}
+          <NavLink to="/request-vc" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
+            Verifiable Credentials
+          </NavLink>
+
           {!authenticated && (
             <>
               <NavLink to="/register" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
@@ -41,9 +46,6 @@ export function Layout() {
                   <div className="nav-section">Participant</div>
                   <NavLink to="/dashboard" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
                     Overview
-                  </NavLink>
-                  <NavLink to="/request-vc" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
-                    Verifiable Credentials
                   </NavLink>
                 </>
               )}
