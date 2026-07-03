@@ -1,11 +1,11 @@
-info:
+﻿info:
   name: Get FC catalog bst2 daps with other filter
   type: http
   seq: 4
 
 http:
   method: POST
-  url: "{{FEDERATED_CATALOG_URL}}/api/catalog/v1alpha/catalog/query"
+  url: "{{FEDERATED_CATALOG_URL}}/api/catalog/v3/catalogs/request"
   body:
     type: json
     data: |-

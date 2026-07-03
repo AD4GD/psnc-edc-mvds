@@ -1,4 +1,4 @@
-import json
+﻿import json
 
 import requests
 
@@ -159,7 +159,7 @@ def delete_contract_definition(
 
 
 def fetch_catalog(federated_catalog_url: str, default_headers: dict):
-    return requests.post(f"{federated_catalog_url}/v1alpha/catalog/query", headers=default_headers)
+    return requests.post(f"{federated_catalog_url}/v3/catalogs/request", headers=default_headers)
 
 
 def negotiate_contract(
