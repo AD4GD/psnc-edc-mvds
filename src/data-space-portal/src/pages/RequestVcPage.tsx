@@ -90,10 +90,9 @@ export function RequestVcPage() {
     const ihUrl = vc.credential_metadata?.connector_dsp_url
       ? vc.credential_storage_ref
       : vc.credential_storage_ref ?? "<IDENTITY_HUB_URL>";
-    const did = vc.credential_metadata?.connector_did ?? "<CONNECTOR_DID>";
-    const b64did = btoa(did);
+    const participantContextId = vc.credential_metadata?.participant_context_id ?? "<PARTICIPANT_CONTEXT_ID>";
     const rawVc = vc.credential_metadata?.raw_vc ?? "{}";
-    return `curl -X POST "${ihUrl}/v1alpha/participants/${b64did}/credentials" \\
+    return `curl -X POST "${ihUrl}/v1alpha/participants/${participantContextId}/credentials" \\
   -H "x-api-key: <API_KEY>" \\
   -H "Content-Type: application/json" \\
   -d '${rawVc}'`;

@@ -154,7 +154,7 @@ class VcGeneratorService:
             jsonld_vc_manifest_str = render_json_template_string(
                 jsonld_vc_template,
                 JsonLdDict(
-                    participant_context_id=req.connector_did,
+                    participant_context_id=req.participant_context_id,
                     vc_format=req.vc_format,
                     raw_vc=raw_vc,
                     credential=vc_credential_str

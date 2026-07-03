@@ -57,5 +57,6 @@ class ParticipantUpdateRequest(BaseModel):
 class GenerateVcRequest(BaseModel):
     """Request model for VC creation dedicated to single user."""
     connector_did: str = Field(..., description="DID of participant owning the connector")
+    participant_context_id: str = Field(..., description="Participant context ID used in the Identity Hub")
     vc_format: str = Field(..., description="vc format")
     credential_type: Literal["MembershipCredential", "DataProcessorCredential"] = Field(..., description="credential type")

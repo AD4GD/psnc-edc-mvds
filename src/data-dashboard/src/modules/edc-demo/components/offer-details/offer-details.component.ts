@@ -775,6 +775,10 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             return {};
         }
 
+        if (dataset['edc:metadata']) {
+            return dataset['edc:metadata'];
+        }
+
         if (dataset['metadata']) {
             return dataset['metadata'];
         }

@@ -42,6 +42,7 @@ class VcSaverService:
         logger.info("No IH API key provided — generating VCs without pushing to Identity Hub")
         vcs = await vc_generator_service.create_vc_set(GenerateVcRequest(
           connector_did=ctx.connector_did,
+          participant_context_id=ctx.participant_context_id,
           vc_format="VC1_0_JWT",
           credential_type="MembershipCredential",
         ))
@@ -61,6 +62,7 @@ class VcSaverService:
               "credential_metadata": {
                 "connector_did": ctx.connector_did,
                 "connector_dsp_url": ctx.connector_dsp_url,
+                "participant_context_id": ctx.participant_context_id,
                 "raw_vc": vc_str,
               },
             })
@@ -75,6 +77,7 @@ class VcSaverService:
 
       vcs = await vc_generator_service.create_vc_set(GenerateVcRequest(
           connector_did=ctx.connector_did,
+          participant_context_id=ctx.participant_context_id,
           vc_format="VC1_0_JWT",
           credential_type="MembershipCredential",
       ))

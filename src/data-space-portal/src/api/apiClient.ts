@@ -62,6 +62,7 @@ export interface IssuedVc {
   credential_metadata: {
     connector_did?: string;
     connector_dsp_url?: string;
+    participant_context_id?: string;
     raw_vc?: string;
     [key: string]: string | undefined;
   } | null;

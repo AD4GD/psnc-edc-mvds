@@ -35,6 +35,15 @@ import { ManagementRouteService } from 'src/modules/management-api-client/common
 })
 export class CatalogBrowserService {
 
+  // (e.g. "dcat:dataset") and fully expanded (e.g. "http://www.w3.org/ns/dcat#dataset")
+  // responses. The "edc:" base matches METADATA_CONTEXT ("https://w3id.org/edc/v0.0.1/ns/...").
+  private static readonly PREFIX_IRIS: { [prefix: string]: string } = {
+    "dcat:": "http://www.w3.org/ns/dcat#",
+    "odrl:": "http://www.w3.org/ns/odrl/2/",
+    "dspace:": "https://w3id.org/dspace/2025/1/",
+    "edc:": "https://w3id.org/edc/v0.0.1/ns/",
+  };
+
   constructor(
     private httpClient: HttpClient,
     private transferProcessService: TransferProcessService,
@@ -72,7 +81,6 @@ export class CatalogBrowserService {
     return catalogs$
       .pipe(map(catalogs => catalogs.map(catalog => {
         const arr = Array<ContractOffer>();
-        console.log(catalog["dcat:dataset"])
         let datasets = this.getItemProperties(catalog, "dataset", dcatPrefix);
         if (!Array.isArray(datasets)) {
           datasets = [datasets];
@@ -266,7 +274,7 @@ export class CatalogBrowserService {
       if (prefix.endsWith(":")) {
         const ctx = item["@context"];
         const ctxPrefix = prefix.substring(0, prefix.length - 1);
-        const iriBase = ctx != null ? ctx[ctxPrefix] : undefined;
+        const iriBase = ctx != null && !Array.isArray(ctx) ? ctx[ctxPrefix] : undefined;
         if (typeof iriBase === "string" && iriBase.length > 0) {
           const expandedKey = `${iriBase}${property}`;
           if (Object.prototype.hasOwnProperty.call(item, expandedKey)) {
@@ -274,9 +282,32 @@ export class CatalogBrowserService {
           }
         }
       }
+
+      // 2b) Try the known expanded IRI for this prefix, e.g.
+      // "dcat:dataset" -> "http://www.w3.org/ns/dcat#dataset",
+      // "odrl:hasPolicy" -> "http://www.w3.org/ns/odrl/2/hasPolicy".
+      // Covers fully expanded JSON-LD responses (EDC v0.17.0 / protocol 2025-1).
+      const knownIriBase = CatalogBrowserService.PREFIX_IRIS[prefix];
+      if (knownIriBase != null) {
+        const knownExpandedKey = `${knownIriBase}${property}`;
+        if (Object.prototype.hasOwnProperty.call(item, knownExpandedKey)) {
+          return item[knownExpandedKey];
+        }
+      }
     }
 
-    // 3) Try @vocab term (unprefixed), e.g. "name", "originator", "proxyPath"
+    // 3) EDC-namespace fallbacks for unprefixed properties (e.g. "name", "originator",
+    // "baseUrl"). Newer responses serialize these as "edc:name" or the expanded EDC IRI.
+    const edcCompactKey = `edc:${property}`;
+    if (Object.prototype.hasOwnProperty.call(item, edcCompactKey)) {
+      return item[edcCompactKey];
+    }
+    const edcExpandedKey = `${CatalogBrowserService.PREFIX_IRIS["edc:"]}${property}`;
+    if (Object.prototype.hasOwnProperty.call(item, edcExpandedKey)) {
+      return item[edcExpandedKey];
+    }
+
+    // 4) Try @vocab term (unprefixed), e.g. "name", "originator", "proxyPath"
     if (Object.prototype.hasOwnProperty.call(item, property)) {
       return item[property];
     }

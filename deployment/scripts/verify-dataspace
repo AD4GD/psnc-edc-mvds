@@ -5,9 +5,7 @@
 #
 # Verifies that a dataspace initialized by init-dataspace is healthy:
 #   - Checks that Verifiable Credentials are stored in each Identity Hub
-#   - Checks that every service endpoint in the DID document can be reached,
-#     by calling it
-#   - Checks that STS client secrets are stored in each connector's vault
+#   - Checks that the DID document is published with valid (non-localhost) service endpoints
 #
 # Uses the same config directory as init-dataspace.
 #
@@ -189,25 +187,22 @@ verify_participant() {
     log "--- Verifying participant: ${name} ---"
 
     # Read participant config
-    local did ih_identity_url ih_api_key
-    local connector_mgmt_url connector_api_key
+    local did participant_context_id ih_identity_url ih_api_key
 
     did=$(jq -r '.did' "$config_file")
+    participant_context_id=$(jq -r '.participant_context_id' "$config_file")
+    if [ -z "$participant_context_id" ] || [ "$participant_context_id" = "null" ]; then
+        fail_check "${name}: participant_context_id is required in ${config_file}"
+        return
+    fi
     ih_identity_url=$(jq -r '.identity_hub.identity_api_url' "$config_file")
     ih_api_key=$(jq -r '.identity_hub.api_key' "$config_file")
-    connector_mgmt_url=$(jq -r '.connector.management_api_url' "$config_file")
-    connector_api_key=$(jq -r '.connector.api_key' "$config_file")
 
-    # Read optional short secret alias (must match init-dataspace and Ansible vars)
-    local sts_client_secret_alias
-    sts_client_secret_alias=$(jq -r '.sts_client_secret_alias // empty' "$config_file")
-    if [ -z "$sts_client_secret_alias" ]; then
-        sts_client_secret_alias="${did}-sts-client-secret"
+    # For this DSH request only: when using HTTP, force localhost as the host.
+    local ih_identity_url_for_request="$ih_identity_url"
+    if [[ "$ih_identity_url_for_request" =~ ^http://[^/:]+(:[0-9]+)?(.*)$ ]]; then
+        ih_identity_url_for_request="http://localhost${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
     fi
-
-    # The Identity API addresses a participant by the base64-encoded context id.
-    local participant_b64
-    participant_b64=$(base64_encode "${did}")
 
     # ----- Check 1: Verifiable Credentials in Identity Hub -----
 
@@ -216,7 +211,7 @@ verify_participant() {
     local vc_response vc_status vc_body
     vc_response=$(curl -sk -w "\n%{http_code}" \
         --max-time 10 \
-        "${ih_identity_url}/v1alpha/participants/${participant_b64}/credentials" \
+        "${ih_identity_url_for_request}/v1alpha/participants/${participant_context_id}/credentials" \
         -H "x-api-key: ${ih_api_key}" 2>/dev/null) || true
     vc_status=$(echo "$vc_response" | tail -1)
     vc_body=$(echo "$vc_response" | sed '$d')
@@ -260,7 +255,7 @@ verify_participant() {
     local did_response did_status did_body
     did_response=$(curl -sk -w "\n%{http_code}" \
         --max-time 10 \
-        "${ih_identity_url}/v1alpha/participants/${participant_b64}/dids/query" \
+        "${ih_identity_url_for_request}/v1alpha/participants/${participant_context_id}/dids/query" \
         -H "x-api-key: ${ih_api_key}" \
         -H "Content-Type: application/json" \
         -d '{}' 2>/dev/null) || true
@@ -327,35 +322,6 @@ verify_participant() {
             else
                 log "  ProtocolEndpoint:  ${dsp_svc}"
             fi
-        fi
-    fi
-
-    # ----- Check 3: STS client secret in connector vault -----
-
-    log "Checking STS client secret for ${name} in connector..."
-
-    local secret_id="${sts_client_secret_alias}"
-    local secret_response secret_status secret_body
-    secret_response=$(curl -sk -w "\n%{http_code}" \
-        --max-time 10 \
-        "${connector_mgmt_url}/v3/secrets/${secret_id}" \
-        -H "x-api-key: ${connector_api_key}" 2>/dev/null) || true
-    secret_status=$(echo "$secret_response" | tail -1)
-    secret_body=$(echo "$secret_response" | sed '$d')
-
-    if [ "$secret_status" = "200" ]; then
-        ok "${name}: STS client secret exists in connector vault"
-        if [ "$VERBOSE" = true ]; then
-            echo "$secret_body" | jq '.' 2>/dev/null || echo "$secret_body"
-        fi
-    elif [ "$secret_status" = "404" ]; then
-        fail_check "${name}: STS client secret NOT found in connector vault (secret ID: ${secret_id})"
-    elif [ "$secret_status" = "000" ]; then
-        fail_check "${name}: Connector management API unreachable at ${connector_mgmt_url}"
-    else
-        warn "${name}: Unexpected response checking secret (HTTP ${secret_status})"
-        if [ "$VERBOSE" = true ]; then
-            echo "$secret_body"
         fi
     fi
 

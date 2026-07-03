@@ -5,13 +5,13 @@ info:
 
 http:
   method: DELETE
-  url: "{{FEDERATED_CATALOG_TARGETS_URL}}/api/targets/v1/targets/{{CONSUMER_IH_BASE64}}"
+  url: "{{FEDERATED_CATALOG_TARGETS_URL}}/api/targets/v1/targets/{{CONSUMER_IH_DID}}"
   auth: inherit
 
 runtime:
   variables:
-    - name: CONSUMER_IH_BASE64
-      value: ZGlkOndlYjp2aXJ0dWFsLWloJTNBNzExMzpwc25j
+    - name: CONSUMER_IH_DID
+      value: "did:web:provider-ih%3A7093:bob"
 
 settings:
   encodeUrl: true

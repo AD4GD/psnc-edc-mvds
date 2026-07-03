@@ -34,7 +34,7 @@ def test_endpoint():
 async def issue_vc(body: Annotated[InsertVcRequest, Body()]):
     """Issue VCs and register in Federated Catalog. Requires x-api-key."""
     await vc_saver_service.issue_and_store_vcs(body)
-    await federated_catalog_service.create_target_node(body.connector_did, body.connector_dsp_url)
+    await federated_catalog_service.create_target_node(body.connector_did, body.connector_dsp_url, body.participant_context_id)
     return None
 
 
@@ -66,7 +66,7 @@ async def request_vc(body: Annotated[InsertVcRequest, Body()], token: str = Depe
 
     try:
         await vc_saver_service.issue_and_store_vcs(body, participant_id=str(participant.id))
-        await federated_catalog_service.create_target_node(body.connector_did, body.connector_dsp_url)
+        await federated_catalog_service.create_target_node(body.connector_did, body.connector_dsp_url, body.participant_context_id)
 
         await async_postgres_service.update_participant(
             participant.id,
