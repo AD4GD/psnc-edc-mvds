@@ -25,11 +25,11 @@ dependencies {
     implementation(project(":dist:bom:virtual-controlplane-feature-dcp-bom"))
 
     // custom extensions
-    //runtimeOnly(project(":extensions:did-example-resolver"))
     runtimeOnly(libs.psnc.dcp.impl) // some patches/impls for DCP
     //implementation(libs.psnc.auth.composite)
-    //runtimeOnly(project(":extensions:data-plane-oauth2-access-token"))
-    //runtimeOnly(project(":extensions:policy-engine"))
+    runtimeOnly(project(":extensions:did-example-resolver"))
+    runtimeOnly(project(":extensions:data-plane-oauth2-access-token"))
+    runtimeOnly(project(":extensions:policy-engine"))
     implementation(project(":extensions:catalog-proxy"))
 
     // legacy data plane part
@@ -55,6 +55,10 @@ dependencies {
     implementation(libs.edc.mgmtapi.v3)
     implementation(libs.edc.participant.context.connector.classic.core)
     implementation(libs.edc.dsp.single)
+
+    // seeds the default participant-context config into the persistent store so DCP token
+    // validation finds it (no-op when the classic in-memory bridge is the active store)
+    runtimeOnly(project(":extensions:participant-context-config-seed"))
 
     if (project.properties.getOrDefault("persistence", "false") == "true") {
         // virtual connector — per-context SQL stores

@@ -11,8 +11,6 @@ import org.eclipse.edc.crawler.spi.TargetNode;
 import org.eclipse.edc.crawler.spi.TargetNode;
 import java.lang.reflect.Constructor;
 import java.util.UUID;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
@@ -60,15 +58,14 @@ public class TargetNodeManagementApiController {
     }
 
     @DELETE
-    @Path("{idB64}")
-    public Response delete(@PathParam("idB64") String idB64) {
-        if (isBlank(idB64)) {
+    @Path("{id}")
+    public Response delete(@PathParam("id") String id) {
+        if (isBlank(id)) {
             throw new WebApplicationException("id is required", 400);
         }
 
         try {
-            String did = decodeDidFromId(idB64);
-            directory.remove(did);
+            directory.remove(id);
             return Response.noContent().build();
         } catch (WebApplicationException e) {
             throw e;
@@ -80,13 +77,4 @@ public class TargetNodeManagementApiController {
     private static boolean isBlank(String s) {
         return s == null || s.trim().isEmpty();
     }
-
-    private static String decodeDidFromId(String idB64) {
-        try {
-            byte[] bytes = Base64.getUrlDecoder().decode(idB64);
-            return new String(bytes, StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException e) {
-            throw new WebApplicationException("Invalid Base64URL id: " + idB64, 400);
-    }
-}
 }
