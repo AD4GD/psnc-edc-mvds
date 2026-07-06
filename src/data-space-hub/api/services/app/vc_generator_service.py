@@ -37,6 +37,8 @@ CREDENTIAL_PROPS_DATAPROCESSOR = """
 CREDENTIAL_PROPS_MEMBERSHIP = """
 {
   "claims": {
+    "region": "eu",
+    "purpose": "research",
     "membership": {
       "membershipType": "FullMember",
       "website": "www.company-website.com",
@@ -81,7 +83,9 @@ class VcGeneratorService:
                     "membershipType": "mvd-credentials:membershipType",
                     "website": "mvd-credentials:website",
                     "contact": "mvd-credentials:contact",
-                    "since": "mvd-credentials:since"
+                    "since": "mvd-credentials:since",
+                    "region": "mvd-credentials:region",
+                    "purpose": "mvd-credentials:purpose"
                 }
             ],
             **credential

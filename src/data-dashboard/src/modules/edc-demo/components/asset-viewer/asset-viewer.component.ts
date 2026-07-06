@@ -1,16 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
-import { first } from 'rxjs/operators';
+import { first, map, catchError } from 'rxjs/operators';
 import { MatDialog } from '@angular/material/dialog';
 import { AssetInput, Asset } from "../../../management-api-client/model";
-import { AssetService } from "../../../management-api-client";
+import { AssetService, ContractAgreementService } from "../../../management-api-client";
 import { AssetEditorDialog } from "../asset-editor-dialog/asset-editor-dialog.component";
 import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation-dialog/confirmation-dialog.component";
 import { NotificationService, SorterService, UtilService } from "../../services";
 import { PageEvent } from '@angular/material/paginator';
 import { MetadataDisplayComponent } from '../common/metadata-display/metadata-display.component';
 import { METADATA_CONTEXT } from 'src/modules/app/variables';
-import { Subject } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
 
@@ -36,6 +36,7 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
 
   constructor(
     private assetService: AssetService,
+    private contractAgreementService: ContractAgreementService,
     private notificationService: NotificationService,
     private readonly dialog: MatDialog,
     private readonly metadataViewDialog: MatDialog,
@@ -125,20 +126,24 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
   }
 
   onDelete(asset: Asset) {
-    const dialogData = ConfirmDialogModel.forDelete("asset", `"${asset.id}"`)
-    const ref = this.dialog.open(ConfirmationDialogComponent, {data: dialogData});
+    this.countAgreementsForAsset(asset.id).subscribe(agreementCount => {
+      const warning = agreementCount > 0
+        ? `This asset is referenced by ${agreementCount} contract agreement(s). The connector will refuse to delete an asset that is part of a negotiated agreement.`
+        : undefined;
+      const dialogData = ConfirmDialogModel.forDelete("asset", `"${asset.id}"`, warning);
+      const ref = this.dialog.open(ConfirmationDialogComponent, {data: dialogData});
 
-    ref.afterClosed().subscribe({
-      next: res => {
-        if (res) {
-          this.assetService.removeAsset(asset.id).subscribe({
-            next: () => this.loadAssets(),
-            // next: () => this.fetch$.next(null),
-            error: err => this.showError(err, "This asset cannot be deleted"),
-            complete: () => this.notificationService.showInfo("Successfully deleted")
-          });
+      ref.afterClosed().subscribe({
+        next: res => {
+          if (res) {
+            this.assetService.removeAsset(asset.id).subscribe({
+              next: () => this.loadAssets(),
+              error: err => this.showError(err, this.getDeleteErrorMessage(err)),
+              complete: () => this.notificationService.showInfo("Successfully deleted")
+            });
+          }
         }
-      }
+      });
     });
   }
 
@@ -149,12 +154,47 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
       if (newAsset) {
         this.assetService.createAsset(newAsset).subscribe({
           next: ()=> this.loadAssets(),
-          error: err => this.showError(err, "This asset cannot be created"),
+          error: err => this.showError(err, this.utilService.getApiErrorMessage(err) ?? "This asset cannot be created"),
           complete: () => this.notificationService.showInfo("Successfully created"),
         })
       }
     })
   }
+
+  onEdit(asset: Asset) {
+    this.countAgreementsForAsset(asset.id).subscribe(agreementCount => {
+      const dialogRef = this.dialog.open(AssetEditorDialog, { data: { asset, agreementCount } });
+      dialogRef.afterClosed().pipe(first()).subscribe((result: { assetInput?: AssetInput }) => {
+        const editedAsset = result?.assetInput;
+        if (editedAsset) {
+          this.assetService.updateAsset(editedAsset).subscribe({
+            next: () => this.loadAssets(),
+            error: err => this.showError(err, this.utilService.getApiErrorMessage(err) ?? "This asset cannot be updated"),
+            complete: () => this.notificationService.showInfo("Successfully updated"),
+          });
+        }
+      });
+    });
+  }
+
+  private countAgreementsForAsset(assetId: string): Observable<number> {
+    return this.contractAgreementService.queryAllAgreements({
+      filterExpression: [{ operandLeft: 'assetId', operator: '=', operandRight: assetId }]
+    }).pipe(
+      map(agreements => agreements.length),
+      // the check is best-effort; do not block the action if the query fails
+      catchError(() => of(0))
+    );
+  }
+
+  private getDeleteErrorMessage(err: any): string {
+    const detail = this.utilService.getApiErrorMessage(err);
+    if (detail) return detail;
+    return err?.status === 409
+      ? "The asset cannot be deleted because it is referenced by an existing contract negotiation or agreement."
+      : "This asset cannot be deleted";
+  }
+
   private showError(error: string, errorMessage: string) {
     this.notificationService.showError(errorMessage);
     console.error(error);

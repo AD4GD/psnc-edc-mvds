@@ -18,6 +18,7 @@ dependencyResolutionManagement {
 include("launchers:virtual")
 
 include("extensions:policy-engine")
+include("extensions:psnc-policy-engine")
 include("extensions:data-plane-oauth2-access-token")
 include("extensions:catalog-proxy")
 include("extensions:did-example-resolver")

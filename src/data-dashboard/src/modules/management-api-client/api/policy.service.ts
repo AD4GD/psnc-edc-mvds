@@ -34,6 +34,15 @@ export class PolicyService {
     return this.http.delete(`${url}/policydefinitions/${encodeURIComponent(id)}`);
   }
 
+  public updatePolicy(id: string, input: PolicyDefinitionInput, observe?: 'body', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<any>;
+  public updatePolicy(id: string, input: PolicyDefinitionInput, observe?: 'response', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpResponse<any>>;
+  public updatePolicy(id: string, input: PolicyDefinitionInput, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<any>>;
+  public updatePolicy(id: string, input: PolicyDefinitionInput): Observable<any> {
+    if (!id) throw new Error('Required parameter id was null or undefined when calling updatePolicy.');
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.put(`${url}/policydefinitions/${encodeURIComponent(id)}`, this.toJsonLdPolicyInput(input));
+  }
+
   public getPolicy(id: string, observe?: 'body', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<PolicyDefinition>;
   public getPolicy(id: string, observe?: 'response', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpResponse<PolicyDefinition>>;
   public getPolicy(id: string, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<PolicyDefinition>>;

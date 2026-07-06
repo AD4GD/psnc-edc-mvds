@@ -1,6 +1,6 @@
-import {Component, Inject, OnInit} from '@angular/core';
+import {Component, Inject, OnInit, Optional} from '@angular/core';
 import { PolicyDefinitionInput } from "../../../management-api-client/model";
-import { MatDialogRef } from "@angular/material/dialog";
+import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
 import { JsonLdObject, Policy } from '@think-it-labs/edc-connector-client';
 import { PolicyPresetType } from '../../models/policy-preset-type';
 import { CUSTOM_PRESET } from 'src/modules/app/policy-presets';
@@ -45,13 +45,48 @@ export class NewPolicyDialogComponent implements OnInit {
     @Inject("POLICY_RULE_TYPES") public policyRuleTypes: any[],
     private dialogRef: MatDialogRef<NewPolicyDialogComponent>,
     private policyPresetsService: PolicyPresetsService,
-    private dateTimeService: DateTimeService) {
+    private dateTimeService: DateTimeService,
+    @Optional() @Inject(MAT_DIALOG_DATA) private readonly existingPolicyDefinition: any | null) {
   }
 
   ngOnInit(): void {
-    this.editMode = true;
     this.availablePresetTypes = [...this.policyPresetTypes];
     this.currentRuleItem = null;
+    if (this.existingPolicyDefinition) {
+      this.editMode = true;
+      this.prefillFromPolicyDefinition(this.existingPolicyDefinition);
+    }
+  }
+
+  private prefillFromPolicyDefinition(policyDefinition: any): void {
+    this.policyDefinition.id = policyDefinition.id ?? policyDefinition['@id'] ?? '';
+    this.policyDefinition['@id'] = this.policyDefinition.id;
+
+    const existingPolicy = policyDefinition.policy ?? {};
+    this.policy.assigner = existingPolicy.assigner ?? undefined;
+    this.policy.assignee = existingPolicy.assignee ?? undefined;
+
+    // existing rules are shown as raw ODRL items; they can be removed and new ones added
+    const ruleGroups = [
+      { rules: this.toRuleArray(existingPolicy.permissions ?? existingPolicy.permission), typeId: PERMISSION_RULE.id },
+      { rules: this.toRuleArray(existingPolicy.prohibitions ?? existingPolicy.prohibition), typeId: PROHIBITION_RULE.id },
+      { rules: this.toRuleArray(existingPolicy.obligations ?? existingPolicy.obligation), typeId: OBLIGATION_RULE.id },
+    ];
+    this.addedRulesList = ruleGroups.flatMap(group => group.rules.map(rule => ({
+      presetTypeId: CUSTOM_PRESET.id,
+      policyRuleTypeId: group.typeId,
+      odrlJson: rule,
+      allowedLocation: '',
+      allowedPurpose: '',
+      fromDateString: '',
+      toDateString: '',
+      isShowOdrl: false,
+    })));
+  }
+
+  private toRuleArray(value: any): any[] {
+    if (Array.isArray(value)) return value;
+    return value ? [value] : [];
   }
 
   createItem() {
@@ -168,12 +203,15 @@ export class NewPolicyDialogComponent implements OnInit {
 
     const USE_PERMISSION = [{ action: 'use' }];
 
-    if (this.policy.permission.length == 0) {
-      this.policy.permission.push(...USE_PERMISSION);
-    }
+    // defaults are only applied on creation; saving an edited policy must not add rules it never had
+    if (!this.editMode) {
+      if (this.policy.permission.length == 0) {
+        this.policy.permission.push(...USE_PERMISSION);
+      }
 
-    if (this.policy.prohibition.length == 0) {
-      this.policy.prohibition.push(...USE_PERMISSION);
+      if (this.policy.prohibition.length == 0) {
+        this.policy.prohibition.push(...USE_PERMISSION);
+      }
     }
 
     this.policy["@type"]="Set";

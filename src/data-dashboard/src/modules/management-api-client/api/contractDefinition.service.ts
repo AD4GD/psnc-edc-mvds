@@ -47,6 +47,16 @@ export class ContractDefinitionService {
     return this.http.delete(`${url}/contractdefinitions/${encodeURIComponent(id)}`);
   }
 
+  public updateContractDefinition(input: ContractDefinitionInput, observe?: 'body', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<any>;
+  public updateContractDefinition(input: ContractDefinitionInput, observe?: 'response', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpResponse<any>>;
+  public updateContractDefinition(input: ContractDefinitionInput, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<any>>;
+  public updateContractDefinition(input: ContractDefinitionInput): Observable<any> {
+    if (!input['@id']) throw new Error('Required parameter @id was null or undefined when calling updateContractDefinition.');
+
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.put(`${url}/contractdefinitions`, this.toJsonLdInput(input));
+  }
+
   public getContractDefinition(id: string, observe?: 'body', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<ContractDefinition>;
   public getContractDefinition(id: string, observe?: 'response', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpResponse<ContractDefinition>>;
   public getContractDefinition(id: string, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<ContractDefinition>>;

@@ -100,7 +100,10 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
   }
 
   onDelete(contractDefinition: any) {
-    const dialogData = ConfirmDialogModel.forDelete("contract definition", contractDefinition.id);
+    const dialogData = ConfirmDialogModel.forDelete(
+      "contract definition",
+      contractDefinition.id,
+      "Contracts that were already negotiated through this definition remain valid; deleting it only stops new offers.");
     const ref = this.dialog.open(ConfirmationDialogComponent, {data: dialogData});
 
     ref.afterClosed().subscribe(res => {
@@ -111,7 +114,7 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
               this.notificationService.showInfo("Contract definition deleted");
               this.loadContractDefinitions();
             },
-            error: () => this.notificationService.showError("Contract definition cannot be deleted"),
+            error: (err) => this.notificationService.showError(this.utilService.getApiErrorMessage(err) ?? "Contract definition cannot be deleted"),
           });
       }
     });
@@ -128,7 +131,36 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
               this.notificationService.showInfo("Contract definition created");
               this.loadContractDefinitions();
             },
-            error: () => this.notificationService.showError("Contract definition cannot be created"),
+            error: (err) => this.notificationService.showError(this.utilService.getApiErrorMessage(err) ?? "Contract definition cannot be created"),
+          });
+      }
+    });
+  }
+
+  onEdit(contractDefinition: any) {
+    // pass a plain deep copy so cancelling the dialog cannot mutate the displayed card
+    const editableCopy: ContractDefinitionInput = {
+      '@id': contractDefinition.id,
+      accessPolicyId: contractDefinition.accessPolicyId,
+      contractPolicyId: contractDefinition.contractPolicyId,
+      assetsSelector: (contractDefinition.assetsSelector ?? []).map((criterion: any) => ({
+        operandLeft: criterion.operandLeft,
+        operator: criterion.operator,
+        operandRight: criterion.operandRight,
+      })),
+    };
+
+    const dialogRef = this.dialog.open(ContractDefinitionEditorDialog, { data: editableCopy });
+    dialogRef.afterClosed().pipe(first()).subscribe((result: { contractDefinition?: ContractDefinitionInput }) => {
+      const editedContractDefinition = result?.contractDefinition;
+      if (editedContractDefinition) {
+        this.contractDefinitionService.updateContractDefinition(editedContractDefinition)
+          .subscribe({
+            next: () => {
+              this.notificationService.showInfo("Contract definition updated");
+              this.loadContractDefinitions();
+            },
+            error: (err) => this.notificationService.showError(this.utilService.getApiErrorMessage(err) ?? "Contract definition cannot be updated"),
           });
       }
     });

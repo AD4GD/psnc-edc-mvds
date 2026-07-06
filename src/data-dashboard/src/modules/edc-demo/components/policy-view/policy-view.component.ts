@@ -1,14 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
-import { PolicyService } from "../../../management-api-client";
-import { first } from "rxjs/operators";
+import { PolicyService, ContractDefinitionService } from "../../../management-api-client";
+import { first, map, catchError } from "rxjs/operators";
 import { MatDialog } from "@angular/material/dialog";
 import { NewPolicyDialogComponent } from "../new-policy-dialog/new-policy-dialog.component";
 import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation-dialog/confirmation-dialog.component";
 import { PolicyDefinition, PolicyDefinitionInput } from "../../../management-api-client/model";
 import { NotificationService, SorterService, UtilService } from '../../services';
 import { PageEvent } from '@angular/material/paginator';
-import { Subject } from 'rxjs';
+import { Observable, Subject, forkJoin, of } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
 
@@ -31,6 +31,7 @@ export class PolicyViewComponent implements OnInit, OnDestroy {
 
   constructor(
     private policyService: PolicyService,
+    private contractDefinitionService: ContractDefinitionService,
     private notificationService: NotificationService,
     private readonly dialog: MatDialog,
     private readonly sorterService: SorterService,
@@ -106,7 +107,24 @@ export class PolicyViewComponent implements OnInit, OnDestroy {
               this.notificationService.showInfo("Policy created successfully");
               this.loadPolicies();
             },
-            error: (error: Error) => this.showError(error, "An error occurred while creating the policy.")
+            error: (error: any) => this.showError(error, this.utilService.getApiErrorMessage(error) ?? "An error occurred while creating the policy.")
+          });
+        }
+      }
+    });
+  }
+
+  onEdit(policy: any) {
+    const policyId = policy.id ?? policy['@id'];
+    const dialogRef = this.dialog.open(NewPolicyDialogComponent, { data: policy });
+    dialogRef.afterClosed().pipe(first()).subscribe({ next: (editedPolicyDefinition: PolicyDefinitionInput) => {
+        if (editedPolicyDefinition) {
+          this.policyService.updatePolicy(policyId, editedPolicyDefinition).subscribe({
+            next: () => {
+              this.notificationService.showInfo("Policy updated successfully");
+              this.loadPolicies();
+            },
+            error: (error: any) => this.showError(error, this.utilService.getApiErrorMessage(error) ?? "An error occurred while updating the policy.")
           });
         }
       }
@@ -115,22 +133,47 @@ export class PolicyViewComponent implements OnInit, OnDestroy {
 
   delete(policy: any) {
     const policyId = policy.id ?? policy['@id'];
-    const dialogData = ConfirmDialogModel.forDelete("policy", policyId);
-    const ref = this.dialog.open(ConfirmationDialogComponent, {data: dialogData});
+    this.countReferencingContractDefinitions(policyId).subscribe(referenceCount => {
+      const warning = referenceCount > 0
+        ? `This policy is used by ${referenceCount} contract definition(s). The connector will refuse to delete a policy that is still referenced.`
+        : undefined;
+      const dialogData = ConfirmDialogModel.forDelete("policy", policyId, warning);
+      const ref = this.dialog.open(ConfirmationDialogComponent, {data: dialogData});
 
-    ref.afterClosed().subscribe({
-      next: (res: any) => {
-        if (res) {
-          this.policyService.deletePolicy(policyId).subscribe({
-            next: () => {
-              this.notificationService.showInfo("Policy deleted successfully");
-              this.loadPolicies();
-            },
-            error: (error: Error) => this.showError(error, "An error occurred while deleting the policy.")
-          });
+      ref.afterClosed().subscribe({
+        next: (res: any) => {
+          if (res) {
+            this.policyService.deletePolicy(policyId).subscribe({
+              next: () => {
+                this.notificationService.showInfo("Policy deleted successfully");
+                this.loadPolicies();
+              },
+              error: (error: any) => this.showError(error, this.getDeleteErrorMessage(error))
+            });
+          }
         }
-      }
+      });
     });
+  }
+
+  private countReferencingContractDefinitions(policyId: string): Observable<number> {
+    const queryByField = (field: string) => this.contractDefinitionService.queryAllContractDefinitions({
+      filterExpression: [{ operandLeft: field, operator: '=', operandRight: policyId }]
+    }).pipe(catchError(() => of([] as any[])));
+
+    return forkJoin([queryByField('accessPolicyId'), queryByField('contractPolicyId')]).pipe(
+      map(([byAccess, byContract]) => new Set([...byAccess, ...byContract].map((cd: any) => cd.id)).size),
+      // the check is best-effort; do not block the action if the query fails
+      catchError(() => of(0))
+    );
+  }
+
+  private getDeleteErrorMessage(error: any): string {
+    const detail = this.utilService.getApiErrorMessage(error);
+    if (detail) return detail;
+    return error?.status === 409
+      ? "The policy cannot be deleted because it is referenced by an existing contract definition."
+      : "An error occurred while deleting the policy.";
   }
 
   private showError(error: Error, errorMessage: string) {

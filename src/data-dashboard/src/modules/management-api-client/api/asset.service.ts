@@ -25,6 +25,16 @@ export class AssetService {
     return this.http.post<IdResponse>(`${url}/assets`, this.toJsonLdAssetInput(assetInput));
   }
 
+  public updateAsset(assetInput: AssetInput, observe?: 'body', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<any>;
+  public updateAsset(assetInput: AssetInput, observe?: 'response', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpResponse<any>>;
+  public updateAsset(assetInput: AssetInput, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<any>>;
+  public updateAsset(assetInput: AssetInput): Observable<any> {
+    if (!(assetInput as any)['@id']) throw new Error('Required parameter @id was null or undefined when calling updateAsset.');
+
+    const url = this.managementRoute.getManagementBaseUrl();
+    return this.http.put(`${url}/assets`, this.toJsonLdAssetInput(assetInput));
+  }
+
   public getAsset(id: string, observe?: 'body', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<Asset>;
   public getAsset(id: string, observe?: 'response', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpResponse<Asset>>;
   public getAsset(id: string, observe?: 'events', reportProgress?: boolean, options?: { httpHeaderAccept?: string; context?: HttpContext }): Observable<HttpEvent<Asset>>;

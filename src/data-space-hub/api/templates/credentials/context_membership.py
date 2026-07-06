@@ -5,4 +5,6 @@ TEMPLATE = {
     "website": "mvd-credentials:website",
     "contact": "mvd-credentials:contact",
     "since": "mvd-credentials:since",
+    "region": "mvd-credentials:region",
+    "purpose": "mvd-credentials:purpose",
 }

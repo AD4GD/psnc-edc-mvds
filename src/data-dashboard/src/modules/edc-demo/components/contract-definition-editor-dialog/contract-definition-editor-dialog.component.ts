@@ -58,17 +58,21 @@ export class ContractDefinitionEditorDialog implements OnInit {
       sortOrder: 'DESC'
     }).subscribe(assets => {
       this.availableAssets = assets;
-      // preselection
+      // preselection; operandRight is an array for 'in' criteria and a scalar for '=' criteria
       if (this.contractDefinition) {
-        const assetIds = this.contractDefinition.assetsSelector.map(c => c.operandRight?.toString());
+        const assetIds = this.contractDefinition.assetsSelector.flatMap(criterion =>
+          Array.isArray(criterion.operandRight)
+            ? criterion.operandRight.map(value => `${value}`)
+            : [criterion.operandRight?.toString()]);
         this.assets = this.availableAssets.filter(asset => assetIds.includes(asset.id));
       }
     })
   }
 
   onSave() {
-    this.contractDefinition.accessPolicyId = this.accessPolicy!['@id']!;
-    this.contractDefinition.contractPolicyId = this.contractPolicy!['@id']!;
+    // keep the current ids when the referenced policy is not part of the loaded selection list
+    this.contractDefinition.accessPolicyId = this.accessPolicy?.['@id'] ?? this.contractDefinition.accessPolicyId;
+    this.contractDefinition.contractPolicyId = this.contractPolicy?.['@id'] ?? this.contractDefinition.contractPolicyId;
     this.contractDefinition.assetsSelector = [];
 
     const ids = this.assets.map(asset => asset.id);

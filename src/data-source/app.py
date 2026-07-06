@@ -1,13 +1,42 @@
 import csv
+import os
 from io import StringIO
 
-from fastapi import FastAPI, Request, Response
+import jwt
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, StreamingResponse
+from jwt import PyJWKClient
 
 app = FastAPI()
 
 IP = "0.0.0.0"  # nosec
 PORT = 5000  # nosec
+
+# --- Keycloak bearer-token protection (local dev, for testing the data-plane OAuth2 extension) ---
+KEYCLOAK_JWKS_URL = os.getenv(
+    "KEYCLOAK_JWKS_URL",
+    "http://provider-keycloak:8080/realms/Organizations/protocol/openid-connect/certs",
+)
+KEYCLOAK_ISSUER = os.getenv("KEYCLOAK_ISSUER")  # optional; if unset, issuer is not verified
+
+_jwks_client = PyJWKClient(KEYCLOAK_JWKS_URL)  # keys are fetched lazily on the first request
+
+
+def verify_token(authorization: str = Header(default=None)):
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Missing or malformed Authorization header")
+    token = authorization.split(" ", 1)[1]
+    try:
+        signing_key = _jwks_client.get_signing_key_from_jwt(token)
+        return jwt.decode(
+            token,
+            signing_key.key,
+            algorithms=["RS256"],
+            issuer=KEYCLOAK_ISSUER,  # None -> issuer check skipped
+            options={"verify_aud": False},
+        )
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=f"Invalid token: {e}")
 
 
 @app.get("/data/{extra_path:path}")
@@ -20,6 +49,22 @@ async def get_data(extra_path: str, request: Request):
 
     # Return JSON response showing request data
     return {"extra_path": extra_path, "query_params": query_params, "headers": headers}
+
+
+# Keycloak-protected endpoint: rejects requests without a valid Keycloak bearer token.
+# Used to verify the data-plane-oauth2-access-token extension attaches a valid token.
+# example settings for an asset:
+# oauth2:tokenUrl: http://provider-keycloak:8080/realms/Organizations/protocol/openid-connect/token
+# oauth2:clientId: provider-connector
+# oauth2:clientSecret: <secret>
+# service accounts should be enabled for the client
+@app.get("/protected/data")
+async def get_protected_data(claims: dict = Depends(verify_token)):
+    return {
+        "message": "OAuth2 token accepted - extension works",
+        "client": claims.get("azp") or claims.get("clientId"),
+        "subject": claims.get("sub"),
+    }
 
 
 # Endpoint returning plain text
