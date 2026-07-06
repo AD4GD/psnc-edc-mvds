@@ -29,7 +29,7 @@ dependencies {
     //implementation(libs.psnc.auth.composite)
     runtimeOnly(project(":extensions:did-example-resolver"))
     runtimeOnly(project(":extensions:data-plane-oauth2-access-token"))
-    runtimeOnly(project(":extensions:policy-engine"))
+    runtimeOnly(project(":extensions:psnc-policy-engine"))
     implementation(project(":extensions:catalog-proxy"))
 
     // legacy data plane part
