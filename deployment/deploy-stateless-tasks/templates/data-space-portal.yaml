@@ -1,4 +1,30 @@
 
+- name: "deploy branding configmap/{{ application }}-{{ component }}"
+  tags:
+    - "{{ component }}"
+    - configmap
+  when: vars[component + '_logo_resource'] is defined or vars[component + '_favicon_resource'] is defined
+  k8s:
+    definition:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: "{{ application }}-{{ component }}-branding"
+        labels:
+          application: "{{ application }}"
+      binaryData: >-
+        {{
+          (
+            ({'logo.png': lookup('file', vars[component + '_logo_resource'], rstrip=false) | b64encode}
+             if vars[component + '_logo_resource'] is defined else {})
+            |
+            combine(
+              {'favicon.png': lookup('file', vars[component + '_favicon_resource'], rstrip=false) | b64encode}
+              if vars[component + '_favicon_resource'] is defined else {}
+            )
+          )
+        }}
+
 - name: "deploy configmap/{{ application }}-{{ component }}"
   tags:
     - "{{ component }}"
@@ -94,6 +120,14 @@
                   - name: "{{ component }}-app-config"
                     mountPath: "/usr/share/nginx/html/app.config.json"
                     subPath: "app.config.json"
+                  - name: "{{ component }}-branding"
+                    mountPath: "/usr/share/nginx/html/logo.png"
+                    subPath: "logo.png"
+                    readOnly: true
+                  - name: "{{ component }}-branding"
+                    mountPath: "/usr/share/nginx/html/favicon.png"
+                    subPath: "favicon.png"
+                    readOnly: true
             volumes:
               - name: "{{ component }}-tmp"
                 emptyDir:
@@ -104,6 +138,10 @@
               - name: "{{ component }}-app-config"
                 configMap:
                   name: "{{ application }}-{{ component }}-config"
+              - name: "{{ component }}-branding"
+                configMap:
+                  name: "{{ application }}-{{ component }}-branding"
+                  optional: true
 
 - name: "deploy service/{{ application }}-{{ component }}"
   tags:
