@@ -82,6 +82,11 @@ export function Layout() {
           {authenticated && (
             <div className="user-info">
               <span className="user-email">{user?.email}</span>
+              {user?.is_external && (
+                <span className="badge badge-external" style={{ marginBottom: 8 }}>
+                  Participants Registry User
+                </span>
+              )}
               <button className="nav-link nav-btn logout-btn" onClick={logout}>
                 Logout
               </button>

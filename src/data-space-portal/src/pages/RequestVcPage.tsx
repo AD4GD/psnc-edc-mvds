@@ -239,6 +239,7 @@ export function RequestVcPage() {
           error={vcsError}
           emptyMessage="No VCs have been issued yet."
           onRefresh={fetchVcs}
+          pageSize={10}
         />
       </div>
     </div>

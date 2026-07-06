@@ -409,6 +409,25 @@
   color: #6b9bff;
 }
 
+.badge-external {
+  background: #d9770622;
+  color: #fbbf24;
+}
+
+/* ── Table pagination ────────────────────────────────── */
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.table-pagination-info {
+  font-size: 13px;
+  color: var(--color-text-muted, #888);
+}
+
 /* ── Page header ─────────────────────────────────────── */
 .page-header {
   display: flex;

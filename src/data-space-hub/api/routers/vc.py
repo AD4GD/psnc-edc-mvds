@@ -5,6 +5,7 @@ from typing import Annotated
 from api.core.logging_config import setup_logging
 from api.models.dto.responses import SimpleMessageResponse, VCResponse
 from api.services.app import vc_saver_service
+from api.services.app.participant_service import participant_service
 from api.services.helper import require_dsh_api_key, get_bearer_token
 from fastapi import APIRouter, Body, Depends, status
 from fastapi.responses import JSONResponse
@@ -50,18 +51,11 @@ async def request_vc(body: Annotated[InsertVcRequest, Body()], token: str = Depe
     except Exception:
         return JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"error": "Invalid or expired token"})
 
-    keycloak_id = keycloak_service.get_keycloak_id_from_token(token)
-    if not keycloak_id:
+    participant = await participant_service.get_or_create_external_participant(token)
+    if not participant:
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN,
             content={"error": "No participant linked to this account. Contact admin."},
-        )
-
-    participant = await async_postgres_service.get_participant_by_keycloak_id(keycloak_id)
-    if not participant:
-        return JSONResponse(
-            status_code=status.HTTP_404_NOT_FOUND,
-            content={"error": "Participant not found"},
         )
 
     try:
@@ -101,13 +95,9 @@ async def get_my_vcs(token: str = Depends(get_bearer_token)):
     except Exception:
         return JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"error": "Invalid or expired token"})
 
-    keycloak_id = keycloak_service.get_keycloak_id_from_token(token)
-    if not keycloak_id:
-        return JSONResponse(status_code=status.HTTP_403_FORBIDDEN, content={"error": "No participant linked"})
-
-    participant = await async_postgres_service.get_participant_by_keycloak_id(keycloak_id)
+    participant = await participant_service.get_or_create_external_participant(token)
     if not participant:
-        return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"error": "Participant not found"})
+        return JSONResponse(status_code=status.HTTP_403_FORBIDDEN, content={"error": "No participant linked"})
 
     credentials = await async_postgres_service.list_issued_credentials(participant_id=str(participant.id))
     return [c.to_dict() for c in credentials]
