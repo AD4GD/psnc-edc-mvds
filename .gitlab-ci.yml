@@ -6,100 +6,64 @@ variables:
 
 stages:
   - build
-  # - test
   - upload
-  - update_inventory
+  - deploy
 
-Build images:
-  stage: build
-  variables:
-    ULIMIT_NOFILE: "16384:16384"
+.deploy:
+  stage: deploy
   script:
-    - devlab_build_images
+    - devlab_update_inventory
   rules:
-    - when: on_success
-      variables:
-        REGISTRY_PROJECT: "demeter"
+    # Manual button on every branch pipeline. 
+    # Never auto-runs.
+    - when: manual
+      # skipping a target doesn't fail the pipeline
+      allow_failure: true
 
-Upload images:
-  stage: upload
-  script:
-    - devlab_push_images
-  rules:
-    - when: on_success
-      variables:
-        REGISTRY_PROJECT: "demeter"
-
-Upload images to public DockerHub:
-  stage: upload
-  script:
-    - apt update
-    - apt install -y curl jq
-    - cd ${CI_PROJECT_DIR}/docker
-    - ./push-images-public.sh
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "master"'
-    - if: '$CI_COMMIT_BRANCH == "develop"'
-
-Update inventory for main project:
-  stage: update_inventory
+deploy:main:
+  extends: .deploy
   variables:
     inventory_repository_name: inventory
     inventory_hostname: $inventory_hostname_psnc
     gitlab_push_token: $gitlab_push_token_dev
-  script:
-    - devlab_update_inventory
-  only:
-    variables:
-      - $CI_COMMIT_BRANCH == $branch_allowed_to_update_inventory
+  environment:
+    name: psnc/main
 
-Update inventory for atos-psnc integration:
-  stage: update_inventory
+deploy:atos:
+  extends: .deploy
   variables:
     inventory_repository_name: atos-integration-inventory
     inventory_hostname: $inventory_hostname_psnc_atos
     gitlab_push_token: $gitlab_push_token_psnc_atos
-  script:
-    - devlab_update_inventory
-  only:
-    variables:
-      - $CI_COMMIT_BRANCH == $branch_allowed_to_update_inventory_atos_psnc
+  environment:
+    name: psnc/atos-integration
 
-Update inventory for pcss-bst2-dcp:
-  stage: update_inventory
+deploy:pcss-bst2-dcp:
+  extends: .deploy
   variables:
     inventory_repository_name: pcss-data-space-bst2-dcp-inventory
     inventory_hostname: $inventory_hostname_pcss_bst2_dcp
     gitlab_push_token: $gitlab_push_token_pcss_bst2_dcp
-  script:
-    - devlab_update_inventory
-  only:
-    variables:
-      - $CI_COMMIT_BRANCH == $branch_allowed_to_update_inventory_pcss_bst2_dcp
+  environment:
+    name: bst2-dcp/pcss
 
-Update inventory for sage-bst2-dcp:
-  stage: update_inventory
+deploy:sage-bst2-dcp:
+  extends: .deploy
   variables:
     inventory_repository_name: sage-data-space-bst2-dcp-inventory
     inventory_hostname: $inventory_hostname_sage_bst2_dcp
     gitlab_push_token: $gitlab_push_token_sage_bst2_dcp
-  script:
-    - devlab_update_inventory
-  only:
-    variables:
-      - $CI_COMMIT_BRANCH == $branch_allowed_to_update_inventory_sage_bst2_dcp
+  environment:
+    name: bst2-dcp/sage
 
-Update inventory for ceads-bst2-dcp:
-  stage: update_inventory
+deploy:ceads-bst2-dcp:
+  extends: .deploy
   variables:
     inventory_repository_name: ceads-data-space-bst2-dcp-inventory
     inventory_hostname: $inventory_hostname_ceads_bst2_dcp
     gitlab_push_token: $gitlab_push_token_ceads_bst2_dcp
-  script:
-    - devlab_update_inventory
-  only:
-    variables:
-      - $CI_COMMIT_BRANCH == $branch_allowed_to_update_inventory_ceads_bst2_dcp
+  environment:
+    name: bst2-dcp/ceads
 
 #integration-test:
 #  stage: test
