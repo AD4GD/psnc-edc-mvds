@@ -24,7 +24,7 @@ services:
       vault-unseal:
         condition: service_completed_successfully
   consumer-ih:
-    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub-v0.18.0-snapshot:${IMAGE_TAG}
+    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
     entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
     volumes:
       - ./.generated/docker/identity-hub/config/configuration-consumer.properties:/app/configuration.properties:ro

@@ -21,9 +21,11 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.edc.identityhub.spi.authentication.ServicePrincipal;
-import org.eclipse.edc.identityhub.spi.participantcontext.ParticipantContextService;
+import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantManifest;
+import org.eclipse.edc.participantcontext.spi.config.model.ParticipantContextConfiguration;
+import org.eclipse.edc.participantcontext.spi.config.service.ParticipantContextConfigService;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.security.Vault;
 
@@ -48,23 +50,36 @@ import static java.util.Optional.ofNullable;
 public class BootstrapController {
 
     private static final String VAULT_PROBE_KEY = "__vault_health_probe__";
+    private static final String VAULT_CONFIG_KEY = "edc.vault.hashicorp.config";
 
-    private final ParticipantContextService participantContextService;
+    private final IdentityHubParticipantContextService participantContextService;
+    private final ParticipantContextConfigService participantContextConfigService;
     private final Vault vault;
     private final Monitor monitor;
     private final String superUserParticipantId;
     private final String superUserApiKey;
+    private final String vaultUrl;
+    private final String vaultToken;
+    private final String vaultSecretPath;
 
-    public BootstrapController(ParticipantContextService participantContextService,
+    public BootstrapController(IdentityHubParticipantContextService participantContextService,
+                               ParticipantContextConfigService participantContextConfigService,
                                Vault vault,
                                Monitor monitor,
                                String superUserParticipantId,
-                               String superUserApiKey) {
+                               String superUserApiKey,
+                               String vaultUrl,
+                               String vaultToken,
+                               String vaultSecretPath) {
         this.participantContextService = participantContextService;
+        this.participantContextConfigService = participantContextConfigService;
         this.vault = vault;
         this.monitor = monitor;
         this.superUserParticipantId = superUserParticipantId;
         this.superUserApiKey = superUserApiKey;
+        this.vaultUrl = vaultUrl;
+        this.vaultToken = vaultToken;
+        this.vaultSecretPath = vaultSecretPath;
     }
 
     /**
@@ -82,7 +97,8 @@ public class BootstrapController {
 
         // Check if super-user already exists
         if (participantContextService.getParticipantContext(superUserParticipantId).succeeded()) {
-            monitor.info("Super-user '%s' already exists, bootstrap is a no-op.".formatted(superUserParticipantId));
+            monitor.info("Super-user '%s' already exists — ensuring ParticipantContextConfiguration is present.".formatted(superUserParticipantId));
+            ensureParticipantContextConfig();
             return Response.ok(Map.of(
                     "status", "already_exists",
                     "participantId", superUserParticipantId,
@@ -107,7 +123,7 @@ public class BootstrapController {
         monitor.info("Creating super-user '%s'...".formatted(superUserParticipantId));
 
         var result = participantContextService.createParticipantContext(ParticipantManifest.Builder.newInstance()
-                .participantId(superUserParticipantId)
+                .participantContextId(superUserParticipantId)
                 .did("did:web:%s".formatted(superUserParticipantId))
                 .active(true)
                 .key(KeyDescriptor.Builder.newInstance()
@@ -127,6 +143,10 @@ public class BootstrapController {
                             "detail", result.getFailureDetail()
                     )).build();
         }
+
+        // Create ParticipantContextConfiguration with Vault settings so that
+        // the multi-tenant HashicorpVault can resolve secrets for this participant.
+        ensureParticipantContextConfig();
 
         // Determine the API key (override from config or auto-generated)
         var generatedKey = result.getContent();
@@ -151,5 +171,35 @@ public class BootstrapController {
                 "participantId", superUserParticipantId,
                 "apiKey", apiKey
         )).build();
+    }
+
+    /**
+     * Ensures a ParticipantContextConfiguration exists for the super-user.
+     * Uses save() which is idempotent — safe to call even if the config already exists.
+     */
+    private void ensureParticipantContextConfig() {
+        var configSaveResult = participantContextConfigService.save(
+                ParticipantContextConfiguration.Builder.newInstance()
+                        .participantContextId(superUserParticipantId)
+                        .privateEntry(VAULT_CONFIG_KEY, buildVaultConfigJson())
+                        .build());
+        if (configSaveResult.failed()) {
+            monitor.warning("Bootstrap: Failed to save ParticipantContextConfiguration for super-user — %s"
+                    .formatted(configSaveResult.getFailureDetail()));
+        } else {
+            monitor.info("ParticipantContextConfiguration saved for super-user.");
+        }
+    }
+
+    /**
+     * Builds a JSON string compatible with HashicorpVaultSettings deserialization.
+     * The structure is: {"config":{"vaultUrl":"..."},"credentials":{"token":"..."}}
+     */
+    private String buildVaultConfigJson() {
+        var safeUrl = vaultUrl != null ? vaultUrl : "";
+        var safeToken = vaultToken != null ? vaultToken : "";
+        var safePath = vaultSecretPath != null ? vaultSecretPath : "/v1/secret";
+        return "{\"config\":{\"vaultUrl\":\"" + safeUrl + "\",\"secretPath\":\"" + safePath + "\"}," +
+                "\"credentials\":{\"token\":\"" + safeToken + "\"}}";
     }
 }

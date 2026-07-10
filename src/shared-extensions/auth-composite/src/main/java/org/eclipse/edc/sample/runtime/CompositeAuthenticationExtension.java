@@ -31,7 +31,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
      public static final String CONFIG_ALIAS = WEB_HTTP_PREFIX + ".<context>." + AUTH_KEY + ".";
 
-     @Setting(context = CONFIG_ALIAS, value = "All types that can be applied")
+     @Setting(context = CONFIG_ALIAS, description = "All types that can be applied")
      public static final String INCLUDES_TYPES = "includes";
 
      public static final String COMPOSITE_TYPE = "composite";

@@ -16,6 +16,7 @@ services:
       - ./.generated/docker/connector/config/configuration-virtual.properties:/app/configuration.properties:ro
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
+      HEALTH_CHECK_PORT: "8390"
     user: "root"
     depends_on:
       virtual-postgres:
@@ -53,7 +54,7 @@ services:
 
   # Shared Identity Hub for all virtual connector participants
   virtual-ih:
-    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub-v0.18.0-snapshot:${IMAGE_TAG}
+    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
     entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
     ports:
       - "7110:7110"
@@ -63,10 +64,11 @@ services:
       - "7115:7115"
       - "7116:7116"
     volumes:
-      - ./.generated/docker/identity-hub-v0.18.0-snapshot/config/configuration-virtual-ih.properties:/app/configuration.properties:ro
-      - ../docker/identity-hub-v0.18.0-snapshot/credentials/virtual:/app/credentials/virtual:ro
+      - ./.generated/docker/identity-hub/config/configuration-virtual-ih.properties:/app/configuration.properties:ro
+      - ../docker/identity-hub/credentials/virtual:/app/credentials/virtual:ro
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
+      HEALTH_CHECK_PORT: "7110"
     depends_on:
       virtual-ih-postgres:
         condition: service_healthy

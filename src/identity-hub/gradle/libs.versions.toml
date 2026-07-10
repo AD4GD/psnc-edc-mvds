@@ -3,8 +3,8 @@ format.version = "1.1"
 
 [versions]
 awaitility = "4.3.0"
-edc = "0.14.0"
-edc-build = "1.0.0"
+edc = "0.17.0"
+edc-build = "1.5.2"
 jackson = "2.18.2"
 jakarta-json = "2.1.3"
 jakartaRs = "3.1.0"
@@ -26,6 +26,9 @@ edc-configuration-filesystem = { module = "org.eclipse.edc:configuration-filesys
 edc-ih-spi-did = { module = "org.eclipse.edc:did-spi", version.ref = "edc" }
 edc-ih-spi-credentials = { module = "org.eclipse.edc:verifiable-credential-spi", version.ref = "edc" }
 edc-ih-spi = { module = "org.eclipse.edc:identity-hub-spi", version.ref = "edc" }
+edc-ih-spi-participantcontext = { module = "org.eclipse.edc:participant-context-spi", version.ref = "edc" }
+edc-participant-context-config-spi = { module = "org.eclipse.edc:participant-context-config-spi", version.ref = "edc" }
+edc-encryption-aes = { module = "org.eclipse.edc:aes-encryption", version.ref = "edc" }
 
 edc-spi-identity-did = { module = "org.eclipse.edc:identity-did-spi", version.ref = "edc" }
 edc-spi-web = { module = "org.eclipse.edc:web-spi", version.ref = "edc" }
@@ -42,5 +45,5 @@ edc-bom-identityhub-sql = { module = "org.eclipse.edc:identityhub-feature-sql-bo
 edc-vault-hashicorp = { module = "org.eclipse.edc:vault-hashicorp", version.ref = "edc" }
 
 [plugins]
-shadow = { id = "com.gradleup.shadow", version = "8.3.6" }
+shadow = { id = "com.gradleup.shadow", version = "9.0.0" }
 edc-build = { id = "org.eclipse.edc.edc-build", version.ref = "edc-build" }

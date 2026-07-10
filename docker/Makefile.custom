@@ -6,6 +6,12 @@ REGISTRY_APPLICATION?=edc-connector
 BASE_IMAGE_REGISTRY_DOMAIN?=$(REGISTRY_DOMAIN)
 BASE_IMAGE_REGISTRY_PROJECT?=base
 
+# EDC base image: shared toolchain + build recipe for the Java/EDC services
+EDC_BASE_IMAGE=$(REGISTRY_DOMAIN)/$(REGISTRY_PROJECT)/$(REGISTRY_APPLICATION)/edc-base:local-build
+
+build-edc-base: BUILDER_IMAGE=bellsoft/liberica-openjdk-debian:17
+build-edc-base: BASE_IMAGE=$(BUILDER_IMAGE)
+
 build-base: CONTEXT_PATH=../
 
 build-base: build-base-builder
@@ -15,15 +21,13 @@ build-base: BASE_IMAGE_SUFFIX_REPOSITORY_SUFFIX=almalinux:9
 
 build-postgres: BASE_IMAGE_SUFFIX_REPOSITORY_SUFFIX=postgres:11
 
-build-connector: BUILDER_IMAGE=bellsoft/liberica-openjdk-debian:17
 build-connector: CONTEXT_PATH=../
 
 build-base build-postgres: BASE_IMAGE=$(BASE_IMAGE_REGISTRY_DOMAIN)/$(BASE_IMAGE_REGISTRY_PROJECT)/$(BASE_IMAGE_SUFFIX_REPOSITORY_SUFFIX)
-build-connector: BASE_IMAGE=$(BUILDER_IMAGE)
+build-connector: BASE_IMAGE=$(EDC_BASE_IMAGE)
 
-build-federated-catalog: BUILDER_IMAGE=bellsoft/liberica-openjdk-debian:17
 build-federated-catalog: CONTEXT_PATH=../
-build-federated-catalog: BASE_IMAGE=$(BUILDER_IMAGE)
+build-federated-catalog: BASE_IMAGE=$(EDC_BASE_IMAGE)
 
 build-data-space-hub: BUILDER_IMAGE=$(REGISTRY_DOMAIN)/base/python:3.13-alpine
 build-data-space-hub: CONTEXT_PATH=../
@@ -45,13 +49,11 @@ build-data-source: CONTEXT_PATH=../
 
 build-storage: BASE_IMAGE=rustfs/rustfs:1.0.0-alpha.85
 
-build-identity-hub: BUILDER_IMAGE=bellsoft/liberica-openjdk-debian:17
 build-identity-hub: CONTEXT_PATH=../
-build-identity-hub: BASE_IMAGE=$(BUILDER_IMAGE)
+build-identity-hub: BASE_IMAGE=$(EDC_BASE_IMAGE)
 
-build-identity-hub-v0.18.0-snapshot: BUILDER_IMAGE=bellsoft/liberica-openjdk-debian:17
-build-identity-hub-v0.18.0-snapshot: CONTEXT_PATH=../
-build-identity-hub-v0.18.0-snapshot: BASE_IMAGE=$(BUILDER_IMAGE)
+# Ensure the base image builds before the services that FROM it
+build-connector build-federated-catalog build-identity-hub: build-edc-base
 
 build-mail-service: BUILDER_IMAGE=$(REGISTRY_DOMAIN)/base/python:3.13-alpine
 build-mail-service: CONTEXT_PATH=../
