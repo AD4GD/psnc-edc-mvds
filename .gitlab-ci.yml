@@ -80,23 +80,25 @@ Upload images to public DockerHub:
     - when: manual
       allow_failure: true
 
-Deploy to main project:
+Deploy to main project (not active):
   extends: .deploy
   variables:
     inventory_repository_name: inventory
     inventory_hostname: $inventory_hostname_psnc
     gitlab_push_token: $gitlab_push_token_dev
   environment:
-    name: psnc/main
+    name: psnc/main-not-active
+    description: "Legacy environment awaiting decommission."
 
-Deploy to atos-psnc integration:
+Deploy to atos-psnc integration (not active):
   extends: .deploy
   variables:
     inventory_repository_name: atos-integration-inventory
     inventory_hostname: $inventory_hostname_psnc_atos
     gitlab_push_token: $gitlab_push_token_psnc_atos
   environment:
-    name: psnc/atos-integration
+    name: psnc/atos-integration-not-active
+    description: "Legacy environment awaiting decommission."
 
 Deploy to pcss-bst2-dcp:
   extends: .deploy
