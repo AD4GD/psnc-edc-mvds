@@ -6,21 +6,81 @@ variables:
 
 stages:
   - build
+  # - test
   - upload
   - deploy
 
+Build images:
+  stage: build
+  variables:
+    ULIMIT_NOFILE: "16384:16384"
+  script:
+    - devlab_build_images
+  rules:
+    - when: on_success
+      variables:
+        REGISTRY_PROJECT: "demeter"
+
+Upload images:
+  stage: upload
+  script:
+    - devlab_push_images
+  rules:
+    - when: on_success
+      variables:
+        REGISTRY_PROJECT: "demeter"
+
+Upload images to public DockerHub:
+  stage: upload
+  script:
+    - apt update
+    - apt install -y curl jq
+    - cd ${CI_PROJECT_DIR}/docker
+    - ./push-images-public.sh
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+
+# ---------------------------------------------------------------------------
+# Deployment
+#
+# Build + upload run automatically on every commit and only publish images.
+# Deployment never happens automatically: each target below is a manual button
+# in the pipeline view. Click the target(s) you want, on any branch, to point
+# that environment's inventory at the image this pipeline built.
+#
+# IMPORTANT: deployment only works from a PROTECTED branch. The push tokens and
+# hostnames are protected CI/CD variables and are exposed to jobs only on
+# protected branches. The guard below fails fast with an explanation if you
+# click a deploy button on an unprotected branch.
+# ---------------------------------------------------------------------------
 .deploy:
   stage: deploy
+  before_script:
+    - |
+      if [ "$CI_COMMIT_REF_PROTECTED" != "true" ]; then
+        echo "=================================================================="
+        echo " DEPLOYMENT BLOCKED"
+        echo "------------------------------------------------------------------"
+        echo " Branch '$CI_COMMIT_REF_NAME' is NOT protected."
+        echo ""
+        echo " Deployment secrets (push tokens, inventory hostnames) are"
+        echo " protected CI/CD variables and are only available on protected"
+        echo " branches. Without them this deploy would fail anyway."
+        echo ""
+        echo " To deploy from this branch, ask a maintainer to protect it:"
+        echo "   Settings > Repository > Protected branches"
+        echo "=================================================================="
+        exit 1
+      fi
   script:
     - devlab_update_inventory
   rules:
-    # Manual button on every branch pipeline. 
-    # Never auto-runs.
+    # Manual button on every branch pipeline; never auto-runs.
     - when: manual
-      # skipping a target doesn't fail the pipeline
       allow_failure: true
 
-deploy:main:
+Deploy to main project:
   extends: .deploy
   variables:
     inventory_repository_name: inventory
@@ -29,7 +89,7 @@ deploy:main:
   environment:
     name: psnc/main
 
-deploy:atos:
+Deploy to atos-psnc integration:
   extends: .deploy
   variables:
     inventory_repository_name: atos-integration-inventory
@@ -38,7 +98,7 @@ deploy:atos:
   environment:
     name: psnc/atos-integration
 
-deploy:pcss-bst2-dcp:
+Deploy to pcss-bst2-dcp:
   extends: .deploy
   variables:
     inventory_repository_name: pcss-data-space-bst2-dcp-inventory
@@ -47,7 +107,7 @@ deploy:pcss-bst2-dcp:
   environment:
     name: bst2-dcp/pcss
 
-deploy:sage-bst2-dcp:
+Deploy to sage-bst2-dcp:
   extends: .deploy
   variables:
     inventory_repository_name: sage-data-space-bst2-dcp-inventory
@@ -56,7 +116,7 @@ deploy:sage-bst2-dcp:
   environment:
     name: bst2-dcp/sage
 
-deploy:ceads-bst2-dcp:
+Deploy to ceads-bst2-dcp:
   extends: .deploy
   variables:
     inventory_repository_name: ceads-data-space-bst2-dcp-inventory
