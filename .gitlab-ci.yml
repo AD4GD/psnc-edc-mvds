@@ -88,7 +88,6 @@ Deploy to main project (not active):
     gitlab_push_token: $gitlab_push_token_dev
   environment:
     name: psnc/main-not-active
-    description: "Legacy environment awaiting decommission."
 
 Deploy to atos-psnc integration (not active):
   extends: .deploy
@@ -98,7 +97,6 @@ Deploy to atos-psnc integration (not active):
     gitlab_push_token: $gitlab_push_token_psnc_atos
   environment:
     name: psnc/atos-integration-not-active
-    description: "Legacy environment awaiting decommission."
 
 Deploy to pcss-bst2-dcp:
   extends: .deploy
