@@ -7,11 +7,10 @@
     vault_image_tag_eff: "{{ vault_image_tag | default('1.16.3') }}"
     vault_storage_eff: "{{ vault_pvc_storage_size | default('1Gi') }}"
     vault_pvc_storage_class_name: "standard"
-    # Auto-unseal sidecar: re-unseals the vault after any pod restart using the
-    # existing per-vault Secret (KEY1). See vault_unseal_secret_* defaults below.
-    vault_unseal_secret_name: "{{ vault_unseal_secret_name | default(application + '-' + vault_instance) }}"
-    vault_unseal_secret_key: "{{ vault_unseal_secret_key | default('KEY1') }}"
-    vault_unseal_interval: "{{ vault_unseal_interval | default(10) }}"
+    # Auto-unseal sidecar: re-unseals the vault after any pod restart using that
+    vault_unseal_secret_name: "{{ application }}-{{ vault_instance }}"
+    vault_unseal_secret_key: "{{ vault_unseal_secret_key_name | default('KEY1') }}"
+    vault_unseal_interval: "{{ vault_unseal_interval_seconds | default(10) }}"
 
 # -----------------------------
 # ConfigMap with raft config
@@ -216,14 +215,17 @@
                   - -c
                   - |
                     echo "auto-unseal watcher started (interval=${UNSEAL_INTERVAL}s)"
+                    # Strip any accidental surrounding whitespace/newline from the key.
+                    UNSEAL_KEY=$(printf %s "$VAULT_UNSEAL_KEY" | tr -d '[:space:]')
                     while true; do
                       # vault status exit codes: 0 unsealed, 2 sealed, 1 unreachable.
                       vault status >/dev/null 2>&1
                       rc=$?
                       if [ "$rc" -eq 2 ]; then
                         echo "vault sealed - unsealing"
-                        vault operator unseal "$VAULT_UNSEAL_KEY" >/dev/null 2>&1 \
-                          || echo "unseal attempt failed (vault may be uninitialized)"
+                        if ! out=$(vault operator unseal "$UNSEAL_KEY" 2>&1); then
+                          echo "unseal failed: $out"
+                        fi
                       fi
                       sleep "$UNSEAL_INTERVAL"
                     done
