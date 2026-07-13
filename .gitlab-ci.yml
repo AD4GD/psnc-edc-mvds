@@ -8,7 +8,7 @@ stages:
   - build
   # - test
   - upload
-  - update_inventory
+  - deploy
 
 Build images:
   stage: build
@@ -41,65 +41,89 @@ Upload images to public DockerHub:
     - if: '$CI_COMMIT_BRANCH == "master"'
     - if: '$CI_COMMIT_BRANCH == "develop"'
 
-Update inventory for main project:
-  stage: update_inventory
+# ---------------------------------------------------------------------------
+# Deployment
+#
+# Build + upload run automatically on every commit and only publish images.
+# Deployment never happens automatically: each target below is a manual button
+# in the pipeline view. Click the target(s) you want, on any branch, to point
+# that environment's inventory at the image this pipeline built.
+#
+# IMPORTANT: deployment only works from a PROTECTED branch. The push tokens and
+# hostnames are protected CI/CD variables and are exposed to jobs only on
+# protected branches. The guard below fails fast with an explanation if you
+# click a deploy button on an unprotected branch.
+# ---------------------------------------------------------------------------
+.deploy:
+  stage: deploy
+  before_script:
+    - |
+      if [ "$CI_COMMIT_REF_PROTECTED" != "true" ]; then
+        echo "=================================================================="
+        echo " DEPLOYMENT BLOCKED"
+        echo "------------------------------------------------------------------"
+        echo " Branch '$CI_COMMIT_REF_NAME' is NOT protected."
+        echo ""
+        echo " Deployment secrets (push tokens, inventory hostnames) are"
+        echo " protected CI/CD variables and are only available on protected"
+        echo " branches. Without them this deploy would fail anyway."
+        echo ""
+        echo " To deploy from this branch, ask a maintainer to protect it:"
+        echo "   Settings > Repository > Protected branches"
+        echo "=================================================================="
+        exit 1
+      fi
+  script:
+    - devlab_update_inventory
+  rules:
+    # Manual button on every branch pipeline; never auto-runs.
+    - when: manual
+      allow_failure: true
+
+Deploy to main project (not active):
+  extends: .deploy
   variables:
     inventory_repository_name: inventory
     inventory_hostname: $inventory_hostname_psnc
     gitlab_push_token: $gitlab_push_token_dev
-  script:
-    - devlab_update_inventory
-  only:
-    variables:
-      - $CI_COMMIT_BRANCH == $branch_allowed_to_update_inventory
+  environment:
+    name: psnc/main-not-active
 
-Update inventory for atos-psnc integration:
-  stage: update_inventory
+Deploy to atos-psnc integration (not active):
+  extends: .deploy
   variables:
     inventory_repository_name: atos-integration-inventory
     inventory_hostname: $inventory_hostname_psnc_atos
     gitlab_push_token: $gitlab_push_token_psnc_atos
-  script:
-    - devlab_update_inventory
-  only:
-    variables:
-      - $CI_COMMIT_BRANCH == $branch_allowed_to_update_inventory_atos_psnc
+  environment:
+    name: psnc/atos-integration-not-active
 
-Update inventory for pcss-bst2-dcp:
-  stage: update_inventory
+Deploy to pcss-bst2-dcp:
+  extends: .deploy
   variables:
     inventory_repository_name: pcss-data-space-bst2-dcp-inventory
     inventory_hostname: $inventory_hostname_pcss_bst2_dcp
     gitlab_push_token: $gitlab_push_token_pcss_bst2_dcp
-  script:
-    - devlab_update_inventory
-  only:
-    variables:
-      - $CI_COMMIT_BRANCH == $branch_allowed_to_update_inventory_pcss_bst2_dcp
+  environment:
+    name: bst2-dcp/pcss
 
-Update inventory for sage-bst2-dcp:
-  stage: update_inventory
+Deploy to sage-bst2-dcp:
+  extends: .deploy
   variables:
     inventory_repository_name: sage-data-space-bst2-dcp-inventory
     inventory_hostname: $inventory_hostname_sage_bst2_dcp
     gitlab_push_token: $gitlab_push_token_sage_bst2_dcp
-  script:
-    - devlab_update_inventory
-  only:
-    variables:
-      - $CI_COMMIT_BRANCH == $branch_allowed_to_update_inventory_sage_bst2_dcp
+  environment:
+    name: bst2-dcp/sage
 
-Update inventory for ceads-bst2-dcp:
-  stage: update_inventory
+Deploy to ceads-bst2-dcp:
+  extends: .deploy
   variables:
     inventory_repository_name: ceads-data-space-bst2-dcp-inventory
     inventory_hostname: $inventory_hostname_ceads_bst2_dcp
     gitlab_push_token: $gitlab_push_token_ceads_bst2_dcp
-  script:
-    - devlab_update_inventory
-  only:
-    variables:
-      - $CI_COMMIT_BRANCH == $branch_allowed_to_update_inventory_ceads_bst2_dcp
+  environment:
+    name: bst2-dcp/ceads
 
 #integration-test:
 #  stage: test
