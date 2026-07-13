@@ -7,6 +7,10 @@
     vault_image_tag_eff: "{{ vault_image_tag | default('1.16.3') }}"
     vault_storage_eff: "{{ vault_pvc_storage_size | default('1Gi') }}"
     vault_pvc_storage_class_name: "standard"
+    # Auto-unseal sidecar: re-unseals the vault after any pod restart using that
+    vault_unseal_secret_name: "{{ application }}-{{ vault_instance }}"
+    vault_unseal_secret_key: "{{ vault_unseal_secret_key_name | default('KEY1') }}"
+    vault_unseal_interval: "{{ vault_unseal_interval_seconds | default(10) }}"
 
 # -----------------------------
 # ConfigMap with raft config
@@ -189,6 +193,53 @@
                     port: vault-http
                   initialDelaySeconds: 30
                   periodSeconds: "{{ liveness_probe_period }}"
+              # Auto-unseal sidecar: watches the local Vault and re-unseals it after
+              # any restart. Vault uses a Shamir seal with no auto-unseal, so every pod
+              # restart otherwise leaves it sealed until unsealed by hand. Reuses the
+              # vault image (for the `vault` CLI) and the existing per-vault Secret.
+              - name: auto-unseal
+                image: "hashicorp/vault:{{ vault_image_tag_eff }}"
+                imagePullPolicy: Always
+                env:
+                  - name: VAULT_ADDR
+                    value: "http://127.0.0.1:8200"
+                  - name: VAULT_UNSEAL_KEY
+                    valueFrom:
+                      secretKeyRef:
+                        name: "{{ vault_unseal_secret_name }}"
+                        key: "{{ vault_unseal_secret_key }}"
+                  - name: UNSEAL_INTERVAL
+                    value: "{{ vault_unseal_interval }}"
+                command:
+                  - /bin/sh
+                  - -c
+                  - |
+                    echo "auto-unseal watcher started (interval=${UNSEAL_INTERVAL}s)"
+                    # Strip any accidental surrounding whitespace/newline from the key.
+                    UNSEAL_KEY=$(printf %s "$VAULT_UNSEAL_KEY" | tr -d '[:space:]')
+                    while true; do
+                      # vault status exit codes: 0 unsealed, 2 sealed, 1 unreachable.
+                      vault status >/dev/null 2>&1
+                      rc=$?
+                      if [ "$rc" -eq 2 ]; then
+                        echo "vault sealed - unsealing"
+                        if ! out=$(vault operator unseal "$UNSEAL_KEY" 2>&1); then
+                          echo "unseal failed: $out"
+                        fi
+                      fi
+                      sleep "$UNSEAL_INTERVAL"
+                    done
+                resources:
+                  requests:
+                    cpu: "10m"
+                    memory: "32Mi"
+                  limits:
+                    cpu: "50m"
+                    memory: "64Mi"
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 1000
+                  readOnlyRootFilesystem: false
             volumes:
               - name: vault-config-ro
                 configMap:
