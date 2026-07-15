@@ -17,6 +17,37 @@ class ConnectorRequest(BaseModel):
     name: Optional[str] = Field(None, description="Participant connector name")
     protocol_url: AnyHttpUrl = Field(..., description="Participant connector protocol URL")
 
+class ConnectorCreateRequest(BaseModel):
+    """Request model for registering a participant-owned connector (a connector carries its own identity)."""
+    name: str = Field(..., max_length=255, description="Connector display name")
+    did: str = Field(..., description="DID of the connector")
+    participant_context_id: str = Field(..., description="Participant context ID used in the Identity Hub")
+    dsp_url: AnyHttpUrl = Field(..., description="Connector DSP protocol URL")
+    identity_hub_url: Optional[str] = Field(None, description="Identity Hub identity API URL (informational, pre-fills the push dialog)")
+    visible_in_catalog: bool = Field(False, description="Whether the connector is registered in the Federated Catalog")
+
+
+class ConnectorUpdateRequest(BaseModel):
+    """Partial update of a participant-owned connector."""
+    name: Optional[str] = Field(None, max_length=255, description="Connector display name")
+    did: Optional[str] = Field(None, description="DID of the connector")
+    participant_context_id: Optional[str] = Field(None, description="Participant context ID used in the Identity Hub")
+    dsp_url: Optional[AnyHttpUrl] = Field(None, description="Connector DSP protocol URL")
+    identity_hub_url: Optional[str] = Field(None, description="Identity Hub identity API URL (informational, pre-fills the push dialog)")
+    visible_in_catalog: Optional[bool] = Field(None, description="Whether the connector is registered in the Federated Catalog")
+
+
+class IssueVcRequest(BaseModel):
+    """Issue VCs for one of the participant's registered connectors."""
+    connector_id: str = Field(..., description="ID of the registered connector to issue VCs for")
+
+
+class PushVcRequest(BaseModel):
+    """Push an already-issued VC to the participant's Identity Hub (key is used transiently, never stored)."""
+    identity_hub_identity_url: str = Field(..., description="Identity Hub identity API URL")
+    identity_hub_api_key: str = Field(..., description="Identity Hub super-user API key")
+
+
 class InsertVcRequest(BaseModel):
     connector_did: str = Field(..., description="DID of participant owning the connector")
     participant_context_id: str = Field(..., description="Participant context ID (GUID) used in the Identity Hub")

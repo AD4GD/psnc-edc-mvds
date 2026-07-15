@@ -25,6 +25,28 @@ export interface RegistrationRequest {
   updated_at: string;
 }
 
+export interface Connector {
+  id: string;
+  participant_id: string;
+  name: string;
+  did: string;
+  participant_context_id: string;
+  dsp_url: string;
+  identity_hub_url: string | null;
+  visible_in_catalog: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface ConnectorInput {
+  name: string;
+  did: string;
+  participant_context_id: string;
+  dsp_url: string;
+  identity_hub_url?: string;
+  visible_in_catalog?: boolean;
+}
+
 export interface Participant {
   id: string;
   name: string;
@@ -39,12 +61,9 @@ export interface Participant {
     street: string;
     building_number: string;
   } | null;
-  data_space_components: {
-    connector_did?: string;
-    connector_dsp_url?: string;
-    identity_hub_url?: string;
-    [key: string]: string | undefined;
-  };
+  /** Legacy blob — connector/identity data now lives in `connectors`. */
+  data_space_components: Record<string, string | undefined>;
+  connectors: Connector[];
   created_at: string;
   updated_at: string;
 }
@@ -60,8 +79,9 @@ export interface IssuedVc {
   status: "active" | "revoked" | "expired";
   credential_type: string | null;
   credential_metadata: {
+    connector_id?: string;
+    connector_name?: string;
     connector_did?: string;
-    connector_dsp_url?: string;
     participant_context_id?: string;
     raw_vc?: string;
     [key: string]: string | undefined;
@@ -228,15 +248,68 @@ export function useApi() {
     return res.json();
   }
 
+  // ── Self-service: own participant & connectors ────────────────────
+
+  async function getMyParticipant(): Promise<Participant> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function listMyConnectors(): Promise<Connector[]> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/connectors`, {
+      headers: authHeaders(),
+    });
+    if (res.status === 204 || res.status === 404) return [];
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function createConnector(data: ConnectorInput): Promise<Connector> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/connectors`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function updateConnector(id: string, data: Partial<ConnectorInput>): Promise<Connector> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/connectors/${id}`, {
+      method: "PUT",
+      headers: authHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function deleteConnector(id: string) {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/connectors/${id}`, {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
   // ── VC request (authenticated participant) ────────────────────────
 
-  async function requestVc(data: {
-    connector_did: string;
-    connector_dsp_url: string;
-    identity_hub_identity_url: string;
-    identity_hub_api_key?: string;
-  }) {
+  async function requestVc(connectorId: string) {
     const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/request`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ connector_id: connectorId }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function pushVc(vcId: string, data: { identity_hub_identity_url: string; identity_hub_api_key: string }) {
+    const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/${vcId}/push`, {
       method: "POST",
       headers: authHeaders(),
       body: JSON.stringify(data),
@@ -267,7 +340,13 @@ export function useApi() {
     listParticipants,
     getParticipant,
     getFcTargets,
+    getMyParticipant,
+    listMyConnectors,
+    createConnector,
+    updateConnector,
+    deleteConnector,
     requestVc,
+    pushVc,
     getMyVcs,
   };
 }

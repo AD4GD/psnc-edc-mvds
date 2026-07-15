@@ -47,7 +47,7 @@ public class TargetNodeManagementApiController {
         }
 
         TargetNode node = new TargetNode(
-                dto.participantId,                            
+                dto.participantId,
                 dto.participantId,                            // participantId = DID
                 dto.url,
                 dto.supportedProtocols != null ? dto.supportedProtocols : List.of()

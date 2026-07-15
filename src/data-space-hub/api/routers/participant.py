@@ -1,12 +1,17 @@
 from typing import Annotated, List, Optional
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from api.core.logging_config import setup_logging
-from api.models.dto.requests import ParticipantUpdateRequest
+from api.models.dto.requests import (
+    ConnectorCreateRequest,
+    ConnectorUpdateRequest,
+    ParticipantUpdateRequest,
+)
 from api.models.dto.responses import ParticipantResponse, SimpleMessageResponse
 from api.services.app import participant_service
-from api.services.helper import get_bearer_token, require_admin_token
-from fastapi import APIRouter, Body, Depends, Query, status
+from api.services.clients import async_postgres_service, federated_catalog_service
+from api.services.helper import get_bearer_token, get_current_participant, require_admin_token
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 
 logger = setup_logging()
 router = APIRouter(prefix="/participants", tags=["Participant"])
@@ -29,6 +34,142 @@ async def get_all_participants(offset: int = 0, limit: int | None = None, token:
 @router.get("/count", response_model=int, status_code=status.HTTP_200_OK, summary="Get participants count")
 async def get_participants_count(token: str = Depends(require_admin_token)):
     return await participant_service.get_participants_count(token)
+
+
+# ── Self-service: connectors (each carries its own DID + participant context) ──
+# NOTE: all /me routes must be declared before the /{participant_id} routes.
+
+async def _ensure_did_free_in_fc(did: str, exclude_connector_id=None) -> None:
+    """The FC keys target nodes by DID (node id = counterPartyId), so two visible
+    connectors with the same DID would silently overwrite each other."""
+    existing = await async_postgres_service.get_visible_connector_by_did(did, exclude_connector_id)
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Another connector ('{existing.name}') with DID {did} is already visible in the "
+                   "federated catalog. Hide it first or use a distinct DID.",
+        )
+
+
+@router.get(
+    "/me",
+    status_code=status.HTTP_200_OK,
+    summary="Get own participant (with connectors)",
+)
+async def get_me_participant(participant=Depends(get_current_participant)):
+    return participant.to_dict()
+
+
+@router.get(
+    "/me/connectors",
+    status_code=status.HTTP_200_OK,
+    summary="List own connectors",
+)
+async def list_my_connectors(participant=Depends(get_current_participant)):
+    connectors = await async_postgres_service.list_connectors(participant.id)
+    return [c.to_dict() for c in connectors]
+
+
+@router.post(
+    "/me/connectors",
+    status_code=status.HTTP_201_CREATED,
+    summary="Register a connector",
+)
+async def create_my_connector(
+    body: Annotated[ConnectorCreateRequest, Body()],
+    participant=Depends(get_current_participant),
+):
+    if body.visible_in_catalog:
+        await _ensure_did_free_in_fc(body.did)
+
+    connector = await async_postgres_service.create_connector({
+        "id": uuid4(),
+        "participant_id": participant.id,
+        "name": body.name,
+        "did": body.did,
+        "participant_context_id": body.participant_context_id,
+        "dsp_url": str(body.dsp_url),
+        "identity_hub_url": body.identity_hub_url,
+        "visible_in_catalog": body.visible_in_catalog,
+    })
+    if not connector:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create connector")
+
+    if connector.visible_in_catalog:
+        try:
+            await federated_catalog_service.create_target_node(
+                connector.did, connector.dsp_url, connector.participant_context_id)
+        except HTTPException:
+            # keep DB and FC consistent: roll the connector back to invisible
+            await async_postgres_service.update_connector(connector.id, {"visible_in_catalog": False})
+            raise
+
+    return connector.to_dict()
+
+
+@router.put(
+    "/me/connectors/{connector_id}",
+    status_code=status.HTTP_200_OK,
+    summary="Update a connector (incl. federated catalog visibility)",
+)
+async def update_my_connector(
+    connector_id: UUID,
+    body: Annotated[ConnectorUpdateRequest, Body()],
+    participant=Depends(get_current_participant),
+):
+    connector = await async_postgres_service.get_connector(connector_id)
+    if not connector or connector.participant_id != participant.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connector not found")
+
+    fields = body.model_dump(exclude_none=True)
+    if "dsp_url" in fields:
+        fields["dsp_url"] = str(fields["dsp_url"])
+
+    was_visible = connector.visible_in_catalog
+    old_did = connector.did
+    fc_fields_changed = any(f in fields for f in ("did", "participant_context_id", "dsp_url"))
+
+    will_be_visible = fields.get("visible_in_catalog", was_visible)
+    if will_be_visible:
+        await _ensure_did_free_in_fc(fields.get("did", old_did), exclude_connector_id=connector_id)
+
+    updated = await async_postgres_service.update_connector(connector_id, fields)
+    if not updated:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to update connector")
+
+    try:
+        if was_visible and not updated.visible_in_catalog:
+            await federated_catalog_service.delete_target_node(old_did)
+        elif updated.visible_in_catalog and (not was_visible or fc_fields_changed):
+            if was_visible:
+                await federated_catalog_service.delete_target_node(old_did)
+            await federated_catalog_service.create_target_node(
+                updated.did, updated.dsp_url, updated.participant_context_id)
+    except HTTPException:
+        # FC sync failed: revert visibility so the UI reflects reality
+        await async_postgres_service.update_connector(connector_id, {"visible_in_catalog": was_visible})
+        raise
+
+    return updated.to_dict()
+
+
+@router.delete(
+    "/me/connectors/{connector_id}",
+    response_model=SimpleMessageResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Delete a connector",
+)
+async def delete_my_connector(connector_id: UUID, participant=Depends(get_current_participant)):
+    connector = await async_postgres_service.get_connector(connector_id)
+    if not connector or connector.participant_id != participant.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connector not found")
+
+    if connector.visible_in_catalog:
+        await federated_catalog_service.delete_target_node(connector.did)
+
+    if not await async_postgres_service.delete_connector(connector_id):
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to delete connector")
+    return SimpleMessageResponse(message="Connector deleted")
 
 
 @router.delete(

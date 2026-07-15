@@ -312,6 +312,7 @@
 }
 
 .form-field input,
+.form-field select,
 .input-sm {
   padding: 8px 12px;
   border: 1px solid #2a2d35;
@@ -323,9 +324,72 @@
 }
 
 .form-field input:focus,
+.form-field select:focus,
 .input-sm:focus {
   outline: none;
   border-color: #346bea;
+}
+
+/* ── Connector picker (radio cards) ─────────────────── */
+.connector-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin: 14px 0 18px;
+}
+
+.connector-option {
+  position: relative;
+  background: #0f1115;
+  border: 1px solid #2a2d35;
+  border-radius: 8px;
+  padding: 14px 16px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.connector-option:hover {
+  border-color: #3d4250;
+}
+
+.connector-option.selected {
+  border-color: #346bea;
+  background: #346bea14;
+}
+
+.connector-option.selected::after {
+  content: "✓";
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  color: #6b9bff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.connector-option .connector-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.connector-option .connector-meta {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #aaa;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.connector-option .connector-meta code {
+  font-size: 11px;
+  color: #c9d4ff;
 }
 
 /* ── Banners ────────────────────────────────────────── */

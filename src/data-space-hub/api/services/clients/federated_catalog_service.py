@@ -11,7 +11,11 @@ class FederatedCatalogService:
         self.client = None
 
     async def create_target_node(self, did, dsp_url, participant_context_id):
-        """Add a participant as a target node in the Federated Catalog."""
+        """Add a connector as a target node in the Federated Catalog.
+
+        The FC keys target nodes by the DID (node id doubles as the DSP
+        counterPartyId), so there is exactly one entry per DID.
+        """
         url = f"{FederatedCatalogSettings.targets_url}/v1/targets"
         headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}
         body = {
@@ -25,6 +29,16 @@ class FederatedCatalogService:
           if r.status_code not in (200, 201, 204):
               raise HTTPException(status_code=502, detail={"create_target_node_error": r.text})
           return r.json() if r.text else {}
+
+    async def delete_target_node(self, did):
+        """Remove a target node from the Federated Catalog (keyed by DID)."""
+        url = f"{FederatedCatalogSettings.targets_url}/v1/targets/{did}"
+        headers = {"x-api-key": FederatedCatalogSettings.api_key}
+
+        async with httpx.AsyncClient(timeout=10) as client:
+          r = await client.delete(url, headers=headers)
+          if r.status_code not in (200, 204, 404):
+              raise HTTPException(status_code=502, detail={"delete_target_node_error": r.text})
 
     def health(self) -> bool:
         return True
