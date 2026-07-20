@@ -1,66 +1,80 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from api.core.logging_config import setup_logging
-from api.core.settings import KeyVaultSettings, ProjectSettings, VerifiableCredentialsSettings
-from api.exceptions.registration_service_exceptions import RecordNotFoundException
-from api.models.dto.local import CredentialFormatEnum, PublicKeyType
+from api.core.settings import KeyVaultSettings, VerifiableCredentialsSettings
+from api.models.dto.local import PublicKeyType
 from api.models.dto.requests import GenerateVcRequest
-from api.models.dto.responses import VCResponse
 from api.services.clients import async_postgres_service, vault_service
 from api.templates.credentials import (
     dataprocessor_context_template,
-    full_credential_template,
     jsonld_vc_template,
     jsonld_vc_credential_template,
     membership_context_template,
-    proof_template,
-    vc_to_sign_template,
 )
-from api.templates.dict_templates import FullCredentialDict, JsonLdDict, ProofDict, VCDict
+from api.templates.dict_templates import JsonLdDict
 from api.templates.template_filler import render_json_template_string
-import json
 
 logger = setup_logging()
 
-CREDENTIAL_PROPS_DATAPROCESSOR = """
-{
-  "claims": {
-    "id": {participant_did},
-    "contractVersion": "1.0.0",
-    "level": "processing"
-  },
-  "id": {participant_did}
-}
-"""
+MEMBERSHIP_CREDENTIAL = "MembershipCredential"
+DATAPROCESSOR_CREDENTIAL = "DataProcessorCredential"
+SUPPORTED_CREDENTIAL_TYPES = [MEMBERSHIP_CREDENTIAL, DATAPROCESSOR_CREDENTIAL]
 
-CREDENTIAL_PROPS_MEMBERSHIP = """
-{
-  "claims": {
-    "region": "eu",
-    "purpose": "research",
-    "membership": {
-      "membershipType": "FullMember",
-      "website": "www.company-website.com",
-      "contact": "max.mustermann@company.com",
-      "since": "2023-05-08T00:00:00Z"
-    }
-  },
-  "id": {participant_did}
+# JSON-LD term mappings per credential type — must cover the claims the builders below emit.
+CONTEXTS_BY_TYPE = {
+    MEMBERSHIP_CREDENTIAL: membership_context_template,
+    DATAPROCESSOR_CREDENTIAL: dataprocessor_context_template,
 }
-"""
+
+
+def _iso_now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def build_membership_claims(participant=None, participant_context_id: str | None = None) -> dict:
+    """Membership claims come from the participant's organization profile.
+
+    The bootstrap /issue flow has no participant row — it falls back to minimal
+    defaults so init-dataspace keeps producing policy-compatible credentials.
+    """
+    if participant is None:
+        return {
+            "membershipType": "FullMember",
+            "name": participant_context_id or "unknown",
+            "since": _iso_now(),
+        }
+
+    claims = {
+        "membershipType": "FullMember",
+        "name": participant.name,
+        "legalName": participant.full_name,
+        "vatNumber": participant.VAT_number,
+        "contact": participant.email,
+        "since": participant.created_at.replace(microsecond=0).isoformat().replace("+00:00", "Z") if participant.created_at else _iso_now(),
+    }
+    if participant.location and participant.location.country:
+        claims["country"] = participant.location.country
+    return claims
+
+
+def build_dataprocessor_claims(region: str, purpose: str) -> dict:
+    """DataProcessor claims are declared by the user at issue time (unverified for now)."""
+    return {
+        "region": region,
+        "purpose": purpose,
+        "contractVersion": VerifiableCredentialsSettings.contract_version,
+        "level": "processing",
+    }
+
 
 class VcGeneratorService:
     """
-    Full user registration flow:
-      - validate request
-      - verify participant exists
-      - create registration_request (hashed token) for audit
-      - build VC (JWT-VC and JSON-LD template)
-      - sign JWT-VC via Vault Transit
-      - create issued_credential record
-      - POST VC + form + token back to connector (callback)
-      - commit DB transaction only after successful callback (atomic)
+    Builds and signs the requested set of Verifiable Credentials:
+      - per requested credential type, render the JSON-LD credential with the
+        supplied claims and real issuance/expiration dates
+      - sign the JWT-VC via Vault Transit
+      - wrap each credential in the Identity Hub manifest shape
     """
 
     def __init__(self):
@@ -70,23 +84,14 @@ class VcGeneratorService:
         self.key_name = getattr(KeyVaultSettings, "key_name", "key_name")
         self.jwt_alg = getattr(KeyVaultSettings, "rs_jwt_alg", "RS256")
 
-    async def get_raw_vc(self, req: GenerateVcRequest, credential, verification_method, now_iso) -> str:
-        
+    async def get_raw_vc(self, req: GenerateVcRequest, credential, verification_method, credential_type, expires_at: datetime) -> str:
+
         vc = {
             "@context": [
                 "https://www.w3.org/2018/credentials/v1",
                 "https://w3id.org/security/suites/jws-2020/v1",
                 "https://www.w3.org/ns/did/v1",
-                {
-                    "mvd-credentials": "https://w3id.org/mvd/credentials/",
-                    "membership": "mvd-credentials:membership",
-                    "membershipType": "mvd-credentials:membershipType",
-                    "website": "mvd-credentials:website",
-                    "contact": "mvd-credentials:contact",
-                    "since": "mvd-credentials:since",
-                    "region": "mvd-credentials:region",
-                    "purpose": "mvd-credentials:purpose"
-                }
+                CONTEXTS_BY_TYPE[credential_type],
             ],
             **credential
         }
@@ -107,11 +112,13 @@ class VcGeneratorService:
 
         vc = {k: v for k, v in vc.items() if v is not None}
 
+        now = datetime.now(timezone.utc)
         claims = {
-            "iss": VerifiableCredentialsSettings.vc_issuer_did, 
-            "sub": req.connector_did, 
-            "aud": req.connector_did, 
-            "iat": int(datetime.now(timezone.utc).timestamp()), 
+            "iss": VerifiableCredentialsSettings.vc_issuer_did,
+            "sub": req.connector_did,
+            "aud": req.connector_did,
+            "iat": int(now.timestamp()),
+            "exp": int(expires_at.timestamp()),
             "vc": vc
         }
         token = await vault_service.make_jwt(claims, key_name=self.key_name, verification_method=verification_method)
@@ -121,39 +128,36 @@ class VcGeneratorService:
     async def create_vc_set(self, req: GenerateVcRequest) -> list[tuple[dict, str]]:
 
         public_key: PublicKeyType = vault_service.get_public_key(self.key_name)
-        now_iso = datetime.now(timezone.utc)
-        now_iso = now_iso.replace(microsecond=0).isoformat().replace("+00:00", "Z")
-        
-        credential_uuid = str(uuid4())
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        expires_at = now + timedelta(days=VerifiableCredentialsSettings.vc_validity_days)
+        now_iso = now.isoformat().replace("+00:00", "Z")
+        expiration_iso = expires_at.isoformat().replace("+00:00", "Z")
+
         verification_method = f"{VerifiableCredentialsSettings.vc_issuer_did}#key-{public_key['version']}"
 
         generated_vcs = []
-        for credential_type in ["MembershipCredential", "DataProcessorCredential"]:
+        for credential_type in req.credential_types:
+            if credential_type not in SUPPORTED_CREDENTIAL_TYPES:
+                raise ValueError(f"Unsupported credential type: {credential_type}")
 
-            cred_props = None
-
-            if (credential_type == "MembershipCredential"):
-                cred_props = CREDENTIAL_PROPS_MEMBERSHIP
-            else:
-                cred_props = CREDENTIAL_PROPS_DATAPROCESSOR
-            cred_props_json = render_json_template_string(
-                cred_props,
-                JsonLdDict(
-                    participant_did=req.connector_did
-                ))
+            cred_props_json = {
+                "claims": dict(req.claims_by_type.get(credential_type, {})),
+                "id": req.connector_did,
+            }
 
             vc_credential_str = render_json_template_string(
                 jsonld_vc_credential_template,
                 JsonLdDict(
-                    vc_id=credential_uuid,
+                    vc_id=str(uuid4()),
                     credential_props=cred_props_json,
                     credential_type=credential_type,
                     issuer_did=VerifiableCredentialsSettings.vc_issuer_did,
-                    issuance_date=now_iso
+                    issuance_date=now_iso,
+                    expiration_date=expiration_iso,
                 ),
             )
 
-            raw_vc = await self.get_raw_vc(req, vc_credential_str, verification_method, now_iso)
+            raw_vc = await self.get_raw_vc(req, vc_credential_str, verification_method, credential_type, expires_at)
 
             jsonld_vc_manifest_str = render_json_template_string(
                 jsonld_vc_template,
@@ -166,9 +170,6 @@ class VcGeneratorService:
             )
 
             generated_vcs.append((jsonld_vc_manifest_str, credential_type))
-
-        # Perform DB operations
-        # Create issued_credential record
 
         return generated_vcs
 

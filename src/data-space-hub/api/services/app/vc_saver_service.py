@@ -5,7 +5,14 @@ from uuid import uuid4
 import httpx
 from api.core.logging_config import setup_logging
 from api.models.dto.requests import GenerateVcRequest
-from api.services.app.vc_generator_service import vc_generator_service
+from api.services.app.vc_generator_service import (
+    DATAPROCESSOR_CREDENTIAL,
+    MEMBERSHIP_CREDENTIAL,
+    SUPPORTED_CREDENTIAL_TYPES,
+    build_dataprocessor_claims,
+    build_membership_claims,
+    vc_generator_service,
+)
 from api.services.clients import async_postgres_service
 from fastapi import HTTPException
 
@@ -14,23 +21,24 @@ logger = setup_logging()
 
 class VcSaverService:
 
-    async def generate_and_store(self, connector, participant_id: str | None = None):
+    async def generate_and_store(self, connector, credential_types, claims_by_type, participant_id: str | None = None):
       """
-      Generate the VC set for a registered connector (its DID + participant
-      context ID) and record it in issued_credentials (if participant_id is
-      given). No Identity Hub push, no FC registration — those are separate,
-      explicit steps.
+      Generate the requested VC set for a registered connector (its DID +
+      participant context ID) and record it in issued_credentials (if
+      participant_id is given). No Identity Hub push, no FC registration —
+      those are separate, explicit steps.
 
       Returns the list of created issued_credentials records as dicts (or the
       raw VC manifests when nothing is persisted).
       """
-      logger.info(f"Issuing VCs for {connector.did}")
+      logger.info(f"Issuing {credential_types} for {connector.did}")
 
       vcs = await vc_generator_service.create_vc_set(GenerateVcRequest(
         connector_did=connector.did,
         participant_context_id=connector.participant_context_id,
         vc_format="VC1_0_JWT",
-        credential_type="MembershipCredential",
+        credential_types=credential_types,
+        claims_by_type=claims_by_type,
       ))
 
       if not participant_id:
@@ -52,11 +60,33 @@ class VcSaverService:
             "connector_name": connector.name,
             "connector_did": connector.did,
             "participant_context_id": connector.participant_context_id,
+            "claims": claims_by_type.get(credential_type, {}),
             "raw_vc": vc_str,
           },
         })
         records.append(record.to_dict())
       return records
+
+    async def list_identity_hub_credentials(self, participant_context_id: str, identity_hub_identity_url: str, identity_hub_api_key: str):
+      """Fetch the credentials currently stored in the participant's Identity Hub.
+      Pure passthrough — the API key is used for this request only and never persisted."""
+      url = f"{identity_hub_identity_url.rstrip('/')}/v1alpha/participants/{participant_context_id}/credentials"
+      headers = {"x-api-key": identity_hub_api_key}
+      logger.info(f"Listing Identity Hub credentials: GET {url}")
+
+      async with httpx.AsyncClient(timeout=10) as client:
+        try:
+          r = await client.get(url, headers=headers)
+        except httpx.RequestError as exc:
+          raise HTTPException(status_code=502, detail={
+            "list_credentials_error": f"Could not reach Identity Hub at {url}: {exc}. "
+            "Note: this request is made by the hub backend — if it runs in Docker, "
+            "'localhost' points at the backend container itself; use the Identity Hub's "
+            "docker-network hostname instead.",
+          })
+        if r.status_code != 200:
+          raise HTTPException(status_code=502, detail={"list_credentials_error": f"Identity Hub responded {r.status_code}: {r.text}"})
+        return r.json()
 
     async def push_to_identity_hub(self, raw_vc: str, participant_context_id: str, identity_hub_identity_url: str, identity_hub_api_key: str):
       """Push a single stored VC manifest to the participant's Identity Hub.
@@ -70,19 +100,33 @@ class VcSaverService:
         body = raw_vc
 
       async with httpx.AsyncClient(timeout=10) as client:
-        r = await client.post(url, headers=headers, json=body)
+        try:
+          r = await client.post(url, headers=headers, json=body)
+        except httpx.RequestError as exc:
+          raise HTTPException(status_code=502, detail={
+            "store_credential_error": f"Could not reach Identity Hub at {url}: {exc}. "
+            "Note: this request is made by the hub backend — if it runs in Docker, "
+            "'localhost' points at the backend container itself; use the Identity Hub's "
+            "docker-network hostname instead.",
+          })
         if r.status_code not in (204, 409):
-          raise HTTPException(status_code=502, detail={"store_credential_error": r.text})
+          raise HTTPException(status_code=502, detail={"store_credential_error": f"Identity Hub responded {r.status_code}: {r.text}"})
 
     async def issue_and_store_vcs(self, ctx, participant_id: str | None = None):
       """Bootstrap flow (kept for the API-key protected /issue endpoint and
-      init-dataspace): generate VCs and, if an IH API key is provided in ctx,
-      push them to the Identity Hub immediately."""
+      init-dataspace): generate both credential types with default claims and,
+      if an IH API key is provided in ctx, push them to the Identity Hub
+      immediately."""
+      claims_by_type = {
+        MEMBERSHIP_CREDENTIAL: build_membership_claims(participant_context_id=ctx.participant_context_id),
+        DATAPROCESSOR_CREDENTIAL: build_dataprocessor_claims("eu", "research"),
+      }
       vcs = await vc_generator_service.create_vc_set(GenerateVcRequest(
         connector_did=ctx.connector_did,
         participant_context_id=ctx.participant_context_id,
         vc_format="VC1_0_JWT",
-        credential_type="MembershipCredential",
+        credential_types=SUPPORTED_CREDENTIAL_TYPES,
+        claims_by_type=claims_by_type,
       ))
 
       if ctx.identity_hub_api_key:

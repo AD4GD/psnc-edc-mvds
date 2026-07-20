@@ -31,7 +31,10 @@ public final class PolicyVocabulary {
             PSNC_POLICY_NAMESPACE + "membership");
 
     // Credential vocabulary: which credential carries the claims the constraints evaluate.
+    // Membership proves dataspace membership (profile-derived claims); the user-declared
+    // operational claims (purpose, region) travel in the DataProcessorCredential.
     public static final String MEMBERSHIP_CREDENTIAL_TYPE = "MembershipCredential";
+    public static final String DATAPROCESSOR_CREDENTIAL_TYPE = "DataProcessorCredential";
     public static final String DEFAULT_CREDENTIAL_CLAIMS_NAMESPACE = "https://w3id.org/mvd/credentials/";
     public static final String PURPOSE_CLAIM = "purpose";
     public static final String REGION_CLAIM = "region";

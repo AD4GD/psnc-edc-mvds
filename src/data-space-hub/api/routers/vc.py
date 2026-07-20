@@ -8,7 +8,13 @@ from api.models.dto.responses import SimpleMessageResponse
 from api.services.app import vc_saver_service
 from api.services.helper import get_current_participant, require_dsh_api_key
 from fastapi import APIRouter, Body, Depends, HTTPException, status
-from api.models.dto.requests import InsertVcRequest, IssueVcRequest, PushVcRequest
+from api.models.dto.requests import InsertVcRequest, IssueVcRequest, ListIhCredentialsRequest, PushVcRequest
+from api.services.app.vc_generator_service import (
+    DATAPROCESSOR_CREDENTIAL,
+    MEMBERSHIP_CREDENTIAL,
+    build_dataprocessor_claims,
+    build_membership_claims,
+)
 from api.services.clients import federated_catalog_service, async_postgres_service
 
 logger = setup_logging()
@@ -46,15 +52,29 @@ async def issue_vc(body: Annotated[InsertVcRequest, Body()]):
     summary="Issue VCs for one of the participant's connectors",
 )
 async def request_vc(body: Annotated[IssueVcRequest, Body()], participant=Depends(get_current_participant)):
-    """Issues VCs for the given registered connector (its DID + participant
-    context ID) and records them. Pushing to an Identity Hub and Federated
-    Catalog registration are separate, explicit actions."""
+    """Issues the requested VC types for the given registered connector and
+    records them. MembershipCredential claims come from the participant's
+    profile; DataProcessorCredential claims are declared by the user in the
+    request. Pushing to an Identity Hub and Federated Catalog registration are
+    separate, explicit actions."""
     connector = await async_postgres_service.get_connector(UUID(body.connector_id))
     if not connector or connector.participant_id != participant.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connector not found")
 
+    credential_types = list(dict.fromkeys(body.credential_types))
+    if not credential_types:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="At least one credential type is required")
+
+    claims_by_type = {}
+    if MEMBERSHIP_CREDENTIAL in credential_types:
+        claims_by_type[MEMBERSHIP_CREDENTIAL] = build_membership_claims(participant)
+    if DATAPROCESSOR_CREDENTIAL in credential_types:
+        if not body.claims:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Claims are required for DataProcessorCredential")
+        claims_by_type[DATAPROCESSOR_CREDENTIAL] = build_dataprocessor_claims(body.claims.region, body.claims.purpose)
+
     records = await vc_saver_service.generate_and_store(
-        connector, participant_id=str(participant.id)
+        connector, credential_types, claims_by_type, participant_id=str(participant.id)
     )
     return {"message": "VCs issued successfully", "credentials": records}
 
@@ -88,6 +108,24 @@ async def push_vc(vc_id: UUID, body: Annotated[PushVcRequest, Body()], participa
         credential.id, {"credential_storage_ref": body.identity_hub_identity_url}
     )
     return SimpleMessageResponse(message="VC pushed to Identity Hub successfully")
+
+
+@router.post(
+    "/identity-hub/credentials",
+    status_code=status.HTTP_200_OK,
+    summary="List credentials stored in a connector's Identity Hub",
+)
+async def list_identity_hub_credentials(body: Annotated[ListIhCredentialsRequest, Body()], participant=Depends(get_current_participant)):
+    """Proxies a credential listing to the connector's Identity Hub. Pure
+    passthrough: the API key is used to forward this single request and is
+    never stored or logged."""
+    connector = await async_postgres_service.get_connector(UUID(body.connector_id))
+    if not connector or connector.participant_id != participant.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connector not found")
+
+    return await vc_saver_service.list_identity_hub_credentials(
+        connector.participant_context_id, body.identity_hub_identity_url, body.identity_hub_api_key
+    )
 
 
 @router.get(

@@ -297,21 +297,6 @@ class RegistrationService:
         return await cls.update_registration_status(reg_id, RegistrationStatus.APPROVED)
 
     @classmethod
-    async def _issue_vc_and_add_to_federated_catalog(cls, request_form) -> int:
-        
-        insert_vc_request = InsertVcRequest(**request_form)
-
-        from api.services.app.vc_saver_service import vc_saver_service
-        from api.services.clients.federated_catalog_service import federated_catalog_service
-
-        await vc_saver_service.issue_and_store_vcs(insert_vc_request)
-        await federated_catalog_service.create_target_node(
-            insert_vc_request.connector_did,
-            insert_vc_request.connector_dsp_url,
-            insert_vc_request.participant_context_id,
-        )
-
-    @classmethod
     async def delete_registration_request(cls, token: str, reg_id: str) -> int:
         """
         Deletes registration request

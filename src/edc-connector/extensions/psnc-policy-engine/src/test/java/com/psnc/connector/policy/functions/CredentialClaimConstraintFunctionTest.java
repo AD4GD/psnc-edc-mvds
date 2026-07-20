@@ -19,7 +19,7 @@ class CredentialClaimConstraintFunctionTest {
 
     private final Monitor monitor = mock(Monitor.class);
     private final CredentialClaimConstraintFunction<Permission, ContractNegotiationPolicyContext> function =
-            new CredentialClaimConstraintFunction<>("MembershipCredential", CLAIMS_NAMESPACE, "purpose", monitor);
+            new CredentialClaimConstraintFunction<>("DataProcessorCredential", CLAIMS_NAMESPACE, "purpose", monitor);
 
     @Test
     void evaluate_eq_matchingClaim() {
@@ -60,7 +60,7 @@ class CredentialClaimConstraintFunctionTest {
     @Test
     void evaluate_multiValuedClaim() {
         var context = new ContractNegotiationPolicyContext(
-                agentWithCredential("MembershipCredential", Map.of("purpose", List.of("research", "education"))));
+                agentWithCredential("DataProcessorCredential", Map.of("purpose", List.of("research", "education"))));
 
         assertThat(function.evaluate(Operator.IN, List.of("research", "education", "science"), null, context)).isTrue();
         assertThat(function.evaluate(Operator.IS_ANY_OF, List.of("education"), null, context)).isTrue();
@@ -100,6 +100,6 @@ class CredentialClaimConstraintFunctionTest {
     }
 
     private ContractNegotiationPolicyContext negotiationContextWithPurpose(String purpose) {
-        return new ContractNegotiationPolicyContext(agentWithCredential("MembershipCredential", Map.of("purpose", purpose)));
+        return new ContractNegotiationPolicyContext(agentWithCredential("DataProcessorCredential", Map.of("purpose", purpose)));
     }
 }

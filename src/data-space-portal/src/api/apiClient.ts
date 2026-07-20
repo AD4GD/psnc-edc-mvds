@@ -298,11 +298,19 @@ export function useApi() {
 
   // ── VC request (authenticated participant) ────────────────────────
 
-  async function requestVc(connectorId: string) {
+  async function requestVc(
+    connectorId: string,
+    credentialTypes: string[],
+    claims?: { region: string; purpose: string }
+  ) {
     const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/request`, {
       method: "POST",
       headers: authHeaders(),
-      body: JSON.stringify({ connector_id: connectorId }),
+      body: JSON.stringify({
+        connector_id: connectorId,
+        credential_types: credentialTypes,
+        ...(claims ? { claims } : {}),
+      }),
     });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
@@ -316,6 +324,23 @@ export function useApi() {
     });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
+  }
+
+  /** Lists credentials stored in a connector's Identity Hub. The API key is
+   * forwarded for this single request and never stored by the backend. */
+  async function listIhCredentials(data: {
+    connector_id: string;
+    identity_hub_identity_url: string;
+    identity_hub_api_key: string;
+  }): Promise<unknown[]> {
+    const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/identity-hub/credentials`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const body = await res.json();
+    return Array.isArray(body) ? body : [];
   }
 
   async function getMyVcs(): Promise<IssuedVc[]> {
@@ -347,6 +372,7 @@ export function useApi() {
     deleteConnector,
     requestVc,
     pushVc,
+    listIhCredentials,
     getMyVcs,
   };
 }

@@ -24,6 +24,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static com.psnc.connector.policy.PolicyVocabulary.DATAPROCESSOR_CREDENTIAL_TYPE;
 import static com.psnc.connector.policy.PolicyVocabulary.DEFAULT_CREDENTIAL_CLAIMS_NAMESPACE;
 import static com.psnc.connector.policy.PolicyVocabulary.LOCATION_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_CREDENTIAL_TYPE;
@@ -110,21 +111,21 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
 
     private <C extends ParticipantAgentPolicyContext> void registerParticipantFunctions(Class<C> contextType, String claimsNamespace, Clock clock) {
         TIME_INTERVAL_KEYS.forEach(key -> registerTimeInterval(contextType, key, clock));
-        PURPOSE_KEYS.forEach(key -> registerCredentialClaim(contextType, key, claimsNamespace, PURPOSE_CLAIM));
-        LOCATION_KEYS.forEach(key -> registerCredentialClaim(contextType, key, claimsNamespace, REGION_CLAIM));
+        PURPOSE_KEYS.forEach(key -> registerCredentialClaim(contextType, key, DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, PURPOSE_CLAIM));
+        LOCATION_KEYS.forEach(key -> registerCredentialClaim(contextType, key, DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, REGION_CLAIM));
         MEMBERSHIP_KEYS.forEach(key -> registerMembership(contextType, key));
     }
 
     // The engine keys registrations on the concrete rule type, so each of Permission/Prohibition/Duty needs
     // its own registration; real instances (not method references) keep the functions' validate() reachable
     // for the Management API's policy validation.
-    private <C extends ParticipantAgentPolicyContext> void registerCredentialClaim(Class<C> contextType, String key, String claimsNamespace, String claim) {
+    private <C extends ParticipantAgentPolicyContext> void registerCredentialClaim(Class<C> contextType, String key, String credentialType, String claimsNamespace, String claim) {
         policyEngine.registerFunction(contextType, Permission.class, key,
-                new CredentialClaimConstraintFunction<>(MEMBERSHIP_CREDENTIAL_TYPE, claimsNamespace, claim, monitor, logEvaluations));
+                new CredentialClaimConstraintFunction<>(credentialType, claimsNamespace, claim, monitor, logEvaluations));
         policyEngine.registerFunction(contextType, Prohibition.class, key,
-                new CredentialClaimConstraintFunction<>(MEMBERSHIP_CREDENTIAL_TYPE, claimsNamespace, claim, monitor, logEvaluations));
+                new CredentialClaimConstraintFunction<>(credentialType, claimsNamespace, claim, monitor, logEvaluations));
         policyEngine.registerFunction(contextType, Duty.class, key,
-                new CredentialClaimConstraintFunction<>(MEMBERSHIP_CREDENTIAL_TYPE, claimsNamespace, claim, monitor, logEvaluations));
+                new CredentialClaimConstraintFunction<>(credentialType, claimsNamespace, claim, monitor, logEvaluations));
     }
 
     private <C extends ParticipantAgentPolicyContext> void registerMembership(Class<C> contextType, String key) {

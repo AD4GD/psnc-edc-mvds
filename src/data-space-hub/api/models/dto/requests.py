@@ -1,6 +1,8 @@
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import AnyHttpUrl, BaseModel, EmailStr, Field
+from pydantic import AnyHttpUrl, BaseModel, EmailStr, Field, model_validator
+
+CredentialType = Literal["MembershipCredential", "DataProcessorCredential"]
 
 
 class LocationRequest(BaseModel):
@@ -37,13 +39,39 @@ class ConnectorUpdateRequest(BaseModel):
     visible_in_catalog: Optional[bool] = Field(None, description="Whether the connector is registered in the Federated Catalog")
 
 
+class DataProcessorClaimsRequest(BaseModel):
+    """User-declared claims embedded in the DataProcessorCredential (unverified for now)."""
+    region: str = Field(..., min_length=1, description="Region the participant operates in (e.g. eu)")
+    purpose: str = Field(..., min_length=1, description="Purpose of data processing (e.g. research)")
+
+
 class IssueVcRequest(BaseModel):
     """Issue VCs for one of the participant's registered connectors."""
     connector_id: str = Field(..., description="ID of the registered connector to issue VCs for")
+    credential_types: List[CredentialType] = Field(
+        default_factory=lambda: ["MembershipCredential"],
+        description="Credential types to issue (at least one required)",
+    )
+    claims: Optional[DataProcessorClaimsRequest] = Field(
+        None, description="Required when DataProcessorCredential is requested"
+    )
+
+    @model_validator(mode="after")
+    def _claims_required_for_dataprocessor(self):
+        if "DataProcessorCredential" in self.credential_types and self.claims is None:
+            raise ValueError("claims (region, purpose) are required when requesting a DataProcessorCredential")
+        return self
 
 
 class PushVcRequest(BaseModel):
     """Push an already-issued VC to the participant's Identity Hub (key is used transiently, never stored)."""
+    identity_hub_identity_url: str = Field(..., description="Identity Hub identity API URL")
+    identity_hub_api_key: str = Field(..., description="Identity Hub super-user API key")
+
+
+class ListIhCredentialsRequest(BaseModel):
+    """List the credentials stored in a connector's Identity Hub (key is used transiently, never stored)."""
+    connector_id: str = Field(..., description="ID of the registered connector whose Identity Hub to query")
     identity_hub_identity_url: str = Field(..., description="Identity Hub identity API URL")
     identity_hub_api_key: str = Field(..., description="Identity Hub super-user API key")
 
@@ -90,4 +118,5 @@ class GenerateVcRequest(BaseModel):
     connector_did: str = Field(..., description="DID of participant owning the connector")
     participant_context_id: str = Field(..., description="Participant context ID used in the Identity Hub")
     vc_format: str = Field(..., description="vc format")
-    credential_type: Literal["MembershipCredential", "DataProcessorCredential"] = Field(..., description="credential type")
+    credential_types: List[CredentialType] = Field(..., description="Credential types to generate")
+    claims_by_type: Dict[str, Dict[str, Any]] = Field(default_factory=dict, description="Prebuilt claims per credential type")

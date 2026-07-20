@@ -86,6 +86,7 @@ class KeyVaultSettings(BaseSettings):
 class VerifiableCredentialsSettings(BaseSettings):
     vc_issuer_did: str = Field(..., alias="ISSUER_DID")
     contract_version: str = Field("1.0.0", alias="VC_CONTRACT_VERSION")
+    vc_validity_days: int = Field(365, alias="VC_VALIDITY_DAYS")
 
     model_config = {
         "env_file": ".env",
