@@ -132,7 +132,11 @@ export function DashboardPage() {
               <div className="detail-row">
                 <span className="detail-label">DSP URL</span>
                 <span className="detail-value">
-                  <a href={c.dsp_url} target="_blank" rel="noopener noreferrer">{c.dsp_url}</a>
+                  {c.dsp_url ? (
+                    <a href={c.dsp_url} target="_blank" rel="noopener noreferrer">{c.dsp_url}</a>
+                  ) : (
+                    <span className="text-muted">—</span>
+                  )}
                 </span>
               </div>
               <div className="detail-row">

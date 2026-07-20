@@ -23,10 +23,22 @@ class ConnectorCreateRequest(BaseModel):
     """Request model for registering a participant-owned connector (a connector carries its own identity)."""
     name: str = Field(..., max_length=255, description="Connector display name")
     did: str = Field(..., description="DID of the connector")
-    participant_context_id: str = Field(..., description="Participant context ID used in the Identity Hub")
-    dsp_url: AnyHttpUrl = Field(..., description="Connector DSP protocol URL")
+    participant_context_id: Optional[str] = Field(
+        None,
+        description="Identity Hub participant context ID. Defaults to the last segment of the DID when omitted.",
+    )
+    dsp_url: Optional[AnyHttpUrl] = Field(None, description="Connector DSP protocol URL (required only when visible_in_catalog)")
     identity_hub_url: Optional[str] = Field(None, description="Identity Hub identity API URL (informational, pre-fills the push dialog)")
     visible_in_catalog: bool = Field(False, description="Whether the connector is registered in the Federated Catalog")
+
+    @model_validator(mode="after")
+    def _defaults_and_checks(self):
+        if not self.participant_context_id and self.did:
+            from api.core.identifiers import derive_participant_context_id
+            self.participant_context_id = derive_participant_context_id(self.did)
+        if self.visible_in_catalog and not self.dsp_url:
+            raise ValueError("dsp_url is required when the connector is visible in the Federated Catalog")
+        return self
 
 
 class ConnectorUpdateRequest(BaseModel):

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Navigate } from "react-router-dom";
 import { useApi, type Connector, type ConnectorInput } from "../api/apiClient";
+import { deriveParticipantContextId, isCompleteDidWeb } from "../api/did";
 import { useAuth } from "../auth/AuthContext";
 import { DataTable } from "../components/DataTable";
 
@@ -21,6 +22,8 @@ export function ConnectorsPage() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Connector | null>(null);
   const [form, setForm] = useState<ConnectorInput>(emptyForm);
+  // Once the user edits the context id by hand, stop auto-deriving it from the DID.
+  const [pcidTouched, setPcidTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [deleting, setDeleting] = useState<Connector | null>(null);
@@ -49,6 +52,7 @@ export function ConnectorsPage() {
   const openAdd = () => {
     setEditing(null);
     setForm(emptyForm);
+    setPcidTouched(false);
     setFormError("");
     setShowForm(true);
   };
@@ -59,12 +63,27 @@ export function ConnectorsPage() {
       name: c.name,
       did: c.did,
       participant_context_id: c.participant_context_id,
-      dsp_url: c.dsp_url,
+      dsp_url: c.dsp_url ?? "",
       identity_hub_url: c.identity_hub_url ?? "",
       visible_in_catalog: c.visible_in_catalog,
     });
+    // Preserve the stored id on edit — never silently re-derive an existing context's id.
+    setPcidTouched(true);
     setFormError("");
     setShowForm(true);
+  };
+
+  // Auto-fill the context id from the DID only once a complete did:web is
+  // entered (e.g. pasted) — not while it's being typed — and only until the
+  // user overrides it by hand.
+  const handleDidChange = (did: string) => {
+    setForm((prev) => ({
+      ...prev,
+      did,
+      participant_context_id: pcidTouched
+        ? prev.participant_context_id
+        : (isCompleteDidWeb(did) ? deriveParticipantContextId(did) : ""),
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -74,6 +93,8 @@ export function ConnectorsPage() {
     try {
       const payload: ConnectorInput = {
         ...form,
+        participant_context_id: form.participant_context_id?.trim() || undefined,
+        dsp_url: form.visible_in_catalog ? form.dsp_url : (form.dsp_url?.trim() || undefined),
         identity_hub_url: form.identity_hub_url || undefined,
       };
       if (editing) {
@@ -133,9 +154,12 @@ export function ConnectorsPage() {
     },
     {
       header: "DSP URL",
-      render: (c: Connector) => (
-        <a href={c.dsp_url} target="_blank" rel="noopener noreferrer">{c.dsp_url}</a>
-      ),
+      render: (c: Connector) =>
+        c.dsp_url ? (
+          <a href={c.dsp_url} target="_blank" rel="noopener noreferrer">{c.dsp_url}</a>
+        ) : (
+          <span className="text-muted">—</span>
+        ),
     },
     {
       header: "Federated Catalog",
@@ -208,28 +232,23 @@ export function ConnectorsPage() {
                 <input
                   required
                   value={form.did}
-                  onChange={(e) => update("did", e.target.value)}
+                  onChange={(e) => handleDidChange(e.target.value)}
                   placeholder="did:web:your-ih:participant-name"
                 />
               </div>
               <div className="form-field">
-                <label>Participant Context ID *</label>
+                <label>Participant Context ID</label>
+                {/* Dimmed to signal it's auto-derived and not normally edited. */}
                 <input
-                  required
-                  value={form.participant_context_id}
-                  onChange={(e) => update("participant_context_id", e.target.value)}
-                  placeholder="e.g. piotr"
+                  value={form.participant_context_id ?? ""}
+                  onChange={(e) => { setPcidTouched(true); update("participant_context_id", e.target.value); }}
+                  placeholder="filled automatically from your DID"
+                  style={{ color: "#8a8d95", background: "#0c0d10" }}
                 />
-              </div>
-              <div className="form-field">
-                <label>DSP URL *</label>
-                <input
-                  required
-                  type="url"
-                  value={form.dsp_url}
-                  onChange={(e) => update("dsp_url", e.target.value)}
-                  placeholder="https://your-connector/api/dsp"
-                />
+                <small className="text-muted" style={{ fontSize: "12px" }}>
+                  The id your Identity Hub uses in credential API paths. Auto-filled from the last
+                  segment of your DID — only change it if your Identity Hub uses a different id.
+                </small>
               </div>
               <div className="form-field">
                 <label>Identity Hub URL</label>
@@ -250,6 +269,21 @@ export function ConnectorsPage() {
                   Visible in federated catalog
                 </label>
               </div>
+              {form.visible_in_catalog && (
+                <div className="form-field">
+                  <label>DSP URL *</label>
+                  <input
+                    required
+                    type="url"
+                    value={form.dsp_url ?? ""}
+                    onChange={(e) => update("dsp_url", e.target.value)}
+                    placeholder="https://your-connector/api/dsp"
+                  />
+                  <small className="text-muted" style={{ fontSize: "12px" }}>
+                    Required to register the connector in the Federated Catalog.
+                  </small>
+                </div>
+              )}
               {formError && <div className="error-banner">{formError}</div>}
               <div className="modal-actions">
                 <button type="submit" className="btn btn-primary" disabled={saving}>

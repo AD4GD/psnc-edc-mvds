@@ -88,7 +88,7 @@ async def create_my_connector(
         "name": body.name,
         "did": body.did,
         "participant_context_id": body.participant_context_id,
-        "dsp_url": str(body.dsp_url),
+        "dsp_url": str(body.dsp_url) if body.dsp_url else None,
         "identity_hub_url": body.identity_hub_url,
         "visible_in_catalog": body.visible_in_catalog,
     })
@@ -131,6 +131,11 @@ async def update_my_connector(
 
     will_be_visible = fields.get("visible_in_catalog", was_visible)
     if will_be_visible:
+        if not fields.get("dsp_url", connector.dsp_url):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="dsp_url is required when the connector is visible in the Federated Catalog",
+            )
         await _ensure_did_free_in_fc(fields.get("did", old_did), exclude_connector_id=connector_id)
 
     updated = await async_postgres_service.update_connector(connector_id, fields)

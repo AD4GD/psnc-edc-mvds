@@ -15,7 +15,8 @@ class Connector(Base):
     name = Column(String(255), nullable=False)
     did = Column(String, nullable=False)
     participant_context_id = Column(String, nullable=False)
-    dsp_url = Column(String, nullable=False)
+    # Only required for Federated Catalog registration (visible_in_catalog).
+    dsp_url = Column(String, nullable=True)
     identity_hub_url = Column(String, nullable=True)
     visible_in_catalog = Column(Boolean, nullable=False, default=False)
 

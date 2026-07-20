@@ -17,8 +17,10 @@
 #   dataspace.json      - global settings (data-space-hub URL, timeouts)
 #   participants/*.json - one file per participant (consumer.json, provider.json, etc.)
 #
-# Each participant file needs a "did", a "participant_context_id" (GUID), the
-# identity_hub.* block, and connector.management_api_url + connector.dsp_url.
+# Each participant file needs a "did", the identity_hub.* block, and
+# connector.management_api_url + connector.dsp_url. "participant_context_id" is
+# optional — when omitted it defaults to the last segment of the DID
+# (e.g. did:web:ih%3A7113:testuser -> "testuser").
 #
 # See config/virtual-init-dataspace/ for reference.
 #
@@ -190,6 +192,28 @@ read_pem() {
     cat "$pem_file"
 }
 
+# Derive the Identity Hub participantContextId from a did:web when the config
+# does not set one explicitly: the last ':'-separated segment, URL-decoded.
+# Per the did:web spec the host/port colon is percent-encoded (%3A), so real
+# colons only separate segments. Mirrors data-space-hub api/core/identifiers.py.
+derive_participant_context_id() {
+    local did="$1"
+    local seg="${did##*:}"
+    local bs='\x'   # via a var so the replacement yields \xHH (not a mangled literal)
+    printf '%b' "${seg//%/$bs}"
+}
+
+# Read participant_context_id from a config file, deriving from the DID when absent.
+resolve_participant_context_id() {
+    local config_file="$1" did="$2" pcid
+    pcid=$(jq -r '.participant_context_id // empty' "$config_file")
+    if [ -z "$pcid" ] || [ "$pcid" = "null" ]; then
+        pcid=$(derive_participant_context_id "$did")
+        log "participant_context_id not set in $(basename "$config_file"); derived '${pcid}' from DID"
+    fi
+    echo "$pcid"
+}
+
 # ---------------------------------------------------------------------------
 # Resolve participant config files respecting --participant filter
 # ---------------------------------------------------------------------------
@@ -344,10 +368,7 @@ process_participant() {
     connector_mgmt_url=$(jq -r '.connector.management_api_url' "$config_file")
     connector_dsp_url=$(jq -r '.connector.dsp_url' "$config_file")
     public_key_pem_path=$(jq -r '.identity_hub.public_key_pem_path' "$config_file")
-    participant_context_id=$(jq -r '.participant_context_id' "$config_file")
-    if [ -z "$participant_context_id" ] || [ "$participant_context_id" = "null" ]; then
-        fail "participant_context_id is required in ${config_file}"
-    fi
+    participant_context_id=$(resolve_participant_context_id "$config_file" "$did")
 
     # If bootstrap generated a fresh API key in this run, prefer it over static config.
     if [ -n "$ih_base_url" ] && [ -f "$BOOTSTRAP_KEYS_FILE" ]; then
@@ -485,10 +506,7 @@ issue_vc_for_participant() {
     local did participant_context_id ih_base_url ih_identity_url ih_api_key connector_dsp_url
 
     did=$(jq -r '.did' "$config_file")
-    participant_context_id=$(jq -r '.participant_context_id' "$config_file")
-    if [ -z "$participant_context_id" ] || [ "$participant_context_id" = "null" ]; then
-        fail "participant_context_id is required in ${config_file}"
-    fi
+    participant_context_id=$(resolve_participant_context_id "$config_file" "$did")
     ih_base_url=$(jq -r '.identity_hub.base_url // empty' "$config_file")
     ih_identity_url=$(jq -r '.identity_hub.identity_api_url' "$config_file")
     ih_api_key=$(jq -r '.identity_hub.api_key' "$config_file")

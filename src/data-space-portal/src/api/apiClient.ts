@@ -31,7 +31,7 @@ export interface Connector {
   name: string;
   did: string;
   participant_context_id: string;
-  dsp_url: string;
+  dsp_url: string | null;
   identity_hub_url: string | null;
   visible_in_catalog: boolean;
   created_at: string | null;
@@ -41,8 +41,10 @@ export interface Connector {
 export interface ConnectorInput {
   name: string;
   did: string;
-  participant_context_id: string;
-  dsp_url: string;
+  /** Optional — the backend defaults it to the last segment of the DID when omitted. */
+  participant_context_id?: string;
+  /** Optional — required only when visible_in_catalog. */
+  dsp_url?: string;
   identity_hub_url?: string;
   visible_in_catalog?: boolean;
 }
