@@ -1,0 +1,208 @@
+"""Client for the dataspace-provided virtual connector.
+
+Talks to the EDC connector management API (v5beta) and the virtual connector's
+Identity Hub to provision a new participant context on the participant's behalf
+(they can't hold the connector/IH admin credentials themselves).
+"""
+from urllib.parse import quote
+
+import httpx
+from api.core.logging_config import setup_logging
+from api.core.settings import VirtualConnectorSettings as VCS
+from fastapi import HTTPException
+
+logger = setup_logging()
+
+MGMT_CONTEXT = ["https://w3id.org/edc/connector/management/v2"]
+_TIMEOUT = 15
+
+
+def public_key_alias(did: str) -> str:
+    """Verifier public key alias (also the DID verification-method id)."""
+    return f"{did}#key-1"
+
+
+def private_key_alias(did: str) -> str:
+    """Signer private key alias — per participant (not the shared 'key-1'), so
+    create/delete only ever touches one participant's key."""
+    return f"{did}#key-1-private"
+
+
+class VirtualConnectorService:
+    # ── Auth ──────────────────────────────────────────────────────────
+    async def get_management_token(self) -> str:
+        """Obtain a Keycloak bearer for the management API via the configured
+        service account (Resource-Owner Password grant)."""
+        data = {
+            "grant_type": "password",
+            "client_id": VCS.kc_client_id,
+            "username": VCS.kc_username,
+            "password": VCS.kc_password,
+        }
+        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+            try:
+                r = await client.post(
+                    VCS.kc_token_url, data=data,
+                    headers={"content-type": "application/x-www-form-urlencoded"},
+                )
+            except httpx.RequestError as exc:
+                raise HTTPException(status_code=502, detail={"virtual_connector_token_error": f"Could not reach Keycloak at {VCS.kc_token_url}: {exc}"})
+        if r.status_code != 200:
+            raise HTTPException(status_code=502, detail={"virtual_connector_token_error": f"Keycloak responded {r.status_code}: {r.text}"})
+        return r.json()["access_token"]
+
+    # ── Connector management API (v5beta) ─────────────────────────────
+    async def create_participant_context(self, token: str, login: str, did: str) -> str:
+        """Create the participant context in the connector, forcing the login as
+        its `@id` (the connector otherwise auto-generates a GUID). Returns the id
+        to use for follow-up calls (the response `@id`, i.e. the login).
+
+        NOTE: the connector's create ignores a top-level `participantContextId`
+        (auto-generating a GUID `@id`) and 500s if you send both — the `@id`
+        field is the one that sets the participant context id."""
+        url = f"{VCS.management_url.rstrip('/')}/v5beta/participants"
+        body = {
+            "@context": MGMT_CONTEXT,
+            "@type": "ParticipantContext",
+            "@id": login,
+            "identity": did,
+            "properties": {"name": did},
+        }
+        data = await self._send(token, "POST", url, body, "create_participant_context")
+        if isinstance(data, dict) and data.get("@id"):
+            return str(data["@id"])
+        return login
+
+    async def set_config(self, token: str, ctx_id: str, did: str, sts_secret_alias: str) -> None:
+        url = f"{VCS.management_url.rstrip('/')}/v5beta/participants/{ctx_id}/config"
+        body = {
+            "@context": MGMT_CONTEXT,
+            "@type": "ParticipantContextConfig",
+            "entries": {
+                "edc.dataspace.profiles": VCS.dataspace_profile,
+                "edc.participant.id": did,
+                "edc.iam.sts.oauth.token.url": VCS.sts_token_url,
+                "edc.iam.sts.oauth.client.id": did,
+                "edc.iam.sts.oauth.client.secret.alias": sts_secret_alias,
+                "edc.transfer.proxy.token.verifier.publickey.alias": public_key_alias(did),
+                "edc.transfer.proxy.token.signer.privatekey.alias": private_key_alias(did),
+            },
+            "privateEntries": {},
+        }
+        await self._send(token, "PUT", url, body, "set_config")
+
+    async def delete_participant_context(self, token: str, ctx_id: str) -> None:
+        """Best-effort rollback of a created connector participant context."""
+        url = f"{VCS.management_url.rstrip('/')}/v5beta/participants/{ctx_id}"
+        try:
+            await self._send(token, "DELETE", url, None, "delete_participant_context", ok_codes=(200, 204, 404))
+        except Exception as exc:  # pylint: disable=W0718
+            logger.warning(f"Rollback: failed to delete connector participant context {ctx_id}: {exc}")
+
+    # ── Identity Hub participant context ──────────────────────────────
+    async def create_ih_participant_context(self, login: str, did: str, sts_secret_alias: str) -> None:
+        """Create the participant context in the virtual connector's Identity Hub
+        (mirrors deployment/scripts/init-dataspace). Uses the shared signing key
+        and the IH super-user key; the IH provisions the STS client secret under
+        the given alias."""
+        url = f"{VCS.identity_hub_identity_url.rstrip('/')}/v1alpha/participants"
+        body = {
+            "roles": [],
+            "serviceEndpoints": [
+                {
+                    "type": "CredentialService",
+                    "serviceEndpoint": f"{VCS.identity_hub_credentials_url.rstrip('/')}/v1/participants/{login}",
+                    "id": "credentialservice-1",
+                },
+                {
+                    "type": "ProtocolEndpoint",
+                    "serviceEndpoint": f"{VCS.dsp_url.rstrip('/')}/{login}",
+                    "id": "dsp",
+                },
+            ],
+            "active": True,
+            "participantContextId": login,
+            "did": did,
+            "keys": [
+                {
+                    "keyId": public_key_alias(did),
+                    "privateKeyAlias": private_key_alias(did),
+                    "publicKeyPem": VCS.normalized_public_key_pem,
+                }
+            ],
+            "additionalProperties": {"clientSecret": sts_secret_alias},
+        }
+        headers = {"x-api-key": VCS.identity_hub_api_key, "Content-Type": "application/json"}
+        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+            try:
+                r = await client.post(url, headers=headers, json=body)
+            except httpx.RequestError as exc:
+                raise HTTPException(status_code=502, detail={"ih_create_participant_error": f"Could not reach Identity Hub at {url}: {exc}"})
+        if r.status_code not in (200, 201, 204, 409):
+            raise HTTPException(status_code=502, detail={"ih_create_participant_error": f"Identity Hub responded {r.status_code}: {r.text}"})
+
+    async def delete_ih_participant_context(self, login: str) -> None:
+        """Best-effort rollback of a created IH participant context."""
+        url = f"{VCS.identity_hub_identity_url.rstrip('/')}/v1alpha/participants/{login}"
+        headers = {"x-api-key": VCS.identity_hub_api_key}
+        try:
+            async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+                await client.delete(url, headers=headers)
+        except Exception as exc:  # pylint: disable=W0718
+            logger.warning(f"Rollback: failed to delete IH participant context {login}: {exc}")
+
+    # ── Virtual dataspace vault: per-participant key pair ─────────────
+    def _vault_url(self, alias: str, api: str) -> str:
+        # EDC stores keys under quote(alias); vault url-decodes the HTTP path once,
+        # so double-encode the segment to land on that exact logical name.
+        seg = quote(quote(alias, safe=""), safe="")
+        return f"{VCS.vault_url.rstrip('/')}/v1/{VCS.vault_secret_mount}/{api}/{seg}"
+
+    async def provision_keys(self, did: str) -> None:
+        """Write the participant's public + private keys into the virtual dataspace
+        vault under per-participant aliases (KV v2, `{content: <pem>}`)."""
+        headers = {"X-Vault-Token": VCS.vault_token, "Content-Type": "application/json"}
+        entries = [
+            (public_key_alias(did), VCS.normalized_public_key_pem),
+            (private_key_alias(did), VCS.normalized_private_key_pem),
+        ]
+        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+            for alias, pem in entries:
+                url = self._vault_url(alias, "data")
+                try:
+                    r = await client.post(url, headers=headers, json={"data": {"content": pem}})
+                except httpx.RequestError as exc:
+                    raise HTTPException(status_code=502, detail={"vault_write_error": f"Could not reach vault at {VCS.vault_url}: {exc}"})
+                if r.status_code not in (200, 204):
+                    raise HTTPException(status_code=502, detail={"vault_write_error": f"{alias}: vault responded {r.status_code}: {r.text}"})
+
+    async def delete_keys(self, did: str) -> None:
+        """Best-effort removal of the participant's key pair from the vault."""
+        headers = {"X-Vault-Token": VCS.vault_token}
+        for alias in (public_key_alias(did), private_key_alias(did)):
+            try:
+                async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+                    await client.delete(self._vault_url(alias, "metadata"), headers=headers)
+            except Exception as exc:  # pylint: disable=W0718
+                logger.warning(f"Failed to delete vault key '{alias}': {exc}")
+
+    # ── internal ──────────────────────────────────────────────────────
+    async def _send(self, token: str, method: str, url: str, body, op: str, ok_codes=(200, 201, 204, 409)):
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        logger.info(f"virtual-connector {op}: {method} {url}")
+        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+            try:
+                r = await client.request(method, url, headers=headers, json=body)
+            except httpx.RequestError as exc:
+                raise HTTPException(status_code=502, detail={f"{op}_error": f"Could not reach virtual connector at {url}: {exc}"})
+        if r.status_code not in ok_codes:
+            raise HTTPException(status_code=502, detail={f"{op}_error": f"Virtual connector responded {r.status_code}: {r.text}"})
+        try:
+            return r.json() if r.text else {}
+        except ValueError:
+            return {}
+
+
+virtual_connector_service = VirtualConnectorService()

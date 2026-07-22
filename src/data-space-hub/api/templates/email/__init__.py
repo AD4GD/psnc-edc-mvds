@@ -4,3 +4,4 @@ from .participant_confirm_email import TEMPLATE as participant_confirm_email_tem
 from .participant_offboarded import TEMPLATE as participant_offboarded_template
 from .participant_rejected import TEMPLATE as participant_rejected_template
 from .participant_set_password import TEMPLATE as participant_set_password_template
+from .virtual_connector_credentials import TEMPLATE as virtual_connector_credentials_template

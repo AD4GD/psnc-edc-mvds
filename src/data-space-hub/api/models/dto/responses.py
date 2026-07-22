@@ -87,6 +87,33 @@ class ParticipantResponse(BaseModel):
 
         raise ValueError("data_space_components must be dict or string")
 
+class VirtualConnectorRegistrationResponse(BaseModel):
+    """Result of self-registering into the dataspace virtual connector.
+    The connector password is emailed to the participant, never returned/stored."""
+    message: str
+    connector_id: str
+    did: str
+    participant_context_id: str
+    keycloak_username: str
+    sts_secret_alias: str
+    visible_in_catalog: bool
+    dsp_endpoint: str
+    credentials_emailed: bool
+    credentials_emailed_to: Optional[str] = None
+
+
+class VirtualConnectorInfoResponse(BaseModel):
+    """Current virtual-connector registration for the authenticated participant."""
+    registered: bool
+    connector_id: Optional[str] = None
+    did: Optional[str] = None
+    participant_context_id: Optional[str] = None
+    keycloak_username: Optional[str] = None
+    sts_secret_alias: Optional[str] = None
+    visible_in_catalog: Optional[bool] = None
+    dsp_endpoint: Optional[str] = None
+
+
 class HealthResponse(BaseModel):
     """Response model for health check."""
 

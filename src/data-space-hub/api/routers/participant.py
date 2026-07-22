@@ -6,9 +6,15 @@ from api.models.dto.requests import (
     ConnectorCreateRequest,
     ConnectorUpdateRequest,
     ParticipantUpdateRequest,
+    VirtualConnectorRegistrationRequest,
 )
-from api.models.dto.responses import ParticipantResponse, SimpleMessageResponse
-from api.services.app import participant_service
+from api.models.dto.responses import (
+    ParticipantResponse,
+    SimpleMessageResponse,
+    VirtualConnectorInfoResponse,
+    VirtualConnectorRegistrationResponse,
+)
+from api.services.app import participant_service, virtual_registration_service
 from api.services.clients import async_postgres_service, federated_catalog_service
 from api.services.helper import get_bearer_token, get_current_participant, require_admin_token
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
@@ -105,6 +111,48 @@ async def create_my_connector(
             raise
 
     return connector.to_dict()
+
+
+@router.get(
+    "/me/virtual-connector-registration",
+    status_code=status.HTTP_200_OK,
+    response_model=VirtualConnectorInfoResponse,
+    summary="Get the participant's virtual connector registration",
+)
+async def get_virtual_connector_registration(participant=Depends(get_current_participant)):
+    """Returns the current virtual-connector registration (login, DID, connector
+    password, catalog visibility) or `{registered: false}`."""
+    return await virtual_registration_service.get_registration(participant)
+
+
+@router.post(
+    "/me/virtual-connector-registration",
+    status_code=status.HTTP_201_CREATED,
+    response_model=VirtualConnectorRegistrationResponse,
+    summary="Self-register in the dataspace's virtual connector",
+)
+async def register_virtual_connector(
+    body: Annotated[VirtualConnectorRegistrationRequest, Body()],
+    participant=Depends(get_current_participant),
+):
+    """Provisions a participant context in the shared virtual connector and its
+    Identity Hub, issues VCs, and creates a dedicated Keycloak user. The chosen
+    `login` becomes the participant context id and the last segment of the DID.
+    Fails if the participant is already registered (offboard first)."""
+    return await virtual_registration_service.register(participant, body.login, body.visible_in_catalog)
+
+
+@router.delete(
+    "/me/virtual-connector-registration",
+    status_code=status.HTTP_200_OK,
+    response_model=SimpleMessageResponse,
+    summary="Offboard from the dataspace's virtual connector",
+)
+async def offboard_virtual_connector(participant=Depends(get_current_participant)):
+    """Removes everything the registration created (connector + Identity Hub
+    participant contexts, Keycloak user, catalog entry, issued credentials),
+    freeing the login for reuse."""
+    return await virtual_registration_service.offboard(participant)
 
 
 @router.put(

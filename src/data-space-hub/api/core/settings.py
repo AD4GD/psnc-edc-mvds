@@ -125,6 +125,78 @@ class FederatedCatalogSettings(BaseSettings):
         "extra": "ignore",
     }
 
+class VirtualConnectorSettings(BaseSettings):
+    """Settings for self-registration into the dataspace-provided virtual connector.
+
+    Defaults match the local docker dev stack (virtual-connector + virtual-ih,
+    sharing one vault). Override every secret for real deployments.
+    """
+    # EDC connector management API + DSP
+    management_url: str = Field("http://virtual-connector:8391/api/management", alias="VIRTUAL_CONNECTOR_MANAGEMENT_URL")
+    dsp_url: str = Field("http://virtual-connector:8392/api/dsp", alias="VIRTUAL_CONNECTOR_DSP_URL")
+    # Identity: the DID prefix is fixed (it is the virtual connector's Identity Hub);
+    # the participant only chooses the last segment (= participant context id).
+    did_prefix: str = Field("did:web:virtual-ih%3A7113:", alias="VIRTUAL_CONNECTOR_DID_PREFIX")
+    identity_hub_identity_url: str = Field("http://virtual-ih:7112/api/identity", alias="VIRTUAL_CONNECTOR_IH_IDENTITY_URL")
+    identity_hub_credentials_url: str = Field("http://virtual-ih:7111/api/credentials", alias="VIRTUAL_CONNECTOR_IH_CREDENTIALS_URL")
+    identity_hub_api_key: str = Field("c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=", alias="VIRTUAL_CONNECTOR_IH_SUPERUSER_KEY")
+    # STS / dataspace profile
+    sts_token_url: str = Field("http://virtual-ih:7116/api/sts/token", alias="VIRTUAL_CONNECTOR_STS_TOKEN_URL")
+    dataspace_profile: str = Field("http-dsp-profile-2025-1", alias="VIRTUAL_CONNECTOR_DATASPACE_PROFILE")
+
+    # Virtual dataspace vault (shared by virtual-connector + virtual-ih). The hub
+    # writes each participant's per-participant public/private key pair here on
+    # registration and deletes them on offboard.
+    vault_url: str = Field("http://virtual-vault:8200", alias="VIRTUAL_CONNECTOR_VAULT_URL")
+    vault_token: str = Field("", alias="VIRTUAL_CONNECTOR_VAULT_TOKEN")
+    vault_secret_mount: str = Field("secret", alias="VIRTUAL_CONNECTOR_VAULT_MOUNT")
+
+    # Dummy signing key pair (same for everyone for now) — stored per participant
+    # under per-participant aliases so create/delete is isolated.
+    public_key_pem: str = Field(
+        "-----BEGIN PUBLIC KEY-----\n"
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1l0Lof0a1yBc8KXhesAnoBvxZw5r\n"
+        "oYnkAXuqCYfNK3ex+hMWFuiXGUxHlzShAehR6wvwzV23bbC0tcFcVgW//A==\n"
+        "-----END PUBLIC KEY-----\n",
+        alias="VIRTUAL_CONNECTOR_PUBLIC_KEY_PEM",
+    )
+    private_key_pem: str = Field(
+        "-----BEGIN EC PRIVATE KEY-----\n"
+        "MHcCAQEEIARDUGJgKy1yzxkueIJ1k3MPUWQ/tbQWQNqW6TjyHpdcoAoGCCqGSM49\n"
+        "AwEHoUQDQgAE1l0Lof0a1yBc8KXhesAnoBvxZw5roYnkAXuqCYfNK3ex+hMWFuiX\n"
+        "GUxHlzShAehR6wvwzV23bbC0tcFcVgW//A==\n"
+        "-----END EC PRIVATE KEY-----\n",
+        alias="VIRTUAL_CONNECTOR_PRIVATE_KEY_PEM",
+    )
+    # Management API service account (Keycloak Resource-Owner Password grant)
+    kc_token_url: str = Field(
+        "http://data-space-keycloak:8080/realms/Organizations/protocol/openid-connect/token",
+        alias="VIRTUAL_CONNECTOR_KC_TOKEN_URL",
+    )
+    kc_client_id: str = Field("data-space-users", alias="VIRTUAL_CONNECTOR_KC_CLIENT_ID")
+    kc_username: str = Field("superuser", alias="VIRTUAL_CONNECTOR_KC_USERNAME")
+    kc_password: str = Field("edc", alias="VIRTUAL_CONNECTOR_KC_PASSWORD")
+    # Realm the connector participant users live in — kept separate from the portal
+    # realm so non-onboarded portal users can't authenticate against the connector.
+    kc_realm: str = Field("Organizations", alias="VIRTUAL_CONNECTOR_KC_REALM")
+
+    @property
+    def normalized_public_key_pem(self) -> str:
+        # Allow the PEM to be supplied with escaped newlines via env.
+        return self.public_key_pem.replace("\\n", "\n")
+
+    @property
+    def normalized_private_key_pem(self) -> str:
+        return self.private_key_pem.replace("\\n", "\n")
+
+    model_config = {
+        "env_file": ".env",
+        "env_file_encoding": "utf-8",
+        "case_sensitive": False,
+        "extra": "ignore",
+    }
+
+
 ProjectSettings = ProjectSettings()
 PostgreSQLSettings = PostgreSQLSettings()
 KeycloakSettings = KeycloakSettings()
@@ -132,3 +204,4 @@ KeyVaultSettings = KeyVaultSettings()
 VerifiableCredentialsSettings = VerifiableCredentialsSettings()
 EmailServiceSettings = EmailServiceSettings()
 FederatedCatalogSettings = FederatedCatalogSettings()
+VirtualConnectorSettings = VirtualConnectorSettings()

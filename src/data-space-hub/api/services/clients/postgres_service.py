@@ -289,6 +289,22 @@ class AsyncPostgresService:
             )
             return result.scalars().all()
 
+    async def get_connector_by_did(self, did: str) -> Optional[Connector]:
+        """Find any connector with the given DID (across all participants)."""
+        async with self.session_factory() as session:
+            result = await session.execute(select(Connector).where(Connector.did == did))
+            return result.scalars().first()
+
+    async def get_virtual_connector(self, participant_id) -> Optional[Connector]:
+        """Return the participant's virtual-connector registration, if any (one per participant)."""
+        async with self.session_factory() as session:
+            result = await session.execute(
+                select(Connector).where(
+                    Connector.participant_id == participant_id, Connector.is_virtual.is_(True)
+                )
+            )
+            return result.scalars().first()
+
     async def get_visible_connector_by_did(self, did: str, exclude_connector_id=None) -> Optional[Connector]:
         """Find a catalog-visible connector with the given DID (any participant), optionally excluding one."""
         async with self.session_factory() as session:

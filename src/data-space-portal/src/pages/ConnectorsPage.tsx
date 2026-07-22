@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Navigate } from "react-router-dom";
-import { useApi, type Connector, type ConnectorInput } from "../api/apiClient";
+import { useApi, type Connector, type ConnectorInput, type VirtualConnectorInfo } from "../api/apiClient";
 import { deriveParticipantContextId, isCompleteDidWeb } from "../api/did";
 import { useAuth } from "../auth/AuthContext";
 import { DataTable } from "../components/DataTable";
@@ -28,8 +28,28 @@ export function ConnectorsPage() {
   const [formError, setFormError] = useState("");
   const [deleting, setDeleting] = useState<Connector | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  // Self-registration in the dataspace's virtual connector.
+  const [vcInfo, setVcInfo] = useState<VirtualConnectorInfo | null>(null);
+  const [showVcReg, setShowVcReg] = useState(false);
+  const [vcLogin, setVcLogin] = useState("");
+  const [vcVisible, setVcVisible] = useState(false);
+  const [vcSaving, setVcSaving] = useState(false);
+  const [vcError, setVcError] = useState("");
+  const [vcCopied, setVcCopied] = useState("");
+  const [vcNotice, setVcNotice] = useState("");
+  const [vcNoticeError, setVcNoticeError] = useState(false);
+  const [vcOffboarding, setVcOffboarding] = useState(false);
+  const [confirmOffboard, setConfirmOffboard] = useState(false);
   const api = useApi();
   const { user } = useAuth();
+
+  const fetchVcInfo = useCallback(async () => {
+    try {
+      setVcInfo(await api.getVirtualConnectorRegistration());
+    } catch {
+      setVcInfo({ registered: false });
+    }
+  }, []);
 
   const fetchConnectors = useCallback(async () => {
     try {
@@ -43,7 +63,7 @@ export function ConnectorsPage() {
     }
   }, []);
 
-  useEffect(() => { fetchConnectors(); }, [fetchConnectors]);
+  useEffect(() => { fetchConnectors(); fetchVcInfo(); }, [fetchConnectors, fetchVcInfo]);
 
   const update = <K extends keyof ConnectorInput>(key: K, value: ConnectorInput[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -124,6 +144,62 @@ export function ConnectorsPage() {
     }
   };
 
+  // Company name → a valid context id: spaces become '-', drop unsupported chars.
+  const slugifyCompany = (name: string) =>
+    name.trim().replace(/\s+/g, "-").replace(/[^A-Za-z0-9._-]/g, "");
+
+  const openVcReg = () => {
+    setVcLogin(slugifyCompany(user?.participant?.name ?? ""));
+    setVcVisible(false);
+    setVcError("");
+    setShowVcReg(true);
+  };
+
+  const handleVcRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const login = vcLogin.trim();
+    if (!login) return;
+    setVcSaving(true);
+    setVcError("");
+    try {
+      const res = await api.registerVirtualConnector(login, vcVisible);
+      setShowVcReg(false);
+      if (res.credentials_emailed) {
+        setVcNoticeError(false);
+        setVcNotice(`Your connector credentials were emailed to ${res.credentials_emailed_to}.`);
+      } else {
+        setVcNoticeError(true);
+        setVcNotice("Registered, but we couldn't email your credentials. Offboard and retry, or contact an admin.");
+      }
+      await Promise.all([fetchConnectors(), fetchVcInfo()]);
+    } catch (err: any) {
+      setVcError(err.message || "Registration failed");
+    } finally {
+      setVcSaving(false);
+    }
+  };
+
+  const handleOffboard = async () => {
+    setVcOffboarding(true);
+    setActionError("");
+    try {
+      await api.offboardVirtualConnector();
+      setConfirmOffboard(false);
+      setVcNotice("");
+      await Promise.all([fetchConnectors(), fetchVcInfo()]);
+    } catch (err: any) {
+      setActionError(err.message || "Offboard failed");
+    } finally {
+      setVcOffboarding(false);
+    }
+  };
+
+  const copyVc = (text: string, key: string) => {
+    navigator.clipboard.writeText(text);
+    setVcCopied(key);
+    setTimeout(() => setVcCopied(""), 2000);
+  };
+
   const handleDelete = async () => {
     if (!deleting) return;
     setActionError("");
@@ -199,6 +275,101 @@ export function ConnectorsPage() {
 
   return (
     <>
+      <div
+        className="card"
+        style={{
+          maxWidth: "960px",
+          marginBottom: "1.25rem",
+          background: "linear-gradient(135deg, #346bea22, #7c3aed22)",
+          border: "1px solid #346bea55",
+        }}
+      >
+        {vcInfo?.registered ? (
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+              <div style={{ fontSize: "28px", lineHeight: 1 }}>☁️</div>
+              <h3 style={{ margin: 0 }}>Registered in the virtual connector</h3>
+              <span className="badge badge-onboarded">active</span>
+              {vcInfo.visible_in_catalog && <span className="badge badge-participant">in catalog</span>}
+            </div>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "max-content 1fr",
+                gap: "6px 16px",
+                margin: "14px 0",
+                fontSize: "13px",
+                alignItems: "center",
+              }}
+            >
+              <span className="text-muted">Connector login</span>
+              <span style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <code>{vcInfo.keycloak_username}</code>
+                <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => copyVc(vcInfo.keycloak_username ?? "", "login")}
+                >
+                  {vcCopied === "login" ? "✓ Copied" : "Copy"}
+                </button>
+              </span>
+
+              <span className="text-muted">Password</span>
+              <span className="text-muted" style={{ fontSize: "12px" }}>
+                📧 Sent to your email — not stored. Lost it? Offboard and register again.
+              </span>
+
+              <span className="text-muted">DID</span>
+              <code style={{ wordBreak: "break-all" }}>{vcInfo.did}</code>
+
+              <span className="text-muted">Participant context id</span>
+              <code>{vcInfo.participant_context_id}</code>
+
+              <span className="text-muted">DSP endpoint</span>
+              <code style={{ wordBreak: "break-all" }}>{vcInfo.dsp_endpoint}</code>
+            </div>
+            {vcNotice && (
+              <div className={vcNoticeError ? "error-banner" : "success-banner"} style={{ marginBottom: "12px" }}>
+                {vcNotice}
+              </div>
+            )}
+            <button
+              className="btn btn-danger"
+              onClick={() => setConfirmOffboard(true)}
+            >
+              Offboard
+            </button>
+          </div>
+        ) : (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "16px",
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+              <div style={{ fontSize: "32px", lineHeight: 1 }}>☁️</div>
+              <div>
+                <h3 style={{ margin: "0 0 4px" }}>
+                  Register in the dataspace's virtual connector
+                  <span className="badge badge-participant" style={{ marginLeft: "8px" }}>managed</span>
+                </h3>
+                <p className="text-muted" style={{ margin: 0, fontSize: "13px", maxWidth: "62ch" }}>
+                  No infrastructure required — we provision a participant context in the shared connector
+                  and its Identity Hub, issue your credentials, and create your connector login. You only
+                  pick an identifier.
+                </p>
+              </div>
+            </div>
+            <button className="btn btn-primary" onClick={openVcReg} disabled={vcInfo === null}>
+              Register now
+            </button>
+          </div>
+        )}
+      </div>
+
       <DataTable
         title="Connectors"
         columns={columns}
@@ -314,6 +485,106 @@ export function ConnectorsPage() {
             <div className="modal-actions">
               <button className="btn btn-danger" onClick={handleDelete}>Delete</button>
               <button className="btn btn-secondary" onClick={() => setDeleting(null)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showVcReg && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <h3>☁️ Register in the virtual connector</h3>
+            <p className="text-muted" style={{ fontSize: "0.85em" }}>
+              Choose an identifier — it becomes your participant context id and the last segment of
+              your DID (<code>did:web:virtual-ih%3A7113:&lt;id&gt;</code>). It must be unique.
+            </p>
+            <form onSubmit={handleVcRegister} className="form">
+              <div className="form-field">
+                <label>Participant context id *</label>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <input
+                    required
+                    value={vcLogin}
+                    onChange={(e) => setVcLogin(e.target.value)}
+                    placeholder="e.g. acme-corp"
+                    pattern="[A-Za-z0-9._-]+"
+                    title="Letters, digits, '.', '_' and '-' only"
+                    style={{ flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setVcLogin(crypto.randomUUID())}
+                  >
+                    🎲 Generate GUID
+                  </button>
+                </div>
+                {vcLogin.trim() && (
+                  <small className="text-muted" style={{ fontSize: "12px", wordBreak: "break-all" }}>
+                    DID: <code>did:web:virtual-ih%3A7113:{vcLogin.trim()}</code>
+                  </small>
+                )}
+              </div>
+              <div className="form-field">
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={vcVisible}
+                    onChange={(e) => setVcVisible(e.target.checked)}
+                  />
+                  Make visible in the federated catalog
+                </label>
+                <small className="text-muted" style={{ fontSize: "12px", wordBreak: "break-all" }}>
+                  {vcVisible && vcLogin.trim()
+                    ? <>DSP URL will be registered as <code>http://virtual-connector:8392/api/dsp/{vcLogin.trim()}/2025-1</code></>
+                    : "The DSP URL is constructed automatically — no need to enter one."}
+                </small>
+              </div>
+              {vcError && <div className="error-banner">{vcError}</div>}
+              <div className="modal-actions">
+                <button type="submit" className="btn btn-primary" disabled={vcSaving || !vcLogin.trim()}>
+                  {vcSaving ? "Registering…" : "Register"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowVcReg(false)}
+                  disabled={vcSaving}
+                >
+                  Cancel
+                </button>
+              </div>
+              {vcSaving && (
+                <small className="text-muted" style={{ fontSize: "12px" }}>
+                  Provisioning the participant context, credentials and login — this may take a few seconds.
+                </small>
+              )}
+            </form>
+          </div>
+        </div>
+      )}
+
+      {confirmOffboard && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <h3>Offboard from the virtual connector</h3>
+            <p>
+              This permanently removes your participant context from the connector and its Identity
+              Hub, your issued credentials, the catalog entry, and your connector login
+              (<code>{vcInfo?.keycloak_username}</code>). You can register again afterwards.
+            </p>
+            {actionError && <div className="error-banner">{actionError}</div>}
+            <div className="modal-actions">
+              <button className="btn btn-danger" onClick={handleOffboard} disabled={vcOffboarding}>
+                {vcOffboarding ? "Offboarding…" : "Offboard"}
+              </button>
+              <button
+                className="btn btn-secondary"
+                onClick={() => setConfirmOffboard(false)}
+                disabled={vcOffboarding}
+              >
+                Cancel
+              </button>
             </div>
           </div>
         </div>

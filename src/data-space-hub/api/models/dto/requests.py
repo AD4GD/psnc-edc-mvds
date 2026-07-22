@@ -1,6 +1,8 @@
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import AnyHttpUrl, BaseModel, EmailStr, Field, model_validator
+import re
+
+from pydantic import AnyHttpUrl, BaseModel, EmailStr, Field, field_validator, model_validator
 
 CredentialType = Literal["MembershipCredential", "DataProcessorCredential"]
 
@@ -49,6 +51,32 @@ class ConnectorUpdateRequest(BaseModel):
     dsp_url: Optional[AnyHttpUrl] = Field(None, description="Connector DSP protocol URL")
     identity_hub_url: Optional[str] = Field(None, description="Identity Hub identity API URL (informational, pre-fills the push dialog)")
     visible_in_catalog: Optional[bool] = Field(None, description="Whether the connector is registered in the Federated Catalog")
+
+
+class VirtualConnectorRegistrationRequest(BaseModel):
+    """Self-registration into the dataspace-provided virtual connector.
+
+    The participant only chooses `login` — it becomes the participant context id
+    and the last segment of the DID (did:web:<virtual-ih>:<login>).
+    """
+    login: str = Field(
+        ...,
+        min_length=1,
+        max_length=128,
+        description="Participant context id / DID last segment. Letters, digits, '.', '_', '-'.",
+    )
+    visible_in_catalog: bool = Field(
+        False,
+        description="Register the connector in the Federated Catalog (DSP URL is constructed automatically).",
+    )
+
+    @field_validator("login")
+    @classmethod
+    def _valid_login(cls, v: str) -> str:
+        v = v.strip()
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", v):
+            raise ValueError("login may contain only letters, digits, '.', '_' and '-'")
+        return v
 
 
 class DataProcessorClaimsRequest(BaseModel):

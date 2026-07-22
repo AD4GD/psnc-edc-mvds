@@ -38,6 +38,30 @@ export interface Connector {
   updated_at: string | null;
 }
 
+export interface VirtualConnectorRegistration {
+  message: string;
+  connector_id: string;
+  did: string;
+  participant_context_id: string;
+  keycloak_username: string;
+  sts_secret_alias: string;
+  visible_in_catalog: boolean;
+  dsp_endpoint: string;
+  credentials_emailed: boolean;
+  credentials_emailed_to?: string | null;
+}
+
+export interface VirtualConnectorInfo {
+  registered: boolean;
+  connector_id?: string;
+  did?: string;
+  participant_context_id?: string;
+  keycloak_username?: string;
+  sts_secret_alias?: string;
+  visible_in_catalog?: boolean;
+  dsp_endpoint?: string;
+}
+
 export interface ConnectorInput {
   name: string;
   did: string;
@@ -269,6 +293,36 @@ export function useApi() {
     return res.json();
   }
 
+  async function getVirtualConnectorRegistration(): Promise<VirtualConnectorInfo> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/virtual-connector-registration`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function registerVirtualConnector(
+    login: string,
+    visibleInCatalog: boolean
+  ): Promise<VirtualConnectorRegistration> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/virtual-connector-registration`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ login, visible_in_catalog: visibleInCatalog }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function offboardVirtualConnector(): Promise<{ message: string }> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/virtual-connector-registration`, {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
   async function createConnector(data: ConnectorInput): Promise<Connector> {
     const res = await fetch(`${apiBaseUrl}/v1/participants/me/connectors`, {
       method: "POST",
@@ -369,6 +423,9 @@ export function useApi() {
     getFcTargets,
     getMyParticipant,
     listMyConnectors,
+    getVirtualConnectorRegistration,
+    registerVirtualConnector,
+    offboardVirtualConnector,
     createConnector,
     updateConnector,
     deleteConnector,
