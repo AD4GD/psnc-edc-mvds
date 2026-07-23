@@ -1,5 +1,23 @@
 @import './theme.scss';
 
+// ---- CEADS (Common European Agricultural Data Space) brand palette ----
+:root {
+  --ceads-green: #35a04a;         // brand green (from the CEADS mark)
+  --ceads-green-bright: #7bc043;  // lime accent for headings / links
+  --ceads-blue: #2f7fbf;          // brand blue (from the CEADS wordmark)
+  --ceads-blue-bright: #4f97f0;
+  --ceads-teal: #14a58a;          // top-bar gradient
+  --ceads-teal-dark: #0b7a5e;
+
+  --ceads-bg: #0b100d;            // app background (near-black, green tinted)
+  --ceads-surface: #121b16;       // cards
+  --ceads-surface-2: #0d1410;     // sidebar / deep surface
+  --ceads-border: #223029;
+
+  --ceads-text: #e7ede9;
+  --ceads-text-muted: #93a49a;
+}
+
 html, body {
   height: 100%;
 }

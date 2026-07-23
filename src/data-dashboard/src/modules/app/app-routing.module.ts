@@ -16,10 +16,10 @@ import { authGuard } from './auth/auth.guard';
 
 export const routes: Routes = [
   {
-    path: 'introduction',
+    path: '',
     component: IntroductionComponent,
-    data: {title: 'Getting Started', icon: 'info_outline'},
-    canActivate: [authGuard],
+    data: {title: 'Empowering agricultural data for a sustainable Europe', hideNav: true},
+    pathMatch: 'full',
   },
   {
     path: 'browse-catalog',
@@ -62,9 +62,6 @@ export const routes: Routes = [
     component: AssetViewerComponent,
     data: {title: 'Assets', icon: 'upload'},
     canActivate: [authGuard],
-  },
-  {
-    path: '', redirectTo: 'introduction', pathMatch: 'full',
   }
 ];
 

@@ -1,19 +1,91 @@
 .sidenav-container {
   height: 100%;
+  background: var(--ceads-bg);
 }
 
 .sidenav {
-  width: 300px;
+  width: 288px;
+  background: var(--ceads-surface-2);
+  border-right: 1px solid var(--ceads-border);
 }
 
+/* ---- Brand / logo (top of sidebar) ---- */
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 18px 20px;
+  text-decoration: none;
+  border-bottom: 1px solid var(--ceads-border);
+  cursor: pointer;
+
+  .brand-logo {
+    width: 168px;
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .brand-sub {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--ceads-text);
+    padding-left: 2px;
+  }
+}
+
+/* ---- Nav list ---- */
 .sidenav .mat-toolbar {
   background: inherit;
+  z-index: 10;
 }
 
+::ng-deep .sidenav .mat-mdc-list-item {
+  color: var(--ceads-text-muted);
+  border-left: 3px solid transparent;
+
+  .mat-icon {
+    color: var(--ceads-text-muted);
+  }
+
+  &:hover {
+    background: rgba(123, 192, 67, 0.06);
+    color: var(--ceads-text);
+  }
+}
+
+::ng-deep .sidenav .mat-mdc-list-item.active-link {
+  background: rgba(123, 192, 67, 0.12);
+  border-left-color: var(--ceads-green-bright);
+  color: var(--ceads-green-bright);
+
+  .mat-icon,
+  .mdc-list-item__primary-text {
+    color: var(--ceads-green-bright);
+  }
+}
+
+/* ---- Top toolbar ---- */
 .mat-toolbar.mat-primary {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 10;
+  background: linear-gradient(90deg, var(--ceads-teal) 0%, var(--ceads-teal-dark) 100%);
+  color: #fff;
+}
+
+.toolbar-title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* ---- Content surface ---- */
+::ng-deep .mat-sidenav-content,
+::ng-deep .mat-drawer-content {
+  background: var(--ceads-bg);
 }
 
 .spacer {

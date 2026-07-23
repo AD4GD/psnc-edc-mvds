@@ -29,23 +29,38 @@ export class AppComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     if (this.configService.isOAuthConfigured()) {
       this.oauthService.configure(this.configService.getOAuthConfig()!);
+      await this.oauthService.loadDiscoveryDocumentAndTryLogin();
+
+      if (this.oauthService.hasValidAccessToken()) {
+        const returnUrl = sessionStorage.getItem('auth_return_url');
+        if (returnUrl) {
+          sessionStorage.removeItem('auth_return_url');
+          await this.router.navigateByUrl(returnUrl);
+        }
+      }
     }
 
     const appTitle = this.titleService.getTitle();
+    const resolveTitle = (): string => {
+      let child = this.activatedRoute.firstChild;
+      while (child?.firstChild) {
+        child = child.firstChild;
+      }
+      return child?.snapshot.data['title'] ?? appTitle;
+    };
+
     this.router
       .events
       .pipe(
         filter(event => event instanceof NavigationEnd),
-        map(() => {
-          const child = this.activatedRoute.firstChild;
-          if (child?.snapshot.data['title']) {
-            return child.snapshot.data['title'];
-          }
-          return appTitle;
-        })
+        map(() => resolveTitle())
       ).subscribe((title: string) => {
         this.titleService.setTitle(title);
     });
+
+    // Apply the title for the route that is already active (initial load /
+    // post-login redirect), since that NavigationEnd fires before we subscribe.
+    this.titleService.setTitle(resolveTitle());
   }
 
   themeClass(): string | undefined {

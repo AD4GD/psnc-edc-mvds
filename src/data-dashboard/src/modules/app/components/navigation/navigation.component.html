@@ -3,9 +3,13 @@
       [attr.role]="(isHandset$ | async) ? 'dialog' : 'navigation'"
       [mode]="(isHandset$ | async) ? 'over' : 'side'"
       [opened]="(isHandset$ | async) === false">
-    <mat-toolbar>EDC Data Dashboard</mat-toolbar>
+    <a class="brand" routerLink="/" (click)="closeIfHandset(drawer)">
+      <img class="brand-logo" src="assets/brand/ceads-logo.png" alt="CEADS"/>
+      <!-- <span class="brand-sub">Data Space</span> -->
+    </a>
     <mat-nav-list>
-      <a mat-list-item *ngFor="let route of routes" [routerLink]="[route.path]">
+      <a mat-list-item *ngFor="let route of routes" [routerLink]="[route.path]"
+         routerLinkActive="active-link" (click)="closeIfHandset(drawer)">
           <mat-icon matListItemIcon>{{route.data?.icon}}</mat-icon>
           {{route.data?.title ?? route.path}}
       </a>
@@ -21,7 +25,7 @@
         *ngIf="isHandset$ | async">
         <mat-icon aria-label="Side nav toggle icon">menu</mat-icon>
       </button>
-      <span>{{titleService.getTitle()}}</span>
+      <span class="toolbar-title">{{titleService.getTitle()}}</span>
       <span class="spacer"></span>
 
       <!-- User Profile Dropdown -->
