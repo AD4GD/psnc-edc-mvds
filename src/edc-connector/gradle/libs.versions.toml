@@ -15,7 +15,6 @@ shared-extensions = "1.0.0"
 jakartaRs = "3.1.0"
 wiremock = "3.10.0"
 testcontainers = "1.20.4"
-dataplane-sdk = "0.0.10-SNAPSHOT"
 
 [libraries]
 # PSNC libs
@@ -62,7 +61,6 @@ edc-sts-remote-client = { module = "org.eclipse.edc:identity-trust-sts-remote-cl
 postgres = { module = "org.postgresql:postgresql", version.ref = "postgres" }
 tink = { module = "com.google.crypto.tink:tink", version = "1.21.0" }
 nimbus-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus" }
-dataplane-sdk = { module = "org.eclipse.dataplane-core:dataplane-sdk", version.ref = "dataplane-sdk" }
 
 # catalog proxy
 edc-spi-core = { module = "org.eclipse.edc:core-spi", version.ref = "edc" }

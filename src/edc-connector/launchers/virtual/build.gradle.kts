@@ -41,7 +41,6 @@ dependencies {
     implementation(libs.edc.boot)
     implementation(libs.edc.core.runtime)
     implementation(libs.edc.ext.http)
-    implementation(libs.dataplane.sdk)
     implementation(libs.edc.spi.token)
     implementation(libs.edc.lib.token)
     implementation(libs.edc.lib.crypto)
