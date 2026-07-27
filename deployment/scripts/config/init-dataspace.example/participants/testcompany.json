@@ -1,6 +1,7 @@
 {
-  "did": "did:web:virtual-ih%3A7113:testuser",
-  "sts_client_secret_alias": "testuser-sts-secret",
+  "did": "did:web:virtual-ih%3A7113:testcompany",
+  "participant_context_id": "55a9df55-2030-4024-b448-9fe4c5a999bd",
+  "sts_client_secret_alias": "testcompany-sts-secret",
   "identity_hub": {
     "base_url": "http://localhost:7110",
     "identity_api_url": "http://virtual-ih:7112/api/identity",
@@ -9,11 +10,10 @@
     "vault_address": "http://localhost:8208",
     "vault_token": "hvs.X2fIoWjNPSYQIBtSBWotHcVn",
     "aes_key_alias": "ih-aes-key",
-    "public_key_pem_path": "certs/testuser_public.pem"
+    "public_key_pem_path": "certs/testcompany_public.pem"
   },
   "connector": {
     "management_api_url": "http://localhost:8391/api/management",
-    "api_key": "password",
     "dsp_url": "http://virtual-connector:8392/api/dsp"
   }
 }
