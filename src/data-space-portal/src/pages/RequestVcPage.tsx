@@ -263,7 +263,7 @@ export function RequestVcPage() {
       </p>
 
       {connectorsLoading ? (
-        <p>Loading…</p>
+        <p>Loading...</p>
       ) : connectors.length === 0 ? (
         <div className="card">
           <h3>🔌 Register a connector first</h3>
@@ -360,7 +360,7 @@ export function RequestVcPage() {
             }
           >
             {issueStatus === "submitting"
-              ? "Issuing…"
+              ? "Issuing..."
               : selectedConnector
                 ? `Issue VCs for ${selectedConnector.name}`
                 : "Issue VCs"}
@@ -409,7 +409,7 @@ export function RequestVcPage() {
               disabled={ihStatus === "loading" || !selectedConnector || !ihForm.url || !ihForm.apiKey}
             >
               {ihStatus === "loading"
-                ? "Checking…"
+                ? "Checking..."
                 : ihCreds
                   ? "🔄 Refresh credentials"
                   : "🔍 Check credentials"}
@@ -533,7 +533,7 @@ export function RequestVcPage() {
               {pushError && <div className="error-banner">{pushError}</div>}
               <div className="modal-actions">
                 <button type="submit" className="btn btn-primary" disabled={pushStatus === "submitting"}>
-                  {pushStatus === "submitting" ? "Pushing…" : "Push"}
+                  {pushStatus === "submitting" ? "Pushing..." : "Push"}
                 </button>
                 <button
                   type="button"

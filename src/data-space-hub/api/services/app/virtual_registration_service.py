@@ -113,7 +113,7 @@ class VirtualRegistrationService:
                 await federated_catalog_service.create_target_node(did, VCS.dsp_url, login)
                 created["fc_target"] = did
 
-            # 9: persist connector row (password is NOT stored — it is emailed)
+            # 9: persist connector row (password is NOT stored - it is emailed)
             connector = await async_postgres_service.create_connector({
                 "id": uuid4(),
                 "participant_id": participant.id,

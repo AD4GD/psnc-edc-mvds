@@ -87,14 +87,14 @@ export function ConnectorsPage() {
       identity_hub_url: c.identity_hub_url ?? "",
       visible_in_catalog: c.visible_in_catalog,
     });
-    // Preserve the stored id on edit — never silently re-derive an existing context's id.
+    // Preserve the stored id on edit - never silently re-derive an existing context's id.
     setPcidTouched(true);
     setFormError("");
     setShowForm(true);
   };
 
   // Auto-fill the context id from the DID only once a complete did:web is
-  // entered (e.g. pasted) — not while it's being typed — and only until the
+  // entered (e.g. pasted) - not while it's being typed - and only until the
   // user overrides it by hand.
   const handleDidChange = (did: string) => {
     setForm((prev) => ({
@@ -144,7 +144,7 @@ export function ConnectorsPage() {
     }
   };
 
-  // Company name → a valid context id: spaces become '-', drop unsupported chars.
+  // Company name -> a valid context id: spaces become '-', drop unsupported chars.
   const slugifyCompany = (name: string) =>
     name.trim().replace(/\s+/g, "-").replace(/[^A-Za-z0-9._-]/g, "");
 
@@ -216,7 +216,12 @@ export function ConnectorsPage() {
   const columns = [
     {
       header: "Name",
-      render: (c: Connector) => c.name,
+      render: (c: Connector) => (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+          {c.name}
+          {c.is_virtual && <span className="badge badge-participant">managed</span>}
+        </span>
+      ),
     },
     {
       header: "DID",
@@ -234,32 +239,45 @@ export function ConnectorsPage() {
         c.dsp_url ? (
           <a href={c.dsp_url} target="_blank" rel="noopener noreferrer">{c.dsp_url}</a>
         ) : (
-          <span className="text-muted">—</span>
+          <span className="text-muted">-</span>
         ),
     },
     {
       header: "Federated Catalog",
       stopPropagation: true,
-      render: (c: Connector) => (
-        <label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
-          <input
-            type="checkbox"
-            checked={c.visible_in_catalog}
-            disabled={togglingId === c.id}
-            onChange={() => handleToggleVisibility(c)}
-          />
-          {c.visible_in_catalog ? (
+      render: (c: Connector) =>
+        c.is_virtual ? (
+          // Managed connector - visibility is set at registration, not toggleable here.
+          c.visible_in_catalog ? (
             <span className="badge badge-onboarded">visible</span>
           ) : (
             <span className="text-muted" style={{ fontSize: "0.85em" }}>hidden</span>
-          )}
-        </label>
-      ),
+          )
+        ) : (
+          <label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={c.visible_in_catalog}
+              disabled={togglingId === c.id}
+              onChange={() => handleToggleVisibility(c)}
+            />
+            {c.visible_in_catalog ? (
+              <span className="badge badge-onboarded">visible</span>
+            ) : (
+              <span className="text-muted" style={{ fontSize: "0.85em" }}>hidden</span>
+            )}
+          </label>
+        ),
     },
     {
       header: "Actions",
       stopPropagation: true,
-      render: (c: Connector) => (
+      render: (c: Connector) =>
+        c.is_virtual ? (
+          <span className="text-muted" style={{ fontSize: "0.85em" }}>
+            Managed - offboard above
+          </span>
+        ) : (
         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
           <button className="btn btn-secondary btn-sm" onClick={() => openEdit(c)}>Edit</button>
           <button className="btn btn-danger btn-sm" onClick={() => setDeleting(c)}>Delete</button>
@@ -268,7 +286,7 @@ export function ConnectorsPage() {
     },
   ];
 
-  // Connectors are participant self-service — admins manage participants, not connectors.
+  // Connectors are participant self-service - admins manage participants, not connectors.
   if (user?.is_admin) {
     return <Navigate to="/dashboard" replace />;
   }
@@ -315,7 +333,7 @@ export function ConnectorsPage() {
 
               <span className="text-muted">Password</span>
               <span className="text-muted" style={{ fontSize: "12px" }}>
-                📧 Sent to your email — not stored. Lost it? Offboard and register again.
+                📧 Sent to your email - not stored. Lost it? Offboard and register again.
               </span>
 
               <span className="text-muted">DID</span>
@@ -357,7 +375,7 @@ export function ConnectorsPage() {
                   <span className="badge badge-participant" style={{ marginLeft: "8px" }}>managed</span>
                 </h3>
                 <p className="text-muted" style={{ margin: 0, fontSize: "13px", maxWidth: "62ch" }}>
-                  No infrastructure required — we provision a participant context in the shared connector
+                  No infrastructure required - we provision a participant context in the shared connector
                   and its Identity Hub, issue your credentials, and create your connector login. You only
                   pick an identifier.
                 </p>
@@ -418,7 +436,7 @@ export function ConnectorsPage() {
                 />
                 <small className="text-muted" style={{ fontSize: "12px" }}>
                   The id your Identity Hub uses in credential API paths. Auto-filled from the last
-                  segment of your DID — only change it if your Identity Hub uses a different id.
+                  segment of your DID - only change it if your Identity Hub uses a different id.
                 </small>
               </div>
               <div className="form-field">
@@ -458,7 +476,7 @@ export function ConnectorsPage() {
               {formError && <div className="error-banner">{formError}</div>}
               <div className="modal-actions">
                 <button type="submit" className="btn btn-primary" disabled={saving}>
-                  {saving ? "Saving…" : editing ? "Save changes" : "Add connector"}
+                  {saving ? "Saving..." : editing ? "Save changes" : "Add connector"}
                 </button>
                 <button
                   type="button"
@@ -495,7 +513,7 @@ export function ConnectorsPage() {
           <div className="modal">
             <h3>☁️ Register in the virtual connector</h3>
             <p className="text-muted" style={{ fontSize: "0.85em" }}>
-              Choose an identifier — it becomes your participant context id and the last segment of
+              Choose an identifier - it becomes your participant context id and the last segment of
               your DID (<code>did:web:virtual-ih%3A7113:&lt;id&gt;</code>). It must be unique.
             </p>
             <form onSubmit={handleVcRegister} className="form">
@@ -537,13 +555,13 @@ export function ConnectorsPage() {
                 <small className="text-muted" style={{ fontSize: "12px", wordBreak: "break-all" }}>
                   {vcVisible && vcLogin.trim()
                     ? <>DSP URL will be registered as <code>http://virtual-connector:8392/api/dsp/{vcLogin.trim()}/2025-1</code></>
-                    : "The DSP URL is constructed automatically — no need to enter one."}
+                    : "The DSP URL is constructed automatically - no need to enter one."}
                 </small>
               </div>
               {vcError && <div className="error-banner">{vcError}</div>}
               <div className="modal-actions">
                 <button type="submit" className="btn btn-primary" disabled={vcSaving || !vcLogin.trim()}>
-                  {vcSaving ? "Registering…" : "Register"}
+                  {vcSaving ? "Registering..." : "Register"}
                 </button>
                 <button
                   type="button"
@@ -556,7 +574,7 @@ export function ConnectorsPage() {
               </div>
               {vcSaving && (
                 <small className="text-muted" style={{ fontSize: "12px" }}>
-                  Provisioning the participant context, credentials and login — this may take a few seconds.
+                  Provisioning the participant context, credentials and login - this may take a few seconds.
                 </small>
               )}
             </form>
@@ -576,7 +594,7 @@ export function ConnectorsPage() {
             {actionError && <div className="error-banner">{actionError}</div>}
             <div className="modal-actions">
               <button className="btn btn-danger" onClick={handleOffboard} disabled={vcOffboarding}>
-                {vcOffboarding ? "Offboarding…" : "Offboard"}
+                {vcOffboarding ? "Offboarding..." : "Offboard"}
               </button>
               <button
                 className="btn btn-secondary"

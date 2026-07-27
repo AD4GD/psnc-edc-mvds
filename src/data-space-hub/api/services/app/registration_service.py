@@ -104,7 +104,7 @@ class RegistrationService:
                     )
                     logger.info(f"Admin notification sent for registration {request_id}")
                 else:
-                    logger.warning("No admin_email configured – skipping admin notification")
+                    logger.warning("No admin_email configured - skipping admin notification")
             except Exception as e:
                 logger.error(f"Failed to send admin notification for registration {request_id}: {e}")
 
@@ -163,7 +163,7 @@ class RegistrationService:
 
                 # 1. Create Keycloak user so the participant can log in to the portal
                 try:
-                    # This is a company/organisation account – use the short name as
+                    # This is a company/organisation account - use the short name as
                     # firstName and the full legal name as lastName.  Keycloak requires
                     # both fields but they carry no personal meaning here.
                     kc_user_id = keycloak_service.create_user(
@@ -210,7 +210,7 @@ class RegistrationService:
                         content={"message": f"Onboarding failed at Keycloak user creation: {e}"},
                     )
 
-                # 2. Create participant record in DB — include keycloak_id
+                # 2. Create participant record in DB - include keycloak_id
                 participant = await participant_service.register_participant(
                     reg_id=reg_id, keycloak_id=kc_user_id
                 )
@@ -289,7 +289,7 @@ class RegistrationService:
         if not rr.error_detail:
             return JSONResponse(
                 status_code=status.HTTP_403_FORBIDDEN,
-                content={"message": "No previous error recorded – use the normal approve flow instead"},
+                content={"message": "No previous error recorded - use the normal approve flow instead"},
             )
 
         # Clear the previous error and re-attempt approval

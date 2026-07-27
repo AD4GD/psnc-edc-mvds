@@ -20,7 +20,7 @@ export function EmailConfirmedPage() {
           <div style={{ fontSize: "3rem", marginBottom: "16px" }}>✅</div>
           <h1>Email Confirmed!</h1>
           <p className="text-muted">
-            Your email has been verified. Your registration is now pending admin approval — you'll
+            Your email has been verified. Your registration is now pending admin approval - you'll
             receive an email once your account is ready.
           </p>
         </>

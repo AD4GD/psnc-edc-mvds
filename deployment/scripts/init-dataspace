@@ -5,7 +5,7 @@
 #
 # Initializes a DCP-based EDC dataspace by orchestrating all first-run setup
 # in the correct order. Designed to be shared with partners and used in
-# production deployments — all service addresses and DIDs are parameterized.
+# production deployments - all service addresses and DIDs are parameterized.
 #
 # Usage:
 #   ./init-dataspace --config <config-dir>
@@ -19,7 +19,7 @@
 #
 # Each participant file needs a "did", the identity_hub.* block, and
 # connector.management_api_url + connector.dsp_url. "participant_context_id" is
-# optional — when omitted it defaults to the last segment of the DID
+# optional - when omitted it defaults to the last segment of the DID
 # (e.g. did:web:ih%3A7113:testuser -> "testuser").
 #
 # See config/virtual-init-dataspace/ for reference.
@@ -284,7 +284,7 @@ phase_bootstrap_identity_hubs() {
             if [ "$seed_status" = "200" ] || [ "$seed_status" = "204" ]; then
                 ok "AES key '${aes_alias}' seeded into vault at ${vault_addr}"
             else
-                log "WARNING: Failed to seed AES key (HTTP ${seed_status}) — may already exist"
+                log "WARNING: Failed to seed AES key (HTTP ${seed_status}) - may already exist"
             fi
         fi
     done < <(participant_config_files)

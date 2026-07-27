@@ -377,7 +377,7 @@ class AsyncPostgresService:
         """Update issued credential fields (partial)."""
         async with self.session_factory() as session:
             try:
-                # issued_credentials has no updated_at column — update only the given fields
+                # issued_credentials has no updated_at column - update only the given fields
                 await session.execute(
                     update(IssuedCredentials).where(IssuedCredentials.id == issued_id).values(**fields)
                 )

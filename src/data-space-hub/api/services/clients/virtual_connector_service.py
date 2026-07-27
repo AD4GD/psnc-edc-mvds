@@ -23,7 +23,7 @@ def public_key_alias(did: str) -> str:
 
 
 def private_key_alias(did: str) -> str:
-    """Signer private key alias — per participant (not the shared 'key-1'), so
+    """Signer private key alias - per participant (not the shared 'key-1'), so
     create/delete only ever touches one participant's key."""
     return f"{did}#key-1-private"
 
@@ -58,7 +58,7 @@ class VirtualConnectorService:
         to use for follow-up calls (the response `@id`, i.e. the login).
 
         NOTE: the connector's create ignores a top-level `participantContextId`
-        (auto-generating a GUID `@id`) and 500s if you send both — the `@id`
+        (auto-generating a GUID `@id`) and 500s if you send both - the `@id`
         field is the one that sets the participant context id."""
         url = f"{VCS.management_url.rstrip('/')}/v5beta/participants"
         body = {

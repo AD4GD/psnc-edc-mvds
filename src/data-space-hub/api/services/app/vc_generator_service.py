@@ -21,7 +21,7 @@ MEMBERSHIP_CREDENTIAL = "MembershipCredential"
 DATAPROCESSOR_CREDENTIAL = "DataProcessorCredential"
 SUPPORTED_CREDENTIAL_TYPES = [MEMBERSHIP_CREDENTIAL, DATAPROCESSOR_CREDENTIAL]
 
-# JSON-LD term mappings per credential type — must cover the claims the builders below emit.
+# JSON-LD term mappings per credential type - must cover the claims the builders below emit.
 CONTEXTS_BY_TYPE = {
     MEMBERSHIP_CREDENTIAL: membership_context_template,
     DATAPROCESSOR_CREDENTIAL: dataprocessor_context_template,
@@ -35,7 +35,7 @@ def _iso_now() -> str:
 def build_membership_claims(participant=None, participant_context_id: str | None = None) -> dict:
     """Membership claims come from the participant's organization profile.
 
-    The bootstrap /issue flow has no participant row — it falls back to minimal
+    The bootstrap /issue flow has no participant row - it falls back to minimal
     defaults so init-dataspace keeps producing policy-compatible credentials.
     """
     if participant is None:

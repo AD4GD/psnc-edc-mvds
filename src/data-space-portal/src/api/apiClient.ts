@@ -34,6 +34,8 @@ export interface Connector {
   dsp_url: string | null;
   identity_hub_url: string | null;
   visible_in_catalog: boolean;
+  /** True for the managed virtual-connector registration (read-only in the list). */
+  is_virtual?: boolean;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -65,9 +67,9 @@ export interface VirtualConnectorInfo {
 export interface ConnectorInput {
   name: string;
   did: string;
-  /** Optional — the backend defaults it to the last segment of the DID when omitted. */
+  /** Optional - the backend defaults it to the last segment of the DID when omitted. */
   participant_context_id?: string;
-  /** Optional — required only when visible_in_catalog. */
+  /** Optional - required only when visible_in_catalog. */
   dsp_url?: string;
   identity_hub_url?: string;
   visible_in_catalog?: boolean;
@@ -87,7 +89,7 @@ export interface Participant {
     street: string;
     building_number: string;
   } | null;
-  /** Legacy blob — connector/identity data now lives in `connectors`. */
+  /** Legacy blob - connector/identity data now lives in `connectors`. */
   data_space_components: Record<string, string | undefined>;
   connectors: Connector[];
   created_at: string;

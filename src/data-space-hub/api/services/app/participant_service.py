@@ -161,7 +161,7 @@ class ParticipantService:
         try:
             EmailService.send_email(
                 recipients=[participant_email],
-                subject="Data Space – Your organization has been offboarded",
+                subject="Data Space - Your organization has been offboarded",
                 body=render_jinja_template(
                     participant_offboarded_template,
                     {
@@ -239,7 +239,7 @@ class ParticipantService:
         try:
             EmailService.send_email(
                 recipients=[participant_email],
-                subject="Data Space – Offboarding confirmed",
+                subject="Data Space - Offboarding confirmed",
                 body=render_jinja_template(
                     participant_offboarded_template,
                     {

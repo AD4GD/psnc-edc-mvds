@@ -207,7 +207,7 @@ class KeycloakService:
             "lastName": last_name,
             "enabled": enabled,
             "emailVerified": email_verified,
-            # Only ask for a password change on first login – profile is already complete.
+            # Only ask for a password change on first login - profile is already complete.
             "requiredActions": ["UPDATE_PASSWORD"],
         }
         if attributes:
@@ -337,7 +337,7 @@ class KeycloakService:
         """
         user = self.get_user_by_email(email)
         if not user:
-            logger.warning(f"Keycloak user not found for email {email} – skipping KC deletion")
+            logger.warning(f"Keycloak user not found for email {email} - skipping KC deletion")
             return False
         user_id = user["id"]
         self.keycloak_admin.delete_user(user_id)

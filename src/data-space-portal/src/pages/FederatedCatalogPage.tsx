@@ -42,14 +42,14 @@ export function FederatedCatalogPage() {
     },
     {
       header: "Name",
-      render: (t: FcTarget) => t.name || "—",
+      render: (t: FcTarget) => t.name || "-",
     },
     {
       header: "Protocols",
       render: (t: FcTarget) =>
         t.supportedProtocols && t.supportedProtocols.length > 0
           ? t.supportedProtocols.join(", ")
-          : "—",
+          : "-",
     },
   ];
 

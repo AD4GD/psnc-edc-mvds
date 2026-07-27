@@ -56,7 +56,7 @@ class ConnectorUpdateRequest(BaseModel):
 class VirtualConnectorRegistrationRequest(BaseModel):
     """Self-registration into the dataspace-provided virtual connector.
 
-    The participant only chooses `login` — it becomes the participant context id
+    The participant only chooses `login` - it becomes the participant context id
     and the last segment of the DID (did:web:<virtual-ih>:<login>).
     """
     login: str = Field(

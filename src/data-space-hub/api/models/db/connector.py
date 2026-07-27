@@ -23,7 +23,7 @@ class Connector(Base):
     # Virtual-connector self-registration: set when the hub provisioned this
     # participant context in the shared virtual connector on the user's behalf.
     is_virtual = Column(Boolean, nullable=False, default=False, server_default=text("false"))
-    # The connector's generated participant-context id (@id GUID) — needed to offboard.
+    # The connector's generated participant-context id (@id GUID) - needed to offboard.
     connector_ctx_id = Column(String, nullable=True)
     sts_secret_alias = Column(String, nullable=True)
     keycloak_user_id = Column(String, nullable=True)

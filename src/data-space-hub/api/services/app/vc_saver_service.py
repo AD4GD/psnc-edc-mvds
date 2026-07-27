@@ -25,7 +25,7 @@ class VcSaverService:
       """
       Generate the requested VC set for a registered connector (its DID +
       participant context ID) and record it in issued_credentials (if
-      participant_id is given). No Identity Hub push, no FC registration —
+      participant_id is given). No Identity Hub push, no FC registration -
       those are separate, explicit steps.
 
       Returns the list of created issued_credentials records as dicts (or the
@@ -69,7 +69,7 @@ class VcSaverService:
 
     async def list_identity_hub_credentials(self, participant_context_id: str, identity_hub_identity_url: str, identity_hub_api_key: str):
       """Fetch the credentials currently stored in the participant's Identity Hub.
-      Pure passthrough — the API key is used for this request only and never persisted."""
+      Pure passthrough - the API key is used for this request only and never persisted."""
       url = f"{identity_hub_identity_url.rstrip('/')}/v1alpha/participants/{participant_context_id}/credentials"
       headers = {"x-api-key": identity_hub_api_key}
       logger.info(f"Listing Identity Hub credentials: GET {url}")
@@ -80,7 +80,7 @@ class VcSaverService:
         except httpx.RequestError as exc:
           raise HTTPException(status_code=502, detail={
             "list_credentials_error": f"Could not reach Identity Hub at {url}: {exc}. "
-            "Note: this request is made by the hub backend — if it runs in Docker, "
+            "Note: this request is made by the hub backend - if it runs in Docker, "
             "'localhost' points at the backend container itself; use the Identity Hub's "
             "docker-network hostname instead.",
           })
@@ -105,7 +105,7 @@ class VcSaverService:
         except httpx.RequestError as exc:
           raise HTTPException(status_code=502, detail={
             "store_credential_error": f"Could not reach Identity Hub at {url}: {exc}. "
-            "Note: this request is made by the hub backend — if it runs in Docker, "
+            "Note: this request is made by the hub backend - if it runs in Docker, "
             "'localhost' points at the backend container itself; use the Identity Hub's "
             "docker-network hostname instead.",
           })
@@ -135,7 +135,7 @@ class VcSaverService:
           await self.push_to_identity_hub(
             vc_str, ctx.participant_context_id, ctx.identity_hub_identity_url, ctx.identity_hub_api_key)
       else:
-        logger.info("No IH API key provided — generating VCs without pushing to Identity Hub")
+        logger.info("No IH API key provided - generating VCs without pushing to Identity Hub")
 
       if participant_id:
         for vc_token, credential_type in vcs:

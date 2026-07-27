@@ -5,7 +5,7 @@
 // without a separate hand-generated GUID.
 
 /**
- * Derives the participant context id from a did:web — the last ":"-separated
+ * Derives the participant context id from a did:web - the last ":"-separated
  * segment, URL-decoded. Per the did:web spec the host/port colon is
  * percent-encoded (%3A), so real colons only separate segments.
  *
@@ -24,7 +24,7 @@ export function deriveParticipantContextId(did: string): string {
 
 /**
  * True only when `did` is a complete did:web that carries a participant path
- * segment beyond the domain (e.g. did:web:host%3Aport:name → 4+ segments).
+ * segment beyond the domain (e.g. did:web:host%3Aport:name -> 4+ segments).
  * Used to avoid auto-deriving a context id from a half-typed DID.
  */
 export function isCompleteDidWeb(did: string): boolean {

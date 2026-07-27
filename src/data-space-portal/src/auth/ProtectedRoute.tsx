@@ -13,7 +13,7 @@ export function ProtectedRoute({ children, requireAdmin = false }: ProtectedRout
     return (
       <div className="page-loading">
         <div className="spinner" />
-        <p>Loading…</p>
+        <p>Loading...</p>
       </div>
     );
   }

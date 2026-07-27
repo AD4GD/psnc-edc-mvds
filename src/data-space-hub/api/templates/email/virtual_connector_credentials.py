@@ -42,7 +42,7 @@ TEMPLATE = """
         <p><span class="value">{{ participant_context_id }}</span></p>
       </div>
 
-      <p style="color:#c00;margin-top:18px;font-size:13px;">⚠️ Store this password securely — it is not shown anywhere in the portal. If you lose it, offboard and register again to get new credentials.</p>
+      <p style="color:#c00;margin-top:18px;font-size:13px;">⚠️ Store this password securely - it is not shown anywhere in the portal. If you lose it, offboard and register again to get new credentials.</p>
       <p style="color:#888;margin-top:12px;font-size:13px;">If you have any questions, just reply to this email.</p>
     </div>
   </body>

@@ -1,5 +1,5 @@
 // Types and helpers for Identity Hub credential resources, as returned by the
-// IH identity API (proxied through the hub backend — the API key is forwarded
+// IH identity API (proxied through the hub backend - the API key is forwarded
 // for the single request and never stored).
 
 export interface IhCredentialResource {
@@ -24,7 +24,7 @@ export interface IhCredentialResource {
   [key: string]: unknown;
 }
 
-/** EDC VerifiableCredentialResource state codes (best effort — unknown codes are shown as-is). */
+/** EDC VerifiableCredentialResource state codes (best effort - unknown codes are shown as-is). */
 const IH_CREDENTIAL_STATES: Record<number, string> = {
   100: "INITIAL",
   200: "REQUESTING",

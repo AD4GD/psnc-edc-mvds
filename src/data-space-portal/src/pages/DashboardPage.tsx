@@ -21,7 +21,7 @@ export function DashboardPage() {
   const [offboardError, setOffboardError] = useState("");
   const [offboarding, setOffboarding] = useState(false);
   // The auth context caches the participant from login time, so connectors
-  // registered afterwards would be missing — fetch them fresh.
+  // registered afterwards would be missing - fetch them fresh.
   const [freshConnectors, setFreshConnectors] = useState<Connector[] | null>(null);
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function DashboardPage() {
   };
 
   if (!user) {
-    return <div className="page"><p>Loading…</p></div>;
+    return <div className="page"><p>Loading...</p></div>;
   }
 
   const p = user.participant;
@@ -75,13 +75,13 @@ export function DashboardPage() {
               <input
                 value={offboardReason}
                 onChange={(e) => setOffboardReason(e.target.value)}
-                placeholder="e.g. No longer needed…"
+                placeholder="e.g. No longer needed..."
               />
             </div>
             {offboardError && <div className="error-banner">{offboardError}</div>}
             <div className="modal-actions">
               <button className="btn btn-danger" onClick={handleSelfOffboard} disabled={offboarding}>
-                {offboarding ? "Removing…" : "Confirm — Leave Data Space"}
+                {offboarding ? "Removing..." : "Confirm - Leave Data Space"}
               </button>
               <button
                 className="btn btn-secondary"
@@ -135,7 +135,7 @@ export function DashboardPage() {
                   {c.dsp_url ? (
                     <a href={c.dsp_url} target="_blank" rel="noopener noreferrer">{c.dsp_url}</a>
                   ) : (
-                    <span className="text-muted">—</span>
+                    <span className="text-muted">-</span>
                   )}
                 </span>
               </div>
@@ -152,7 +152,7 @@ export function DashboardPage() {
         )}
         {connectors.length > 2 && (
           <Link to="/connectors" className="text-muted" style={{ fontSize: "13px", display: "block", marginBottom: "12px" }}>
-            …{connectors.length - 2} more
+            ...{connectors.length - 2} more
           </Link>
         )}
         <Link to="/connectors" className="btn btn-secondary btn-sm">Manage connectors</Link>

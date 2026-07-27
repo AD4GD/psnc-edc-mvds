@@ -132,7 +132,7 @@ export function RegisterPage() {
         {status === "error" && <div className="error-banner">{message}</div>}
 
         <button type="submit" className="btn btn-primary" disabled={status === "submitting"}>
-          {status === "submitting" ? "Submitting…" : "Submit Registration"}
+          {status === "submitting" ? "Submitting..." : "Submit Registration"}
         </button>
       </form>
     </div>

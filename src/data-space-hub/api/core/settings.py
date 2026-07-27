@@ -151,7 +151,7 @@ class VirtualConnectorSettings(BaseSettings):
     vault_token: str = Field("", alias="VIRTUAL_CONNECTOR_VAULT_TOKEN")
     vault_secret_mount: str = Field("secret", alias="VIRTUAL_CONNECTOR_VAULT_MOUNT")
 
-    # Dummy signing key pair (same for everyone for now) — stored per participant
+    # Dummy signing key pair (same for everyone for now) - stored per participant
     # under per-participant aliases so create/delete is isolated.
     public_key_pem: str = Field(
         "-----BEGIN PUBLIC KEY-----\n"
@@ -176,7 +176,7 @@ class VirtualConnectorSettings(BaseSettings):
     kc_client_id: str = Field("data-space-users", alias="VIRTUAL_CONNECTOR_KC_CLIENT_ID")
     kc_username: str = Field("superuser", alias="VIRTUAL_CONNECTOR_KC_USERNAME")
     kc_password: str = Field("edc", alias="VIRTUAL_CONNECTOR_KC_PASSWORD")
-    # Realm the connector participant users live in — kept separate from the portal
+    # Realm the connector participant users live in - kept separate from the portal
     # realm so non-onboarded portal users can't authenticate against the connector.
     kc_realm: str = Field("Organizations", alias="VIRTUAL_CONNECTOR_KC_REALM")
 

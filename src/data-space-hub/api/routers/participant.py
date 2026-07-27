@@ -168,6 +168,11 @@ async def update_my_connector(
     connector = await async_postgres_service.get_connector(connector_id)
     if not connector or connector.participant_id != participant.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connector not found")
+    if connector.is_virtual:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This is a managed virtual connector and cannot be edited. Offboard to remove it.",
+        )
 
     fields = body.model_dump(exclude_none=True)
     if "dsp_url" in fields:
@@ -216,6 +221,11 @@ async def delete_my_connector(connector_id: UUID, participant=Depends(get_curren
     connector = await async_postgres_service.get_connector(connector_id)
     if not connector or connector.participant_id != participant.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connector not found")
+    if connector.is_virtual:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This is a managed virtual connector and cannot be deleted here. Use offboard instead.",
+        )
 
     if connector.visible_in_catalog:
         await federated_catalog_service.delete_target_node(connector.did)
