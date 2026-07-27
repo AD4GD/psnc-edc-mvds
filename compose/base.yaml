@@ -1,10 +1,13 @@
 services:
   mail-service:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/mail-service:${IMAGE_TAG}
-    ports:
-      - "5555:5555"
     volumes:
       - ../docker/mail-service/config/configuration.properties:/app/.env:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mail.rule=Host(`mail.localhost`)"
+      - "traefik.http.routers.mail.entrypoints=web"
+      - "traefik.http.services.mail.loadbalancer.server.port=5555"
 
   federated-catalog:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/federated-catalog:${IMAGE_TAG}
@@ -22,25 +25,64 @@ services:
         condition: service_started
       fc-ih:
         condition: service_started
-    ports:
-      - "8290:8290"
-      - "8291:8291"
-      - "8292:8292"
-      - "8293:8293"
-      - "8294:8294"
-      - "8295:8295"
-      - "8296:8296"
-      - "13001:13001"
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.fc-api.rule=Host(`fc.localhost`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.fc-api.entrypoints=web"
+      - "traefik.http.routers.fc-api.service=fc-api"
+      - "traefik.http.routers.fc-api.priority=10"
+      - "traefik.http.services.fc-api.loadbalancer.server.port=8290"
+
+      - "traefik.http.routers.fc-mgmt.rule=Host(`fc.localhost`) && PathPrefix(`/api/management`)"
+      - "traefik.http.routers.fc-mgmt.entrypoints=web"
+      - "traefik.http.routers.fc-mgmt.service=fc-mgmt"
+      - "traefik.http.routers.fc-mgmt.priority=100"
+      - "traefik.http.services.fc-mgmt.loadbalancer.server.port=8291"
+
+      - "traefik.http.routers.fc-protocol.rule=Host(`fc.localhost`) && PathPrefix(`/api/dsp`)"
+      - "traefik.http.routers.fc-protocol.entrypoints=web"
+      - "traefik.http.routers.fc-protocol.service=fc-protocol"
+      - "traefik.http.routers.fc-protocol.priority=100"
+      - "traefik.http.services.fc-protocol.loadbalancer.server.port=8292"
+
+      - "traefik.http.routers.fc-control.rule=Host(`fc.localhost`) && PathPrefix(`/api/control`)"
+      - "traefik.http.routers.fc-control.entrypoints=web"
+      - "traefik.http.routers.fc-control.service=fc-control"
+      - "traefik.http.routers.fc-control.priority=100"
+      - "traefik.http.services.fc-control.loadbalancer.server.port=8293"
+
+      - "traefik.http.routers.fc-catalog.rule=Host(`fc.localhost`) && PathPrefix(`/api/catalog`)"
+      - "traefik.http.routers.fc-catalog.entrypoints=web"
+      - "traefik.http.routers.fc-catalog.service=fc-catalog"
+      - "traefik.http.routers.fc-catalog.priority=100"
+      - "traefik.http.services.fc-catalog.loadbalancer.server.port=8294"
+
+      - "traefik.http.routers.fc-version.rule=Host(`fc.localhost`) && PathPrefix(`/api/version`)"
+      - "traefik.http.routers.fc-version.entrypoints=web"
+      - "traefik.http.routers.fc-version.service=fc-version"
+      - "traefik.http.routers.fc-version.priority=100"
+      - "traefik.http.services.fc-version.loadbalancer.server.port=8295"
+
+      - "traefik.http.routers.fc-targets.rule=Host(`fc.localhost`) && PathPrefix(`/api/targets`)"
+      - "traefik.http.routers.fc-targets.entrypoints=web"
+      - "traefik.http.routers.fc-targets.service=fc-targets"
+      - "traefik.http.routers.fc-targets.priority=100"
+      - "traefik.http.services.fc-targets.loadbalancer.server.port=8296"
+
+      - "traefik.http.routers.fc-public.rule=Host(`fc.localhost`) && PathPrefix(`/api/public`)"
+      - "traefik.http.routers.fc-public.entrypoints=web"
+      - "traefik.http.routers.fc-public.service=fc-public"
+      - "traefik.http.routers.fc-public.priority=100"
+      - "traefik.http.services.fc-public.loadbalancer.server.port=13001"
+
+      - "traefik.http.routers.fc-fallback.rule=Host(`fc.localhost`)"
+      - "traefik.http.routers.fc-fallback.entrypoints=web"
+      - "traefik.http.routers.fc-fallback.service=fc-api"
+      - "traefik.http.routers.fc-fallback.priority=1"
 
   fc-ih:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
-    ports:
-      - "7100:7100"
-      - "7101:7101"
-      - "7102:7102"
-      - "7103:7103"
-      - "7105:7105"
-      - "7106:7106"
     volumes:
       - ./.generated/docker/identity-hub/config/configuration-fc.properties:/app/configuration.properties:ro
       - ../docker/identity-hub/credentials/federated-catalog:/app/credentials/federated-catalog:ro
@@ -51,7 +93,44 @@ services:
         condition: service_healthy
       fc-ih-vault:
         condition: service_healthy
-  
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.fc-ih-api.rule=Host(`fc-ih.localhost`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.fc-ih-api.entrypoints=web"
+      - "traefik.http.routers.fc-ih-api.service=fc-ih-api"
+      - "traefik.http.routers.fc-ih-api.priority=10"
+      - "traefik.http.services.fc-ih-api.loadbalancer.server.port=7100"
+
+      - "traefik.http.routers.fc-ih-credentials.rule=Host(`fc-ih.localhost`) && PathPrefix(`/api/credentials`)"
+      - "traefik.http.routers.fc-ih-credentials.entrypoints=web"
+      - "traefik.http.routers.fc-ih-credentials.service=fc-ih-credentials"
+      - "traefik.http.routers.fc-ih-credentials.priority=100"
+      - "traefik.http.services.fc-ih-credentials.loadbalancer.server.port=7101"
+
+      - "traefik.http.routers.fc-ih-identity.rule=Host(`fc-ih.localhost`) && PathPrefix(`/api/identity`)"
+      - "traefik.http.routers.fc-ih-identity.entrypoints=web"
+      - "traefik.http.routers.fc-ih-identity.service=fc-ih-identity"
+      - "traefik.http.routers.fc-ih-identity.priority=100"
+      - "traefik.http.services.fc-ih-identity.loadbalancer.server.port=7102"
+
+      - "traefik.http.routers.fc-ih-did.rule=Host(`fc-ih.localhost`)"
+      - "traefik.http.routers.fc-ih-did.entrypoints=web"
+      - "traefik.http.routers.fc-ih-did.service=fc-ih-did"
+      - "traefik.http.routers.fc-ih-did.priority=1"
+      - "traefik.http.services.fc-ih-did.loadbalancer.server.port=7103"
+
+      - "traefik.http.routers.fc-ih-version.rule=Host(`fc-ih.localhost`) && PathPrefix(`/api/version`)"
+      - "traefik.http.routers.fc-ih-version.entrypoints=web"
+      - "traefik.http.routers.fc-ih-version.service=fc-ih-version"
+      - "traefik.http.routers.fc-ih-version.priority=100"
+      - "traefik.http.services.fc-ih-version.loadbalancer.server.port=7105"
+
+      - "traefik.http.routers.fc-ih-sts.rule=Host(`fc-ih.localhost`) && PathPrefix(`/api/sts`)"
+      - "traefik.http.routers.fc-ih-sts.entrypoints=web"
+      - "traefik.http.routers.fc-ih-sts.service=fc-ih-sts"
+      - "traefik.http.routers.fc-ih-sts.priority=100"
+      - "traefik.http.services.fc-ih-sts.loadbalancer.server.port=7106"
+
   federated-catalog-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
     restart: always
@@ -66,8 +145,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5435:5432'
     volumes:
       - 'federated-catalog-postgresql:/bitnami/postgresql'
 
@@ -85,22 +162,23 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5462:5432'
     volumes:
       - 'fc-ih-postgresql:/bitnami/postgresql'
 
   data-space-portal:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/data-space-portal:${IMAGE_TAG}
-    ports:
-      - "38081:80"
     volumes:
       - ../docker/data-space-portal/config/app.config.json:/usr/share/nginx/html/app.config.json:ro
       - ../docker/data-space-portal/config/app.nginx.conf:/etc/nginx/nginx.conf
-    user: "root"   
+    user: "root"
     depends_on:
       data-space-hub:
         condition: service_started
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.portal.rule=Host(`portal.localhost`)"
+      - "traefik.http.routers.portal.entrypoints=web"
+      - "traefik.http.services.portal.loadbalancer.server.port=80"
 
   data-space-hub:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/data-space-hub:${IMAGE_TAG}
@@ -113,9 +191,19 @@ services:
         condition: service_healthy
       vault-unseal:
         condition: service_completed_successfully
-    ports:
-      - "8000:8000"
-    entrypoint: "./entrypoint.sh" 
+    entrypoint: "./entrypoint.sh"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dsh.rule=Host(`dsh.localhost`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.dsh.entrypoints=web"
+      - "traefik.http.routers.dsh.service=dsh"
+      - "traefik.http.routers.dsh.priority=10"
+      - "traefik.http.services.dsh.loadbalancer.server.port=8000"
+
+      - "traefik.http.routers.dsh-fallback.rule=Host(`dsh.localhost`)"
+      - "traefik.http.routers.dsh-fallback.entrypoints=web"
+      - "traefik.http.routers.dsh-fallback.service=dsh"
+      - "traefik.http.routers.dsh-fallback.priority=1"
 
   data-space-hub-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
@@ -131,8 +219,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5436:5432'
     volumes:
       - 'data-space-hub-postgres:/bitnami/postgresql'
 
@@ -155,8 +241,6 @@ services:
       timeout: 3s
       retries: 30
       start_period: 5s
-    ports:
-      - "8200:8200"
 
   fc-ih-vault:
     image: hashicorp/vault:1.16
@@ -177,8 +261,6 @@ services:
       timeout: 3s
       retries: 30
       start_period: 5s
-    ports:
-      - "8201:8200"
 
   vault-unseal:
     image: alpine:3.23
@@ -217,8 +299,8 @@ services:
       KC_DB_SCHEMA: public
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: edc
-      KC_HOSTNAME: http://localhost:48081
-      KC_HOSTNAME_ADMIN: http://localhost:48081
+      KC_HOSTNAME: http://dsh-keycloak.localhost
+      KC_HOSTNAME_ADMIN: http://dsh-keycloak.localhost
       KC_HOSTNAME_STRICT: 'false'
       KC_HOSTNAME_STRICT_BACKCHANNEL: 'false'
       KC_HTTP_ENABLED: 'true'
@@ -229,8 +311,11 @@ services:
     depends_on:
       data-space-keycloak-postgres:
         condition: service_healthy
-    ports:
-      - "48081:8080"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dsh-keycloak.rule=Host(`dsh-keycloak.localhost`)"
+      - "traefik.http.routers.dsh-keycloak.entrypoints=web"
+      - "traefik.http.services.dsh-keycloak.loadbalancer.server.port=8080"
 
   data-space-keycloak-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
@@ -246,15 +331,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5461:5432'
     volumes:
       - 'data-space-hub-keycloak-postgres:/bitnami/postgresql'
 
   consumer-backend:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/consumer-backend:${IMAGE_TAG}
-    ports:
-      - "4000:4000"
     environment:
       S3_ENDPOINT_URL: "http://storage:9000"
       S3_ACCESS_KEY: rustfs-admin
@@ -264,20 +345,35 @@ services:
       S3_DEFAULT_FOLDER: anonymous
     depends_on:
       - storage
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.consumer-backend.rule=Host(`consumer-backend.localhost`)"
+      - "traefik.http.routers.consumer-backend.entrypoints=web"
+      - "traefik.http.services.consumer-backend.loadbalancer.server.port=4000"
 
   storage:
-    image: rustfs/rustfs:1.0.0-alpha.85 # ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/storage:${IMAGE_TAG}
+    image: rustfs/rustfs:1.0.0-alpha.85
     environment:
       - HOSTNAME=storage
       - RUSTFS_ACCESS_KEY=rustfs-admin
       - RUSTFS_SECRET_KEY=rustfs
       - RUSTFS_CONSOLE_ENABLE=true
-    ports:
-      - "9000:9000"
-      - "9001:9001"
     restart: unless-stopped
     volumes:
       - storage-data:/data
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.storage-api.rule=Host(`storage.localhost`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.storage-api.entrypoints=web"
+      - "traefik.http.routers.storage-api.service=storage-api"
+      - "traefik.http.routers.storage-api.priority=10"
+      - "traefik.http.services.storage-api.loadbalancer.server.port=9000"
+
+      - "traefik.http.routers.storage-ui.rule=Host(`storage.localhost`)"
+      - "traefik.http.routers.storage-ui.entrypoints=web"
+      - "traefik.http.routers.storage-ui.service=storage-ui"
+      - "traefik.http.routers.storage-ui.priority=1"
+      - "traefik.http.services.storage-ui.loadbalancer.server.port=9001"
 
 volumes:
   data-space-hub-postgres:
