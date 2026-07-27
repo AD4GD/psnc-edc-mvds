@@ -1,0 +1,60 @@
+dataspacehub_configmap__05_defaults:
+  # API
+  APP_URL: https://data-space-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl
+  ISSUER_DID: did:web:data-space-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl
+  API_PORT: 8000
+  SERVICE_NAME: "Data Space HUB - PCSS bst2 sage staging"
+  FRONTEND_URL: https://data-space-portal-sage-staging-data-space.apps.bst2.paas.psnc.pl
+
+  # keycloak
+  KEYCLOAK_SERVER_URL: https://data-space-keycloak-sage-staging-data-space.apps.bst2.paas.psnc.pl
+  KEYCLOAK_REALM: dataspace
+  KEYCLOAK_CLIENT_ID: data-space-hub
+
+  # vault
+  VAULT_URL: https://data-space-hub-keyvault-sage-staging-data-space.apps.bst2.paas.psnc.pl
+  VAULT_ROLE_ID: https://data-space-hub-keyvault-sage-staging-data-space.apps.bst2.paas.psnc.pl
+  VAULT_SECRET_ID: https://data-space-hub-keyvault-sage-staging-data-space.apps.bst2.paas.psnc.pl
+  VAULT_KV_MOUNT: secret
+  VAULT_KEY_AUTO_ROTATE_DAYS: 180
+  VAULT_NAMESPACE: admin
+  KEY_NAME: test_private_key
+
+  # federated catalog
+  FEDERATED_CATALOG_DID: did:web:federated-catalog-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl:authority
+  FEDERATED_CATALOG_DSP_URL: https://federated-catalog-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/dsp
+  # 0.17.0: the FC REST API lives in the management context, exposed at /api/catalog.
+  # (Production still points at /api/management, which no longer answers.)
+  FEDERATED_CATALOG_MANAGEMENT_URL: https://federated-catalog-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/catalog
+  FEDERATED_CATALOG_IDENTITY_HUB_IDENTITY_URL: https://federated-catalog-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/identity
+  FEDERATED_CATALOG_IDENTITY_HUB_CREDENTIALS_URL: https://federated-catalog-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/credentials
+  FEDERATED_CATALOG_STS_PUBLIC_KEY_PEM: -----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1l0Lof0a1yBc8KXhesAnoBvxZw5r\noYnkAXuqCYfNK3ex+hMWFuiXGUxHlzShAehR6wvwzV23bbC0tcFcVgW//A==\n-----END PUBLIC KEY-----\n
+  FEDERATED_CATALOG_TARGETS_URL: https://federated-catalog-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/targets
+
+  # virtual connector (self-onboarding via the data-space portal)
+  #
+  # EVERY key below must be set explicitly. VirtualConnectorSettings in
+  # src/data-space-hub/api/core/settings.py defaults all of these to docker-compose
+  # hostnames (virtual-connector, virtual-ih, virtual-vault), which resolve to
+  # nothing in Kubernetes - and do so silently, failing only when a participant
+  # clicks "register" in the portal.
+  #
+  # Secrets live in the inventory as dataspacehub_secret__10_overrides:
+  #   VIRTUAL_CONNECTOR_VAULT_TOKEN, _IH_SUPERUSER_KEY,
+  #   VIRTUAL_CONNECTOR_KC_USERNAME, _KC_PASSWORD, _PRIVATE_KEY_PEM
+  VIRTUAL_CONNECTOR_MANAGEMENT_URL: https://sage-public-connector-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/management
+  VIRTUAL_CONNECTOR_DSP_URL: https://sage-public-connector-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/dsp
+  # trailing colon is required: the participant's chosen login is appended verbatim
+  VIRTUAL_CONNECTOR_DID_PREFIX: "did:web:sage-public-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl:"
+  VIRTUAL_CONNECTOR_IH_IDENTITY_URL: https://sage-public-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/identity
+  VIRTUAL_CONNECTOR_IH_CREDENTIALS_URL: https://sage-public-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/credentials
+  VIRTUAL_CONNECTOR_STS_TOKEN_URL: https://sage-public-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/sts/token
+  VIRTUAL_CONNECTOR_DATASPACE_PROFILE: http-dsp-profile-2025-1
+  # shared by the virtual connector and the virtual identity hub
+  VIRTUAL_CONNECTOR_VAULT_URL: https://sage-public-keyvault-sage-staging-data-space.apps.bst2.paas.psnc.pl
+  VIRTUAL_CONNECTOR_VAULT_MOUNT: secret
+  # management-API service account: the data-space Keycloak, realm Organizations
+  VIRTUAL_CONNECTOR_KC_TOKEN_URL: https://data-space-keycloak-sage-staging-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/token
+  VIRTUAL_CONNECTOR_KC_CLIENT_ID: data-space-users
+  VIRTUAL_CONNECTOR_KC_REALM: Organizations
+  VIRTUAL_CONNECTOR_PUBLIC_KEY_PEM: -----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1l0Lof0a1yBc8KXhesAnoBvxZw5r\noYnkAXuqCYfNK3ex+hMWFuiXGUxHlzShAehR6wvwzV23bbC0tcFcVgW//A==\n-----END PUBLIC KEY-----\n
