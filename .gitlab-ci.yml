@@ -52,6 +52,14 @@ Upload images:
 # Adding a 4th variant = add one rule below. The script itself stays identical
 # on every branch, so it no longer conflicts on merges.
 #
+# Retention: the script keeps the 5 newest <variant>-<sha> tags per image and
+# deletes older ones through the DockerHub API. The count is applied PER
+# VARIANT, so a busy branch can never prune a quiet branch's tags, and only
+# <variant>-<sha> tags are ever considered - moving and release tags are safe.
+# Tune with PUBLIC_IMAGE_KEEP (0 disables), pin a build with
+# PUBLIC_IMAGE_PROTECT. Deleting requires DOCKERHUB_PASS to be an access token
+# with delete permission; without it the cleanup only warns.
+#
 # The job is MANUAL and needs the private "Upload images" job, so the button
 # only becomes clickable once the regular upload has finished.
 # ---------------------------------------------------------------------------
