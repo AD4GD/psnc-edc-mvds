@@ -233,6 +233,11 @@ services:
       - dsh-ih-vault:/vault/file
       - ../docker/identity-hub/kv/vault.hcl:/vault/config/vault.hcl:ro
     command: vault server -config=/vault/config/vault.hcl
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dsh-vault.rule=Host(`dsh-vault.localhost`)"
+      - "traefik.http.routers.dsh-vault.entrypoints=web"
+      - "traefik.http.services.dsh-vault.loadbalancer.server.port=8200"
     healthcheck:
       test:
         - CMD-SHELL
@@ -253,6 +258,11 @@ services:
       - fc-ih-vault:/vault/file
       - ../docker/identity-hub/kv/vault.hcl:/vault/config/vault.hcl:ro
     command: vault server -config=/vault/config/vault.hcl
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.fc-vault.rule=Host(`fc-vault.localhost`)"
+      - "traefik.http.routers.fc-vault.entrypoints=web"
+      - "traefik.http.services.fc-vault.loadbalancer.server.port=8200"
     healthcheck:
       test:
         - CMD-SHELL

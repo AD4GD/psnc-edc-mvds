@@ -233,6 +233,11 @@ services:
       - consumer-ih-vault:/vault/file
       - ../docker/identity-hub/kv/vault.hcl:/vault/config/vault.hcl:ro
     command: vault server -config=/vault/config/vault.hcl
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.consumer-vault.rule=Host(`consumer-vault.localhost`)"
+      - "traefik.http.routers.consumer-vault.entrypoints=web"
+      - "traefik.http.services.consumer-vault.loadbalancer.server.port=8200"
     healthcheck:
       test:
         - CMD-SHELL
