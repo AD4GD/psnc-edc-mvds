@@ -6,6 +6,8 @@ kubeconfig_path: "~/.kube/config"
 
 # Images
 image_registry: "docker.io/psncedcmvds"
+# Per-variant tags: main-latest (or latest), ceads-latest, sage-latest.
+# Every build is also published as "<variant>-<short-commit-sha>" - use it to pin a build.
 image_tag: "latest"
 image_pull_policy: "IfNotPresent"
 image_pull_secret_name: ""

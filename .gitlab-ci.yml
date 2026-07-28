@@ -8,6 +8,7 @@ stages:
   - build
   # - test
   - upload
+  - publish
   - deploy
 
 Build images:
@@ -30,16 +31,59 @@ Upload images:
       variables:
         REGISTRY_PROJECT: "demeter"
 
-Upload images to public DockerHub:
-  stage: upload
+# ---------------------------------------------------------------------------
+# Public DockerHub publishing
+#
+# Several long-lived branches are maintained in parallel and each of them
+# produces a DIFFERENT flavour of the same images. To make sure one branch can
+# never overwrite another one's images on DockerHub, every branch maps to a
+# "variant" and all of its tags are prefixed with it:
+#
+#   branch                  variant   tags pushed to psncedcmvds/<image>
+#   ----------------------  --------  ------------------------------------
+#   develop / master        main      main-latest, main-<sha>, latest
+#   CEADS-related           ceads     ceads-latest, ceads-<sha>
+#   DEM-579_PR-extension    sage      sage-latest, sage-<sha>
+#   git tag (on develop)    main      main-<tag>, main-<sha>, <tag>, latest
+#
+# Only the mainline variant keeps writing the bare :latest / :<tag>, because
+# the deployment instructions and the k8s vars still reference them.
+#
+# Adding a 4th variant = add one rule below. The script itself stays identical
+# on every branch, so it no longer conflicts on merges.
+#
+# The job is MANUAL and needs the private "Upload images" job, so the button
+# only becomes clickable once the regular upload has finished.
+# ---------------------------------------------------------------------------
+Publish images to public DockerHub:
+  stage: publish
+  needs:
+    - job: Upload images
+      artifacts: false
   script:
     - apt update
     - apt install -y curl jq
     - cd ${CI_PROJECT_DIR}/docker
     - ./push-images-public.sh
   rules:
-    - if: '$CI_COMMIT_BRANCH == "master"'
-    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG'
+      when: manual
+      allow_failure: true
+      variables:
+        PUBLIC_IMAGE_VARIANT: "main"
+        PUBLIC_IMAGE_UNPREFIXED: "true"
+    - if: '$CI_COMMIT_BRANCH == "CEADS-related"'
+      when: manual
+      allow_failure: true
+      variables:
+        PUBLIC_IMAGE_VARIANT: "ceads"
+    - if: '$CI_COMMIT_BRANCH == "DEM-579_PR-extension"'
+      when: manual
+      allow_failure: true
+      variables:
+        PUBLIC_IMAGE_VARIANT: "sage"
+    # Any other branch: no public publishing at all.
+    - when: never
 
 # ---------------------------------------------------------------------------
 # Deployment
