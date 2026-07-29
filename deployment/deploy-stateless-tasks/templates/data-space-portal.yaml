@@ -3,7 +3,9 @@
   tags:
     - "{{ component }}"
     - configmap
-  when: vars[component + '_logo_resource'] is defined or vars[component + '_favicon_resource'] is defined
+  when: >-
+    lookup('vars', component + '_logo_resource', default='') is exists
+    or lookup('vars', component + '_favicon_resource', default='') is exists
   k8s:
     definition:
       apiVersion: v1
@@ -15,12 +17,12 @@
       binaryData: >-
         {{
           (
-            ({'logo.png': lookup('file', vars[component + '_logo_resource'], rstrip=false) | b64encode}
-             if vars[component + '_logo_resource'] is defined else {})
+            ({'logo.png': lookup('file', lookup('vars', component + '_logo_resource'), rstrip=false) | b64encode}
+             if lookup('vars', component + '_logo_resource', default='') is exists else {})
             |
             combine(
-              {'favicon.png': lookup('file', vars[component + '_favicon_resource'], rstrip=false) | b64encode}
-              if vars[component + '_favicon_resource'] is defined else {}
+              {'favicon.png': lookup('file', lookup('vars', component + '_favicon_resource'), rstrip=false) | b64encode}
+              if lookup('vars', component + '_favicon_resource', default='') is exists else {}
             )
           )
         }}
