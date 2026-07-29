@@ -1,0 +1,64 @@
+# Routes for the services defined in compose/base.yaml.
+# See traefik.yaml in this directory for the conventions used below.
+
+http:
+  routers:
+    # ── Mail / storage / portal ────────────────────────────────────────────
+    mail:             { rule: "Host(`mail.localhost`)", service: mail }
+    portal:           { rule: "Host(`portal.localhost`)", service: portal }
+    consumer-backend: { rule: "Host(`consumer.backend.localhost`)", service: consumer-backend }
+    storage-api:      { rule: "Host(`storage.localhost`) && PathPrefix(`/api`)", service: storage-api }
+    storage-ui:       { rule: "Host(`storage.localhost`)", service: storage-ui }
+
+    # ── Data Space Hub ────────────────────────────────────────────────────
+    dsh:          { rule: "Host(`dsh.localhost`)", service: dsh }
+    dsh-keycloak: { rule: "Host(`dsh.keycloak.localhost`)", service: dsh-keycloak }
+    dsh-vault:    { rule: "Host(`dsh.vault.localhost`)", service: dsh-vault }
+
+    # ── Federated Catalog ─────────────────────────────────────────────────
+    fc:          { rule: "Host(`fc.localhost`)", service: fc-api }
+    fc-mgmt:     { rule: "Host(`fc.localhost`) && PathPrefix(`/api/management`)", service: fc-mgmt }
+    fc-protocol: { rule: "Host(`fc.localhost`) && PathPrefix(`/api/dsp`)", service: fc-protocol }
+    fc-control:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/control`)", service: fc-control }
+    fc-catalog:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/catalog`)", service: fc-catalog }
+    fc-version:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/version`)", service: fc-version }
+    fc-targets:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/targets`)", service: fc-targets }
+    fc-public:   { rule: "Host(`fc.localhost`) && PathPrefix(`/api/public`)", service: fc-public }
+
+    # ── Federated Catalog Identity Hub ────────────────────────────────────
+    # Host-only serves the did:web documents; /api/* goes to the API ports.
+    fc-ih-did:         { rule: "Host(`fc.ih.localhost`)", service: fc-ih-did }
+    fc-ih-api:         { rule: "Host(`fc.ih.localhost`) && PathPrefix(`/api`)", service: fc-ih-api }
+    fc-ih-credentials: { rule: "Host(`fc.ih.localhost`) && PathPrefix(`/api/credentials`)", service: fc-ih-credentials }
+    fc-ih-identity:    { rule: "Host(`fc.ih.localhost`) && PathPrefix(`/api/identity`)", service: fc-ih-identity }
+    fc-ih-version:     { rule: "Host(`fc.ih.localhost`) && PathPrefix(`/api/version`)", service: fc-ih-version }
+    fc-ih-sts:         { rule: "Host(`fc.ih.localhost`) && PathPrefix(`/api/sts`)", service: fc-ih-sts }
+    fc-vault:          { rule: "Host(`fc.vault.localhost`)", service: fc-vault }
+
+  services:
+    mail:             { loadBalancer: { servers: [{ url: "http://mail-service:5555" }] } }
+    portal:           { loadBalancer: { servers: [{ url: "http://data-space-portal:80" }] } }
+    consumer-backend: { loadBalancer: { servers: [{ url: "http://consumer-backend:4000" }] } }
+    storage-api:      { loadBalancer: { servers: [{ url: "http://storage:9000" }] } }
+    storage-ui:       { loadBalancer: { servers: [{ url: "http://storage:9001" }] } }
+
+    dsh:          { loadBalancer: { servers: [{ url: "http://data-space-hub:8000" }] } }
+    dsh-keycloak: { loadBalancer: { servers: [{ url: "http://data-space-keycloak:8080" }] } }
+    dsh-vault:    { loadBalancer: { servers: [{ url: "http://data-space-hub-vault:8200" }] } }
+
+    fc-api:      { loadBalancer: { servers: [{ url: "http://federated-catalog:8290" }] } }
+    fc-mgmt:     { loadBalancer: { servers: [{ url: "http://federated-catalog:8291" }] } }
+    fc-protocol: { loadBalancer: { servers: [{ url: "http://federated-catalog:8292" }] } }
+    fc-control:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8293" }] } }
+    fc-catalog:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8294" }] } }
+    fc-version:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8295" }] } }
+    fc-targets:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8296" }] } }
+    fc-public:   { loadBalancer: { servers: [{ url: "http://federated-catalog:13001" }] } }
+
+    fc-ih-api:         { loadBalancer: { servers: [{ url: "http://fc-ih:7100" }] } }
+    fc-ih-credentials: { loadBalancer: { servers: [{ url: "http://fc-ih:7101" }] } }
+    fc-ih-identity:    { loadBalancer: { servers: [{ url: "http://fc-ih:7102" }] } }
+    fc-ih-did:         { loadBalancer: { servers: [{ url: "http://fc-ih:7103" }] } }
+    fc-ih-version:     { loadBalancer: { servers: [{ url: "http://fc-ih:7105" }] } }
+    fc-ih-sts:         { loadBalancer: { servers: [{ url: "http://fc-ih:7106" }] } }
+    fc-vault:          { loadBalancer: { servers: [{ url: "http://fc-ih-vault:8200" }] } }

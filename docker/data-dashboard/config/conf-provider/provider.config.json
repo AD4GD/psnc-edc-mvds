@@ -3,7 +3,7 @@
   "catalogUrl": "http://provider.connector.localhost/api/catalog-proxy/catalog/request",
   "theme": "theme-2",
   "deploymentMode": "local",
-  "backendUrl": "http://consumer-backend.localhost/edr-endpoint",
+  "backendUrl": "http://consumer.backend.localhost/edr-endpoint",
   "oauthIssuer": "http://provider.keycloak.localhost/realms/Organizations",
   "oauthClientId": "data-space-users",
   "connectorId": "provider"

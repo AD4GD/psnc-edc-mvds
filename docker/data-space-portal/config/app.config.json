@@ -1,7 +1,7 @@
 {
   "apiBaseUrl": "http://dsh.localhost/api",
   "isProduction": false,
-  "keycloakUrl": "http://dsh-keycloak.localhost",
+  "keycloakUrl": "http://dsh.keycloak.localhost",
   "keycloakRealm": "dataspace",
   "keycloakClientId": "data-space-users"
 }

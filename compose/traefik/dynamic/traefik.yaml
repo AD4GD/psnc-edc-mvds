@@ -1,0 +1,40 @@
+# Traefik dynamic configuration — shared building blocks.
+#
+# Files in this directory mirror the compose files one-to-one: a service routed
+# here lives in the same-named compose file (base.yaml, consumer.yaml, ...).
+# Traefik merges them all into a single configuration, so routers in one file
+# may reference middlewares or services defined in another.
+#
+# Conventions — please keep them, they are what makes these files short:
+#
+#   * No `entrypoints:`. There is exactly one entrypoint (`web`, :80) and a
+#     router with no explicit entrypoint attaches to all of them. Start listing
+#     entrypoints explicitly the day a second one (e.g. websecure) is added.
+#
+#   * No `priority:`. Traefik orders routers by rule length, so a longer rule
+#     always wins: /api/catalog-proxy > /api/catalog > /api > host-only.
+#     A host-only router is therefore the catch-all for that host.
+#
+#   * One router and one service per line. The `services` block is then a plain
+#     host:port table, which is the thing you actually come here to read.
+#
+#   * Hostnames are dot-separated, `<owner>.<component>.localhost`, where owner
+#     is a participant (consumer, provider) or a data space runtime (dsh, fc):
+#     consumer.connector, consumer.ih, consumer.vault, dsh.keycloak, fc.ih, ...
+#     An owner's primary endpoint drops the component (dsh.localhost,
+#     fc.localhost), and shared infrastructure is a single label
+#     (traefik, portal, storage, mail). No dashes in hostnames.
+
+http:
+  middlewares:
+    # Applied to connector APIs, which are called cross-origin by the dashboards.
+    cors:
+      headers:
+        accessControlAllowOriginList: "*"
+        accessControlAllowMethods: "GET,POST,PUT,DELETE,OPTIONS"
+        accessControlAllowHeaders: "*"
+        accessControlMaxAge: 600
+        addVaryHeader: true
+
+  routers:
+    traefik: { rule: "Host(`traefik.localhost`)", service: api@internal }

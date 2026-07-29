@@ -13,71 +13,6 @@ services:
         condition: service_started
       vault-unseal:
         condition: service_completed_successfully
-    labels:
-      - "traefik.enable=true"
-
-      - "traefik.http.routers.provider-connector-api.rule=Host(`provider.connector.localhost`) && PathPrefix(`/api`)"
-      - "traefik.http.routers.provider-connector-api.entrypoints=web"
-      - "traefik.http.routers.provider-connector-api.service=provider-connector-api"
-      - "traefik.http.routers.provider-connector-api.middlewares=cors"
-      - "traefik.http.routers.provider-connector-api.priority=10"
-      - "traefik.http.services.provider-connector-api.loadbalancer.server.port=8080"
-
-      - "traefik.http.routers.provider-connector-mgmt.rule=Host(`provider.connector.localhost`) && PathPrefix(`/api/management`)"
-      - "traefik.http.routers.provider-connector-mgmt.entrypoints=web"
-      - "traefik.http.routers.provider-connector-mgmt.service=provider-connector-mgmt"
-      - "traefik.http.routers.provider-connector-mgmt.middlewares=cors"
-      - "traefik.http.routers.provider-connector-mgmt.priority=100"
-      - "traefik.http.services.provider-connector-mgmt.loadbalancer.server.port=8081"
-
-      - "traefik.http.routers.provider-connector-protocol.rule=Host(`provider.connector.localhost`) && PathPrefix(`/api/dsp`)"
-      - "traefik.http.routers.provider-connector-protocol.entrypoints=web"
-      - "traefik.http.routers.provider-connector-protocol.service=provider-connector-protocol"
-      - "traefik.http.routers.provider-connector-protocol.middlewares=cors"
-      - "traefik.http.routers.provider-connector-protocol.priority=100"
-      - "traefik.http.services.provider-connector-protocol.loadbalancer.server.port=8082"
-
-      - "traefik.http.routers.provider-connector-control.rule=Host(`provider.connector.localhost`) && PathPrefix(`/api/control`)"
-      - "traefik.http.routers.provider-connector-control.entrypoints=web"
-      - "traefik.http.routers.provider-connector-control.service=provider-connector-control"
-      - "traefik.http.routers.provider-connector-control.middlewares=cors"
-      - "traefik.http.routers.provider-connector-control.priority=100"
-      - "traefik.http.services.provider-connector-control.loadbalancer.server.port=8083"
-
-      - "traefik.http.routers.provider-connector-catalog.rule=Host(`provider.connector.localhost`) && PathPrefix(`/api/catalog`)"
-      - "traefik.http.routers.provider-connector-catalog.entrypoints=web"
-      - "traefik.http.routers.provider-connector-catalog.service=provider-connector-catalog"
-      - "traefik.http.routers.provider-connector-catalog.middlewares=cors"
-      - "traefik.http.routers.provider-connector-catalog.priority=100"
-      - "traefik.http.services.provider-connector-catalog.loadbalancer.server.port=8084"
-
-      - "traefik.http.routers.provider-connector-version.rule=Host(`provider.connector.localhost`) && PathPrefix(`/api/version`)"
-      - "traefik.http.routers.provider-connector-version.entrypoints=web"
-      - "traefik.http.routers.provider-connector-version.service=provider-connector-version"
-      - "traefik.http.routers.provider-connector-version.middlewares=cors"
-      - "traefik.http.routers.provider-connector-version.priority=100"
-      - "traefik.http.services.provider-connector-version.loadbalancer.server.port=8085"
-
-      - "traefik.http.routers.provider-connector-catalogproxy.rule=Host(`provider.connector.localhost`) && PathPrefix(`/api/catalog-proxy`)"
-      - "traefik.http.routers.provider-connector-catalogproxy.entrypoints=web"
-      - "traefik.http.routers.provider-connector-catalogproxy.service=provider-connector-catalogproxy"
-      - "traefik.http.routers.provider-connector-catalogproxy.middlewares=cors"
-      - "traefik.http.routers.provider-connector-catalogproxy.priority=110"
-      - "traefik.http.services.provider-connector-catalogproxy.loadbalancer.server.port=8086"
-
-      - "traefik.http.routers.provider-connector-public.rule=Host(`provider.connector.localhost`) && PathPrefix(`/api/public`)"
-      - "traefik.http.routers.provider-connector-public.entrypoints=web"
-      - "traefik.http.routers.provider-connector-public.service=provider-connector-public"
-      - "traefik.http.routers.provider-connector-public.middlewares=cors"
-      - "traefik.http.routers.provider-connector-public.priority=100"
-      - "traefik.http.services.provider-connector-public.loadbalancer.server.port=11001"
-
-      - "traefik.http.routers.provider-connector-fallback.rule=Host(`provider.connector.localhost`)"
-      - "traefik.http.routers.provider-connector-fallback.entrypoints=web"
-      - "traefik.http.routers.provider-connector-fallback.service=provider-connector-api"
-      - "traefik.http.routers.provider-connector-fallback.middlewares=cors"
-      - "traefik.http.routers.provider-connector-fallback.priority=1"
-
   provider-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
     restart: always
@@ -101,12 +36,6 @@ services:
     user: "root"
     depends_on:
       - provider-connector
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.provider-dashboard.rule=Host(`provider.dashboard.localhost`)"
-      - "traefik.http.routers.provider-dashboard.entrypoints=web"
-      - "traefik.http.services.provider-dashboard.loadbalancer.server.port=80"
-
   # Digital Wallet System
   provider-ih:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
@@ -122,44 +51,6 @@ services:
         condition: service_healthy
       provider-ih-vault:
         condition: service_healthy
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.provider-ih-api.rule=Host(`provider.ih.localhost`) && PathPrefix(`/api`)"
-      - "traefik.http.routers.provider-ih-api.entrypoints=web"
-      - "traefik.http.routers.provider-ih-api.service=provider-ih-api"
-      - "traefik.http.routers.provider-ih-api.priority=10"
-      - "traefik.http.services.provider-ih-api.loadbalancer.server.port=7080"
-
-      - "traefik.http.routers.provider-ih-credentials.rule=Host(`provider.ih.localhost`) && PathPrefix(`/api/credentials`)"
-      - "traefik.http.routers.provider-ih-credentials.entrypoints=web"
-      - "traefik.http.routers.provider-ih-credentials.service=provider-ih-credentials"
-      - "traefik.http.routers.provider-ih-credentials.priority=100"
-      - "traefik.http.services.provider-ih-credentials.loadbalancer.server.port=7081"
-
-      - "traefik.http.routers.provider-ih-identity.rule=Host(`provider.ih.localhost`) && PathPrefix(`/api/identity`)"
-      - "traefik.http.routers.provider-ih-identity.entrypoints=web"
-      - "traefik.http.routers.provider-ih-identity.service=provider-ih-identity"
-      - "traefik.http.routers.provider-ih-identity.priority=100"
-      - "traefik.http.services.provider-ih-identity.loadbalancer.server.port=7082"
-
-      - "traefik.http.routers.provider-ih-did.rule=Host(`provider.ih.localhost`)"
-      - "traefik.http.routers.provider-ih-did.entrypoints=web"
-      - "traefik.http.routers.provider-ih-did.service=provider-ih-did"
-      - "traefik.http.routers.provider-ih-did.priority=1"
-      - "traefik.http.services.provider-ih-did.loadbalancer.server.port=7083"
-
-      - "traefik.http.routers.provider-ih-version.rule=Host(`provider.ih.localhost`) && PathPrefix(`/api/version`)"
-      - "traefik.http.routers.provider-ih-version.entrypoints=web"
-      - "traefik.http.routers.provider-ih-version.service=provider-ih-version"
-      - "traefik.http.routers.provider-ih-version.priority=100"
-      - "traefik.http.services.provider-ih-version.loadbalancer.server.port=7085"
-
-      - "traefik.http.routers.provider-ih-sts.rule=Host(`provider.ih.localhost`) && PathPrefix(`/api/sts`)"
-      - "traefik.http.routers.provider-ih-sts.entrypoints=web"
-      - "traefik.http.routers.provider-ih-sts.service=provider-ih-sts"
-      - "traefik.http.routers.provider-ih-sts.priority=100"
-      - "traefik.http.services.provider-ih-sts.loadbalancer.server.port=7086"
-
   provider-ih-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
     restart: always
@@ -197,12 +88,6 @@ services:
     depends_on:
       provider-keycloak-postgres:
         condition: service_healthy
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.provider-keycloak.rule=Host(`provider.keycloak.localhost`)"
-      - "traefik.http.routers.provider-keycloak.entrypoints=web"
-      - "traefik.http.services.provider-keycloak.loadbalancer.server.port=8080"
-
   provider-keycloak-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
     restart: always
@@ -229,11 +114,6 @@ services:
       - provider-ih-vault:/vault/file
       - ../docker/identity-hub/kv/vault.hcl:/vault/config/vault.hcl:ro
     command: vault server -config=/vault/config/vault.hcl
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.provider-vault.rule=Host(`provider-vault.localhost`)"
-      - "traefik.http.routers.provider-vault.entrypoints=web"
-      - "traefik.http.services.provider-vault.loadbalancer.server.port=8200"
     healthcheck:
       test:
         - CMD-SHELL

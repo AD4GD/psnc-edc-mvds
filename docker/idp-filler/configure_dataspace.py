@@ -15,7 +15,7 @@ import time
 import requests
 import keycloak_utils as ku
 
-KC_BASE = ku.env("KC_BASE", "http://dsh-keycloak.localhost")
+KC_BASE = ku.env("KC_BASE", "http://dsh.keycloak.localhost")
 KC_USER = ku.env("KC_USER", "admin")
 KC_PASS = ku.env("KC_PASS", "edc")
 REALM = ku.env("REALM_NAME", "Organizations") # Data Space Realm
