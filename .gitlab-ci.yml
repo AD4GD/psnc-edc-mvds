@@ -34,23 +34,37 @@ Upload images:
 # ---------------------------------------------------------------------------
 # Public DockerHub publishing
 #
-# Several long-lived branches are maintained in parallel and each of them
-# produces a DIFFERENT flavour of the same images. To make sure one branch can
-# never overwrite another one's images on DockerHub, every branch maps to a
-# "variant" and all of its tags are prefixed with it:
+# Several long-lived branches are maintained in parallel and each produces a
+# DIFFERENT flavour of the same images. So that one branch can never overwrite
+# another one's images, every ref maps to a "variant" and all of its tags are
+# prefixed with it: <variant>-latest, <variant>-<sha>, <variant>-<git-tag>.
 #
-#   branch                  variant   tags pushed to psncedcmvds/<image>
-#   ----------------------  --------  ------------------------------------
-#   develop / master        main      main-latest, main-<sha>, latest
-#   CEADS-related           ceads     ceads-latest, ceads-<sha>
-#   DEM-579_PR-extension    sage      sage-latest, sage-<sha>
-#   git tag (on develop)    main      main-<tag>, main-<sha>, <tag>, latest
+# DELIBERATELY no branch names here. The ref -> variant mapping lives in the
+# PUBLIC_IMAGE_VARIANT_MAP project variable (Settings > CI/CD > Variables), so
+# it applies to every branch and every pipeline at once. Keeping it in this file
+# would mean each branch carries its own copy - which both diverges until merged
+# and reintroduces the merge conflicts this setup exists to remove.
 #
-# Only the mainline variant keeps writing the bare :latest / :<tag>, because
-# the deployment instructions and the k8s vars still reference them.
+# Expected project variables (NOT "Protected" - they must be readable on the
+# unprotected feature branches too):
 #
-# Adding a 4th variant = add one rule below. The script itself stays identical
-# on every branch, so it no longer conflicts on merges.
+#   PUBLIC_IMAGE_VARIANT_MAP = develop=main master=main @tag=main
+#                              CEADS-related=ceads DEM-579_PR-extension=sage
+#   PUBLIC_IMAGE_UNPREFIXED_VARIANT = main
+#
+# "@tag" is the lookup key for tag pipelines, which have no branch name. Only
+# PUBLIC_IMAGE_UNPREFIXED_VARIANT writes the bare :latest / :<git-tag>, which
+# the deployment instructions and the k8s vars still reference.
+#
+# Adding a variant is now a one-line edit of a project variable - no commit, no
+# merge into the other branches.
+#
+# The job is MANUAL on EVERY ref. Unmapped branches are not blocked: click the
+# button with PUBLIC_IMAGE_VARIANT set (Run job > Variables) for a one-off
+# publish. Give it a fresh name, e.g. the issue key - it gets its own tag
+# namespace and its own retention window. A hand-typed variant can never move
+# the bare :latest, even when it is spelled "main". With no variant and no map
+# entry the job fails fast and prints what to set.
 #
 # Retention: the script keeps the 5 newest <variant>-<sha> tags per image and
 # deletes older ones through the DockerHub API. The count is applied PER
@@ -60,8 +74,7 @@ Upload images:
 # PUBLIC_IMAGE_PROTECT. Deleting requires DOCKERHUB_PASS to be an access token
 # with delete permission; without it the cleanup only warns.
 #
-# The job is MANUAL and needs the private "Upload images" job, so the button
-# only becomes clickable once the regular upload has finished.
+# needs: the button only becomes clickable once the private upload has finished.
 # ---------------------------------------------------------------------------
 Publish images to public DockerHub:
   stage: publish
@@ -74,24 +87,8 @@ Publish images to public DockerHub:
     - cd ${CI_PROJECT_DIR}/docker
     - ./push-images-public.sh
   rules:
-    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG'
-      when: manual
+    - when: manual
       allow_failure: true
-      variables:
-        PUBLIC_IMAGE_VARIANT: "main"
-        PUBLIC_IMAGE_UNPREFIXED: "true"
-    - if: '$CI_COMMIT_BRANCH == "CEADS-related"'
-      when: manual
-      allow_failure: true
-      variables:
-        PUBLIC_IMAGE_VARIANT: "ceads"
-    - if: '$CI_COMMIT_BRANCH == "DEM-579_PR-extension"'
-      when: manual
-      allow_failure: true
-      variables:
-        PUBLIC_IMAGE_VARIANT: "sage"
-    # Any other branch: no public publishing at all.
-    - when: never
 
 # ---------------------------------------------------------------------------
 # Deployment

@@ -8,16 +8,35 @@ set -euo pipefail
 # branches comes in as CI variables, so the file merges cleanly between
 # develop / CEADS-related / DEM-579_PR-extension and any future variant.
 #
-# Input variables (set by the "Publish images to public DockerHub" job in
-# .gitlab-ci.yml):
+# No branch name appears anywhere in this script or in .gitlab-ci.yml. The
+# branch -> variant mapping lives in ONE GitLab CI/CD project variable, so it
+# applies to every branch and every pipeline at once and never has to be merged
+# between branches.
 #
-#   PUBLIC_IMAGE_VARIANT     required, e.g. main | ceads | sage
-#                            every published tag is prefixed with it, so two
-#                            branches can never overwrite each other's images
-#   PUBLIC_IMAGE_UNPREFIXED  optional, "true" only for the mainline variant -
-#                            additionally publishes the bare :latest (and the
-#                            bare :<git-tag> on tag pipelines) for backwards
-#                            compatibility with the deployment instructions
+# Input variables (project CI/CD variables, or typed into the "Run job" form of
+# the manual "Publish images to public DockerHub" job):
+#
+#   PUBLIC_IMAGE_VARIANT_MAP   space separated <ref>=<variant> pairs, e.g.
+#                              "develop=main master=main @tag=main
+#                               CEADS-related=ceads DEM-579_PR-extension=sage"
+#                              Looked up by branch name; the literal key "@tag"
+#                              matches tag pipelines (which have no branch).
+#                              Git forbids spaces in ref names, so splitting on
+#                              whitespace is safe.
+#   PUBLIC_IMAGE_VARIANT       optional explicit override, wins over the map.
+#                              Type it into the manual job to publish from a
+#                              branch that is not mapped (use a fresh variant
+#                              name - it gets its own tag namespace and its own
+#                              retention window, so it cannot disturb others).
+#   PUBLIC_IMAGE_UNPREFIXED_VARIANT
+#                              optional, the ONE variant that additionally owns
+#                              the bare :latest (and bare :<git-tag> on tag
+#                              pipelines), for backwards compatibility with the
+#                              deployment instructions. Set it to "main".
+#                              The bare tags are only written when the variant
+#                              was resolved FROM THE MAP - typing
+#                              PUBLIC_IMAGE_VARIANT=main by hand on a feature
+#                              branch can never move the bare :latest.
 #   PUBLIC_IMAGES            optional, space separated override of the image
 #                            list below (useful when a variant ships a subset)
 #   PUBLIC_IMAGE_KEEP        optional, default 5 - how many <variant>-<sha> tags
@@ -31,7 +50,7 @@ set -euo pipefail
 #   <variant>-latest         moving pointer to the newest build of the variant
 #   <variant>-<short-sha>    immutable, always published, use it to pin
 #   <variant>-<git-tag>      only on tag pipelines
-#   latest / <git-tag>       only when PUBLIC_IMAGE_UNPREFIXED=true (mainline)
+#   latest / <git-tag>       only for PUBLIC_IMAGE_UNPREFIXED_VARIANT (mainline)
 #
 # Note: DockerHub tags cannot contain "/" and repository names are exactly
 # <namespace>/<repo>, so "sage/connector" is not an option - the "<variant>-"
@@ -45,14 +64,64 @@ set -euo pipefail
 
 DOCKER_REPO="psncedcmvds" # username on DockerHub
 
-: "${PUBLIC_IMAGE_VARIANT:?PUBLIC_IMAGE_VARIANT is not set - refusing to push untagged images}"
 : "${CI_IMAGE_TAG:?CI_IMAGE_TAG is not set}"
 : "${CI_REGISTRY_DOMAIN:?CI_REGISTRY_DOMAIN is not set}"
 
-VARIANT="${PUBLIC_IMAGE_VARIANT}"
-UNPREFIXED="${PUBLIC_IMAGE_UNPREFIXED:-false}"
-SHORT_SHA="${CI_COMMIT_SHORT_SHA:-$(git rev-parse --short HEAD)}"
 GIT_TAG="${CI_COMMIT_TAG:-}"
+
+# Tag pipelines have no branch, so they are looked up under the literal "@tag".
+MAP_KEY="${CI_COMMIT_BRANCH:-}"
+[ -z "${MAP_KEY}" ] && [ -n "${GIT_TAG}" ] && MAP_KEY="@tag"
+
+map_lookup() {
+  local pair
+  for pair in ${PUBLIC_IMAGE_VARIANT_MAP:-}; do
+    case "${pair}" in
+      "$1="*)
+        printf '%s' "${pair#*=}"
+        return 0
+        ;;
+    esac
+  done
+  return 1
+}
+
+# An explicitly supplied variant wins; otherwise resolve the ref through the map.
+# Tracking WHERE the variant came from is what keeps the bare :latest safe below.
+if [ -n "${PUBLIC_IMAGE_VARIANT:-}" ]; then
+  VARIANT="${PUBLIC_IMAGE_VARIANT}"
+  VARIANT_SOURCE="explicit override"
+elif VARIANT="$(map_lookup "${MAP_KEY}")"; then
+  VARIANT_SOURCE="PUBLIC_IMAGE_VARIANT_MAP[${MAP_KEY}]"
+else
+  echo "=================================================================="
+  echo " PUBLISHING BLOCKED"
+  echo "------------------------------------------------------------------"
+  echo " Cannot determine which image variant to publish for '${MAP_KEY:-unknown ref}'."
+  echo ""
+  echo " Either add the ref to the PUBLIC_IMAGE_VARIANT_MAP project variable"
+  echo " (Settings > CI/CD > Variables), e.g. append:"
+  echo "     ${MAP_KEY:-<branch>}=<variant>"
+  echo ""
+  echo " or re-run this manual job with PUBLIC_IMAGE_VARIANT set to a variant"
+  echo " name for a one-off publish. Pick a NEW name (e.g. the issue key) so it"
+  echo " gets its own tag namespace and cannot overwrite another branch."
+  echo ""
+  echo " Current map: ${PUBLIC_IMAGE_VARIANT_MAP:-<empty>}"
+  echo "=================================================================="
+  exit 1
+fi
+
+# The bare :latest / :<git-tag> belong to exactly one variant, and only when that
+# variant was resolved from the map - so a hand-typed variant never moves them.
+UNPREFIXED=false
+if [ -n "${PUBLIC_IMAGE_UNPREFIXED_VARIANT:-}" ] &&
+  [ "${VARIANT}" = "${PUBLIC_IMAGE_UNPREFIXED_VARIANT}" ] &&
+  [ "${VARIANT_SOURCE}" != "explicit override" ]; then
+  UNPREFIXED=true
+fi
+
+SHORT_SHA="${CI_COMMIT_SHORT_SHA:-$(git rev-parse --short HEAD)}"
 KEEP="${PUBLIC_IMAGE_KEEP:-5}"
 PROTECT=" ${PUBLIC_IMAGE_PROTECT:-} "
 
@@ -69,8 +138,9 @@ if [ "${UNPREFIXED}" = "true" ]; then
 fi
 
 echo "=================================================================="
-echo " Variant : ${VARIANT}"
+echo " Variant : ${VARIANT}   (from ${VARIANT_SOURCE})"
 echo " Branch  : ${CI_COMMIT_REF_NAME:-unknown}"
+echo " Unprefixed :latest : ${UNPREFIXED}"
 echo " Source  : ${CI_IMAGE_TAG}"
 echo " Tags    : ${TAGS[*]}"
 echo " Images  : ${IMAGES[*]}"
