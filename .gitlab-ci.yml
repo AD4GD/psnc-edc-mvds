@@ -8,6 +8,7 @@ stages:
   - build
   # - test
   - upload
+  - publish
   - deploy
 
 Build images:
@@ -30,16 +31,64 @@ Upload images:
       variables:
         REGISTRY_PROJECT: "demeter"
 
-Upload images to public DockerHub:
-  stage: upload
+# ---------------------------------------------------------------------------
+# Public DockerHub publishing
+#
+# Several long-lived branches are maintained in parallel and each produces a
+# DIFFERENT flavour of the same images. So that one branch can never overwrite
+# another one's images, every ref maps to a "variant" and all of its tags are
+# prefixed with it: <variant>-latest, <variant>-<sha>, <variant>-<git-tag>.
+#
+# DELIBERATELY no branch names here. The ref -> variant mapping lives in the
+# PUBLIC_IMAGE_VARIANT_MAP project variable (Settings > CI/CD > Variables), so
+# it applies to every branch and every pipeline at once. Keeping it in this file
+# would mean each branch carries its own copy - which both diverges until merged
+# and reintroduces the merge conflicts this setup exists to remove.
+#
+# Expected project variables (NOT "Protected" - they must be readable on the
+# unprotected feature branches too):
+#
+#   PUBLIC_IMAGE_VARIANT_MAP = develop=main;master=main;@tag=main;
+#                              CEADS-related=ceads;DEM-579_PR-extension=sage
+#   PUBLIC_IMAGE_UNPREFIXED_VARIANT = main
+#
+# "@tag" is the lookup key for tag pipelines, which have no branch name. Only
+# PUBLIC_IMAGE_UNPREFIXED_VARIANT writes the bare :latest / :<git-tag>, which
+# the deployment instructions and the k8s vars still reference.
+#
+# Adding a variant is now a one-line edit of a project variable - no commit, no
+# merge into the other branches.
+#
+# The job is MANUAL on EVERY ref. Unmapped branches are not blocked: click the
+# button with PUBLIC_IMAGE_VARIANT set (Run job > Variables) for a one-off
+# publish. Give it a fresh name, e.g. the issue key - it gets its own tag
+# namespace and its own retention window. A hand-typed variant can never move
+# the bare :latest, even when it is spelled "main". With no variant and no map
+# entry the job fails fast and prints what to set.
+#
+# Retention: the script keeps the 5 newest <variant>-<sha> tags per image and
+# deletes older ones through the DockerHub API. The count is applied PER
+# VARIANT, so a busy branch can never prune a quiet branch's tags, and only
+# <variant>-<sha> tags are ever considered - moving and release tags are safe.
+# Tune with PUBLIC_IMAGE_KEEP (0 disables), pin a build with
+# PUBLIC_IMAGE_PROTECT. Deleting requires DOCKERHUB_PASS to be an access token
+# with delete permission; without it the cleanup only warns.
+#
+# needs: the button only becomes clickable once the private upload has finished.
+# ---------------------------------------------------------------------------
+Publish images to public DockerHub:
+  stage: publish
+  needs:
+    - job: Upload images
+      artifacts: false
   script:
     - apt update
     - apt install -y curl jq
     - cd ${CI_PROJECT_DIR}/docker
     - ./push-images-public.sh
   rules:
-    - if: '$CI_COMMIT_BRANCH == "master"'
-    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - when: manual
+      allow_failure: true
 
 # ---------------------------------------------------------------------------
 # Deployment
