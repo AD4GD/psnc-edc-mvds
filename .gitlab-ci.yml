@@ -48,8 +48,8 @@ Upload images:
 # Expected project variables (NOT "Protected" - they must be readable on the
 # unprotected feature branches too):
 #
-#   PUBLIC_IMAGE_VARIANT_MAP = develop=main master=main @tag=main
-#                              CEADS-related=ceads DEM-579_PR-extension=sage
+#   PUBLIC_IMAGE_VARIANT_MAP = develop=main;master=main;@tag=main;
+#                              CEADS-related=ceads;DEM-579_PR-extension=sage
 #   PUBLIC_IMAGE_UNPREFIXED_VARIANT = main
 #
 # "@tag" is the lookup key for tag pipelines, which have no branch name. Only

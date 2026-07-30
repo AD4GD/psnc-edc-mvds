@@ -16,13 +16,13 @@ set -euo pipefail
 # Input variables (project CI/CD variables, or typed into the "Run job" form of
 # the manual "Publish images to public DockerHub" job):
 #
-#   PUBLIC_IMAGE_VARIANT_MAP   space separated <ref>=<variant> pairs, e.g.
-#                              "develop=main master=main @tag=main
-#                               CEADS-related=ceads DEM-579_PR-extension=sage"
+#   PUBLIC_IMAGE_VARIANT_MAP   semicolon separated <ref>=<variant> pairs, e.g.
+#                              "develop=main;master=main;@tag=main;
+#                               CEADS-related=ceads;DEM-579_PR-extension=sage"
 #                              Looked up by branch name; the literal key "@tag"
 #                              matches tag pipelines (which have no branch).
-#                              Git forbids spaces in ref names, so splitting on
-#                              whitespace is safe.
+#                              Git forbids spaces in ref names and CI/CD variables
+#                              cannot contain spaces, so semicolon is used.
 #   PUBLIC_IMAGE_VARIANT       optional explicit override, wins over the map.
 #                              Type it into the manual job to publish from a
 #                              branch that is not mapped (use a fresh variant
@@ -75,7 +75,8 @@ MAP_KEY="${CI_COMMIT_BRANCH:-}"
 
 map_lookup() {
   local pair
-  for pair in ${PUBLIC_IMAGE_VARIANT_MAP:-}; do
+  IFS=';' read -ra pairs <<< "${PUBLIC_IMAGE_VARIANT_MAP:-}"
+  for pair in "${pairs[@]}"; do
     case "${pair}" in
       "$1="*)
         printf '%s' "${pair#*=}"
