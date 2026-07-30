@@ -1,0 +1,17 @@
+services:
+  traefik:
+    image: traefik:v2.11
+    restart: unless-stopped
+    command:
+      # Dashboard on http://traefik.localhost, routed like everything else
+      # (see traefik/dynamic/traefik.yaml) rather than exposed on its own port.
+      - "--api.dashboard=true"
+      # Routing lives in files, not in container labels: one file per compose
+      # file, reloaded on change without restarting Traefik.
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      - "--providers.file.watch=true"
+      - "--entrypoints.web.address=:80"
+    ports:
+      - "80:80"
+    volumes:
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro

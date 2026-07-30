@@ -1,0 +1,55 @@
+# Routes for the services defined in compose/consumer.yaml.
+# See traefik.yaml in this directory for the conventions used below.
+#
+# This file and provider.yaml are deliberate mirror images of each other: the
+# only differences are the `consumer`/`provider` names. Adding a participant
+# means copying one of them and renaming — the ports are part of the connector
+# and identity-hub images, not of the participant.
+
+http:
+  routers:
+    # ── Connector ─────────────────────────────────────────────────────────
+    # Host-only is the catch-all and also serves /api itself (port 8080).
+    consumer-connector:              { rule: "Host(`consumer.connector.localhost`)",                                     middlewares: [cors], service: consumer-connector-api }
+    consumer-connector-mgmt:         { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/management`)",    middlewares: [cors], service: consumer-connector-mgmt }
+    consumer-connector-protocol:     { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/dsp`)",           middlewares: [cors], service: consumer-connector-protocol }
+    consumer-connector-control:      { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/control`)",       middlewares: [cors], service: consumer-connector-control }
+    consumer-connector-catalog:      { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/catalog`)",       middlewares: [cors], service: consumer-connector-catalog }
+    consumer-connector-catalogproxy: { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/catalog-proxy`)", middlewares: [cors], service: consumer-connector-catalogproxy }
+    consumer-connector-version:      { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/version`)",       middlewares: [cors], service: consumer-connector-version }
+    consumer-connector-public:       { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/public`)",        middlewares: [cors], service: consumer-connector-public }
+
+    # ── Identity Hub ──────────────────────────────────────────────────────
+    # Host-only serves the did:web documents; /api/* goes to the API ports.
+    consumer-ih-did:         { rule: "Host(`consumer.ih.localhost`)", service: consumer-ih-did }
+    consumer-ih-api:         { rule: "Host(`consumer.ih.localhost`) && PathPrefix(`/api`)", service: consumer-ih-api }
+    consumer-ih-credentials: { rule: "Host(`consumer.ih.localhost`) && PathPrefix(`/api/credentials`)", service: consumer-ih-credentials }
+    consumer-ih-identity:    { rule: "Host(`consumer.ih.localhost`) && PathPrefix(`/api/identity`)", service: consumer-ih-identity }
+    consumer-ih-version:     { rule: "Host(`consumer.ih.localhost`) && PathPrefix(`/api/version`)", service: consumer-ih-version }
+    consumer-ih-sts:         { rule: "Host(`consumer.ih.localhost`) && PathPrefix(`/api/sts`)", service: consumer-ih-sts }
+
+    # ── Dashboard / Keycloak / Vault ──────────────────────────────────────
+    consumer-dashboard: { rule: "Host(`consumer.dashboard.localhost`)", service: consumer-dashboard }
+    consumer-keycloak:  { rule: "Host(`consumer.keycloak.localhost`)", service: consumer-keycloak }
+    consumer-vault:     { rule: "Host(`consumer.vault.localhost`)", service: consumer-vault }
+
+  services:
+    consumer-connector-api:          { loadBalancer: { servers: [{ url: "http://consumer-connector:8080" }] } }
+    consumer-connector-mgmt:         { loadBalancer: { servers: [{ url: "http://consumer-connector:8081" }] } }
+    consumer-connector-protocol:     { loadBalancer: { servers: [{ url: "http://consumer-connector:8082" }] } }
+    consumer-connector-control:      { loadBalancer: { servers: [{ url: "http://consumer-connector:8083" }] } }
+    consumer-connector-catalog:      { loadBalancer: { servers: [{ url: "http://consumer-connector:8084" }] } }
+    consumer-connector-version:      { loadBalancer: { servers: [{ url: "http://consumer-connector:8085" }] } }
+    consumer-connector-catalogproxy: { loadBalancer: { servers: [{ url: "http://consumer-connector:8086" }] } }
+    consumer-connector-public:       { loadBalancer: { servers: [{ url: "http://consumer-connector:11001" }] } }
+
+    consumer-ih-api:         { loadBalancer: { servers: [{ url: "http://consumer-ih:7080" }] } }
+    consumer-ih-credentials: { loadBalancer: { servers: [{ url: "http://consumer-ih:7081" }] } }
+    consumer-ih-identity:    { loadBalancer: { servers: [{ url: "http://consumer-ih:7082" }] } }
+    consumer-ih-did:         { loadBalancer: { servers: [{ url: "http://consumer-ih:7083" }] } }
+    consumer-ih-version:     { loadBalancer: { servers: [{ url: "http://consumer-ih:7085" }] } }
+    consumer-ih-sts:         { loadBalancer: { servers: [{ url: "http://consumer-ih:7086" }] } }
+
+    consumer-dashboard: { loadBalancer: { servers: [{ url: "http://consumer-dashboard:80" }] } }
+    consumer-keycloak:  { loadBalancer: { servers: [{ url: "http://consumer-keycloak:8080" }] } }
+    consumer-vault:     { loadBalancer: { servers: [{ url: "http://consumer-ih-vault:8200" }] } }

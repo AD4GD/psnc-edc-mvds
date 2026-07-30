@@ -1,15 +1,6 @@
 services:
   provider-connector:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/connector:${IMAGE_TAG}
-    ports:
-      - "8190:8190"
-      - "8191:8191"
-      - "8192:8192"
-      - "8193:8193"
-      - "8194:8194"
-      - "8195:8195"
-      - "8196:8196"
-      - "12001:12001"
     volumes:
       - ./.generated/docker/connector/config/configuration-provider.properties:/app/configuration.properties:ro
     environment:
@@ -22,7 +13,6 @@ services:
         condition: service_started
       vault-unseal:
         condition: service_completed_successfully
-
   provider-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
     restart: always
@@ -37,32 +27,18 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5440:5432'
-    volumes:
-      - 'provider-postgresql:/bitnami/postgresql'
 
   provider-dashboard:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/data-dashboard:${IMAGE_TAG}
-    ports:
-      - "18080:80"
     volumes:
       - ../docker/data-dashboard/config/conf-provider/provider.nginx.conf:/etc/nginx/nginx.conf
       - ../docker/data-dashboard/config/conf-provider/provider.config.json:/usr/share/nginx/html/assets/config/app.config.json
     user: "root"
     depends_on:
       - provider-connector
-
   # Digital Wallet System
   provider-ih:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
-    ports:
-      - "7090:7090"
-      - "7091:7091"
-      - "7092:7092"
-      - "7093:7093"
-      - "7095:7095"
-      - "7096:7096"
     volumes:
       - ./.generated/docker/identity-hub/config/configuration-provider.properties:/app/configuration.properties:ro
       - ../docker/identity-hub/credentials/provider:/app/credentials/provider:ro
@@ -75,7 +51,6 @@ services:
         condition: service_healthy
       provider-ih-vault:
         condition: service_healthy
-
   provider-ih-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
     restart: always
@@ -90,10 +65,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5442:5432'
-    volumes:
-      - 'provider-ih-postgresql:/bitnami/postgresql'
 
   provider-keycloak:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-provider:${IMAGE_TAG}
@@ -105,8 +76,8 @@ services:
       KC_DB_SCHEMA: public
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: edc
-      KC_HOSTNAME: http://localhost:48083
-      KC_HOSTNAME_ADMIN: http://localhost:48083
+      KC_HOSTNAME: http://provider.keycloak.localhost
+      KC_HOSTNAME_ADMIN: http://provider.keycloak.localhost
       KC_HOSTNAME_STRICT: 'false'
       KC_HOSTNAME_STRICT_BACKCHANNEL: 'false'
       KC_HTTP_ENABLED: 'true'
@@ -117,9 +88,6 @@ services:
     depends_on:
       provider-keycloak-postgres:
         condition: service_healthy
-    ports:
-      - "48083:8080"
-
   provider-keycloak-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
     restart: always
@@ -134,10 +102,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5441:5432'
-    volumes:
-      - 'provider-keycloak-postgresql:/bitnami/postgresql'
 
   provider-ih-vault:
     image: hashicorp/vault:1.16
@@ -158,8 +122,6 @@ services:
       timeout: 3s
       retries: 30
       start_period: 5s
-    ports:
-      - "8203:8200"
 
 volumes:
   provider-postgresql:

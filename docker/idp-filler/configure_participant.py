@@ -12,7 +12,7 @@ import sys
 import keycloak_utils as ku
 
 def main():
-    KC_BASE = ku.env("KC_BASE", "http://localhost:48083")
+    KC_BASE = ku.env("KC_BASE", "http://provider.keycloak.localhost")
     KC_USER = ku.env("KC_USER", "admin")
     KC_PASS = ku.env("KC_PASS", "edc")
     REALM = ku.env("REALM_NAME", "Organizations")

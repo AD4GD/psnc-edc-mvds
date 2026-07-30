@@ -1,11 +1,8 @@
 services:
   mail-service:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/mail-service:${IMAGE_TAG}
-    ports:
-      - "5555:5555"
     volumes:
       - ../docker/mail-service/config/configuration.properties:/app/.env:ro
-
   federated-catalog:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/federated-catalog:${IMAGE_TAG}
     volumes:
@@ -22,25 +19,8 @@ services:
         condition: service_started
       fc-ih:
         condition: service_started
-    ports:
-      - "8290:8290"
-      - "8291:8291"
-      - "8292:8292"
-      - "8293:8293"
-      - "8294:8294"
-      - "8295:8295"
-      - "8296:8296"
-      - "13001:13001"
-
   fc-ih:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
-    ports:
-      - "7100:7100"
-      - "7101:7101"
-      - "7102:7102"
-      - "7103:7103"
-      - "7105:7105"
-      - "7106:7106"
     volumes:
       - ./.generated/docker/identity-hub/config/configuration-fc.properties:/app/configuration.properties:ro
       - ../docker/identity-hub/credentials/federated-catalog:/app/credentials/federated-catalog:ro
@@ -51,7 +31,6 @@ services:
         condition: service_healthy
       fc-ih-vault:
         condition: service_healthy
-  
   federated-catalog-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
     restart: always
@@ -66,8 +45,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5435:5432'
     volumes:
       - 'federated-catalog-postgresql:/bitnami/postgresql'
 
@@ -85,23 +62,18 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5462:5432'
     volumes:
       - 'fc-ih-postgresql:/bitnami/postgresql'
 
   data-space-portal:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/data-space-portal:${IMAGE_TAG}
-    ports:
-      - "38081:80"
     volumes:
       - ../docker/data-space-portal/config/app.config.json:/usr/share/nginx/html/app.config.json:ro
       - ../docker/data-space-portal/config/app.nginx.conf:/etc/nginx/nginx.conf
-    user: "root"   
+    user: "root"
     depends_on:
       data-space-hub:
         condition: service_started
-
   data-space-hub:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/data-space-hub:${IMAGE_TAG}
     volumes:
@@ -113,10 +85,7 @@ services:
         condition: service_healthy
       vault-unseal:
         condition: service_completed_successfully
-    ports:
-      - "8000:8000"
-    entrypoint: "./entrypoint.sh" 
-
+    entrypoint: "./entrypoint.sh"
   data-space-hub-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
     restart: always
@@ -131,8 +100,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5436:5432'
     volumes:
       - 'data-space-hub-postgres:/bitnami/postgresql'
 
@@ -155,8 +122,6 @@ services:
       timeout: 3s
       retries: 30
       start_period: 5s
-    ports:
-      - "8200:8200"
 
   fc-ih-vault:
     image: hashicorp/vault:1.16
@@ -177,8 +142,6 @@ services:
       timeout: 3s
       retries: 30
       start_period: 5s
-    ports:
-      - "8201:8200"
 
   vault-unseal:
     image: alpine:3.23
@@ -217,8 +180,8 @@ services:
       KC_DB_SCHEMA: public
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: edc
-      KC_HOSTNAME: http://localhost:48081
-      KC_HOSTNAME_ADMIN: http://localhost:48081
+      KC_HOSTNAME: http://dsh.keycloak.localhost
+      KC_HOSTNAME_ADMIN: http://dsh.keycloak.localhost
       KC_HOSTNAME_STRICT: 'false'
       KC_HOSTNAME_STRICT_BACKCHANNEL: 'false'
       KC_HTTP_ENABLED: 'true'
@@ -229,9 +192,6 @@ services:
     depends_on:
       data-space-keycloak-postgres:
         condition: service_healthy
-    ports:
-      - "48081:8080"
-
   data-space-keycloak-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
     restart: always
@@ -246,15 +206,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5461:5432'
     volumes:
       - 'data-space-hub-keycloak-postgres:/bitnami/postgresql'
 
   consumer-backend:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/consumer-backend:${IMAGE_TAG}
-    ports:
-      - "4000:4000"
     environment:
       S3_ENDPOINT_URL: "http://storage:9000"
       S3_ACCESS_KEY: rustfs-admin
@@ -264,21 +220,16 @@ services:
       S3_DEFAULT_FOLDER: anonymous
     depends_on:
       - storage
-
   storage:
-    image: rustfs/rustfs:1.0.0-alpha.85 # ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/storage:${IMAGE_TAG}
+    image: rustfs/rustfs:1.0.0-alpha.85
     environment:
       - HOSTNAME=storage
       - RUSTFS_ACCESS_KEY=rustfs-admin
       - RUSTFS_SECRET_KEY=rustfs
       - RUSTFS_CONSOLE_ENABLE=true
-    ports:
-      - "9000:9000"
-      - "9001:9001"
     restart: unless-stopped
     volumes:
       - storage-data:/data
-
 volumes:
   data-space-hub-postgres:
     driver: local

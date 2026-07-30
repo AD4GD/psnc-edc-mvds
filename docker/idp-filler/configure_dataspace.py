@@ -15,13 +15,13 @@ import time
 import requests
 import keycloak_utils as ku
 
-KC_BASE = ku.env("KC_BASE", "http://localhost:8081")
+KC_BASE = ku.env("KC_BASE", "http://dsh.keycloak.localhost")
 KC_USER = ku.env("KC_USER", "admin")
 KC_PASS = ku.env("KC_PASS", "edc")
 REALM = ku.env("REALM_NAME", "Organizations") # Data Space Realm
 DAPS_REALM = "DAPS"
 
-RS_URL = ku.env("WEB_HTTP_RS_URI", "http://localhost:38182")
+RS_URL = ku.env("WEB_HTTP_RS_URI", "http://registration-service-backend:8182")
 RS_USER = ku.env("RS_USERNAME", "rs-admin")
 RS_PASS = ku.env("RS_PASSWORD", "edc")
 

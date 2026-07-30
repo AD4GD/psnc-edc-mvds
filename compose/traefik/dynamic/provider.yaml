@@ -1,0 +1,55 @@
+# Routes for the services defined in compose/provider.yaml.
+# See traefik.yaml in this directory for the conventions used below.
+#
+# This file and consumer.yaml are deliberate mirror images of each other: the
+# only differences are the `provider`/`consumer` names. Adding a participant
+# means copying one of them and renaming — the ports are part of the connector
+# and identity-hub images, not of the participant.
+
+http:
+  routers:
+    # ── Connector ─────────────────────────────────────────────────────────
+    # Host-only is the catch-all and also serves /api itself (port 8080).
+    provider-connector:              { rule: "Host(`provider.connector.localhost`)",                                     middlewares: [cors], service: provider-connector-api }
+    provider-connector-mgmt:         { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/management`)",    middlewares: [cors], service: provider-connector-mgmt }
+    provider-connector-protocol:     { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/dsp`)",           middlewares: [cors], service: provider-connector-protocol }
+    provider-connector-control:      { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/control`)",       middlewares: [cors], service: provider-connector-control }
+    provider-connector-catalog:      { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/catalog`)",       middlewares: [cors], service: provider-connector-catalog }
+    provider-connector-catalogproxy: { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/catalog-proxy`)", middlewares: [cors], service: provider-connector-catalogproxy }
+    provider-connector-version:      { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/version`)",       middlewares: [cors], service: provider-connector-version }
+    provider-connector-public:       { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/public`)",        middlewares: [cors], service: provider-connector-public }
+
+    # ── Identity Hub ──────────────────────────────────────────────────────
+    # Host-only serves the did:web documents; /api/* goes to the API ports.
+    provider-ih-did:         { rule: "Host(`provider.ih.localhost`)", service: provider-ih-did }
+    provider-ih-api:         { rule: "Host(`provider.ih.localhost`) && PathPrefix(`/api`)", service: provider-ih-api }
+    provider-ih-credentials: { rule: "Host(`provider.ih.localhost`) && PathPrefix(`/api/credentials`)", service: provider-ih-credentials }
+    provider-ih-identity:    { rule: "Host(`provider.ih.localhost`) && PathPrefix(`/api/identity`)", service: provider-ih-identity }
+    provider-ih-version:     { rule: "Host(`provider.ih.localhost`) && PathPrefix(`/api/version`)", service: provider-ih-version }
+    provider-ih-sts:         { rule: "Host(`provider.ih.localhost`) && PathPrefix(`/api/sts`)", service: provider-ih-sts }
+
+    # ── Dashboard / Keycloak / Vault ──────────────────────────────────────
+    provider-dashboard: { rule: "Host(`provider.dashboard.localhost`)", service: provider-dashboard }
+    provider-keycloak:  { rule: "Host(`provider.keycloak.localhost`)", service: provider-keycloak }
+    provider-vault:     { rule: "Host(`provider.vault.localhost`)", service: provider-vault }
+
+  services:
+    provider-connector-api:          { loadBalancer: { servers: [{ url: "http://provider-connector:8080" }] } }
+    provider-connector-mgmt:         { loadBalancer: { servers: [{ url: "http://provider-connector:8081" }] } }
+    provider-connector-protocol:     { loadBalancer: { servers: [{ url: "http://provider-connector:8082" }] } }
+    provider-connector-control:      { loadBalancer: { servers: [{ url: "http://provider-connector:8083" }] } }
+    provider-connector-catalog:      { loadBalancer: { servers: [{ url: "http://provider-connector:8084" }] } }
+    provider-connector-version:      { loadBalancer: { servers: [{ url: "http://provider-connector:8085" }] } }
+    provider-connector-catalogproxy: { loadBalancer: { servers: [{ url: "http://provider-connector:8086" }] } }
+    provider-connector-public:       { loadBalancer: { servers: [{ url: "http://provider-connector:11001" }] } }
+
+    provider-ih-api:         { loadBalancer: { servers: [{ url: "http://provider-ih:7080" }] } }
+    provider-ih-credentials: { loadBalancer: { servers: [{ url: "http://provider-ih:7081" }] } }
+    provider-ih-identity:    { loadBalancer: { servers: [{ url: "http://provider-ih:7082" }] } }
+    provider-ih-did:         { loadBalancer: { servers: [{ url: "http://provider-ih:7083" }] } }
+    provider-ih-version:     { loadBalancer: { servers: [{ url: "http://provider-ih:7085" }] } }
+    provider-ih-sts:         { loadBalancer: { servers: [{ url: "http://provider-ih:7086" }] } }
+
+    provider-dashboard: { loadBalancer: { servers: [{ url: "http://provider-dashboard:80" }] } }
+    provider-keycloak:  { loadBalancer: { servers: [{ url: "http://provider-keycloak:8080" }] } }
+    provider-vault:     { loadBalancer: { servers: [{ url: "http://provider-ih-vault:8200" }] } }

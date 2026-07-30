@@ -1,26 +1,14 @@
 services:
   consumer-dashboard:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/data-dashboard:${IMAGE_TAG}
-    ports:
-      - "28080:80"
     volumes:
       - ../docker/data-dashboard/config/conf-consumer/consumer.nginx.conf:/etc/nginx/nginx.conf
       - ../docker/data-dashboard/config/conf-consumer/consumer.config.json:/usr/share/nginx/html/assets/config/app.config.json
     user: "root"
     depends_on:
       - consumer-connector
-
   consumer-connector:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/connector:${IMAGE_TAG}
-    ports:
-      - "8080:8080"
-      - "8081:8081"
-      - "8082:8082"
-      - "8083:8083"
-      - "8084:8084"
-      - "8085:8085"
-      - "8086:8086"
-      - "11001:11001"
     volumes:
       - ./.generated/docker/connector/config/configuration-consumer.properties:/app/configuration.properties:ro
     environment:
@@ -33,16 +21,8 @@ services:
         condition: service_started
       vault-unseal:
         condition: service_completed_successfully
-
   consumer-ih:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
-    ports:
-      - "7080:7080"
-      - "7081:7081"
-      - "7082:7082"
-      - "7083:7083"
-      - "7085:7085"
-      - "7086:7086"
     volumes:
       - ./.generated/docker/identity-hub/config/configuration-consumer.properties:/app/configuration.properties:ro
       - ../docker/identity-hub/credentials/consumer:/app/credentials/consumer:ro
@@ -55,7 +35,6 @@ services:
         condition: service_healthy
       consumer-ih-vault:
         condition: service_healthy
-
   consumer-keycloak:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-provider:${IMAGE_TAG}
     restart: always
@@ -66,8 +45,8 @@ services:
       KC_DB_SCHEMA: public
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: edc
-      KC_HOSTNAME: http://localhost:48082
-      KC_HOSTNAME_ADMIN: http://localhost:48082
+      KC_HOSTNAME: http://consumer.keycloak.localhost
+      KC_HOSTNAME_ADMIN: http://consumer.keycloak.localhost
       KC_HOSTNAME_STRICT: 'false'
       KC_HOSTNAME_STRICT_BACKCHANNEL: 'false'
       KC_HTTP_ENABLED: 'true'
@@ -78,9 +57,6 @@ services:
     depends_on:
       consumer-keycloak-postgres:
         condition: service_healthy
-    ports:
-      - "48082:8080"
-
   consumer-keycloak-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
     restart: always
@@ -95,10 +71,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5451:5432'
-    volumes:
-      - 'consumer-keycloak-postgresql:/bitnami/postgresql'
 
   consumer-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
@@ -114,10 +86,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5450:5432'
-    volumes:
-      - 'consumer-postgresql:/bitnami/postgresql'
 
   consumer-ih-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
@@ -133,10 +101,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5452:5432'
-    volumes:
-      - 'consumer-ih-postgresql:/bitnami/postgresql'
 
   consumer-ih-vault:
     image: hashicorp/vault:1.16
@@ -157,8 +121,6 @@ services:
       timeout: 3s
       retries: 30
       start_period: 5s
-    ports:
-      - "8202:8200"
 
 volumes:
   consumer-postgresql:
@@ -169,4 +131,3 @@ volumes:
     driver: local
   consumer-ih-vault:
     driver: local
-  
