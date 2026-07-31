@@ -237,8 +237,8 @@ data_space_keycloak_hostname: "data-space-keycloak-sage-staging-data-space.apps.
 
 # CONFIG OBJECTS
 sagepublicdashboard_app_config_obj:
-  managementApiUrl: "https://sage-public-connector-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/management"
-  catalogUrl: "https://sage-public-connector-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/catalog-proxy/catalog/request"
+  managementApiUrl: "/api/management"
+  catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-4"
   # 'local' | 'production' only - 'local' merely rewrites http: URLs, and staging is
   # https, so 'production' is the correct value here. There is no "staging" mode.
@@ -252,8 +252,8 @@ sagepublicdashboard_app_config_obj:
   oauthClientId: "data-space-users"
 
 edwindashboard_app_config_obj:
-  managementApiUrl: "https://edwin-connector-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/management"
-  catalogUrl: "https://edwin-connector-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/catalog-proxy/catalog/request"
+  managementApiUrl: "/api/management"
+  catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-3"
   deploymentMode: "production"
   backendUrl: "https://sage-public-backend-sage-staging-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"

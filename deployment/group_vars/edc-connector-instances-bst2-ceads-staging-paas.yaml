@@ -237,8 +237,8 @@ data_space_keycloak_hostname: "data-space-keycloak-ceads-staging-data-space.apps
 
 # CONFIG OBJECTS
 ceadspublicdashboard_app_config_obj:
-  managementApiUrl: "https://ceads-public-connector-ceads-staging-data-space.apps.bst2.paas.psnc.pl/api/management"
-  catalogUrl: "https://ceads-public-connector-ceads-staging-data-space.apps.bst2.paas.psnc.pl/api/catalog-proxy/catalog/request"
+  managementApiUrl: "/api/management"
+  catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-4"
   # 'local' | 'production' only - 'local' merely rewrites http: URLs, and staging is
   # https, so 'production' is the correct value here. There is no "staging" mode.
@@ -252,8 +252,8 @@ ceadspublicdashboard_app_config_obj:
   oauthClientId: "data-space-users"
 
 edwindashboard_app_config_obj:
-  managementApiUrl: "https://edwin-connector-ceads-staging-data-space.apps.bst2.paas.psnc.pl/api/management"
-  catalogUrl: "https://edwin-connector-ceads-staging-data-space.apps.bst2.paas.psnc.pl/api/catalog-proxy/catalog/request"
+  managementApiUrl: "/api/management"
+  catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-3"
   deploymentMode: "production"
   backendUrl: "https://ceads-public-backend-ceads-staging-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
