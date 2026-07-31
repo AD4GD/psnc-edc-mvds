@@ -3,6 +3,10 @@ default:
 
 variables:
   GIT_STRATEGY: clone
+  SKIP_BUILD:
+    value: "false"
+    options: ["false", "true"]
+    description: "Skip image build + upload and go straight to the deploy buttons (config-only changes)."
 
 stages:
   - build
@@ -18,6 +22,8 @@ Build images:
   script:
     - devlab_build_images
   rules:
+    - if: '$SKIP_BUILD == "true"'
+      when: never
     - when: on_success
       variables:
         REGISTRY_PROJECT: "demeter"
@@ -27,6 +33,8 @@ Upload images:
   script:
     - devlab_push_images
   rules:
+    - if: '$SKIP_BUILD == "true"'
+      when: never
     - when: on_success
       variables:
         REGISTRY_PROJECT: "demeter"
@@ -87,8 +95,10 @@ Publish images to public DockerHub:
     - cd ${CI_PROJECT_DIR}/docker
     - ./push-images-public.sh
   rules:
-    - when: manual
-      allow_failure: true
+    - if: '$SKIP_BUILD == "true"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == "master"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
 
 # ---------------------------------------------------------------------------
 # Deployment
