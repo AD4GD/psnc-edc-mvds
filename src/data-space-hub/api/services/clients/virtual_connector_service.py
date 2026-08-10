@@ -7,6 +7,7 @@ Identity Hub to provision a new participant context on the participant's behalf
 from urllib.parse import quote
 
 import httpx
+from api.core.identifiers import derive_participant_context_id
 from api.core.logging_config import setup_logging
 from api.core.settings import VirtualConnectorSettings as VCS
 from fastapi import HTTPException
@@ -20,15 +21,21 @@ MIN_LOGIN_LENGTH = 3
 MAX_LOGIN_LENGTH = 64
 
 
-"""vault doesn't accept too long keys, so setting context_id"""
-def _participant_context_id(did: str) -> str:
-    return did.rsplit(":", 1)[-1]
+def key_id(did: str) -> str:
+    """Published verification-method id / token `kid`. Must stay the full DID -
+    verifiers reject a `kid` that is not a DID URL. Never a vault name."""
+    return f"{did}#key-1"
+
 
 def public_key_alias(did: str) -> str:
-    return f"{_participant_context_id(did)}#key-1"
+    """Vault name of the public key. Keyed by participant context id, not the DID:
+    the vault refuses the long name. Unique per participant, so safe."""
+    return f"{derive_participant_context_id(did)}#key-1"
+
 
 def private_key_alias(did: str) -> str:
-    return f"{_participant_context_id(did)}#key-1-private"
+    """Vault name of the private key - see `public_key_alias`."""
+    return f"{derive_participant_context_id(did)}#key-1-private"
 
 
 class VirtualConnectorService:
@@ -107,7 +114,7 @@ class VirtualConnectorService:
         """Create the participant context in the virtual connector's Identity Hub
         (mirrors deployment/scripts/init-dataspace). Uses the shared signing key
         and the IH super-user key; the IH provisions the STS client secret under
-        the given alias."""
+        the given alias. `keyId` is a DID URL, `privateKeyAlias` a vault name."""
         url = f"{VCS.identity_hub_identity_url.rstrip('/')}/v1alpha/participants"
         body = {
             "roles": [],
@@ -128,7 +135,7 @@ class VirtualConnectorService:
             "did": did,
             "keys": [
                 {
-                    "keyId": public_key_alias(did),
+                    "keyId": key_id(did),
                     "privateKeyAlias": private_key_alias(did),
                     "publicKeyPem": VCS.normalized_public_key_pem,
                 }
