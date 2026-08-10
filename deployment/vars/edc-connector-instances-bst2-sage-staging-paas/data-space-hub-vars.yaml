@@ -44,6 +44,7 @@ dataspacehub_configmap__05_defaults:
   #   VIRTUAL_CONNECTOR_KC_USERNAME, _KC_PASSWORD, _PRIVATE_KEY_PEM
   VIRTUAL_CONNECTOR_MANAGEMENT_URL: https://sage-public-connector-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/management
   VIRTUAL_CONNECTOR_DSP_URL: https://sage-public-connector-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/dsp
+  VIRTUAL_CONNECTOR_DASHBOARD_URL: https://sage-public-dashboard-sage-staging-data-space.apps.bst2.paas.psnc.pl
   # trailing colon is required: the participant's chosen login is appended verbatim
   VIRTUAL_CONNECTOR_DID_PREFIX: "did:web:sage-public-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl:"
   VIRTUAL_CONNECTOR_IH_IDENTITY_URL: https://sage-public-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/identity

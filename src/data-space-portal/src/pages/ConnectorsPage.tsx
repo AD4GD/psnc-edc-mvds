@@ -14,6 +14,35 @@ const emptyForm: ConnectorInput = {
   visible_in_catalog: false,
 };
 
+/**
+ * Password line of the virtual-connector card. The connector realm has self-service
+ * reset disabled, so a lost password means offboard + register again in every state.
+ */
+function VcPasswordHint({ info }: { info: VirtualConnectorInfo }) {
+  // Keycloak forces the change during the dashboard sign-in, so the link is the
+  // dashboard itself - there is no separate "set your password" page to send them to.
+  const signIn = (label: string) =>
+    info.dashboard_url ? (
+      <a href={info.dashboard_url} target="_blank" rel="noopener noreferrer">{label}</a>
+    ) : (
+      <span>{label}</span>
+    );
+
+  const body =
+    info.password_temporary === true ? (
+      <>
+        📧 Temporary password emailed - {signIn("sign in once")} to set your own.
+        Lost the email? Offboard and register again.
+      </>
+    ) : info.password_temporary === false ? (
+      <>🔒 Set by you at first sign-in - not stored here. Lost it? Offboard and register again.</>
+    ) : (
+      <>🔒 Not stored here. Lost it? Offboard and register again.</>
+    );
+
+  return <span className="text-muted" style={{ fontSize: "12px" }}>{body}</span>;
+}
+
 export function ConnectorsPage() {
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [loading, setLoading] = useState(true);
@@ -166,7 +195,10 @@ export function ConnectorsPage() {
       setShowVcReg(false);
       if (res.credentials_emailed) {
         setVcNoticeError(false);
-        setVcNotice(`Your connector credentials were emailed to ${res.credentials_emailed_to}.`);
+        setVcNotice(
+          `Your connector credentials were emailed to ${res.credentials_emailed_to}. ` +
+            "The password is temporary - sign in once to set your own.",
+        );
       } else {
         setVcNoticeError(true);
         setVcNotice("Registered, but we couldn't email your credentials. Offboard and retry, or contact an admin.");
@@ -320,6 +352,29 @@ export function ConnectorsPage() {
                 alignItems: "center",
               }}
             >
+              {/* No fallback URL portal-side: a dead link is worse than no row. */}
+              {vcInfo.dashboard_url && (
+                <>
+                  <span className="text-muted">Dashboard</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    <a
+                      href={vcInfo.dashboard_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ wordBreak: "break-all" }}
+                    >
+                      {vcInfo.dashboard_url}
+                    </a>
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => copyVc(vcInfo.dashboard_url ?? "", "dashboard")}
+                    >
+                      {vcCopied === "dashboard" ? "✓ Copied" : "Copy"}
+                    </button>
+                  </span>
+                </>
+              )}
+
               <span className="text-muted">Connector login</span>
               <span style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <code>{vcInfo.keycloak_username}</code>
@@ -332,9 +387,7 @@ export function ConnectorsPage() {
               </span>
 
               <span className="text-muted">Password</span>
-              <span className="text-muted" style={{ fontSize: "12px" }}>
-                📧 Sent to your email - not stored. Lost it? Offboard and register again.
-              </span>
+              <VcPasswordHint info={vcInfo} />
 
               <span className="text-muted">DID</span>
               <code style={{ wordBreak: "break-all" }}>{vcInfo.did}</code>

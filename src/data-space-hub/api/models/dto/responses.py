@@ -100,6 +100,7 @@ class VirtualConnectorRegistrationResponse(BaseModel):
     dsp_endpoint: str
     credentials_emailed: bool
     credentials_emailed_to: Optional[str] = None
+    dashboard_url: Optional[str] = None
 
 
 class VirtualConnectorInfoResponse(BaseModel):
@@ -112,6 +113,9 @@ class VirtualConnectorInfoResponse(BaseModel):
     sts_secret_alias: Optional[str] = None
     visible_in_catalog: Optional[bool] = None
     dsp_endpoint: Optional[str] = None
+    # None when Keycloak could not be asked - distinct from False.
+    password_temporary: Optional[bool] = None
+    dashboard_url: Optional[str] = None
 
 
 class HealthResponse(BaseModel):

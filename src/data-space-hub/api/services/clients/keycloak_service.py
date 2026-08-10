@@ -297,13 +297,10 @@ class KeycloakService:
     def create_connector_user(
         self, username: str, participant_context_id: str, *, realm: Optional[str] = None, length: int = 20
     ) -> tuple[str, str]:
-        """Create a dedicated Keycloak user for a virtual-connector participant in
-        the given realm.
+        """Create the participant's connector user; returns (user_id, temporary_password).
 
-        The user carries a `participant_context_id` custom attribute and a
-        (non-temporary) generated password so the participant can obtain
-        connector bearer tokens via the password grant. Returns
-        (user_id, generated_password); the password is emailed, never stored.
+        Until the participant replaces the temporary password, the password grant
+        refuses tokens with "Account is not fully set up".
         """
         admin = self._admin(realm)
         payload: Dict[str, Any] = {
@@ -314,15 +311,28 @@ class KeycloakService:
             "enabled": True,
             "emailVerified": True,
             "attributes": {"participant_context_id": [participant_context_id]},
-            "requiredActions": [],
+            # Password only - the profile is set above, so Keycloak skips UPDATE_PROFILE.
+            "requiredActions": ["UPDATE_PASSWORD"],
         }
         user_id = admin.create_user(payload, exist_ok=False)
         alphabet = string.ascii_letters + string.digits
         password = "".join(secrets.choice(alphabet) for _ in range(length))
-        # Non-temporary so the password grant works without an interactive reset.
-        admin.set_user_password(user_id=user_id, password=password, temporary=False)
+        admin.set_user_password(user_id=user_id, password=password, temporary=True)
         logger.info(f"Created virtual-connector Keycloak user '{username}' -> {user_id} (realm={realm or KeycloakSettings.keycloak_realm})")
         return user_id, password
+
+    def connector_password_is_temporary(self, user_id: str, *, realm: Optional[str] = None) -> Optional[bool]:
+        """Whether UPDATE_PASSWORD is still pending on the connector user.
+
+        None when Keycloak cannot be asked - distinct from False, so callers can fall
+        back to state-neutral wording.
+        """
+        try:
+            user = self._admin(realm).get_user(user_id)
+        except Exception as e:  # pylint: disable=W0718
+            logger.warning(f"Could not read requiredActions for connector user {user_id}: {e}")
+            return None
+        return "UPDATE_PASSWORD" in (user.get("requiredActions") or [])
 
     def delete_user(self, user_id: str, *, realm: Optional[str] = None) -> None:
         """Delete a Keycloak user by id in the given realm (best-effort, used for rollback/offboard)."""

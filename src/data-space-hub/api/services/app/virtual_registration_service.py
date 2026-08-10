@@ -68,6 +68,12 @@ class VirtualRegistrationService:
         connector = await async_postgres_service.get_virtual_connector(participant.id)
         if not connector:
             return {"registered": False}
+        # Asked live: Keycloak never tells the hub about the change, so a stored flag rots.
+        password_temporary = (
+            keycloak_service.connector_password_is_temporary(connector.keycloak_user_id, realm=VCS.kc_realm)
+            if connector.keycloak_user_id
+            else None
+        )
         return {
             "registered": True,
             "connector_id": str(connector.id),
@@ -77,6 +83,8 @@ class VirtualRegistrationService:
             "sts_secret_alias": connector.sts_secret_alias,
             "visible_in_catalog": bool(connector.visible_in_catalog),
             "dsp_endpoint": _dsp_endpoint(connector.participant_context_id),
+            "password_temporary": password_temporary,
+            "dashboard_url": VCS.dashboard_url,
         }
 
     async def register(self, participant, login: str, visible_in_catalog: bool = False) -> dict:
@@ -169,6 +177,7 @@ class VirtualRegistrationService:
             "dsp_endpoint": _dsp_endpoint(login),
             "credentials_emailed": credentials_emailed,
             "credentials_emailed_to": participant.email if credentials_emailed else None,
+            "dashboard_url": VCS.dashboard_url,
         }
 
     def _email_credentials(self, participant, login: str, password: str, did: str) -> bool:
@@ -186,6 +195,7 @@ class VirtualRegistrationService:
                         "connector_password": password,
                         "did": did,
                         "participant_context_id": login,
+                        "dashboard_url": VCS.dashboard_url,
                     },
                 ),
                 body_type="html",

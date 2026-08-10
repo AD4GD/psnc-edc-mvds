@@ -23,6 +23,16 @@ TEMPLATE = """
       .credentials-box p { margin: 4px 0; }
       .credentials-box .label { color: #555; font-size: 13px; }
       .credentials-box .value { font-weight: bold; font-size: 15px; color: #111; }
+      .cta {
+        display: inline-block;
+        background: #1a73e8;
+        color: #fff !important;
+        text-decoration: none;
+        padding: 10px 18px;
+        border-radius: 5px;
+        font-weight: bold;
+        font-size: 14px;
+      }
     </style>
   </head>
   <body>
@@ -34,15 +44,25 @@ TEMPLATE = """
       <div class="credentials-box">
         <p><span class="label">Connector username:</span></p>
         <p><span class="value">{{ connector_username }}</span></p>
-        <p><span class="label">Password:</span></p>
+        <p><span class="label">Temporary password:</span></p>
         <p><span class="value">{{ connector_password }}</span></p>
         <p><span class="label">DID:</span></p>
         <p><span class="value">{{ did }}</span></p>
         <p><span class="label">Participant context id:</span></p>
         <p><span class="value">{{ participant_context_id }}</span></p>
+        {% if dashboard_url %}
+        <p><span class="label">Connector dashboard:</span></p>
+        <p><span class="value"><a href="{{ dashboard_url }}">{{ dashboard_url }}</a></span></p>
+        {% endif %}
       </div>
 
-      <p style="color:#c00;margin-top:18px;font-size:13px;">⚠️ Store this password securely - it is not shown anywhere in the portal. If you lose it, offboard and register again to get new credentials.</p>
+      <p style="margin-top:18px;font-size:14px;"><strong>The password above is temporary.</strong> Sign in once with it and you will be asked to choose a permanent password straight away. Until you do, these credentials will not issue connector tokens.</p>
+      {% if dashboard_url %}
+      <p style="margin:16px 0;"><a class="cta" href="{{ dashboard_url }}">Sign in and set my password</a></p>
+      <p style="color:#888;font-size:12px;word-break:break-all;">If the button does not work, open: {{ dashboard_url }}</p>
+      {% endif %}
+
+      <p style="color:#c00;margin-top:18px;font-size:13px;">⚠️ Keep the password you choose safe - it is never shown in the portal. If you lose it, offboard and register again to get new credentials.</p>
       <p style="color:#888;margin-top:12px;font-size:13px;">If you have any questions, just reply to this email.</p>
     </div>
   </body>

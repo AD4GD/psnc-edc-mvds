@@ -51,6 +51,7 @@ export interface VirtualConnectorRegistration {
   dsp_endpoint: string;
   credentials_emailed: boolean;
   credentials_emailed_to?: string | null;
+  dashboard_url?: string | null;
 }
 
 export interface VirtualConnectorInfo {
@@ -62,6 +63,9 @@ export interface VirtualConnectorInfo {
   sts_secret_alias?: string;
   visible_in_catalog?: boolean;
   dsp_endpoint?: string;
+  /** null/undefined when Keycloak could not be asked - distinct from false. */
+  password_temporary?: boolean | null;
+  dashboard_url?: string | null;
 }
 
 export interface ConnectorInput {

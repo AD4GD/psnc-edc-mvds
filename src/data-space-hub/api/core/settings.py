@@ -134,6 +134,9 @@ class VirtualConnectorSettings(BaseSettings):
     # EDC connector management API + DSP
     management_url: str = Field("http://virtual-connector:8391/api/management", alias="VIRTUAL_CONNECTOR_MANAGEMENT_URL")
     dsp_url: str = Field("http://virtual-connector:8392/api/dsp", alias="VIRTUAL_CONNECTOR_DSP_URL")
+    # Never called by the hub - handed to the participant's browser, so unlike the
+    # URLs around it this one must be publicly reachable.
+    dashboard_url: str = Field("http://localhost:8480", alias="VIRTUAL_CONNECTOR_DASHBOARD_URL")
     # Identity: the DID prefix is fixed (it is the virtual connector's Identity Hub);
     # the participant only chooses the last segment (= participant context id).
     did_prefix: str = Field("did:web:virtual-ih%3A7113:", alias="VIRTUAL_CONNECTOR_DID_PREFIX")
