@@ -30,6 +30,7 @@ from api.services.clients import (
     keycloak_service,
     virtual_connector_service,
 )
+from api.services.clients.virtual_connector_service import MAX_LOGIN_LENGTH, MIN_LOGIN_LENGTH
 from api.templates.email import virtual_connector_credentials_template
 from api.templates.template_filler import render_jinja_template
 from fastapi import HTTPException, status
@@ -42,6 +43,24 @@ logger = setup_logging()
 def _dsp_endpoint(login: str) -> str:
     """The participant's DSP endpoint on the shared virtual connector."""
     return f"{VCS.dsp_url.rstrip('/')}/{login}"
+
+
+def _assert_valid_login(login: str) -> None:
+    """Reject a login the downstream systems cannot take.
+
+    Keycloak refuses usernames shorter than MIN_LOGIN_LENGTH, and the participant's
+    Vault key aliases are derived from the login, so it needs an upper bound too.
+    Checked up front because otherwise both surface late - mid-registration, after a
+    rollback - as a misleading 401.
+    """
+    if not MIN_LOGIN_LENGTH <= len(login) <= MAX_LOGIN_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"Participant context id must be between {MIN_LOGIN_LENGTH} and "
+                f"{MAX_LOGIN_LENGTH} characters (got {len(login)})."
+            ),
+        )
 
 
 class VirtualRegistrationService:
@@ -61,6 +80,8 @@ class VirtualRegistrationService:
         }
 
     async def register(self, participant, login: str, visible_in_catalog: bool = False) -> dict:
+        _assert_valid_login(login)
+
         did = f"{VCS.did_prefix}{login}"
         sts_secret_alias = f"{login}-sts-secret"
 

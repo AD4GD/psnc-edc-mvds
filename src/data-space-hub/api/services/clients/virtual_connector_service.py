@@ -15,17 +15,20 @@ logger = setup_logging()
 
 MGMT_CONTEXT = ["https://w3id.org/edc/connector/management/v2"]
 _TIMEOUT = 15
+# Keycloak rejects anything shorter with error-invalid-length
+MIN_LOGIN_LENGTH = 3
+MAX_LOGIN_LENGTH = 64
 
+
+"""vault doesn't accept too long keys, so setting context_id"""
+def _participant_context_id(did: str) -> str:
+    return did.rsplit(":", 1)[-1]
 
 def public_key_alias(did: str) -> str:
-    """Verifier public key alias (also the DID verification-method id)."""
-    return f"{did}#key-1"
-
+    return f"{_participant_context_id(did)}#key-1"
 
 def private_key_alias(did: str) -> str:
-    """Signer private key alias - per participant (not the shared 'key-1'), so
-    create/delete only ever touches one participant's key."""
-    return f"{did}#key-1-private"
+    return f"{_participant_context_id(did)}#key-1-private"
 
 
 class VirtualConnectorService:

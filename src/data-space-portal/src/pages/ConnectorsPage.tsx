@@ -514,7 +514,7 @@ export function ConnectorsPage() {
             <h3>☁️ Register in the virtual connector</h3>
             <p className="text-muted" style={{ fontSize: "0.85em" }}>
               Choose an identifier - it becomes your participant context id and the last segment of
-              your DID (<code>did:web:virtual-ih%3A7113:&lt;id&gt;</code>). It must be unique.
+              your DID. It must be unique.
             </p>
             <form onSubmit={handleVcRegister} className="form">
               <div className="form-field">
@@ -526,7 +526,9 @@ export function ConnectorsPage() {
                     onChange={(e) => setVcLogin(e.target.value)}
                     placeholder="e.g. acme-corp"
                     pattern="[A-Za-z0-9._-]+"
-                    title="Letters, digits, '.', '_' and '-' only"
+                    minLength={3}
+                    maxLength={64}
+                    title="3-64 characters; letters, digits, '.', '_' and '-' only"
                     style={{ flex: 1 }}
                   />
                   <button
@@ -537,11 +539,6 @@ export function ConnectorsPage() {
                     🎲 Generate GUID
                   </button>
                 </div>
-                {vcLogin.trim() && (
-                  <small className="text-muted" style={{ fontSize: "12px", wordBreak: "break-all" }}>
-                    DID: <code>did:web:virtual-ih%3A7113:{vcLogin.trim()}</code>
-                  </small>
-                )}
               </div>
               <div className="form-field">
                 <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
@@ -553,9 +550,7 @@ export function ConnectorsPage() {
                   Make visible in the federated catalog
                 </label>
                 <small className="text-muted" style={{ fontSize: "12px", wordBreak: "break-all" }}>
-                  {vcVisible && vcLogin.trim()
-                    ? <>DSP URL will be registered as <code>http://virtual-connector:8392/api/dsp/{vcLogin.trim()}/2025-1</code></>
-                    : "The DSP URL is constructed automatically - no need to enter one."}
+                  The DSP URL is constructed automatically - no need to enter one.
                 </small>
               </div>
               {vcError && <div className="error-banner">{vcError}</div>}
