@@ -135,7 +135,7 @@ class VirtualConnectorService:
             "did": did,
             "keys": [
                 {
-                    "keyId": key_id(did),
+                    "keyId": public_key_alias(did),
                     "privateKeyAlias": private_key_alias(did),
                     "publicKeyPem": VCS.normalized_public_key_pem,
                 }

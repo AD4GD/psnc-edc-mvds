@@ -47,7 +47,7 @@
 
   # dataplane specific config
   EDC_DATAPLANE_API_PUBLIC_BASEURL: "https://ceads-public-connector-ceads-staging-data-space.apps.bst2.paas.psnc.pl/api/public"
-  EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS: did:web:ceads-public-identity-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl:anonymous#key-1
+  EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS: key1-public
   EDC_TRANSFER_PROXY_TOKEN_SIGNER_PRIVATEKEY_ALIAS: key-1
   EDC_DPF_SELECTOR_URL: https://ceads-public-connector-ceads-staging-data-space.apps.bst2.paas.psnc.pl/api/control/v1/dataplanes
   WEB_HTTP_PUBLIC_PORT: 11001
