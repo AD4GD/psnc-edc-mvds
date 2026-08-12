@@ -18,6 +18,17 @@ plugins {
     alias(libs.plugins.shadow)
 }
 
+// This runtime drives negotiations and transfers through the task executors
+// (control-plane-{contract,transfer}-task-executor + tasks-store-poll-executor). The classic
+// state machines ship in these two artifacts, which control-plane-core still pulls in; leaving
+// them on the classpath runs both engines over the same entity, producing duplicate DSP messages,
+// duplicate contract agreements, and "currently leased" / 409 failures against the counterparty.
+// Excluded configuration-wide because control-plane-core is reachable through several BOM paths.
+configurations.all {
+    exclude(group = "org.eclipse.edc", module = "control-plane-contract-manager")
+    exclude(group = "org.eclipse.edc", module = "control-plane-transfer-manager")
+}
+
 dependencies {
     // virtual control plane part
     implementation(project(":dist:bom:virtual-controlplane-base-bom"))
