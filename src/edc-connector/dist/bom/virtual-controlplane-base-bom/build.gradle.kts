@@ -32,6 +32,9 @@ dependencies {
     runtimeOnly(libs.edc.edr.store.core)
     runtimeOnly(libs.edc.edr.store.receiver)
 
+    runtimeOnly(libs.edc.callback.event.dispatcher)
+    runtimeOnly(libs.edc.callback.http.dispatcher)
+
 
     runtimeOnly(libs.edc.mgmtapi.v5)
     runtimeOnly(libs.edc.core.mgmtapi.jsonschema)

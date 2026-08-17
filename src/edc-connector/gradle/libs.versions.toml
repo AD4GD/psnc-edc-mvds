@@ -133,6 +133,11 @@ edc-edr-cache-api = { module = "org.eclipse.edc:edr-cache-api", version.ref = "e
 edc-edr-store-core = { module = "org.eclipse.edc:edr-store-core", version.ref = "edc" }
 edc-edr-store-receiver = { module = "org.eclipse.edc:edr-store-receiver", version.ref = "edc" }
 
+# transfer-process callbackAddresses: the dispatcher turns control-plane events into outbound
+# messages, the http one is the scheme handler that actually POSTs them
+edc-callback-event-dispatcher = { module = "org.eclipse.edc:callback-event-dispatcher", version.ref = "edc" }
+edc-callback-http-dispatcher = { module = "org.eclipse.edc:callback-http-dispatcher", version.ref = "edc" }
+
 edc-util-lib = { module = "org.eclipse.edc:util-lib", version.ref = "edc" }
 
 edc-spi-token = { module = "org.eclipse.edc:token-spi", version.ref = "edc" }
