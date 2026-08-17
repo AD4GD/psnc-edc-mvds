@@ -245,6 +245,8 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       if (storageTypeId == STORAGE_TYPE) {
         callbackAddresses.push(
           {
+            "@type": "CallbackAddress",
+            "transactional": false,
             "events": [
               "transfer.process.started"
             ],

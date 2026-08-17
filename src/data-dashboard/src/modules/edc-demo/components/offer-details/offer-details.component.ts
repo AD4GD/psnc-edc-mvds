@@ -414,6 +414,8 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         if (storageTypeId == STORAGE_TYPE && backendUrl) {
         callbackAddresses.push(
             {
+            "@type": "CallbackAddress",
+            "transactional": false,
             "events": [
                 "transfer.process.started"
             ],
