@@ -147,6 +147,46 @@
   font-size: 12px;
 }
 
+.negotiation-failure {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: var(--surface-3);
+  border: 1px solid rgba(244, 67, 54, 0.4);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.negotiation-failure mat-icon {
+  margin-top: 2px;
+}
+
+.failure-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.failure-toggle {
+  align-self: flex-start;
+  padding: 0;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.failure-detail {
+  margin: 8px 0 0;
+  padding: 12px;
+  background: #17181b;
+  border-radius: 8px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .loading-state,
 .error-state,
 .empty-state {

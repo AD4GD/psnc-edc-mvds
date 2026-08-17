@@ -211,7 +211,9 @@
           </div>
 
           <div class="status-row">
-            <mat-chip color="accent" selected class="status-chip">Negotiation: {{ negotiationState }}</mat-chip>
+            <mat-chip [color]="isNegotiationFailed() ? 'warn' : 'accent'" selected class="status-chip">
+              Negotiation: {{ negotiationState }}
+            </mat-chip>
             <mat-chip color="primary" selected class="status-chip">Transfer: {{ getTransferState() }}</mat-chip>
             <mat-chip *ngIf="isDownloading" color="warn" selected class="status-chip">
               <ng-container *ngIf="hasContentLength; else noSize">
@@ -222,6 +224,24 @@
               </ng-template>
             </mat-chip>
             <mat-chip *ngIf="contractAgreementId" selected class="status-chip">Agreement: {{ contractAgreementId }}</mat-chip>
+          </div>
+
+          <div class="negotiation-failure" *ngIf="negotiationFailure">
+            <mat-icon color="warn">error_outline</mat-icon>
+            <div class="failure-text">
+              <div class="label">Why it failed</div>
+              <div class="value wrap-text">{{ negotiationFailure.reason }}</div>
+              <button
+                mat-button
+                color="accent"
+                class="failure-toggle"
+                *ngIf="negotiationFailure.detail !== negotiationFailure.reason"
+                (click)="showNegotiationFailureDetail = !showNegotiationFailureDetail"
+              >
+                {{ showNegotiationFailureDetail ? 'Hide' : 'Show' }} full error
+              </button>
+              <pre class="failure-detail" *ngIf="showNegotiationFailureDetail">{{ negotiationFailure.detail }}</pre>
+            </div>
           </div>
 
           <mat-progress-bar

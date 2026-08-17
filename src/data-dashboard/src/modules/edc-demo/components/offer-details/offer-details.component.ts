@@ -31,6 +31,11 @@ interface RunningTransferProcess {
     isTransferStarted: boolean;
 }
 
+interface NegotiationFailure {
+    reason: string;
+    detail: string;
+}
+
 @Component({
     selector: 'edc-demo-offer-details',
     templateUrl: './offer-details.component.html',
@@ -52,8 +57,18 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
     negotiationState = 'IDLE';
     negotiation?: ContractNegotiation;
     negotiationInProgress = false;
+    negotiationFailure?: NegotiationFailure;
+    showNegotiationFailureDetail = false;
     contractAgreementId?: string;
     isDownloading = false;
+
+    private static readonly FAILED_NEGOTIATION_STATES = ['TERMINATED', 'ERROR'];
+
+    private static readonly ERROR_DETAIL_KEYS = [
+        'errorDetail',
+        'edc:errorDetail',
+        'https://w3id.org/edc/v0.0.1/ns/errorDetail'
+    ];
 
     private runningTransfers: RunningTransferProcess[] = [];
     private pollingHandleNegotiation?: any;
@@ -195,12 +210,13 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         const finishedNegotiationStates = [
             "FINALIZED",
             "VERIFIED",
-            "TERMINATED",
-            "ERROR"
+            ...OfferDetailsComponent.FAILED_NEGOTIATION_STATES
         ];
 
         this.negotiationInProgress = true;
         this.negotiationState = 'REQUESTED';
+        this.negotiationFailure = undefined;
+        this.showNegotiationFailureDetail = false;
 
         this.catalogService.initiateNegotiation(initiateRequest).subscribe(negotiationId => {
             console.log(negotiationId);
@@ -209,21 +225,7 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
                 this.catalogService.getNegotiationState(negotiationId).subscribe(updatedNegotiation => {
                     this.negotiation = updatedNegotiation;
                     this.negotiationState = updatedNegotiation.state ?? 'UNKNOWN';
-
-                    if (updatedNegotiation.state === 'TERMINATED') {
-                        const rawError = updatedNegotiation["https://w3id.org/edc/v0.0.1/ns/errorDetail"]?.[0]?.["@value"];
-                        if (rawError) {
-                            try {
-                                const messageJson = JSON.parse(rawError);
-                                const messageString = messageJson["dspace:reason"] ?? '';
-                                if (messageString) {
-                                    this.notificationService.showError(`Error starting negotiation (${messageString})`);
-                                }
-                            } catch (e) {
-                                this.notificationService.showError('Error starting negotiation');
-                            }
-                        }
-                    }
+                    this.negotiationFailure = this.readNegotiationFailure(updatedNegotiation);
 
                     if (finishedNegotiationStates.includes(updatedNegotiation.state ?? '')) {
                         this.negotiationInProgress = false;
@@ -233,18 +235,89 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
                         if (updatedNegotiation.state === 'VERIFIED' || updatedNegotiation.state === 'FINALIZED') {
                             this.contractAgreementId = this.getContractAgreementId(updatedNegotiation);
                             this.notificationService.showInfo('Contract negotiation complete!');
-                        } else if (updatedNegotiation.state === 'ERROR') {
-                            this.notificationService.showError('Negotiation failed - stopped polling');
+                        } else {
+                            this.notificationService.showError(
+                                this.negotiationFailure
+                                    ? `Negotiation ${this.negotiationState.toLowerCase()}: ${this.negotiationFailure.reason}`
+                                    : `Negotiation ${this.negotiationState.toLowerCase()} - stopped polling`
+                            );
                         }
                     }
                 });
             }, 1000);
         }
-        }, error => {
+        }, (error: HttpErrorResponse) => {
             this.negotiationInProgress = false;
+            this.negotiationState = 'ERROR';
+            const reason = this.describeHttpError(error);
+            this.negotiationFailure = { reason, detail: reason };
             console.error(error);
-            this.notificationService.showError('Error starting negotiation');
+            this.notificationService.showError(`Error starting negotiation: ${reason}`);
         });
+    }
+
+    isNegotiationFailed(): boolean {
+        return OfferDetailsComponent.FAILED_NEGOTIATION_STATES.includes(this.negotiationState);
+    }
+
+    private readNegotiationFailure(negotiation: ContractNegotiation): NegotiationFailure | undefined {
+        const detail = this.readErrorDetail(negotiation);
+        return detail ? { reason: this.toFailureReason(detail), detail } : undefined;
+    }
+
+    private readErrorDetail(negotiation: ContractNegotiation): string | undefined {
+        for (const key of OfferDetailsComponent.ERROR_DETAIL_KEYS) {
+            const raw = this.asArray((negotiation as any)[key])[0];
+            const value = typeof raw === 'string' ? raw : raw?.['@value'];
+            if (value) {
+                return value;
+            }
+        }
+        return undefined;
+    }
+
+    /**
+     * errorDetail is a human-readable prefix followed by the raw DSP error JSON, e.g.
+     * `Failed to request contract to provider: {"@type":"ContractNegotiationError",...,"reason":[...]}`.
+     * Swap that blob for its "reason" so the page shows the actual cause.
+     */
+    private toFailureReason(errorDetail: string): string {
+        const jsonStart = errorDetail.indexOf('{');
+        if (jsonStart < 0) {
+            return errorDetail;
+        }
+
+        let parsed: any;
+        try {
+            parsed = JSON.parse(errorDetail.substring(jsonStart));
+        } catch {
+            return errorDetail;
+        }
+
+        const reason = this.asArray(parsed?.reason ?? parsed?.['dspace:reason'] ?? parsed?.message)
+            .map((entry: any) => (typeof entry === 'string' ? entry : entry?.['@value']))
+            .filter(Boolean)
+            .join('; ');
+
+        const prefix = errorDetail.substring(0, jsonStart).replace(/[:\s]+$/, '');
+        if (!reason) {
+            return prefix || errorDetail;
+        }
+        return prefix ? `${prefix}: ${reason}` : reason;
+    }
+
+    private describeHttpError(error: HttpErrorResponse): string {
+        const body = error?.error;
+        if (typeof body === 'string' && body) {
+            return body;
+        }
+
+        const messages = this.asArray(body)
+            .map((entry: any) => entry?.message)
+            .filter(Boolean)
+            .join('; ');
+
+        return messages || error?.message || 'Unknown error';
     }
 
     private normalizeRules(rules: any): any[] {
