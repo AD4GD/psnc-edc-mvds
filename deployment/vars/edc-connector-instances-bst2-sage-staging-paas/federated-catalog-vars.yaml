@@ -72,3 +72,9 @@ federatedcatalog_configmap__05_defaults:
 
   # trusted issuers (JSON array of DIDs)
   EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl'] | to_json }}"
+
+  # DCP presentation scopes. Must match the connectors: a provider asks the crawler for the same
+  # credential types it asks any consumer for, and the crawler's token has to permit them.
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read

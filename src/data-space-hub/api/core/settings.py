@@ -118,6 +118,14 @@ class FederatedCatalogSettings(BaseSettings):
     sts_public_key_pem: str = Field(..., alias="FEDERATED_CATALOG_STS_PUBLIC_KEY_PEM")
     targets_url: str = Field(..., alias="FEDERATED_CATALOG_TARGETS_URL")
 
+    # used for VCs issuance on startup
+    participant_context_id: str = Field("authority", alias="FEDERATED_CATALOG_PARTICIPANT_CONTEXT_ID")
+    issue_credentials_on_startup: bool = Field(True, alias="FEDERATED_CATALOG_ISSUE_CREDENTIALS_ON_STARTUP")
+    credentials_retries: int = Field(10, alias="FEDERATED_CATALOG_CREDENTIALS_RETRIES")
+    credentials_retry_delay_seconds: int = Field(6, alias="FEDERATED_CATALOG_CREDENTIALS_RETRY_DELAY_SECONDS")
+    credential_region: str = Field("eu", alias="FEDERATED_CATALOG_CREDENTIAL_REGION")
+    credential_purpose: str = Field("research", alias="FEDERATED_CATALOG_CREDENTIAL_PURPOSE")
+
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",

@@ -30,6 +30,7 @@ dataspacehub_configmap__05_defaults:
   FEDERATED_CATALOG_IDENTITY_HUB_CREDENTIALS_URL: https://federated-catalog-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/credentials
   FEDERATED_CATALOG_STS_PUBLIC_KEY_PEM: -----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1l0Lof0a1yBc8KXhesAnoBvxZw5r\noYnkAXuqCYfNK3ex+hMWFuiXGUxHlzShAehR6wvwzV23bbC0tcFcVgW//A==\n-----END PUBLIC KEY-----\n
   FEDERATED_CATALOG_TARGETS_URL: https://federated-catalog-sage-staging-data-space.apps.bst2.paas.psnc.pl/api/targets
+  FEDERATED_CATALOG_PARTICIPANT_CONTEXT_ID: authority
 
   # virtual connector (self-onboarding via the data-space portal)
   #
