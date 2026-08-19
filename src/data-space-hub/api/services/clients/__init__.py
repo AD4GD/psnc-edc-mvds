@@ -4,6 +4,7 @@ from .postgres_service import AsyncPostgresService, async_postgres_service
 from .vault_init import VaultInitializer
 from .vault_service import VaultService, vault_service
 from .federated_catalog_service import FederatedCatalogService, federated_catalog_service
+from .fc_identity_hub_service import FederatedCatalogIdentityHubService, fc_identity_hub_service
 from .virtual_connector_service import VirtualConnectorService, virtual_connector_service
 
 __all__ = [
@@ -14,6 +15,8 @@ __all__ = [
     "VaultInitializer",
     "FederatedCatalogService",
     "federated_catalog_service",
+    "FederatedCatalogIdentityHubService",
+    "fc_identity_hub_service",
     "VirtualConnectorService",
     "virtual_connector_service",
     "keycloak_service",

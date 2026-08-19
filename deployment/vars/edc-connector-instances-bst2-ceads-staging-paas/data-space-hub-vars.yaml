@@ -31,6 +31,9 @@ dataspacehub_configmap__05_defaults:
   FEDERATED_CATALOG_STS_PUBLIC_KEY_PEM: -----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1l0Lof0a1yBc8KXhesAnoBvxZw5r\noYnkAXuqCYfNK3ex+hMWFuiXGUxHlzShAehR6wvwzV23bbC0tcFcVgW//A==\n-----END PUBLIC KEY-----\n
   FEDERATED_CATALOG_TARGETS_URL: https://federated-catalog-ceads-staging-data-space.apps.bst2.paas.psnc.pl/api/targets
   FEDERATED_CATALOG_PARTICIPANT_CONTEXT_ID: authority
+  FEDERATED_CATALOG_IDENTITY_HUB_BASE_URL: https://federated-catalog-identity-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl
+  FEDERATED_CATALOG_VAULT_URL: https://federated-catalog-keyvault-ceads-staging-data-space.apps.bst2.paas.psnc.pl
+  FEDERATED_CATALOG_STS_CLIENT_SECRET_ALIAS: fc-sts-client-secret
 
   # virtual connector (self-onboarding via the data-space portal)
   #

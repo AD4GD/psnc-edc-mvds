@@ -126,6 +126,19 @@ class FederatedCatalogSettings(BaseSettings):
     credential_region: str = Field("eu", alias="FEDERATED_CATALOG_CREDENTIAL_REGION")
     credential_purpose: str = Field("research", alias="FEDERATED_CATALOG_CREDENTIAL_PURPOSE")
 
+    provision_participant_context: bool = Field(True, alias="FEDERATED_CATALOG_PROVISION_PARTICIPANT_CONTEXT")
+    identity_hub_base_url: str = Field("", alias="FEDERATED_CATALOG_IDENTITY_HUB_BASE_URL")
+    vault_url: str = Field("", alias="FEDERATED_CATALOG_VAULT_URL")
+    vault_token: str = Field("", alias="FEDERATED_CATALOG_VAULT_TOKEN")
+    vault_secret_mount: str = Field("secret", alias="FEDERATED_CATALOG_VAULT_MOUNT")
+    aes_key_alias: str = Field("ih-aes-key", alias="FEDERATED_CATALOG_AES_KEY_ALIAS")
+    sts_client_secret_alias: str = Field("fc-sts-client-secret", alias="FEDERATED_CATALOG_STS_CLIENT_SECRET_ALIAS")
+
+    @property
+    def normalized_sts_public_key_pem(self) -> str:
+        # Allow the PEM to be supplied with escaped newlines via env.
+        return self.sts_public_key_pem.replace("\\n", "\n")
+
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",

@@ -3,9 +3,10 @@
 The catalog is a DSP client: to fetch a catalog from a connector it runs the DCP
 handshake and has to present its own VCs, exactly like any participant. They live in
 the catalog's Identity Hub. Participants get theirs through the portal, but the
-catalog has no portal user, so until now its credentials existed only because
-someone ran init-dataspace by hand. The hub is the dataspace authority and the
-issuer of record, so it provisions them itself on startup.
+catalog has no portal user, so its credentials existed only because someone ran
+init-dataspace by hand. The hub is the dataspace authority and the issuer of record,
+so it provisions them itself on startup - including the participant context that
+holds them, via fc_identity_hub_service, when the Identity Hub has none.
 
 De-duplication has to happen against the Identity Hub: issued_credentials requires a
 participant row and the catalog has none, so the hub keeps no local record of what
@@ -27,6 +28,7 @@ from api.services.app.vc_generator_service import (
     build_membership_claims,
     vc_generator_service,
 )
+from api.services.clients.fc_identity_hub_service import fc_identity_hub_service
 from fastapi import HTTPException
 
 from .vc_saver_service import vc_saver_service
@@ -61,9 +63,23 @@ class FederatedCatalogCredentialService:
             )
         return r.json() if r.text else []
 
+    async def _list_credentials_provisioning(self) -> List[dict]:
+        """Credentials the catalog holds, creating its participant context first if it
+        has none. Kept out of `list_credentials` so the read-only admin endpoint stays
+        read-only."""
+        try:
+            return await self.list_credentials()
+        except ParticipantContextMissing:
+            if not FCS.provision_participant_context:
+                raise
+            logger.info(
+                f"Federated Catalog participant context '{FCS.participant_context_id}' is missing - provisioning it")
+            await fc_identity_hub_service.ensure_participant_context()
+            return await self.list_credentials()
+
     async def ensure_credentials(self, force: bool = False) -> dict:
         """Issue the credential types the catalog is missing and push them to its Identity Hub."""
-        present = self._present_types(await self.list_credentials())
+        present = self._present_types(await self._list_credentials_provisioning())
         missing = list(SUPPORTED_CREDENTIAL_TYPES) if force else [
             t for t in SUPPORTED_CREDENTIAL_TYPES if t not in present
         ]
@@ -110,11 +126,12 @@ class FederatedCatalogCredentialService:
                 await self.ensure_credentials()
                 return
             except ParticipantContextMissing:
-                # Retrying cannot fix this one - the context is created by the Identity Hub
-                # bootstrap (init-dataspace phase 3), not by the hub.
+                # Only reachable with provisioning disabled - otherwise ensure_credentials
+                # creates the context rather than raising.
                 logger.error(
                     f"Federated Catalog participant context '{FCS.participant_context_id}' does not exist in "
-                    f"{FCS.identity_hub_identity_url} - create it, then POST /fc/credentials"
+                    f"{FCS.identity_hub_identity_url} and provisioning is disabled - create it via "
+                    f"init-dataspace, then POST /fc/credentials"
                 )
                 return
             except Exception as exc:  # pylint: disable=W0718
