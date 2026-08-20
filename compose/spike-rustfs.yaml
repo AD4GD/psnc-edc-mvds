@@ -1,0 +1,28 @@
+# Standalone RustFS instance for the S0 spike (DEM-697).
+#
+# Mirrors the storage service from base.yaml / tests.yaml (same image, same
+# env, same volume), but publishes the S3 API (9000) and console (9001) on the
+# host so the verification script can reach them without the full devstack.
+# Not part of the main stack: it is only brought up by bin/verify-rustfs-multipart.sh.
+#
+# The image tag is parameterised so the same checks can be run against another
+# RustFS version without editing this file:
+#   RUSTFS_IMAGE_TAG=1.0.0-rc.2 bin/verify-rustfs-multipart.sh
+# Default matches compose/base.yaml:224 and compose/tests.yaml:120.
+services:
+  storage:
+    image: rustfs/rustfs:${RUSTFS_IMAGE_TAG:-1.0.0-alpha.85}
+    environment:
+      - HOSTNAME=storage
+      - RUSTFS_ACCESS_KEY=rustfs-admin
+      - RUSTFS_SECRET_KEY=rustfs
+      - RUSTFS_CONSOLE_ENABLE=true
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    restart: unless-stopped
+    volumes:
+      - storage-data:/data
+volumes:
+  storage-data:
+    driver: local
