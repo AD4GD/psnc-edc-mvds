@@ -221,7 +221,7 @@ services:
     depends_on:
       - storage
   storage:
-    image: rustfs/rustfs:1.0.0-alpha.85
+    image: rustfs/rustfs:${RUSTFS_IMAGE_TAG:-1.0.0-alpha.85}
     environment:
       - HOSTNAME=storage
       - RUSTFS_ACCESS_KEY=rustfs-admin
