@@ -1,0 +1,513 @@
+openapi: 3.1.0
+
+info:
+  title: MVDS consumer-backend — transfer API
+  version: 1.0.0
+  summary: 'Storage-track routes: connector callback, transfer progress, file download.'
+  description: |
+    Contract for the `consumer-backend` routes used by the Storage track
+    (provider → consumer-backend → RustFS → browser).
+
+    **Status: frozen on 2026-08-20, before S2 and S4 are implemented** (ticket P3). The frontend that
+    consumes these routes lives in a different repository and will be written after the implementation
+    — so any divergence between this document and the code is either a bug in the code or a deliberate
+    contract change. It is never a "clarification".
+
+    Rationale, tenant model, transfer states and the list of pitfalls: `docs/transfer-contract.md`
+    (in Polish).
+
+    Breaking, requires a major bump: removing or renaming a response field, changing a path, adding a
+    required request parameter, changing the meaning of an existing state, tightening auth on an existing
+    route. Not breaking: a new optional response field, a new value in `state` (clients must treat an
+    unknown state as `RUNNING`), a new optional header.
+  x-contract-frozen: '2026-08-20'
+  x-source-ticket: 'P3'
+
+servers:
+  - url: http://consumer.backend.localhost
+    description: |
+      Local environment, behind traefik (router `consumer-backend`,
+      `compose/traefik/dynamic/base.yaml:9`). The contract makes no assumption about client topology:
+      these routes work both when called cross-origin from a browser and when called server-side from
+      a BFF. No sessions, no cookies.
+
+security:
+  - apiKey: []
+
+tags:
+  - name: callback
+    description: Called by the EDC connector, not by the browser.
+  - name: transfers
+    description: Called by the client (browser or BFF).
+
+paths:
+  /edr-endpoint:
+    post:
+      tags: [callback]
+      operationId: transferProcessStartedCallback
+      summary: EDC callback fired when a transfer enters STARTED
+      description: |
+        Registers a pump job that moves the file from the provider to RustFS and **responds immediately**.
+        The transfer itself runs in the background; progress is read from `GET /transfers/{transferProcessId}`.
+
+        The client composes this callback address when starting the transfer: it goes into
+        `callbackAddresses[].uri` of the `POST /v3/transferprocesses` request to the connector management
+        API, with `events: ["transfer.process.started"]`.
+
+        **Deduplication is mandatory, because EDC retries callbacks.** A repeated call for the same
+        `transferProcessId` (within the same participant) must not start a second transfer and returns
+        `status: duplicate`.
+
+        Note the change in semantics relative to the state before S2: today this route responds only
+        **after** the download and upload have finished, so `200` means "done". After S2, `200` means
+        "accepted for processing". That is why the `status` field says `accepted` rather than `success`.
+      parameters:
+        - $ref: '#/components/parameters/RequesterQuery'
+        - $ref: '#/components/parameters/FolderQuery'
+        - $ref: '#/components/parameters/RequesterHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferProcessStartedEvent'
+      responses:
+        '200':
+          description: Job accepted, or recognised as a duplicate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallbackAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: The request body is not a `TransferProcessStarted` event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: |
+            Job queue is full — the concurrency limit from S1 is exhausted and the queue accepts no more.
+            The connector will retry the callback.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /edr-endpoint/{proxyPath}:
+    post:
+      tags: [callback]
+      operationId: transferProcessStartedCallbackWithProxyPath
+      summary: Same as above, appending a path to the provider data-plane endpoint
+      description: |
+        The `proxyPath` variant: path segments are **appended to `dataAddress.endpoint`** before fetching,
+        and every query parameter other than the ones recognised as a participant hint
+        (`requester`, `requesterParticipant`, `requestedBy`, `participant`, `folder`) is forwarded to the
+        provider. This mirrors `proxyPath` and `proxyQueryParams` in EDC.
+
+        Consequence for `byteSize` and percentages: the bytes fetched come from a different URL than the
+        asset's `baseUrl`, so a declared size may not match. The contract treats `totalBytes` as an
+        estimate — see `TransferStatus.totalBytes`.
+      parameters:
+        - name: proxyPath
+          in: path
+          required: true
+          description: Path appended to the provider endpoint. May contain `/`.
+          schema:
+            type: string
+          example: 'data/2026/report.csv'
+        - $ref: '#/components/parameters/RequesterQuery'
+        - $ref: '#/components/parameters/FolderQuery'
+        - $ref: '#/components/parameters/RequesterHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferProcessStartedEvent'
+      responses:
+        '200':
+          description: Job accepted, or recognised as a duplicate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallbackAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: The request body is not a `TransferProcessStarted` event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Job queue is full; the connector will retry the callback.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /transfers/{transferProcessId}:
+    get:
+      tags: [transfers]
+      operationId: getTransferStatus
+      summary: State and progress of the pump job
+      description: |
+        The only source of truth about what the backend is doing. Meant for polling — the client asks
+        roughly once per second and **stops** once `state` is `COMPLETED` or `FAILED`.
+
+        `transferProcessId` is the connector's transfer process identifier — the only handle the client
+        already holds when it starts a transfer.
+
+        An unknown identifier returns `404`. A request without a key returns `401` and **does not reveal**
+        whether a job with that identifier exists.
+      parameters:
+        - $ref: '#/components/parameters/TransferProcessId'
+      responses:
+        '200':
+          description: Current state of the job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferStatus'
+              examples:
+                sizeUnknown:
+                  summary: Running, size unknown — the default case
+                  value:
+                    transferProcessId: 'c9f4b0a2-1d3e-4f5a-9b8c-7d6e5f4a3b2c'
+                    participantId: 'consumer'
+                    state: 'RUNNING'
+                    bytesTransferred: 148897792
+                    totalBytes: null
+                    objectKey: null
+                    error: null
+                    createdAt: '2026-08-20T09:14:02Z'
+                    updatedAt: '2026-08-20T09:14:31Z'
+                sizeDeclared:
+                  summary: Running, size declared on the asset
+                  value:
+                    transferProcessId: 'c9f4b0a2-1d3e-4f5a-9b8c-7d6e5f4a3b2c'
+                    participantId: 'consumer'
+                    state: 'RUNNING'
+                    bytesTransferred: 148897792
+                    totalBytes: 524288000
+                    objectKey: null
+                    error: null
+                    createdAt: '2026-08-20T09:14:02Z'
+                    updatedAt: '2026-08-20T09:14:31Z'
+                completed:
+                  summary: Completed — only now may the UI report the transfer as done
+                  value:
+                    transferProcessId: 'c9f4b0a2-1d3e-4f5a-9b8c-7d6e5f4a3b2c'
+                    participantId: 'consumer'
+                    state: 'COMPLETED'
+                    bytesTransferred: 524288000
+                    totalBytes: 524288000
+                    objectKey: 'consumer/asset-42-20260820091402.csv'
+                    error: null
+                    createdAt: '2026-08-20T09:14:02Z'
+                    updatedAt: '2026-08-20T09:19:58Z'
+                failed:
+                  summary: Failed — the message must reach the user, not just the log
+                  value:
+                    transferProcessId: 'c9f4b0a2-1d3e-4f5a-9b8c-7d6e5f4a3b2c'
+                    participantId: 'consumer'
+                    state: 'FAILED'
+                    bytesTransferred: 33554432
+                    totalBytes: null
+                    objectKey: null
+                    error:
+                      code: 'PROVIDER_UNREACHABLE'
+                      message: 'Provider data-plane closed the connection after 32 MiB'
+                    createdAt: '2026-08-20T09:14:02Z'
+                    updatedAt: '2026-08-20T09:15:10Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /transfers/{transferProcessId}/download:
+    get:
+      tags: [transfers]
+      operationId: downloadTransferredObject
+      summary: Redirect to a presigned URL for the stored object
+      description: |
+        Returns `302` with a `Location` header pointing at a presigned GET against the object store.
+        **Bytes do not pass through `consumer-backend`** — it only signs the URL and redirects.
+
+        The client downloads natively (`window.location = url` or a plain link), which gives `Range`,
+        resumability and the browser's own download indicator for free. Do not buffer this into a Blob.
+
+        The signature is confined to the namespace of the participant the job belongs to (object prefix,
+        S4). The presigned URL has an explicit, short lifetime — the value is decided in S4.
+      parameters:
+        - $ref: '#/components/parameters/TransferProcessId'
+      responses:
+        '302':
+          description: Redirect to the presigned URL.
+          headers:
+            Location:
+              description: Presigned GET against the object store, with a limited lifetime.
+              required: true
+              schema:
+                type: string
+                format: uri
+            Cache-Control:
+              description: Must prevent caching of the redirect, because the signature expires.
+              schema:
+                type: string
+                const: 'no-store'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: |
+            The job exists but is not in state `COMPLETED` — there is nothing to sign yet. The client is
+            expected to wait for `COMPLETED` on the progress route rather than retry in a loop.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: |
+        The same key the client uses against the connector management API. This contract deliberately
+        **does not record where the value comes from** — today it is one key per instance, under
+        multi-tenancy it will be one key per participant. The source of the value changes, the shape of
+        the request does not, so that migration will not be a breaking change.
+
+        On the callback route the key is carried by the connector: the client sets `authKey: X-Api-Key`
+        and `authCodeId` in `callbackAddresses[]` when composing the transfer request. Details and the
+        fallback if the connector cannot deliver the header: `docs/transfer-contract.md`.
+
+  parameters:
+    TransferProcessId:
+      name: transferProcessId
+      in: path
+      required: true
+      description: The connector's transfer process identifier.
+      schema:
+        type: string
+        minLength: 1
+      example: 'c9f4b0a2-1d3e-4f5a-9b8c-7d6e5f4a3b2c'
+    RequesterQuery:
+      name: requester
+      in: query
+      required: false
+      description: |
+        Hint naming the participant whose namespace the object belongs in. Today the client puts its
+        `connectorId` here when composing the callback URI. `requesterParticipant`, `requestedBy` and
+        `participant` are recognised as well. This parameter is **not** an authorization mechanism —
+        see the design note.
+      schema:
+        type: string
+      example: 'consumer'
+    FolderQuery:
+      name: folder
+      in: query
+      required: false
+      description: Explicit override of the destination folder. Used when no participant hint is present.
+      schema:
+        type: string
+    RequesterHeader:
+      name: X-Requester-Participant
+      in: header
+      required: false
+      description: |
+        Alternative participant hint, for setups where query parameters do not reach the backend.
+        `X-Requester` and `X-Participant-Id` are recognised as well.
+      schema:
+        type: string
+
+  responses:
+    Unauthorized:
+      description: |
+        Missing `X-Api-Key` header, or a wrong key. The response is identical for an existing and a
+        non-existing job — it does not reveal whether a job with the given identifier exists.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: No job with this `transferProcessId` in the participant's namespace.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    TransferStatus:
+      type: object
+      required: [transferProcessId, participantId, state, bytesTransferred, createdAt, updatedAt]
+      properties:
+        transferProcessId:
+          type: string
+          description: The connector's transfer process identifier.
+        participantId:
+          type: string
+          description: |
+            The participant whose namespace this job runs in. **Resolved server-side** — the client
+            neither supplies it nor can steer it. Present in the contract from day one so that adding
+            tenant isolation later is not a breaking change; the isolation itself is not implemented yet.
+        state:
+          type: string
+          enum: [QUEUED, RUNNING, COMPLETED, FAILED]
+          description: |
+            `QUEUED` — accepted, waiting for a free slot (concurrency limit from S1).
+            `RUNNING` — download and upload are running concurrently (streaming pass-through).
+            `COMPLETED` — the object is in the store and `objectKey` is populated.
+            `FAILED` — `error` is populated and the multipart upload has been aborted.
+            Clients must treat an unknown state as `RUNNING`, because adding a state is not a breaking
+            change.
+        bytesTransferred:
+          type: integer
+          minimum: 0
+          description: Bytes written to the object store. Increases monotonically.
+        totalBytes:
+          type: [integer, 'null']
+          minimum: 0
+          description: |
+            Total size, **if known**. It comes from the asset property `byteSize` (W4b); the connector-side
+            size probe (W4a) is deferred, so **`null` is the default case, not an exception**. The value is
+            an estimate: if `bytesTransferred` exceeds it, the transfer **is not aborted** — the client
+            falls back to counting transferred bytes.
+        objectKey:
+          type: [string, 'null']
+          description: |
+            Key of the object in the store, populated in state `COMPLETED`. It contains the participant
+            prefix. Use the `/download` route to fetch the file — do not build a URL out of this key.
+        error:
+          oneOf:
+            - $ref: '#/components/schemas/Error'
+            - type: 'null'
+          description: Populated in state `FAILED` only.
+        createdAt:
+          type: string
+          format: date-time
+          description: When the callback was accepted.
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the state or the byte counter last changed.
+
+    CallbackAccepted:
+      type: object
+      required: [status, transferProcessId]
+      properties:
+        status:
+          type: string
+          enum: [accepted, duplicate]
+          description: |
+            `accepted` — the job was created and the transfer starts in the background.
+            `duplicate` — a job for this `transferProcessId` already exists; no second transfer starts.
+        transferProcessId:
+          type: string
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Stable identifier for branching in client code.
+        message:
+          type: string
+          description: |
+            Human-readable text. The client is expected to show it to the user — an error reported by the
+            backend must not degrade into a generic "something went wrong". It must never contain secrets
+            from `dataAddress`.
+
+    TransferProcessStartedEvent:
+      type: object
+      description: The `TransferProcessStarted` event emitted by EDC. Shape dictated by the connector.
+      required: [id, at, payload, type]
+      properties:
+        id:
+          type: string
+        at:
+          type: integer
+          description: Event timestamp, epoch milliseconds.
+        type:
+          type: string
+          example: 'TransferProcessStarted'
+        payload:
+          $ref: '#/components/schemas/TransferProcessStartedPayload'
+
+    TransferProcessStartedPayload:
+      type: object
+      required: [transferProcessId, callbackAddresses, assetId, type, contractId, dataAddress]
+      properties:
+        transferProcessId:
+          type: string
+        assetId:
+          type: string
+        contractId:
+          type: string
+        type:
+          type: string
+        callbackAddresses:
+          type: array
+          items:
+            $ref: '#/components/schemas/CallbackAddress'
+        dataAddress:
+          $ref: '#/components/schemas/DataAddress'
+
+    CallbackAddress:
+      type: object
+      required: [uri, events, transactional]
+      properties:
+        uri:
+          type: string
+          format: uri
+        events:
+          type: array
+          items:
+            type: string
+          example: ['transfer.process.started']
+        transactional:
+          type: boolean
+        authKey:
+          type: [string, 'null']
+        authCodeId:
+          type: [string, 'null']
+
+    DataAddress:
+      type: object
+      required: [properties]
+      properties:
+        properties:
+          $ref: '#/components/schemas/DataAddressProperties'
+
+    DataAddressProperties:
+      type: object
+      description: |
+        Keys use the fully qualified EDC namespace form. The `authorization` value is a **secret** —
+        never log it, never return it in any response.
+      required:
+        - 'https://w3id.org/edc/v0.0.1/ns/type'
+        - 'https://w3id.org/edc/v0.0.1/ns/endpoint'
+        - 'https://w3id.org/edc/v0.0.1/ns/authType'
+        - 'https://w3id.org/edc/v0.0.1/ns/endpointType'
+        - 'https://w3id.org/edc/v0.0.1/ns/authorization'
+      properties:
+        'https://w3id.org/edc/v0.0.1/ns/type':
+          type: string
+        'https://w3id.org/edc/v0.0.1/ns/endpoint':
+          type: string
+          format: uri
+          description: Provider data-plane endpoint the backend fetches the bytes from.
+        'https://w3id.org/edc/v0.0.1/ns/authType':
+          type: string
+        'https://w3id.org/edc/v0.0.1/ns/endpointType':
+          type: string
+        'https://w3id.org/edc/v0.0.1/ns/authorization':
+          type: string
+          format: password
+          description: Token for the `Authorization` header when fetching from the provider. Secret.
