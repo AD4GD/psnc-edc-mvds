@@ -1,9 +1,9 @@
 name: Local
 variables:
   - name: CONSUMER_URL
-    value: http://localhost:28080
+    value: http://consumer.connector.localhost/api
   - name: PROVIDER_URL
-    value: http://localhost:18080
+    value: http://provider.connector.localhost/api
   - name: contract-agreement-id
     value: bb80c2cd-ec59-4c7e-ba34-366f6d92c564
   - name: pull-transfer-id
@@ -15,17 +15,17 @@ variables:
   - name: transfer-auth-authorization
     value: "{{ENTER_VALUE_HERE}}"
   - name: CONSUMER_BACKEND_URL
-    value: https://consback-edc-connector.apps.dcw1.paas.psnc.pl/edr-endpoint
+    value: http://consumer.backend.localhost/edr-endpoint
   - name: PROVIDER_IDENTITY_HUB_URL
-    value: "{{ENTER_VALUE_HERE}}"
+    value: http://provider.ih.localhost
   - name: CONSUMER_IDENTITY_HUB_URL
-    value: "{{ENTER_VALUE_HERE}}"
+    value: http://consumer.ih.localhost
   - name: FEDERATED_CATALOG_IDENTITY_HUB_URL
-    value: "{{ENTER_VALUE_HERE}}"
+    value: http://fc.ih.localhost
   - name: DATA_SPACE_HUB_URL
-    value: "{{ENTER_VALUE_HERE}}"
+    value: http://dsh.localhost
   - name: FEDERATED_CATALOG_URL
-    value: http://localhost:8294
+    value: http://fc.localhost
   - name: child_ids
     value: "{{ENTER_VALUE_HERE}}"
   - name: child_idx
@@ -33,15 +33,15 @@ variables:
   - name: vc-to-delete
     value: "{{ENTER_VALUE_HERE}}"
   - name: CONSUMER_DID
-    value: did:web:consumer-ih%3A7083:alice
+    value: did:web:consumer.ih.localhost:alice
   - name: CONSUMER_DSP_URL
-    value: http://consumer-connector:8082/api/dsp
+    value: http://consumer.connector.localhost/api/dsp
   - name: PROVIDER_DID
-    value: did:web:provider-ih%3A7093:bob
+    value: did:web:provider.ih.localhost:bob
   - name: PROVIDER_DSP_URL
-    value: http://provider-connector:8192/api/dsp
+    value: http://provider.connector.localhost/api/dsp
   - name: PROVIDER_CONNECTOR_MANAGEMENT_URL
-    value: http://localhost:8191/api/management
+    value: http://provider.connector.localhost/api/management
   - name: policy-id
     value: test-policy
   - name: asset-id
@@ -49,4 +49,10 @@ variables:
   - name: contract-definition-id
     value: cdef-test
   - name: FEDERATED_CATALOG_TARGETS_URL
-    value: http://localhost:8296
+    value: http://fc.localhost
+  - name: CONSUMER_IH_BASE64
+    value: ZGlkOndlYjpjb25zdW1lci5paC5sb2NhbGhvc3Q6YWxpY2U=
+  - name: PROVIDER_IH_BASE64
+    value: ZGlkOndlYjpwcm92aWRlci5paC5sb2NhbGhvc3Q6Ym9i
+  - name: FC_IH_BASE64
+    value: ZGlkOndlYjpmYy5paC5sb2NhbGhvc3Q6cGlvdHI=
