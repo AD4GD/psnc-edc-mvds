@@ -1,10 +1,9 @@
 {
-  "managementApiUrl": "http://localhost:8081/api/management",
-  "catalogUrl": "http://localhost:8086/api/catalog-proxy/catalog/request",
+  "managementApiUrl": "http://provider.connector.localhost/api/management",
+  "catalogUrl": "http://provider.connector.localhost/api/catalog-proxy/catalog/request",
   "theme": "theme-2",
-  "deploymentMode": "local",
-  "backendUrl": "http://consumer-backend:4000/edr-endpoint",
-  "oauthIssuer": "http://localhost:48082/realms/Organizations",
+  "backendUrl": "http://consumer.backend.localhost/edr-endpoint",
+  "oauthIssuer": "http://provider.keycloak.localhost/realms/Organizations",
   "oauthClientId": "data-space-users",
   "connectorId": "provider"
 }

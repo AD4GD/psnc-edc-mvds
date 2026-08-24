@@ -459,18 +459,9 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
     }
   };
   
-  // Function uses the deploymentMode from app config to adjust the URL if needed
   private adjustServiceUrl = (url: string): string => {
     try {
-      const parsedUrl = new URL(url);
-
-      // Check if the scheme is 'http' and deployment mode is 'local'
-      if (parsedUrl.protocol === 'http:' && this.appConfigService.getConfig()?.deploymentMode === 'local') {
-        parsedUrl.hostname = 'localhost';
-      }
-
-      return parsedUrl.toString();
-      
+      return new URL(url).toString();
     } catch (error) {
       console.error('Invalid URL provided:', error);
       return url; 
