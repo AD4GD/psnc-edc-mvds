@@ -623,13 +623,7 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
 
     private adjustServiceUrl = (url: string): string => {
         try {
-            const parsedUrl = new URL(url);
-
-            if (parsedUrl.protocol === 'http:' && this.appConfigService.getConfig()?.deploymentMode === 'local') {
-                parsedUrl.hostname = 'localhost';
-            }
-
-            return parsedUrl.toString();
+            return new URL(url).toString();
         } catch (error) {
             console.error('Invalid URL provided:', error);
             return url;

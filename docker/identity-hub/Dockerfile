@@ -69,7 +69,12 @@ RUN mkdir /app/certs
 COPY ./docker/identity-hub/config/* /app/config/
 COPY ./docker/identity-hub/certs/* /app/certs/
 
-HEALTHCHECK --interval=5s --timeout=5s --retries=10 CMD curl --fail http://localhost:29191/api/check/health
+# HEALTHCHECK requires testing health of the container itself, not the routed name, so it must use localhost (local network of the container).
+HEALTHCHECK --interval=5s --timeout=5s --retries=10 --start-period=30s CMD \
+    CFG="${EDC_FS_CONFIG:-/app/configuration.properties}"; \
+    PORT="${WEB_HTTP_PORT:-$(sed -n "s/^web\.http\.port[[:space:]]*=[[:space:]]*\([0-9]\{1,\}\).*/\1/p" "$CFG" 2>/dev/null | head -1)}"; \
+    BASE="${WEB_HTTP_PATH:-$(sed -n "s/^web\.http\.path[[:space:]]*=[[:space:]]*\([^[:space:]]\{1,\}\).*/\1/p" "$CFG" 2>/dev/null | head -1)}"; \
+    curl --fail "http://localhost:${PORT:-7080}${BASE:-/api}/check/health"
 
 # Define the entrypoint
 ENV JVM_ARGS=$JVM_ARGS

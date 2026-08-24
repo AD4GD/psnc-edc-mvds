@@ -34,7 +34,6 @@ cat > "$CONFIG_FILE" << EOF
   "managementApiUrl": "${PUBLIC_SCHEME}://${CONNECTOR_HOST}${CONNECTOR_MANAGEMENT_PATH}",
   "catalogUrl": "${PUBLIC_SCHEME}://${CONNECTOR_HOST}${CONNECTOR_CATALOG_PATH}",
   "theme": "theme-3",
-  "deploymentMode": "production",
   "backendUrl": "${CONSUMER_BACKEND_URL}",
   "oauthIssuer": "${PUBLIC_SCHEME}://${KEYCLOAK_HOST}/realms/Organizations",
   "oauthClientId": "${OAUTH_CLIENT_ID}",

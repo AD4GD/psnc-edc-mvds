@@ -55,10 +55,10 @@ http:
     fc-targets:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8296" }] } }
     fc-public:   { loadBalancer: { servers: [{ url: "http://federated-catalog:13001" }] } }
 
-    fc-ih-api:         { loadBalancer: { servers: [{ url: "http://fc-ih:7100" }] } }
-    fc-ih-credentials: { loadBalancer: { servers: [{ url: "http://fc-ih:7101" }] } }
-    fc-ih-identity:    { loadBalancer: { servers: [{ url: "http://fc-ih:7102" }] } }
-    fc-ih-did:         { loadBalancer: { servers: [{ url: "http://fc-ih:7103" }] } }
-    fc-ih-version:     { loadBalancer: { servers: [{ url: "http://fc-ih:7105" }] } }
-    fc-ih-sts:         { loadBalancer: { servers: [{ url: "http://fc-ih:7106" }] } }
+    fc-ih-api:         { loadBalancer: { servers: [{ url: "http://fc-ih:7080" }] } }
+    fc-ih-credentials: { loadBalancer: { servers: [{ url: "http://fc-ih:7081" }] } }
+    fc-ih-identity:    { loadBalancer: { servers: [{ url: "http://fc-ih:7082" }] } }
+    fc-ih-did:         { loadBalancer: { servers: [{ url: "http://fc-ih:7083" }] } }
+    fc-ih-version:     { loadBalancer: { servers: [{ url: "http://fc-ih:7085" }] } }
+    fc-ih-sts:         { loadBalancer: { servers: [{ url: "http://fc-ih:7086" }] } }
     fc-vault:          { loadBalancer: { servers: [{ url: "http://fc-ih-vault:8200" }] } }

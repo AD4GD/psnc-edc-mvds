@@ -1,6 +1,6 @@
 {
   "data_space_hub": {
-    "url": "http://localhost:8000",
+    "url": "http://dsh.localhost",
     "api_key": "edc"
   },
   "timeouts": {

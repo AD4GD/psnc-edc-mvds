@@ -19,7 +19,7 @@
 #     host:port table, which is the thing you actually come here to read.
 #
 #   * Hostnames are dot-separated, `<owner>.<component>.localhost`, where owner
-#     is a participant (consumer, provider) or a data space runtime (dsh, fc):
+#     is a participant (e.g. { consumer, provider }) or a data space runtime (dsh, fc):
 #     consumer.connector, consumer.ih, consumer.vault, dsh.keycloak, fc.ih, ...
 #     An owner's primary endpoint drops the component (dsh.localhost,
 #     fc.localhost), and shared infrastructure is a single label

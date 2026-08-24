@@ -11,7 +11,13 @@ services:
       - "--providers.file.directory=/etc/traefik/dynamic"
       - "--providers.file.watch=true"
       - "--entrypoints.web.address=:80"
+      # Internal traffic goes through here too (DEM-675), so the DSP handshake
+      # and every service-to-service call show up in one access log.
+      - "--accesslog=true"
     ports:
       - "80:80"
     volumes:
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
+    # Every routed hostname is also a network alias of this container, so the same URL works from the host.
+    # The aliases are derived from the Host() rules in traefik/dynamic/*.yaml.
+    # They look like <owner>.<component>.localhost, e.g. provider.connector.localhost.

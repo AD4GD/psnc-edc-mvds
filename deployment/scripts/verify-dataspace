@@ -5,7 +5,8 @@
 #
 # Verifies that a dataspace initialized by init-dataspace is healthy:
 #   - Checks that Verifiable Credentials are stored in each Identity Hub
-#   - Checks that the DID document is published with valid (non-localhost) service endpoints
+#   - Checks that every service endpoint in the DID document can be reached,
+#     by calling it
 #   - Checks that STS client secrets are stored in each connector's vault
 #
 # Uses the same config directory as init-dataspace.
@@ -15,8 +16,11 @@
 #   ./verify-dataspace --config <config-dir> --participant consumer
 #   e.g. ./verify-dataspace --config config/sage-init-dataspace
 # Config directory must contain:
-#   dataspace.json      - global settings
+#   dataspace.json      - global settings (data-space-hub URL, timeouts)
 #   participants/*.json - one file per participant
+#
+# Every URL is used verbatim and every endpoint is called, so run this where the
+# dataspace is addressed as its participants address it. Nothing to set per env.
 #
 
 set -euo pipefail
@@ -74,13 +78,64 @@ ok()   { echo "[verify-dataspace] $(date +%H:%M:%S) ✅ $*"; }
 warn() { echo "[verify-dataspace] $(date +%H:%M:%S) ⚠️  $*"; }
 fail_check() { echo "[verify-dataspace] $(date +%H:%M:%S) ❌ $*"; EXIT_CODE=1; }
 
+base64_encode() {
+    # `base64 -w0` is GNU-only; this works on macOS too.
+    printf '%s' "$1" | base64 | tr -d '\n'
+}
+
+# Host component of a URL: scheme://[user@]host[:port]/path -> host
+url_host() {
+    local url="$1"
+    url="${url#*://}"
+    url="${url%%/*}"
+    url="${url##*@}"
+    case "$url" in
+        \[*\]*) url="${url%%\]*}]" ;;   # IPv6 literal, keep the brackets
+        *:*)    url="${url%%:*}" ;;
+    esac
+    printf '%s' "$url" | tr '[:upper:]' '[:lower:]'
+}
+
+# Service endpoints are read by *other* participants: reject a host only for what
+# it can never mean to them, and settle the rest by calling it. Matching is on the
+# exact host — `localhost-proxy.example.org` is a perfectly good endpoint.
+
+# Resolves everywhere but points at the caller: the one break a call cannot catch.
+is_loopback_only_host() {
+    case "$1" in
+        localhost|127.*|::1|\[::1\]) return 0 ;;
+        *)                           return 1 ;;
+    esac
+}
+
+# Single-label host = Docker service name; only a sibling container reaches it.
+is_container_only_host() {
+    case "$1" in
+        *.*|"") return 1 ;;
+        *)      return 0 ;;
+    esac
+}
+
+# Any status proves the host resolved and something answered (401/404/405 are
+# normal here); no answer at all — curl's 000 — is the only failure.
+http_status() {
+    local url="$1" code
+    code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 "$url" 2>/dev/null) || true
+    printf '%s' "${code:-000}"
+}
+
+# ---------------------------------------------------------------------------
+# Global settings
+# ---------------------------------------------------------------------------
+
+DSH_URL=$(jq -r '.data_space_hub.url // empty' "$CONFIG_DIR/dataspace.json")
+
 # ---------------------------------------------------------------------------
 # Verify Data Space Hub reachability via /.well-known/did.json
 # ---------------------------------------------------------------------------
 
 verify_data_space_hub() {
-    local dsh_url
-    dsh_url=$(jq -r '.data_space_hub.url' "$CONFIG_DIR/dataspace.json")
+    local dsh_url="$DSH_URL"
 
     if [ -z "$dsh_url" ] || [ "$dsh_url" = "null" ]; then
         warn "data_space_hub.url not set in dataspace.json — skipping DID document check"
@@ -143,18 +198,16 @@ verify_participant() {
     connector_mgmt_url=$(jq -r '.connector.management_api_url' "$config_file")
     connector_api_key=$(jq -r '.connector.api_key' "$config_file")
 
-    # For this DSH request only: when using HTTP, force localhost as the host.
-    local ih_identity_url_for_request="$ih_identity_url"
-    if [[ "$ih_identity_url_for_request" =~ ^http://[^/:]+(:[0-9]+)?(.*)$ ]]; then
-        ih_identity_url_for_request="http://localhost${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
-    fi
-
     # Read optional short secret alias (must match init-dataspace and Ansible vars)
     local sts_client_secret_alias
     sts_client_secret_alias=$(jq -r '.sts_client_secret_alias // empty' "$config_file")
     if [ -z "$sts_client_secret_alias" ]; then
         sts_client_secret_alias="${did}-sts-client-secret"
     fi
+
+    # The Identity API addresses a participant by the base64-encoded context id.
+    local participant_b64
+    participant_b64=$(base64_encode "${did}")
 
     # ----- Check 1: Verifiable Credentials in Identity Hub -----
 
@@ -163,7 +216,7 @@ verify_participant() {
     local vc_response vc_status vc_body
     vc_response=$(curl -sk -w "\n%{http_code}" \
         --max-time 10 \
-        "${ih_identity_url_for_request}/v1alpha/participants/${did}/credentials" \
+        "${ih_identity_url}/v1alpha/participants/${participant_b64}/credentials" \
         -H "x-api-key: ${ih_api_key}" 2>/dev/null) || true
     vc_status=$(echo "$vc_response" | tail -1)
     vc_body=$(echo "$vc_response" | sed '$d')
@@ -204,15 +257,10 @@ verify_participant() {
 
     log "Checking DID document for ${name} in Identity Hub..."
 
-    local participant_b64
-    participant_b64=$(echo -n "${did}" | base64 -w0)
-    local did_b64
-    did_b64=$(echo -n "${did}" | base64 -w0 | tr '+/' '-_' | tr -d '=')
-
     local did_response did_status did_body
     did_response=$(curl -sk -w "\n%{http_code}" \
         --max-time 10 \
-        "${ih_identity_url_for_request}/v1alpha/participants/${participant_b64}/dids/query" \
+        "${ih_identity_url}/v1alpha/participants/${participant_b64}/dids/query" \
         -H "x-api-key: ${ih_api_key}" \
         -H "Content-Type: application/json" \
         -d '{}' 2>/dev/null) || true
@@ -237,18 +285,30 @@ verify_participant() {
                 echo "$participant_did_doc" | jq '.' 2>/dev/null || echo "$participant_did_doc"
             fi
 
-            # Check all service endpoints do NOT use localhost
-            local bad_endpoints
-            bad_endpoints=$(echo "$participant_did_doc" | jq -r '
-                .service[]? | select(.serviceEndpoint | test("localhost|127\\.0\\.0\\.1")) |
-                "  • \(.id): \(.serviceEndpoint)"' 2>/dev/null || echo "")
+            # The two rules are not redundant with the call: a loopback or
+            # container-only endpoint answers it too, just for the wrong caller.
+            local svc_id svc_url svc_host svc_status
+            while IFS=$'\t' read -r svc_id svc_url; do
+                [ -n "$svc_url" ] || continue
+                svc_host=$(url_host "$svc_url")
 
-            if [ -n "$bad_endpoints" ]; then
-                fail_check "${name}: DID document contains service endpoint(s) with 'localhost' — other containers cannot resolve them:"
-                echo "$bad_endpoints" >&2
-            else
-                ok "${name}: All DID service endpoints use resolvable hostnames"
-            fi
+                if is_loopback_only_host "$svc_host"; then
+                    fail_check "${name}: ${svc_id} → ${svc_url} — a loopback host points every counterparty back at itself"
+                    continue
+                fi
+
+                if is_container_only_host "$svc_host"; then
+                    fail_check "${name}: ${svc_id} → ${svc_url} — '${svc_host}' is a bare container name, reachable only from a sibling container"
+                    continue
+                fi
+
+                svc_status=$(http_status "$svc_url")
+                if [ "$svc_status" = "000" ]; then
+                    fail_check "${name}: ${svc_id} → ${svc_url} — no answer: the host does not resolve, or nothing is listening on it"
+                else
+                    ok "${name}: ${svc_id} → ${svc_url} answers (HTTP ${svc_status})"
+                fi
+            done <<< "$(echo "$participant_did_doc" | jq -r '.service[]? | "\(.id)\t\(.serviceEndpoint)"' 2>/dev/null || echo "")"
 
             # Check there is at least a CredentialService and a ProtocolEndpoint
             local cred_svc
