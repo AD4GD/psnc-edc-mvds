@@ -3,7 +3,7 @@
         {
             "name": "DSH",
             "addressEnv": "DSH_VAULT_ADDR",
-            "defaultAddr": "http://localhost:8200",
+            "defaultAddr": "http://dsh.vault.localhost",
             "envFile": "secrets/data-space-hub.env",
             "tokenEnv": "DSH_VAULT_TOKEN",
             "shardEnv": "DSH_VAULT_UNSEAL_SHARD"
@@ -11,7 +11,7 @@
         {
             "name": "PROVIDER",
             "addressEnv": "PROVIDER_VAULT_ADDR",
-            "defaultAddr": "http://localhost:8203",
+            "defaultAddr": "http://provider.vault.localhost",
             "envFile": "secrets/provider-ih.env",
             "tokenEnv": "PROVIDER_VAULT_TOKEN",
             "shardEnv": "PROVIDER_VAULT_UNSEAL_SHARD"
@@ -19,7 +19,7 @@
         {
             "name": "CONSUMER",
             "addressEnv": "CONSUMER_VAULT_ADDR",
-            "defaultAddr": "http://localhost:8202",
+            "defaultAddr": "http://consumer.vault.localhost",
             "envFile": "secrets/consumer-ih.env",
             "tokenEnv": "CONSUMER_VAULT_TOKEN",
             "shardEnv": "CONSUMER_VAULT_UNSEAL_SHARD"
@@ -27,7 +27,7 @@
         {
             "name": "FC",
             "addressEnv": "FC_VAULT_ADDR",
-            "defaultAddr": "http://localhost:8201",
+            "defaultAddr": "http://fc.vault.localhost",
             "envFile": "secrets/fc-ih.env",
             "tokenEnv": "FC_VAULT_TOKEN",
             "shardEnv": "FC_VAULT_UNSEAL_SHARD"

@@ -1867,7 +1867,7 @@
 								"header": [],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n    \"did\": \"did:web:consumer-identityhub%3A7083:connector1\"\n}",
+									"raw": "{\n    \"did\": \"did:web:consumer.ih:connector1\"\n}",
 									"options": {
 										"raw": {
 											"language": "json"
@@ -1921,7 +1921,7 @@
 								"header": [],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n    \"did\": \"did:web:consumer-identityhub%3A7083:connector1\"\n}",
+									"raw": "{\n    \"did\": \"did:web:consumer.ih:connector1\"\n}",
 									"options": {
 										"raw": {
 											"language": "json"
@@ -2207,22 +2207,22 @@
 	"variable": [
 		{
 			"key": "HOST",
-			"value": "http://localhost:8081",
+			"value": "http://provider.connector.localhost",
 			"type": "string"
 		},
 		{
 			"key": "PROVIDER_DSP",
-			"value": "http://localhost:8092",
+			"value": "http://provider.connector.localhost",
 			"type": "string"
 		},
 		{
 			"key": "PROVIDER_ID",
-			"value": "did:web:localhost%3A7093",
+			"value": "did:web:provider.connector.localhost",
 			"type": "string"
 		},
 		{
 			"key": "CS_URL",
-			"value": "http://localhost:8181",
+			"value": "http://fc.localhost",
 			"type": "string"
 		},
 		{
@@ -2240,7 +2240,7 @@
 		},
 		{
 			"key": "NEW_PARTICIPANT_ID",
-			"value": "did:web:localhost%3A7083",
+			"value": "did:web:provider.connector.localhost",
 			"type": "string"
 		},
 		{
