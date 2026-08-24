@@ -29,6 +29,7 @@ then
 fi
 
 "$SCRIPT_DIR/render-secrets-config"
+"$SCRIPT_DIR/render-traefik-aliases"
 
 export COMPOSE_HTTP_TIMEOUT=3000
 

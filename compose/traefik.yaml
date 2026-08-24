@@ -11,7 +11,35 @@ services:
       - "--providers.file.directory=/etc/traefik/dynamic"
       - "--providers.file.watch=true"
       - "--entrypoints.web.address=:80"
+      # Internal traffic goes through here too (DEM-675), so the DSP handshake
+      # and every service-to-service call show up in one access log.
+      - "--accesslog=true"
     ports:
       - "80:80"
     volumes:
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
+    # Every routed hostname is also a network alias of this container, so the
+    # same URL works from the host (macOS/Linux resolve *.localhost to the
+    # loopback) and from inside the compose network (Docker's embedded DNS
+    # resolves the aliases and passes the Host header through intact). That is
+    # what lets configs and DIDs drop container:port entirely.
+    #
+    # The aliases themselves are not listed here: bin/render-traefik-aliases
+    # derives them from the Host() rules in traefik/dynamic/*.yaml and writes
+    # .generated/traefik-aliases.yaml, which bin/devstack merges in (compose
+    # appends aliases across -f files). Routing a new hostname therefore
+    # aliases it automatically — there is no second list to update.
+    #
+    # Why it has to be exhaustive: a name that is routed but not aliased does
+    # not 404. Docker's DNS answers unknown *.localhost names with 127.0.0.1
+    # or ::1, so the caller talks to its own loopback and the failure surfaces
+    # as a refused connection or a DCP handshake error. An aliased name
+    # overrides that and returns only the Traefik container's address.
+    #
+    # Caveat when debugging: libcurl >= 7.77 implements RFC 6761 itself and
+    # resolves *.localhost to loopback without ever asking DNS, so
+    # `docker exec <svc> curl http://fc.localhost/...` fails from inside a
+    # container no matter how the aliases are set. getaddrinfo-based clients —
+    # the JVM runtimes, Python, nginx — resolve the aliases correctly, which is
+    # what the services themselves use. From the host, curl is fine: loopback
+    # is where Traefik publishes :80.
