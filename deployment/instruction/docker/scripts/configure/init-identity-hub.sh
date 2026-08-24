@@ -18,6 +18,9 @@
 #
 # See config/init-identity-hub.example/ for reference.
 #
+# Every URL is used verbatim, so it must be reachable from wherever this runs;
+# since DEM-675 a service's routed hostname resolves the same way for everyone.
+#
 
 set -euo pipefail
 
@@ -87,6 +90,43 @@ POLL_INTERVAL=$(jq -r '.timeouts.poll_interval_seconds // 3' "$DATASPACE_CONFIG"
 log()  { echo "[init-identity-hub] $(date +%H:%M:%S) $*"; }
 ok()   { echo "[init-identity-hub] $(date +%H:%M:%S) OK: $*"; }
 fail() { echo "[init-identity-hub] $(date +%H:%M:%S) FAIL: $*" >&2; exit 1; }
+
+# Host component of a URL: scheme://[user@]host[:port]/path -> host
+url_host() {
+    local url="$1"
+    url="${url#*://}"
+    url="${url%%/*}"
+    url="${url##*@}"
+    case "$url" in
+        \[*\]*) url="${url%%\]*}]" ;;   # IPv6 literal, keep the brackets
+        *:*)    url="${url%%:*}" ;;
+    esac
+    printf '%s' "$url" | tr '[:upper:]' '[:lower:]'
+}
+
+# Reject hosts nobody else can address: loopback points at the caller, a
+# single-label host is a Docker service name only a sibling container reaches.
+is_loopback_only_host() {
+    case "$1" in
+        localhost|127.*|::1|\[::1\]) return 0 ;;
+        *)                           return 1 ;;
+    esac
+}
+
+is_container_only_host() {
+    case "$1" in
+        *.*|"") return 1 ;;
+        *)      return 0 ;;
+    esac
+}
+
+require_addressable_host() {
+    local label="$1" url="$2" host
+    host=$(url_host "$url")
+    if is_loopback_only_host "$host" || is_container_only_host "$host"; then
+        fail "${label} is '${url}' — '${host}' cannot be addressed by other participants. Use the service's routed hostname, e.g. http://consumer.ih.localhost/api/identity"
+    fi
+}
 
 wait_for_url() {
     local name="$1" url="$2" elapsed=0
@@ -284,6 +324,13 @@ process_participant() {
         sts_client_secret_alias="${did}-sts-client-secret"
     fi
 
+    # credentials_api_url and dsp_url land in the DID document; the other two
+    # this script calls itself.
+    require_addressable_host "${name} identity_api_url" "$ih_identity_url"
+    require_addressable_host "${name} credentials_api_url" "$ih_credentials_url"
+    require_addressable_host "${name} management_api_url" "$connector_mgmt_url"
+    require_addressable_host "${name} dsp_url" "$connector_dsp_url"
+
     # Resolve relative PEM paths against config dir
     if [[ "$public_key_pem_path" != /* ]]; then
         public_key_pem_path="${CONFIG_DIR}/${public_key_pem_path}"
@@ -304,13 +351,6 @@ process_participant() {
     participant_context_id_base64=$(base64_encode "$did")
 
     local credential_service_endpoint="${ih_credentials_url}/v1/participants/${participant_context_id_base64}"
-
-    # For this DSH request only: when using HTTP, force localhost as the host.
-    local ih_identity_url_for_request="$ih_identity_url"
-    if [[ "$ih_identity_url_for_request" =~ ^http://[^/:]+(:[0-9]+)?(.*)$ ]]; then
-        ih_identity_url_for_request="http://localhost${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
-    fi
-
 
     local body
     body=$(jq -n \
@@ -348,7 +388,7 @@ process_participant() {
 
     local response status_code response_body
     response=$(curl -sk -w "\n%{http_code}" \
-        -X POST "${ih_identity_url_for_request}/v1alpha/participants" \
+        -X POST "${ih_identity_url}/v1alpha/participants" \
         -H "Content-Type: application/json" \
         -H "x-api-key: ${ih_api_key}" \
         -d "$body")
