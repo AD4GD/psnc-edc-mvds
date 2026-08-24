@@ -1,6 +1,6 @@
 {
   "did": "did:web:fc-ih%3A7103:piotr",
-  "participant_context_id": "9d4f2a81-6c3e-4b79-a12f-0e8c5d7b3a64",
+  "participant_context_id": "authority",
   "sts_client_secret_alias": "fc-sts-secret",
   "identity_hub": {
     "base_url": "http://localhost:7100",
