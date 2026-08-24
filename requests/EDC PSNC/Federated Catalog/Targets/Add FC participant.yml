@@ -16,11 +16,6 @@ http:
       }
   auth: inherit
 
-runtime:
-  variables:
-    - name: VIRTUAL_CONNECTOR_DSP
-      value: http://virtual-connector:8392/api/dsp
-
 settings:
   encodeUrl: true
   timeout: 0

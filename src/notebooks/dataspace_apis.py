@@ -827,9 +827,12 @@ def add_fc_target(targets_url: str, participant_did: str, counter_party_address:
 
 
 def delete_fc_target(targets_url: str, participant_did: str, default_headers: dict):
-    return requests.delete(
-        f"{targets_url.rstrip('/')}/v1/targets/{quote(participant_did, safe='')}",
+    """The DID goes in the body: a did:web with a port carries a literal %3A that the
+    catalog's servlet container would percent-decode out of a path param."""
+    return requests.post(
+        f"{targets_url.rstrip('/')}/v1/targets/delete",
         headers=default_headers,
+        data=json.dumps({"participantId": participant_did}),
     )
 
 

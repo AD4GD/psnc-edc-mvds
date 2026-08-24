@@ -55,6 +55,9 @@ cell that checks exactly that, without any credentials:
   will be refused.
 - `GET {federated-catalog}/api/targets/v1/targets` — every connector the crawler
   visits, with the DSP URL it uses. Handy as a template for your own address.
+  Register one with `POST` to the same path (`{participantId, url, supportedProtocols}`) and
+  remove it with `POST .../v1/targets/delete` — the DID goes in the body, because a `did:web`
+  with a port carries a literal `%3A` that a URL path would decode away.
 
 On the staging environments that leaves `edwin` (single-tenant connector) and the
 tenants of the `*-public-connector`; the `anonymous` seed context of a virtual

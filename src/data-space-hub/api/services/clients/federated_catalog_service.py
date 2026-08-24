@@ -31,12 +31,17 @@ class FederatedCatalogService:
           return r.json() if r.text else {}
 
     async def delete_target_node(self, did):
-        """Remove a target node from the Federated Catalog (keyed by DID)."""
-        url = f"{FederatedCatalogSettings.targets_url}/v1/targets/{did}"
-        headers = {"x-api-key": FederatedCatalogSettings.api_key}
+        """Remove a target node from the Federated Catalog (keyed by DID).
+
+        Posts the DID in the body rather than the path: a did:web with a port carries a
+        literal %3A, which the FC's servlet container would percent-decode out of a path
+        param. 404 means the node was already gone.
+        """
+        url = f"{FederatedCatalogSettings.targets_url}/v1/targets/delete"
+        headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}
 
         async with httpx.AsyncClient(timeout=10) as client:
-          r = await client.delete(url, headers=headers)
+          r = await client.post(url, headers=headers, json={"participantId": did})
           if r.status_code not in (200, 204, 404):
               raise HTTPException(status_code=502, detail={"delete_target_node_error": r.text})
 

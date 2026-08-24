@@ -12,7 +12,7 @@ stages:
   - build
   # - test
   - upload
-  - publish
+  - deploy-staging
   - deploy
 
 Build images:
@@ -173,6 +173,9 @@ Deploy to pcss-bst2-dcp:
 
 Deploy to sage-bst2-dcp:
   extends: .deploy
+  needs:
+    - job: Deploy to sage-bst2-dcp (staging)
+      artifacts: false
   variables:
     inventory_repository_name: sage-data-space-bst2-dcp-inventory
     inventory_hostname: $inventory_hostname_sage_bst2_dcp
@@ -183,6 +186,9 @@ Deploy to sage-bst2-dcp:
 
 Deploy to ceads-bst2-dcp:
   extends: .deploy
+  needs:
+    - job: Deploy to ceads-bst2-dcp (staging)
+      artifacts: false
   variables:
     inventory_repository_name: ceads-data-space-bst2-dcp-inventory
     inventory_hostname: $inventory_hostname_ceads_bst2_dcp
@@ -193,6 +199,12 @@ Deploy to ceads-bst2-dcp:
 
 # ---------------------------------------------------------------------------
 # Staging targets (EDC 0.17.0 + virtual connector)
+#
+# Only sage and ceads have a staging host. Their staging job runs in an earlier
+# stage and the tenant's production job `needs` it, so staging is the step before
+# production in the pipeline graph. GitLab still leaves the production button
+# clickable if the optional manual staging job was never played - the ordering is
+# a guard rail, not a hard gate.
 #
 # These reuse each tenant's existing inventory repository and push token, and
 # differ only by inventory_hostname -> a second host entry in that repo, whose
@@ -205,6 +217,7 @@ Deploy to ceads-bst2-dcp:
 
 Deploy to sage-bst2-dcp (staging):
   extends: .deploy
+  stage: deploy-staging
   variables:
     inventory_repository_name: sage-data-space-bst2-dcp-inventory
     inventory_hostname: $inventory_hostname_sage_bst2_dcp_staging
@@ -215,6 +228,7 @@ Deploy to sage-bst2-dcp (staging):
 
 Deploy to ceads-bst2-dcp (staging):
   extends: .deploy
+  stage: deploy-staging
   variables:
     inventory_repository_name: ceads-data-space-bst2-dcp-inventory
     inventory_hostname: $inventory_hostname_ceads_bst2_dcp_staging
