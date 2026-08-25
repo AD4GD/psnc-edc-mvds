@@ -12,6 +12,7 @@ stages:
   - build
   # - test
   - upload
+  - publish
   - deploy-staging
   - deploy
 
@@ -97,8 +98,8 @@ Publish images to public DockerHub:
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
-    - if: '$CI_COMMIT_BRANCH == "master"'
-    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - when: manual
+      allow_failure: true
 
 # ---------------------------------------------------------------------------
 # Deployment
