@@ -1,10 +1,12 @@
 import datetime
 import io
+import json
 import logging
 import mimetypes
 import os
 import posixpath
 import re
+import time
 from typing import List, Optional
 from urllib.parse import parse_qsl, urlencode, urlparse
 
@@ -14,7 +16,7 @@ import httpx
 import uvicorn
 from botocore.client import Config
 from botocore.exceptions import ClientError
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -69,6 +71,41 @@ class TransferProcessStarted(BaseModel):
     at: int
     payload: Payload
     type: str
+
+
+def _log_phase(event: str, transfer_process_id: Optional[str] = None, **fields) -> None:
+    """Emit one structured line per transfer phase, for the W0 timing harness.
+
+    The harness reads these from `docker logs`, so the marker has to survive an
+    arbitrary log prefix - hence `W0_PHASE ` followed by a single-line JSON body
+    rather than structured logging config. Timestamps are wall clock, because
+    they get correlated with timestamps taken outside this process.
+
+    Contract (docs/transfer-timing-baseline.md): callback_received,
+    provider_fetch_start, provider_first_byte, provider_fetch_done,
+    upload_start, upload_done. Adding a phase is fine; renaming one breaks the
+    harness.
+    """
+    record = {"w0": event, "ts": time.time(), "transferProcessId": transfer_process_id}
+    record.update(fields)
+    logger.info("W0_PHASE %s", json.dumps(record, separators=(",", ":"), default=str))
+
+
+class FetchedAsset:
+    """Provider response with the body already buffered, plus its timing.
+
+    Buffered exactly like the `httpx.get()` this replaced - the switch to
+    `client.stream()` is only so that the time to first byte is observable at
+    all. Memory behaviour is unchanged and still grows with the payload; S1 is
+    what turns this into a real pass-through.
+    """
+
+    def __init__(self, status_code: int, headers, content: bytes, ttfb_s: Optional[float], total_s: float):
+        self.status_code = status_code
+        self.headers = headers
+        self.content = content
+        self.ttfb_s = ttfb_s
+        self.total_s = total_s
 
 
 def get_storage_credentials():
@@ -216,6 +253,13 @@ async def edr_endpoint(
         logger.error("Error parsing request body: %s", str(e))
         raise HTTPException(status_code=422, detail="Invalid request body")
 
+    _log_phase(
+        "callback_received",
+        transfer_process.payload.transfer_process_id,
+        assetId=transfer_process.payload.asset_id,
+        eventType=transfer_process.type,
+    )
+
     requester_hint = _extract_requester_hint(request, transfer_process)
 
     s3_config = get_s3_config()
@@ -239,7 +283,10 @@ async def edr_endpoint(
     asset_id = transfer_process.payload.asset_id
 
     requester_folder = _resolve_requester_folder(transfer_process, s3_config, requester_hint)
-    upload_asset_to_storage(s3_client, s3_config, response, asset_id, requester_folder)
+    upload_asset_to_storage(
+        s3_client, s3_config, response, asset_id, requester_folder,
+        transfer_process_id=transfer_process.payload.transfer_process_id,
+    )
 
     return JSONResponse(content={"status": "success"}, status_code=200)
 
@@ -264,13 +311,57 @@ async def get_asset_from_provider(transfer_process: TransferProcessStarted, prox
     headers = {"Authorization": auth_code}
     logger.info(f"Headers: {headers}")
 
+    transfer_process_id = transfer_process.payload.transfer_process_id
+    _log_phase(
+        "provider_fetch_start",
+        transfer_process_id,
+        assetId=transfer_process.payload.asset_id,
+        endpoint=endpoint,
+    )
+
+    # Streamed only to make the time to first byte observable; the body is still
+    # collected in full before the upload starts (see FetchedAsset).
     async with httpx.AsyncClient() as client:
-        response = await client.get(endpoint, headers=headers)
-        logger.info(f"Response status: {response.status_code}, Content-Type: {response.headers.get('content-type')}")
-        return response
+        started = time.perf_counter()
+        first_byte_s = None
+        buffer = io.BytesIO()
+
+        async with client.stream("GET", endpoint, headers=headers) as response:
+            async for chunk in response.aiter_bytes():
+                if first_byte_s is None:
+                    first_byte_s = time.perf_counter() - started
+                    _log_phase(
+                        "provider_first_byte",
+                        transfer_process_id,
+                        elapsed_s=round(first_byte_s, 4),
+                        status=response.status_code,
+                        contentType=response.headers.get("content-type"),
+                        contentLength=response.headers.get("content-length"),
+                    )
+                buffer.write(chunk)
+
+            content = buffer.getvalue()
+            total_s = time.perf_counter() - started
+            _log_phase(
+                "provider_fetch_done",
+                transfer_process_id,
+                elapsed_s=round(total_s, 4),
+                ttfb_s=round(first_byte_s, 4) if first_byte_s is not None else None,
+                status=response.status_code,
+                bytes=len(content),
+            )
+            logger.info(f"Response status: {response.status_code}, Content-Type: {response.headers.get('content-type')}")
+            return FetchedAsset(response.status_code, response.headers, content, first_byte_s, total_s)
 
 
-def upload_asset_to_storage(s3_client, s3_config : dict, response: Response, asset_id: str, requester_folder: str):
+def upload_asset_to_storage(
+    s3_client,
+    s3_config: dict,
+    response: FetchedAsset,
+    asset_id: str,
+    requester_folder: str,
+    transfer_process_id: Optional[str] = None,
+):
     timestamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
 
     # Priority 1: Use Content-Type header from response (excluding application/octet-stream)
@@ -321,13 +412,33 @@ def upload_asset_to_storage(s3_client, s3_config : dict, response: Response, ass
     bucket = s3_config["bucket"]
     ensure_bucket_exists(s3_client, bucket)
 
+    _log_phase(
+        "upload_start",
+        transfer_process_id,
+        assetId=asset_id,
+        bucket=bucket,
+        key=object_key,
+        bytes=len(response.content),
+    )
+    upload_started = time.perf_counter()
+
     s3_client.put_object(
         Bucket=bucket,
         Key=object_key,
         Body=writable_content.getvalue(),
         ContentType=content_type,
     )
-    
+
+    _log_phase(
+        "upload_done",
+        transfer_process_id,
+        assetId=asset_id,
+        bucket=bucket,
+        key=object_key,
+        bytes=len(response.content),
+        elapsed_s=round(time.perf_counter() - upload_started, 4),
+    )
+
     logger.info(f"Successfully uploaded {filename} to S3")
 
 

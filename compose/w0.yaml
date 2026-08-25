@@ -1,0 +1,44 @@
+# W0 - harness timingowy transferu (docs/transfer-timing-baseline.md).
+#
+# Opt-in overlay, nie czesc devstacka: dokladany jawnie, zeby normalny
+# devstack nie nosil serwisu istniejacego tylko dla pomiarow.
+#
+#   bin/devstack -f w0.yaml up -d w0-source consumer-backend
+#   bin/transfer-timing --sizes 1MiB,16MiB,64MiB,256MiB
+#
+services:
+  # Zrodlo danych o zadanym rozmiarze. Provider ciagnie z niego po nazwie
+  # kontenera (http://w0-source:8000/bytes/<size>), czyli ta sama droga co
+  # prawdziwe dane - pomiar nie jest w niczym uprzywilejowany.
+  #
+  # Goly obraz pythona z zamontowanym skryptem: zero budowania obrazu,
+  # skrypt jest na stdlib. Port na hoscie jest po to, zeby harness mogl
+  # pobrac oczekiwany sha256 (/sha256/<size>) bez wchodzenia do dockera.
+  w0-source:
+    image: python:3.13-slim
+    restart: unless-stopped
+    environment:
+      PORT: "8000"
+    volumes:
+      - ../bin/w0-bytes-source.py:/app/w0-bytes-source.py:ro
+    command: ["python", "/app/w0-bytes-source.py"]
+    ports:
+      - "8790:8000"
+
+  # Port S3 na hoscie: harness sprawdza obiekt wgrany w torze Storage
+  # (rozmiar, opcjonalnie sha256). W devstacku RustFS nie jest wystawiony -
+  # traefik kieruje storage.localhost na konsole (:9001), nie na S3 API.
+  #
+  # 9010, nie 9000: 9000 jest zbyt popularny, zeby zakladac, ze jest wolny
+  # (u nas trzymal go inny lokalny proces, a docker publikuje na *:9000, wiec
+  # kolizja objawia sie zamknietym polaczeniem, nie bledem przy `up`).
+  storage:
+    ports:
+      - "9010:9000"
+
+  # Zywy app.py zamiast kopii z obrazu - inaczej kazda zmiana znacznikow
+  # czasu wymagalaby przebudowania obrazu consumer-backend. `python app.py`
+  # startuje uvicorna z reload=True, wiec zmiana pliku wystarcza.
+  consumer-backend:
+    volumes:
+      - ../src/consumer-backend-py/app.py:/app/app.py:ro
