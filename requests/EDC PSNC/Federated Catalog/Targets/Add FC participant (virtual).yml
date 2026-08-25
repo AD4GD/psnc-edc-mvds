@@ -19,7 +19,7 @@ http:
 runtime:
   variables:
     - name: VIRTUAL_CONNECTOR_DSP
-      value: http://virtual-connector:8392/api/dsp
+      value: http://virtual.connector.localhost/api/dsp
 
 settings:
   encodeUrl: true

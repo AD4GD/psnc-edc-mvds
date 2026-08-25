@@ -1,19 +1,19 @@
 {
-  "did": "did:web:fc-ih%3A7103:piotr",
+  "did": "did:web:fc.ih.localhost:piotr",
   "participant_context_id": "authority",
   "sts_client_secret_alias": "fc-sts-secret",
   "identity_hub": {
-    "base_url": "http://localhost:7100",
-    "identity_api_url": "http://fc-ih:7102/api/identity",
-    "credentials_api_url": "http://fc-ih:7101/api/credentials",
+    "base_url": "http://fc.ih.localhost",
+    "identity_api_url": "http://fc.ih.localhost/api/identity",
+    "credentials_api_url": "http://fc.ih.localhost/api/credentials",
     "api_key": "c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=",
-    "vault_address": "http://localhost:8201",
+    "vault_address": "http://fc.vault.localhost",
     "vault_token": "hvs.IzkZgwMPyOS9sWfDXfCbgAHd",
     "aes_key_alias": "ih-aes-key",
     "public_key_pem_path": "certs/fc_public.pem"
   },
   "connector": {
-    "management_api_url": "http://localhost:8292/api/management",
-    "dsp_url": "http://federated-catalog:8292/api/dsp"
+    "management_api_url": "http://fc.localhost/api/management",
+    "dsp_url": "http://fc.localhost/api/dsp"
   }
 }

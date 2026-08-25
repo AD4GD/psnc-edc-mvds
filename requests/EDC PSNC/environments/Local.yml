@@ -33,13 +33,13 @@ variables:
   - name: vc-to-delete
     value: "{{ENTER_VALUE_HERE}}"
   - name: CONSUMER_DID
-    value: did:web:consumer.ih.localhost:alice
+    value: did:web:consumer.ih.localhost:anonymous
   - name: CONSUMER_DSP_URL
-    value: http://consumer.connector.localhost/api/dsp
+    value: http://consumer.connector.localhost/api/dsp/anonymous/2025-1
   - name: PROVIDER_DID
-    value: did:web:provider.ih.localhost:bob
+    value: did:web:provider.ih.localhost:anonymous
   - name: PROVIDER_DSP_URL
-    value: http://provider.connector.localhost/api/dsp/2025-1
+    value: http://provider.connector.localhost/api/dsp/anonymous/2025-1
   - name: PROVIDER_CONNECTOR_MANAGEMENT_URL
     value: http://provider.connector.localhost/api/management
   - name: policy-id
@@ -49,13 +49,13 @@ variables:
   - name: contract-definition-id
     value: cdef-test
   - name: FEDERATED_CATALOG_TARGETS_URL
-    value: http://localhost:8296
+    value: http://fc.localhost
   - name: VIRTUAL_CONNECTOR_URL
-    value: http://localhost:8391
+    value: http://virtual.connector.localhost
   - name: VIRTUAL_CONNECTOR_BEARER_TOKEN
     value: "{{ENTER_VALUE_HERE}}"
   - name: VIRTUAL_CONNECTOR_KEYCLOAK_TOKEN_URL
-    value: http://localhost:48081/realms/Organizations/protocol/openid-connect/token
+    value: http://dsh.keycloak.localhost/realms/Organizations/protocol/openid-connect/token
   - name: VIRTUAL_CONNECTOR_CLIENT_ID
     value: data-space-users
   - name: VIRTUAL_CONNECTOR_USERNAME
@@ -65,19 +65,19 @@ variables:
   - name: participant-id
     value: 55a9df55-2030-4024-b448-9fe4c5a999bd
   - name: participant-context-id
-    value: did:web:virtual-ih%3A7113:atos
+    value: did:web:virtual.ih.localhost:atos
   - name: STS_TOKEN_URL
-    value: http://virtual-ih:7116/api/sts/token
+    value: http://virtual.ih.localhost/api/sts/token
   - name: VIRTUAL_IH_IDENTITY_URL
-    value: http://localhost:7112/api/identity
+    value: http://virtual.ih.localhost/api/identity
   - name: PROVIDER_IH_IDENTITY_URL
-    value: http://localhost:7092/api/identity
+    value: http://provider.ih.localhost/api/identity
   - name: FEDERATED_CATALOG_IH_IDENTITY_URL
-    value: http://localhost:7102/api/identity
+    value: http://fc.ih.localhost/api/identity
   - name: VIRTUAL_IH_API_KEY
     value: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=
   - name: VIRTUAL_IH_PARTICIPANT_DID
-    value: did:web:virtual-ih%3A7113:psnc
+    value: did:web:virtual.ih.localhost:psnc
   - name: VIRTUAL_PARTICIPANT_CONTEXT_ID
     value: 7c1b3b35-e5ab-442b-9802-4f5b1da92bde
   - name: PROVIDER_PARTICIPANT_CONTEXT_ID

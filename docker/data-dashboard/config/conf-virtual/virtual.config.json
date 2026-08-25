@@ -3,8 +3,8 @@
   "catalogUrl": "/api/catalog-proxy/catalog/request",
   "theme": "theme-2",
   "deploymentMode": "local",
-  "backendUrl": "http://consumer-backend:4000/edr-endpoint",
-  "oauthIssuer": "http://localhost:48081/realms/Organizations",
+  "backendUrl": "http://consumer.backend.localhost/edr-endpoint",
+  "oauthIssuer": "http://dsh.keycloak.localhost/realms/Organizations",
   "oauthClientId": "data-space-users",
   "connectorId": "virtual",
   "isVirtualConnector": true

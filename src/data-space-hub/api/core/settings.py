@@ -153,25 +153,25 @@ class VirtualConnectorSettings(BaseSettings):
     sharing one vault). Override every secret for real deployments.
     """
     # EDC connector management API + DSP
-    management_url: str = Field("http://virtual-connector:8391/api/management", alias="VIRTUAL_CONNECTOR_MANAGEMENT_URL")
-    dsp_url: str = Field("http://virtual-connector:8392/api/dsp", alias="VIRTUAL_CONNECTOR_DSP_URL")
+    management_url: str = Field("http://virtual.connector.localhost/api/management", alias="VIRTUAL_CONNECTOR_MANAGEMENT_URL")
+    dsp_url: str = Field("http://virtual.connector.localhost/api/dsp", alias="VIRTUAL_CONNECTOR_DSP_URL")
     # Never called by the hub - handed to the participant's browser, so unlike the
     # URLs around it this one must be publicly reachable.
-    dashboard_url: str = Field("http://localhost:8480", alias="VIRTUAL_CONNECTOR_DASHBOARD_URL")
+    dashboard_url: str = Field("http://virtual.dashboard.localhost", alias="VIRTUAL_CONNECTOR_DASHBOARD_URL")
     # Identity: the DID prefix is fixed (it is the virtual connector's Identity Hub);
     # the participant only chooses the last segment (= participant context id).
-    did_prefix: str = Field("did:web:virtual-ih%3A7113:", alias="VIRTUAL_CONNECTOR_DID_PREFIX")
-    identity_hub_identity_url: str = Field("http://virtual-ih:7112/api/identity", alias="VIRTUAL_CONNECTOR_IH_IDENTITY_URL")
-    identity_hub_credentials_url: str = Field("http://virtual-ih:7111/api/credentials", alias="VIRTUAL_CONNECTOR_IH_CREDENTIALS_URL")
+    did_prefix: str = Field("did:web:virtual.ih.localhost:", alias="VIRTUAL_CONNECTOR_DID_PREFIX")
+    identity_hub_identity_url: str = Field("http://virtual.ih.localhost/api/identity", alias="VIRTUAL_CONNECTOR_IH_IDENTITY_URL")
+    identity_hub_credentials_url: str = Field("http://virtual.ih.localhost/api/credentials", alias="VIRTUAL_CONNECTOR_IH_CREDENTIALS_URL")
     identity_hub_api_key: str = Field("c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=", alias="VIRTUAL_CONNECTOR_IH_SUPERUSER_KEY")
     # STS / dataspace profile
-    sts_token_url: str = Field("http://virtual-ih:7116/api/sts/token", alias="VIRTUAL_CONNECTOR_STS_TOKEN_URL")
+    sts_token_url: str = Field("http://virtual.ih.localhost/api/sts/token", alias="VIRTUAL_CONNECTOR_STS_TOKEN_URL")
     dataspace_profile: str = Field("http-dsp-profile-2025-1", alias="VIRTUAL_CONNECTOR_DATASPACE_PROFILE")
 
     # Virtual dataspace vault (shared by virtual-connector + virtual-ih). The hub
     # writes each participant's per-participant public/private key pair here on
     # registration and deletes them on offboard.
-    vault_url: str = Field("http://virtual-vault:8200", alias="VIRTUAL_CONNECTOR_VAULT_URL")
+    vault_url: str = Field("http://virtual.vault.localhost", alias="VIRTUAL_CONNECTOR_VAULT_URL")
     vault_token: str = Field("", alias="VIRTUAL_CONNECTOR_VAULT_TOKEN")
     vault_secret_mount: str = Field("secret", alias="VIRTUAL_CONNECTOR_VAULT_MOUNT")
 

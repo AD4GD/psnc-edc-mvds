@@ -15,7 +15,7 @@ PORT = 5000  # nosec
 # --- Keycloak bearer-token protection (local dev, for testing the data-plane OAuth2 extension) ---
 KEYCLOAK_JWKS_URL = os.getenv(
     "KEYCLOAK_JWKS_URL",
-    "http://provider-keycloak:8080/realms/Organizations/protocol/openid-connect/certs",
+    "http://provider.keycloak.localhost/realms/Organizations/protocol/openid-connect/certs",
 )
 KEYCLOAK_ISSUER = os.getenv("KEYCLOAK_ISSUER")  # optional; if unset, issuer is not verified
 
@@ -54,7 +54,7 @@ async def get_data(extra_path: str, request: Request):
 # Keycloak-protected endpoint: rejects requests without a valid Keycloak bearer token.
 # Used to verify the data-plane-oauth2-access-token extension attaches a valid token.
 # example settings for an asset:
-# oauth2:tokenUrl: http://provider-keycloak:8080/realms/Organizations/protocol/openid-connect/token
+# oauth2:tokenUrl: http://provider.keycloak.localhost/realms/Organizations/protocol/openid-connect/token
 # oauth2:clientId: provider-connector
 # oauth2:clientSecret: <secret>
 # service accounts should be enabled for the client

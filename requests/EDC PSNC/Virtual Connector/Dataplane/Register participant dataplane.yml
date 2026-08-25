@@ -16,7 +16,7 @@ http:
     data: |-
       {
         "dataplaneId": "virtual-http-dataplane-atos",
-        "endpoint": "http://localhost:8393/api/control/v1/dataflows",
+        "endpoint": "http://virtual.connector.localhost/api/control/v1/dataflows",
         "transferTypes": [
           "HttpData-PULL",
           "HttpData-PULL-HttpData",

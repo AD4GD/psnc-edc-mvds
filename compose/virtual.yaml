@@ -2,16 +2,6 @@ services:
   virtual-connector:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/connector:${IMAGE_TAG}
     entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
-    ports:
-      - "8390:8390"
-      - "8391:8391"
-      - "8392:8392"
-      - "8393:8393"
-      - "8394:8394"
-      - "8395:8395"
-      - "8396:8396"
-      - "8397:8397"
-      - "12101:12101"
     volumes:
       - ./.generated/docker/connector/config/configuration-virtual.properties:/app/configuration.properties:ro
     environment:
@@ -24,11 +14,10 @@ services:
 
   virtual-data-dashboard:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/data-dashboard:${IMAGE_TAG}
-    ports:
-      - "8480:80"
+    restart: unless-stopped
     volumes:
       - ../docker/data-dashboard/config/conf-virtual/virtual.nginx.conf:/etc/nginx/nginx.conf
-      - ../docker/data-dashboard/config/conf-virtual/virtual.config.json:/usr/share/ngRinx/html/assets/config/app.config.json
+      - ../docker/data-dashboard/config/conf-virtual/virtual.config.json:/usr/share/nginx/html/assets/config/app.config.json
     user: "root"
     depends_on:
       - virtual-connector
@@ -47,8 +36,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5460:5432'
     volumes:
       - 'virtual-postgresql:/bitnami/postgresql'
 
@@ -56,13 +43,6 @@ services:
   virtual-ih:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
     entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
-    ports:
-      - "7110:7110"
-      - "7111:7111"
-      - "7112:7112"
-      - "7113:7113"
-      - "7115:7115"
-      - "7116:7116"
     volumes:
       - ./.generated/docker/identity-hub/config/configuration-virtual-ih.properties:/app/configuration.properties:ro
       - ../docker/identity-hub/credentials/virtual:/app/credentials/virtual:ro
@@ -89,8 +69,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - '5454:5432'
     volumes:
       - 'virtual-ih-postgresql:/bitnami/postgresql'
 
@@ -113,8 +91,6 @@ services:
       timeout: 3s
       retries: 30
       start_period: 5s
-    ports:
-      - "8208:8200"
 
 volumes:
   virtual-postgresql:

@@ -5,7 +5,7 @@ info:
 
 http:
   method: POST
-  url: http://localhost:7086/api/sts/token
+  url: http://consumer.ih.localhost/api/sts/token
   headers:
     - name: Content-Type
       value: application/x-www-form-urlencoded
@@ -15,11 +15,11 @@ http:
       - name: grant_type
         value: client_credentials
       - name: client_id
-        value: did:web:consumer-ih%3A7083:alice
+        value: did:web:consumer.ih.localhost:anonymous
       - name: client_secret
         value: 60U1CiniLOTuSLA9
       - name: audience
-        value: did:web:provider-ih%3A7093:bob
+        value: did:web:provider.ih.localhost:anonymous
 
 runtime:
   scripts:

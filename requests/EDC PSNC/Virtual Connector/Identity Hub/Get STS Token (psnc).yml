@@ -5,7 +5,7 @@ info:
 
 http:
   method: POST
-  url: http://localhost:7116/api/sts/token
+  url: http://virtual.ih.localhost/api/sts/token
   headers:
     - name: Content-Type
       value: application/x-www-form-urlencoded
@@ -15,11 +15,11 @@ http:
       - name: grant_type
         value: client_credentials
       - name: client_id
-        value: did:web:virtual-ih%3A7113:psnc
+        value: did:web:virtual.ih.localhost:psnc
       - name: client_secret
         value: ROT2bAsZoiHTzQRp
       - name: audience
-        value: did:web:provider-ih%3A7093:bob
+        value: did:web:provider.ih.localhost:anonymous
 
 runtime:
   scripts:

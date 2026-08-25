@@ -19,11 +19,11 @@ http:
         "@type": "ParticipantContextConfig",
         "entries": {
           "edc.dataspace.profiles": "http-dsp-profile-2025-1",
-          "edc.participant.id": "did:web:virtual-ih%3A7113:{{participant-name}}",
+          "edc.participant.id": "did:web:virtual.ih.localhost:{{participant-name}}",
           "edc.iam.sts.oauth.token.url": "{{STS_TOKEN_URL}}",
-          "edc.iam.sts.oauth.client.id": "did:web:virtual-ih%3A7113:{{participant-name}}",
+          "edc.iam.sts.oauth.client.id": "did:web:virtual.ih.localhost:{{participant-name}}",
           "edc.iam.sts.oauth.client.secret.alias": "{{participant-name}}-sts-secret",
-          "edc.transfer.proxy.token.verifier.publickey.alias": "did:web:virtual-ih%3A7113:{{participant-name}}#key-1",
+          "edc.transfer.proxy.token.verifier.publickey.alias": "did:web:virtual.ih.localhost:{{participant-name}}#key-1",
           "edc.transfer.proxy.token.signer.privatekey.alias": "key-1"
         },
         "privateEntries": {}

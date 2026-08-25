@@ -20,7 +20,7 @@
 # Each participant file needs a "did", the identity_hub.* block, and
 # connector.management_api_url + connector.dsp_url. "participant_context_id" is
 # optional - when omitted it defaults to the last segment of the DID
-# (e.g. did:web:ih%3A7113:testuser -> "testuser").
+# (e.g. did:web:virtual.ih.localhost:testuser -> "testuser").
 #
 # See config/virtual-init-dataspace/ for reference.
 #

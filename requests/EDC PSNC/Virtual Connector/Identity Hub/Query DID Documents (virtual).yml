@@ -18,7 +18,7 @@ http:
 runtime:
   variables:
     - name: CONSUMER_IH_IDENTITY_URL
-      value: http://localhost:7082/api/identity
+      value: http://consumer.ih.localhost/api/identity
     - name: CONSUMER_PARTICIPANT_CONTEXT_ID
       value: 7c9e2f14-6a83-4d91-b25f-8e3a0d67c1b9
 

@@ -20,7 +20,7 @@ http:
 runtime:
   variables:
     - name: PROVIDER_IH_IDENTITY_URL
-      value: http://localhost:7092/api/identity
+      value: http://provider.ih.localhost/api/identity
 
 settings:
   encodeUrl: false

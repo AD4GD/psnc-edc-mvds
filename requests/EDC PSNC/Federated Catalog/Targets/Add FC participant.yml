@@ -10,8 +10,8 @@ http:
     type: json
     data: |-
       {
-          "participantId": "did:web:virtual-ih%3A7113:atos",
-          "url": "http://virtual-connector:8392/api/dsp/55a9df55-2030-4024-b448-9fe4c5a999bd/http-dsp-profile-2025-1",
+          "participantId": "did:web:virtual.ih.localhost:atos",
+          "url": "http://virtual.connector.localhost/api/dsp/55a9df55-2030-4024-b448-9fe4c5a999bd/http-dsp-profile-2025-1",
           "supportedProtocols": ["dataspace-protocol-http:2025-1"]
       }
   auth: inherit

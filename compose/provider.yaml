@@ -35,8 +35,8 @@ services:
     ports:
       - "5050:5000"
     environment:
-      KEYCLOAK_JWKS_URL: http://provider-keycloak:8080/realms/Organizations/protocol/openid-connect/certs
-      # KEYCLOAK_ISSUER: http://localhost:48083/realms/Organizations  # optional, to also verify iss
+      KEYCLOAK_JWKS_URL: http://provider.keycloak.localhost/realms/Organizations/protocol/openid-connect/certs
+      # KEYCLOAK_ISSUER: http://provider.keycloak.localhost/realms/Organizations  # optional, to also verify iss
     depends_on:
       provider-keycloak:
         condition: service_started
