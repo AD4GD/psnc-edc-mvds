@@ -503,7 +503,7 @@ def s3_client():
     )
 
 
-def wait_for_new_object(prefix, since_epoch, timeout):
+def wait_for_new_object(prefix, since_epoch, timeout, exclude=frozenset()):
     """Wait for an object under `prefix` newer than `since_epoch`, return its key.
 
     Completion signal for the Storage lane, replacing a poll of `docker logs`:
@@ -518,8 +518,15 @@ def wait_for_new_object(prefix, since_epoch, timeout):
             listing = client.list_objects_v2(Bucket=CFG["s3_bucket"], Prefix=prefix)
         except Exception:  # noqa: BLE001 - bucket may not exist yet
             listing = {}
+        # A 5 s lookback tolerates S3 clock skew, but objects accumulate across
+        # consecutive runs in one invocation, and runs are fast enough (a few
+        # seconds) that a stale object from the previous run lands inside it.
+        # Excluding keys already consumed keeps each run honest about its own
+        # object (W2 shortened the tick; without this the harness picked up the
+        # previous run's object and reported a key mismatch).
         fresh = [o for o in listing.get("Contents", [])
-                 if o["LastModified"].timestamp() >= since_epoch - 5]
+                 if o["Key"] not in exclude
+                 and o["LastModified"].timestamp() >= since_epoch - 5]
         if fresh:
             newest = max(fresh, key=lambda o: o["LastModified"])
             return newest["Key"], round(time.monotonic() - started, 3)
@@ -619,7 +626,7 @@ def cleanup_fixtures(size_labels, rate_labels):
 
 def run_once(lane, size_label, size_bytes, asset_id, run_index, containers, verify_storage_digest,
              expected_sha256=None, rate_label=UNSHAPED, throttle_bps=None,
-             throttle_label=""):
+             throttle_label="", seen_objects=None):
     record = {
         "schema": SCHEMA,
         "env": CFG["env"],
@@ -688,7 +695,9 @@ def run_once(lane, size_label, size_bytes, asset_id, run_index, containers, veri
             budget = max(120.0, 30.0 + size_bytes / (1024 * 1024), 60.0 + transfer_budget)
 
             prefix = f"{CFG['s3_folder']}/{asset_id}-"
-            key, waited = wait_for_new_object(prefix, wall_start, budget)
+            key, waited = wait_for_new_object(prefix, wall_start, budget, exclude=seen_objects or frozenset())
+            if seen_objects is not None and key is not None:
+                seen_objects.add(key)
             record["phases"]["started_to_object_s"] = waited
             if not key:
                 raise RuntimeError(
@@ -1001,6 +1010,7 @@ def main():
     for lane in lanes:
         for label in size_labels:
             for rate in rate_labels:
+                seen_objects = set()
                 for index in range(1, args.repeats + 1):
                     at = "" if rate == UNSHAPED else f" @ {rate}"
                     if throttle_bps and lane == "local":
@@ -1009,7 +1019,8 @@ def main():
                     record = run_once(
                         lane, label, sizes[label], assets[(label, rate)], index, containers,
                         args.verify_storage_digest, digests.get(label), rate,
-                        throttle_bps if lane == "local" else None, args.throttle)
+                        throttle_bps if lane == "local" else None, args.throttle,
+                        seen_objects)
                     with out_path.open("a") as handle:
                         handle.write(json.dumps(record) + "\n")
                     runs.append(record)
