@@ -430,9 +430,11 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       }
     }
 
-    // Priority 3: Fallback to .json as default
-    console.log('[Download] Using default .json extension');
-    return '.json';
+    // Priority 3: Fallback. Unknown or octet-stream content is binary, not
+    // JSON - defaulting to .json stamps a wrong extension on the file
+    // (W0: binary payload was saved as .json).
+    console.log('[Download] Using .bin for unknown/octet-stream content');
+    return '.bin';
   }
 
   private saveFileToDownloads = async (data: Response, transfer: TransferProcess, endpointUrl?: string) => {

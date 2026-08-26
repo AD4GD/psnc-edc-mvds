@@ -1,5 +1,5 @@
+import asyncio
 import datetime
-import io
 import json
 import logging
 import mimetypes
@@ -14,6 +14,7 @@ import boto3
 import filetype
 import httpx
 import uvicorn
+from boto3.s3.transfer import TransferConfig
 from botocore.client import Config
 from botocore.exceptions import ClientError
 from fastapi import FastAPI, HTTPException, Request
@@ -27,6 +28,122 @@ app = FastAPI()
 
 IP = "0.0.0.0"  # nosec
 PORT = 4000  # nosec
+
+# ── tunables (S1 / DEM-698) ──────────────────────────────────────────────────
+# These keep the pass-through bounded. The provider read is pipelined into the
+# upload, so the process no longer holds the whole file in RAM, but the in-flight
+# buffering is still real: peek bytes for type detection + the queue between the
+# async reader and the upload thread + s3transfer's own part buffers. All three
+# are size-independent; lowering them trades a bit of smoothing for memory.
+PEEK_BYTES = 8 * 1024
+READ_CHUNK_SIZE = 256 * 1024
+# How many read chunks the async reader may have buffered ahead of the upload
+# thread. Backpressure (queue full) pauses the provider fetch, it never drops
+# data. Multi-tenant: one replica serves many participants, so this is per-pump,
+# and the pump limit below is the cross-tenant bound.
+PUMP_QUEUE_MAXSIZE = int(os.environ.get("PUMP_QUEUE_MAXSIZE", "16"))
+# Max concurrent fetch+upload pumps. Beyond it callbacks queue (they wait on the
+# semaphore) instead of being rejected. Re-evaluate with the tenant count:
+# streaming decouples memory from file size, not from the number of concurrent
+# transfers.
+PUMP_MAX_CONCURRENCY = int(os.environ.get("PUMP_MAX_CONCURRENCY", "4"))
+
+# ~8 MiB multipart parts (S0: RustFS multipart confirmed). multipart_threshold
+# and multipart_chunksize are explicit so a small file takes the single-put path
+# and a large one is streamed as bounded 8 MiB parts; s3transfer caps its own
+# in-memory part buffers via max_in_memory_upload_chunks (default 10), so peak
+# RAM is ~10+5 parts * 8 MiB regardless of file size.
+MULTIPART_CHUNK_SIZE = 8 * 1024 * 1024
+MULTIPART_THRESHOLD = 8 * 1024 * 1024
+
+# Explicit provider timeout: connect/pool bounded, read/write unbounded. The
+# stock httpx default (5 s on every phase) kills long or slow transfers.
+PROVIDER_HTTP_TIMEOUT = httpx.Timeout(connect=10.0, read=None, write=None, pool=10.0)
+
+_TRANSFER_CONFIG = TransferConfig(
+    multipart_threshold=MULTIPART_THRESHOLD,
+    multipart_chunksize=MULTIPART_CHUNK_SIZE,
+    max_concurrency=4,
+)
+
+# Callbacks beyond the limit wait here - queueing, never rejecting.
+_pump_semaphore = asyncio.Semaphore(PUMP_MAX_CONCURRENCY)
+
+_EOF = object()
+
+
+class _UploadAborted(Exception):
+    """Raised while reading from the provider when the upload already failed."""
+
+
+class _StreamingBody:
+    """Synchronous, non-seekable file-like adapter over an async byte queue.
+
+    Bridges the async httpx reader to boto3's `upload_fileobj`, which runs in a
+    thread. It deliberately offers only `read`/`readable` (no `seek`/`tell`), so
+    s3transfer picks `UploadNonSeekableInputManager` and streams bounded parts
+    instead of buffering the whole object. `read(n)` blocks until `n` bytes are
+    available or the stream ends, and propagates a reader-side failure as an
+    exception - which makes s3transfer abort an in-flight multipart upload.
+    """
+
+    def __init__(self, queue: asyncio.Queue, loop: asyncio.AbstractEventLoop):
+        self._queue = queue
+        self._loop = loop
+        self._buffer = b""
+        self._eof = False
+        self.error: Optional[BaseException] = None
+        self.total = 0
+
+    def readable(self):
+        return True
+
+    def _pull(self) -> bytes:
+        if self.error is not None:
+            raise self.error
+        if self._eof:
+            return b""
+        item = asyncio.run_coroutine_threadsafe(self._queue.get(), self._loop).result()
+        # The reader may fail while we were blocked on get(): re-check after
+        # the wake-up, otherwise a clean EOF that follows an error would be
+        # mistaken for a complete stream and the multipart upload completed
+        # with a truncated object instead of being aborted.
+        if self.error is not None:
+            raise self.error
+        if item is _EOF:
+            self._eof = True
+            return b""
+        return item
+
+    def read(self, size: int = -1) -> bytes:
+        if size is None or size < 0:
+            size = 1 << 40
+        while len(self._buffer) < size:
+            chunk = self._pull()
+            if not chunk:
+                break
+            self._buffer += chunk
+        out = self._buffer[:size]
+        self._buffer = self._buffer[len(out):]
+        self.total += len(out)
+        return out
+
+
+async def _queue_put(queue: asyncio.Queue, item, abort_check) -> None:
+    """Put one item, pausing the reader when the queue is full (backpressure).
+
+    `abort_check()` returning True means the upload already failed, so nobody
+    will drain the queue - stop instead of waiting for a consumer that is gone.
+    """
+    while True:
+        if abort_check():
+            raise _UploadAborted()
+        try:
+            queue.put_nowait(item)
+            return
+        except asyncio.QueueFull:
+            await asyncio.sleep(0.001)
+
 
 INTERNAL_QUERY_PARAM_KEYS = {
     "requester",
@@ -91,23 +208,6 @@ def _log_phase(event: str, transfer_process_id: Optional[str] = None, **fields) 
     logger.info("W0_PHASE %s", json.dumps(record, separators=(",", ":"), default=str))
 
 
-class FetchedAsset:
-    """Provider response with the body already buffered, plus its timing.
-
-    Buffered exactly like the `httpx.get()` this replaced - the switch to
-    `client.stream()` is only so that the time to first byte is observable at
-    all. Memory behaviour is unchanged and still grows with the payload; S1 is
-    what turns this into a real pass-through.
-    """
-
-    def __init__(self, status_code: int, headers, content: bytes, ttfb_s: Optional[float], total_s: float):
-        self.status_code = status_code
-        self.headers = headers
-        self.content = content
-        self.ttfb_s = ttfb_s
-        self.total_s = total_s
-
-
 def get_storage_credentials():
     return {
         "endpoint": os.environ.get("STORAGE_ENDPOINT"),
@@ -162,11 +262,11 @@ def _sanitize_path_segment(value: str, fallback: str = "default") -> str:
         segment = segment.strip().lower()
         segment = re.sub(r"[^a-z0-9._-]", "-", segment)
         return segment.strip(".-_")
-    
+
     normalized = normalize_segment(value)
     if normalized:
         return normalized
-    
+
     normalized_fallback = normalize_segment(fallback)
     return normalized_fallback or "default"
 
@@ -230,6 +330,138 @@ def _resolve_requester_folder(
     return _sanitize_path_segment(configured_default_folder, fallback="default")
 
 
+def _detect_content_type(headers, first_bytes: bytes) -> str:
+    """Content type from the provider header, then magic detection on the head.
+
+    Magic detection runs on the first ~8 KiB (`PEEK_BYTES`) that were peeked
+    from the stream and are re-attached to it, never on the whole file - that
+    is what keeps the pass-through from buffering.
+    """
+    content_type_header = headers.get("content-type")
+    content_type = content_type_header if (content_type_header and content_type_header != "application/octet-stream") else None
+
+    if not content_type:
+        kind = filetype.guess(first_bytes)
+        content_type = kind.mime if kind else None
+
+    # Fallback to octet-stream, never to JSON. `application/octet-stream` means
+    # "bytes of unknown type": an explicit octet-stream header (or a stream that
+    # magic detection cannot name) is a binary payload, and labeling it
+    # application/json would stamp it with a wrong .json extension (W0 finding:
+    # binary 1 MiB -> .json). octet-stream maps to .bin.
+    if not content_type:
+        content_type = "application/octet-stream"
+
+    return content_type
+
+
+def _extension_for(content_type: str) -> str:
+    ext = mimetypes.guess_extension(content_type)
+    if ext:
+        return ext
+
+    if "json" in content_type:
+        return ".json"
+    if "csv" in content_type:
+        return ".csv"
+    if "pdf" in content_type:
+        return ".pdf"
+    if "html" in content_type:
+        return ".html"
+    if "xml" in content_type:
+        return ".xml"
+    if "text" in content_type:
+        return ".txt"
+    return ".bin"
+
+
+def _build_object_key(
+    s3_config: dict,
+    asset_id: str,
+    requester_folder: str,
+    transfer_process_id: str,
+    ext: str,
+) -> str:
+    participant_folder = _sanitize_path_segment(
+        requester_folder,
+        fallback=s3_config.get("default_folder") or "default",
+    )
+    timestamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
+    # transferProcessId makes the key unique per transfer. The timestamp alone
+    # has second resolution: two transfers of the same asset from the same
+    # participant landing in the same second would build the same key and the
+    # second upload would silently overwrite the first (S3 replaces by key).
+    # The transfer id also ties the object to the S2 task-registry identity.
+    filename = f"{asset_id}-{timestamp}-{transfer_process_id}{ext}"
+    return posixpath.join(participant_folder, filename)
+
+
+def ensure_bucket_exists(client, bucket_name: str) -> None:
+    try:
+        client.head_bucket(Bucket=bucket_name)
+        return
+    except ClientError as exc:
+        error_code = (exc.response.get("Error") or {}).get("Code")
+        if error_code not in {"404", "NoSuchBucket", "NotFound"}:
+            raise
+
+    try:
+        client.create_bucket(Bucket=bucket_name)
+        print(f"Bucket '{bucket_name}' created successfully.")
+    except ClientError as exc:
+        error_code = (exc.response.get("Error") or {}).get("Code")
+        if error_code in {"BucketAlreadyOwnedByYou", "BucketAlreadyExists"}:
+            return
+        raise
+
+
+def _upload_to_storage(
+    s3_client,
+    body: _StreamingBody,
+    bucket: str,
+    object_key: str,
+    content_type: str,
+    transfer_process_id: Optional[str] = None,
+    asset_id: Optional[str] = None,
+) -> None:
+    """Run in a worker thread: streams `body` into RustFS via managed upload.
+
+    `upload_fileobj` with a non-seekable body uses s3transfer's
+    `UploadNonSeekableInputManager`: bounded 8 MiB parts, and on any failure -
+    including a provider-side error surfaced through `body.read()` - it aborts
+    the in-flight multipart upload, so RustFS does not keep orphaned parts.
+    """
+    _log_phase(
+        "upload_start",
+        transfer_process_id,
+        assetId=asset_id,
+        bucket=bucket,
+        key=object_key,
+        bytes=None,
+    )
+    upload_started = time.perf_counter()
+
+    s3_client.upload_fileobj(
+        body,
+        bucket,
+        object_key,
+        ExtraArgs={"ContentType": content_type},
+        Config=_TRANSFER_CONFIG,
+    )
+
+    _log_phase(
+        "upload_done",
+        transfer_process_id,
+        assetId=asset_id,
+        bucket=bucket,
+        key=object_key,
+        bytes=body.total,
+        elapsed_s=round(time.perf_counter() - upload_started, 4),
+    )
+
+    logger.info(f"Successfully uploaded {object_key} to S3 ({body.total} bytes)")
+
+
 @app.post("/edr-endpoint/{proxy_path:path}")
 @app.post("/edr-endpoint")
 async def edr_endpoint(
@@ -278,20 +510,41 @@ async def edr_endpoint(
         config=Config(signature_version="s3v4"),
     )
 
-    response = await get_asset_from_provider(transfer_process, proxy_path, proxy_query_params)
-
-    asset_id = transfer_process.payload.asset_id
-
     requester_folder = _resolve_requester_folder(transfer_process, s3_config, requester_hint)
-    upload_asset_to_storage(
-        s3_client, s3_config, response, asset_id, requester_folder,
-        transfer_process_id=transfer_process.payload.transfer_process_id,
-    )
+
+    # Concurrency limit for fetch+upload pumps. Past the limit callbacks wait on
+    # the semaphore - queued, not rejected. Queueing is per-process, so with a
+    # multi-tenant virtual connector the bound still applies to the whole set of
+    # participants served by this replica.
+    async with _pump_semaphore:
+        await _pump_transfer(
+            transfer_process,
+            proxy_path,
+            proxy_query_params,
+            s3_client,
+            s3_config,
+            requester_folder,
+        )
 
     return JSONResponse(content={"status": "success"}, status_code=200)
 
 
-async def get_asset_from_provider(transfer_process: TransferProcessStarted, proxy_path: str, proxy_query_params: List[tuple]):
+async def _pump_transfer(
+    transfer_process: TransferProcessStarted,
+    proxy_path: str,
+    proxy_query_params: List[tuple],
+    s3_client,
+    s3_config: dict,
+    requester_folder: str,
+) -> None:
+    """Stream the provider payload through to storage, never buffering it whole.
+
+    One pass over the single-shot httpx stream: the first `PEEK_BYTES` are
+    collected for content-type detection and re-attached to the queue, the rest
+    is pipelined into `upload_fileobj` running in a worker thread. Total time
+    moves from fetch+upload to max(fetch, upload); RSS stops growing with the
+    file size.
+    """
     properties = transfer_process.payload.data_address.properties
     endpoint = properties.endpoint
     auth_type = properties.auth_type
@@ -299,7 +552,7 @@ async def get_asset_from_provider(transfer_process: TransferProcessStarted, prox
 
     if not endpoint or not auth_type or not auth_code:
         logger.error(f"Missing endpoint, auth_type or auth_code. endpoint={endpoint}, auth_type={auth_type}, auth_code={auth_code}")
-        return JSONResponse(content={"error": "Missing or invalid endpoint, authKey or authCode parameters."}, status_code=400)
+        raise HTTPException(status_code=400, detail="Missing or invalid endpoint, authKey or authCode parameters.")
 
     if proxy_path is not None and proxy_path:
         endpoint = f"{endpoint}/{proxy_path}"
@@ -312,156 +565,137 @@ async def get_asset_from_provider(transfer_process: TransferProcessStarted, prox
     logger.info(f"Headers: {headers}")
 
     transfer_process_id = transfer_process.payload.transfer_process_id
+    asset_id = transfer_process.payload.asset_id
     _log_phase(
         "provider_fetch_start",
         transfer_process_id,
-        assetId=transfer_process.payload.asset_id,
+        assetId=asset_id,
         endpoint=endpoint,
     )
 
-    # Streamed only to make the time to first byte observable; the body is still
-    # collected in full before the upload starts (see FetchedAsset).
-    async with httpx.AsyncClient() as client:
-        started = time.perf_counter()
-        first_byte_s = None
-        buffer = io.BytesIO()
-
-        async with client.stream("GET", endpoint, headers=headers) as response:
-            async for chunk in response.aiter_bytes():
-                if first_byte_s is None:
-                    first_byte_s = time.perf_counter() - started
-                    _log_phase(
-                        "provider_first_byte",
-                        transfer_process_id,
-                        elapsed_s=round(first_byte_s, 4),
-                        status=response.status_code,
-                        contentType=response.headers.get("content-type"),
-                        contentLength=response.headers.get("content-length"),
-                    )
-                buffer.write(chunk)
-
-            content = buffer.getvalue()
-            total_s = time.perf_counter() - started
-            _log_phase(
-                "provider_fetch_done",
-                transfer_process_id,
-                elapsed_s=round(total_s, 4),
-                ttfb_s=round(first_byte_s, 4) if first_byte_s is not None else None,
-                status=response.status_code,
-                bytes=len(content),
-            )
-            logger.info(f"Response status: {response.status_code}, Content-Type: {response.headers.get('content-type')}")
-            return FetchedAsset(response.status_code, response.headers, content, first_byte_s, total_s)
-
-
-def upload_asset_to_storage(
-    s3_client,
-    s3_config: dict,
-    response: FetchedAsset,
-    asset_id: str,
-    requester_folder: str,
-    transfer_process_id: Optional[str] = None,
-):
-    timestamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
-
-    # Priority 1: Use Content-Type header from response (excluding application/octet-stream)
-    content_type_header = response.headers.get("content-type")
-    content_type = content_type_header if (content_type_header and content_type_header != "application/octet-stream") else None
-    
-    # Priority 2: Try file type detection
-    if not content_type:
-        kind = filetype.guess(response.content)
-        content_type = kind.mime if kind else None
-    
-    # Priority 3: Fallback to application/json
-    if not content_type:
-        content_type = "application/json"
-    
-    # Get file extension from mime type
-    _ext = mimetypes.guess_extension(content_type)
-    if not _ext:
-        # Fallback extension based on content type
-        if "json" in content_type:
-            _ext = ".json"
-        elif "csv" in content_type:
-            _ext = ".csv"
-        elif "pdf" in content_type:
-            _ext = ".pdf"
-        elif "html" in content_type:
-            _ext = ".html"
-        elif "xml" in content_type:
-            _ext = ".xml"
-        elif "text" in content_type:
-            _ext = ".txt"
-        else:
-            _ext = ".bin"
-
-    logger.info(f"Content-Type: {content_type}, Extension: {_ext}")
-
-    participant_folder = _sanitize_path_segment(
-        requester_folder,
-        fallback=s3_config.get("default_folder") or "default",
-    )
-    filename = f"{asset_id}-{timestamp}{_ext}"
-    object_key = posixpath.join(participant_folder, filename)
-
-    logger.info(f"Uploading to S3: bucket={s3_config['bucket']}, key={object_key}, content_type={content_type}")
-
-    writable_content = io.BytesIO(response.content)
-
     bucket = s3_config["bucket"]
-    ensure_bucket_exists(s3_client, bucket)
+    loop = asyncio.get_running_loop()
+    queue = asyncio.Queue(maxsize=PUMP_QUEUE_MAXSIZE)
+    body = _StreamingBody(queue, loop)
+
+    uploader = None
+
+    def upload_failed() -> bool:
+        return uploader is not None and uploader.done() and uploader.exception() is not None
+
+    started = time.perf_counter()
+    first_byte_s = None
+    total = 0
+    first_bytes = b""
+    content_type = None
+    object_key = None
+    status_code = None
+
+    response_headers: dict = {}
+
+    async with httpx.AsyncClient(timeout=PROVIDER_HTTP_TIMEOUT) as client:
+        async with client.stream("GET", endpoint, headers=headers) as response:
+            status_code = response.status_code
+            response_headers = response.headers
+            try:
+                async for chunk in response.aiter_bytes(chunk_size=READ_CHUNK_SIZE):
+                    if first_byte_s is None:
+                        first_byte_s = time.perf_counter() - started
+                        _log_phase(
+                            "provider_first_byte",
+                            transfer_process_id,
+                            elapsed_s=round(first_byte_s, 4),
+                            status=status_code,
+                            contentType=response.headers.get("content-type"),
+                            contentLength=response.headers.get("content-length"),
+                        )
+
+                    # Peek the head for content-type detection and start the
+                    # upload once we have it; the peeked bytes stay in the queue
+                    # and are part of the stream the uploader reads.
+                    if uploader is None:
+                        first_bytes += chunk
+                        if len(first_bytes) >= PEEK_BYTES:
+                            content_type = _detect_content_type(response.headers, first_bytes)
+                            object_key = _build_object_key(
+                                s3_config, asset_id, requester_folder, transfer_process_id,
+                                _extension_for(content_type),
+                            )
+                            await loop.run_in_executor(None, ensure_bucket_exists, s3_client, bucket)
+                            logger.info(
+                                f"Content-Type: {content_type}, Key: {object_key}"
+                            )
+                            uploader = loop.run_in_executor(
+                                None,
+                                _upload_to_storage,
+                                s3_client, body, bucket, object_key, content_type,
+                                transfer_process_id, asset_id,
+                            )
+
+                    await _queue_put(queue, chunk, upload_failed)
+                    total += len(chunk)
+
+                # Truncation guard: when the provider sends Content-Length but
+                # the stream ends early (a proxied upstream died and the proxy
+                # closed cleanly), httpx sees a legitimate EOF - no exception.
+                # Without this the truncated body would be completed as a valid
+                # multipart upload instead of being aborted. Raises before EOF
+                # is delivered, so the uploader wakes up on the error and
+                # s3transfer aborts the in-flight multipart.
+                expected = response_headers.get("content-length")
+                if expected is not None:
+                    try:
+                        expected_bytes = int(expected)
+                    except (TypeError, ValueError):
+                        expected_bytes = None
+                    if expected_bytes is not None and total != expected_bytes:
+                        raise ConnectionError(
+                            f"provider stream truncated: {total} bytes, "
+                            f"Content-Length says {expected_bytes}"
+                        )
+            except Exception as exc:
+                body.error = uploader.exception() if upload_failed() else exc
+                raise
+            finally:
+                try:
+                    await _queue_put(queue, _EOF, upload_failed)
+                except _UploadAborted:
+                    pass
+
+    # File smaller than the peek window: the whole stream is already in the
+    # queue, so detection and the upload start after the read finished.
+    if uploader is None:
+        content_type = _detect_content_type(response_headers, first_bytes)
+        object_key = _build_object_key(
+            s3_config, asset_id, requester_folder, transfer_process_id,
+            _extension_for(content_type),
+        )
+        await loop.run_in_executor(None, ensure_bucket_exists, s3_client, bucket)
+        logger.info(f"Content-Type: {content_type}, Key: {object_key}")
+        uploader = loop.run_in_executor(
+            None,
+            _upload_to_storage,
+            s3_client, body, bucket, object_key, content_type,
+            transfer_process_id, asset_id,
+        )
 
     _log_phase(
-        "upload_start",
+        "provider_fetch_done",
         transfer_process_id,
-        assetId=asset_id,
-        bucket=bucket,
-        key=object_key,
-        bytes=len(response.content),
-    )
-    upload_started = time.perf_counter()
-
-    s3_client.put_object(
-        Bucket=bucket,
-        Key=object_key,
-        Body=writable_content.getvalue(),
-        ContentType=content_type,
+        elapsed_s=round(time.perf_counter() - started, 4),
+        ttfb_s=round(first_byte_s, 4) if first_byte_s is not None else None,
+        status=status_code,
+        bytes=total,
     )
 
-    _log_phase(
-        "upload_done",
-        transfer_process_id,
-        assetId=asset_id,
-        bucket=bucket,
-        key=object_key,
-        bytes=len(response.content),
-        elapsed_s=round(time.perf_counter() - upload_started, 4),
-    )
+    if upload_failed():
+        body.error = uploader.exception()
+        raise body.error
 
-    logger.info(f"Successfully uploaded {filename} to S3")
-
-
-def ensure_bucket_exists(client, bucket_name: str) -> None:
-    try:
-        client.head_bucket(Bucket=bucket_name)
-        return
-    except ClientError as exc:
-        error_code = (exc.response.get("Error") or {}).get("Code")
-        if error_code not in {"404", "NoSuchBucket", "NotFound"}:
-            raise
-
-    try:
-        client.create_bucket(Bucket=bucket_name)
-        print(f"Bucket '{bucket_name}' created successfully.")
-    except ClientError as exc:
-        error_code = (exc.response.get("Error") or {}).get("Code")
-        if error_code in {"BucketAlreadyOwnedByYou", "BucketAlreadyExists"}:
-            return
-        raise
+    await uploader
 
 
 if __name__ == "__main__":
     if not os.path.exists("data"):
         os.makedirs("data")
-    uvicorn.run("app:app", host=IP, port=PORT, reload=True)
+    uvicorn.run("app:app", host=IP, port=PORT, reload=False)

@@ -37,8 +37,9 @@ services:
       - "9010:9000"
 
   # Zywy app.py zamiast kopii z obrazu - inaczej kazda zmiana znacznikow
-  # czasu wymagalaby przebudowania obrazu consumer-backend. `python app.py`
-  # startuje uvicorna z reload=True, wiec zmiana pliku wystarcza.
+  # czasu wymagalaby przebudowania obrazu consumer-backend. Od S1 app.py
+  # startuje uvicorna z reload=False (produkcja), wiec po zmianie pliku trzeba
+  # zrestartowac kontener: docker restart <consumer-backend>.
   consumer-backend:
     volumes:
       - ../src/consumer-backend-py/app.py:/app/app.py:ro
