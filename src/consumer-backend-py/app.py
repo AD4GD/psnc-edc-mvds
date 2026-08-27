@@ -6,7 +6,11 @@ import mimetypes
 import os
 import posixpath
 import re
+import threading
 import time
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from enum import Enum
 from typing import List, Optional
 from urllib.parse import parse_qsl, urlencode, urlparse
 
@@ -17,24 +21,21 @@ import uvicorn
 from boto3.s3.transfer import TransferConfig
 from botocore.client import Config
 from botocore.exceptions import ClientError
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI()
-
 IP = "0.0.0.0"  # nosec
 PORT = 4000  # nosec
 
-# ── tunables (S1 / DEM-698) ──────────────────────────────────────────────────
-# These keep the pass-through bounded. The provider read is pipelined into the
-# upload, so the process no longer holds the whole file in RAM, but the in-flight
-# buffering is still real: peek bytes for type detection + the queue between the
-# async reader and the upload thread + s3transfer's own part buffers. All three
-# are size-independent; lowering them trades a bit of smoothing for memory.
+# ── tunables (S1 / S2) ────────────────────────────────────────────────────────
+# S1 keeps the pass-through bounded: the provider read is pipelined into the
+# upload, so memory no longer grows with file size. S2 adds the background task
+# registry; the pump limits move from the HTTP handler to the worker queue.
 PEEK_BYTES = 8 * 1024
 READ_CHUNK_SIZE = 256 * 1024
 # How many read chunks the async reader may have buffered ahead of the upload
@@ -42,11 +43,32 @@ READ_CHUNK_SIZE = 256 * 1024
 # data. Multi-tenant: one replica serves many participants, so this is per-pump,
 # and the pump limit below is the cross-tenant bound.
 PUMP_QUEUE_MAXSIZE = int(os.environ.get("PUMP_QUEUE_MAXSIZE", "16"))
-# Max concurrent fetch+upload pumps. Beyond it callbacks queue (they wait on the
-# semaphore) instead of being rejected. Re-evaluate with the tenant count:
+# Max concurrent fetch+upload pumps. The rest wait in the background task queue
+# (PUMP_QUEUE) - queued, never rejected. Re-evaluate with the tenant count:
 # streaming decouples memory from file size, not from the number of concurrent
 # transfers.
 PUMP_MAX_CONCURRENCY = int(os.environ.get("PUMP_MAX_CONCURRENCY", "4"))
+
+# API key for every route (P3: X-Api-Key; the value is deployment-specific and
+# deliberately not part of the contract). The connector resolves the same value
+# from its vault when delivering the callback (authCodeId consumer-callback-api-key,
+# seeded by bin/vault-init-unseal.sh). Default matches the connector management
+# key of this stack.
+EDC_API_KEY = os.environ.get("EDC_API_KEY", "password")
+
+# Browser origins allowed to call this API cross-origin. CORS lives in the app,
+# not in a reverse proxy, so it behaves the same behind traefik (dev) and an
+# OpenShift route (prod). Only needed when a browser calls from another origin;
+# server-side (BFF) or same-origin calls need no CORS at all. The list is the
+# deployment configuration: extend it with the real frontend origin.
+CORS_ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get(
+        "CORS_ALLOWED_ORIGINS",
+        "http://consumer.dashboard.localhost,http://provider.dashboard.localhost",
+    ).split(",")
+    if o.strip()
+]
 
 # ~8 MiB multipart parts (S0: RustFS multipart confirmed). multipart_threshold
 # and multipart_chunksize are explicit so a small file takes the single-put path
@@ -65,9 +87,6 @@ _TRANSFER_CONFIG = TransferConfig(
     multipart_chunksize=MULTIPART_CHUNK_SIZE,
     max_concurrency=4,
 )
-
-# Callbacks beyond the limit wait here - queueing, never rejecting.
-_pump_semaphore = asyncio.Semaphore(PUMP_MAX_CONCURRENCY)
 
 _EOF = object()
 
@@ -188,6 +207,207 @@ class TransferProcessStarted(BaseModel):
     at: int
     payload: Payload
     type: str
+
+
+def _now_iso() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _safe_error(exc: Exception) -> str:
+    """Human-readable error for the status endpoint.
+
+    Never includes anything from `dataAddress` (the provider token must not leak
+    into a response); a type plus a short message is enough to branch on.
+    """
+    text = str(exc)
+    if len(text) > 500:
+        text = text[:500]
+    return f"{type(exc).__name__}: {text}"
+
+
+class TaskState(str, Enum):
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+
+
+@dataclass
+class TransferTask:
+    """One pump job in the in-memory registry (S2).
+
+    Single replica assumed - the in-memory registry dies with the process, so at
+    scale this becomes Redis or a table. Keyed (tenant, transferProcessId).
+    """
+
+    tenant: str
+    transfer_process_id: str
+    state: TaskState = TaskState.QUEUED
+    bytes_transferred: int = 0
+    total_bytes: Optional[int] = None
+    object_key: Optional[str] = None
+    error_code: Optional[str] = None
+    error_message: Optional[str] = None
+    created_at: str = field(default_factory=_now_iso)
+    updated_at: str = field(default_factory=_now_iso)
+    # Context captured by the callback before the task is enqueued.
+    transfer_process: object = None
+    proxy_path: str = ""
+    proxy_query_params: list = field(default_factory=list)
+    requester_folder: str = ""
+    _progress_lock: object = field(default_factory=threading.Lock, repr=False)
+
+    def _touch(self) -> None:
+        self.updated_at = _now_iso()
+
+    def fail(self, code: str, message: str) -> None:
+        self.state = TaskState.FAILED
+        self.error_code = code
+        self.error_message = message
+        # No object exists on failure (the multipart was aborted), so the key
+        # must not be reported as if it did.
+        self.object_key = None
+        self._touch()
+
+    def add_progress(self, delta: int) -> None:
+        """Progress callback for `upload_fileobj`: receives per-read deltas."""
+        with self._progress_lock:
+            self.bytes_transferred += delta
+        self._touch()
+
+    async def run(self) -> None:
+        self.state = TaskState.RUNNING
+        self._touch()
+        try:
+            await _pump_transfer(
+                self,
+                self.transfer_process,
+                self.proxy_path,
+                self.proxy_query_params,
+                self.requester_folder,
+            )
+            self.state = TaskState.COMPLETED
+            self._touch()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a pump failure is a FAILED job
+            self.fail("PUMP_ERROR", _safe_error(exc))
+
+    def to_status(self) -> dict:
+        error = None
+        if self.state == TaskState.FAILED:
+            error = {"code": self.error_code, "message": self.error_message}
+        return {
+            "transferProcessId": self.transfer_process_id,
+            "participantId": self.tenant,
+            "state": self.state.value,
+            "bytesTransferred": self.bytes_transferred,
+            "totalBytes": self.total_bytes,
+            "objectKey": self.object_key,
+            "error": error,
+            "createdAt": self.created_at,
+            "updatedAt": self.updated_at,
+        }
+
+
+class TransferRegistry:
+    """In-memory registry of pump jobs, keyed `(tenant, transferProcessId)`.
+
+    The tenant dimension exists from day one so multi-tenancy later is not a
+    breaking change; today it is the participant folder and dedup runs within it.
+    `transferProcessId` is globally unique, so the status route looks it up by id
+    alone.
+    """
+
+    def __init__(self):
+        self._tasks: dict[tuple[str, str], TransferTask] = {}
+        self._by_tpid: dict[str, TransferTask] = {}
+        self._lock = asyncio.Lock()
+
+    async def get_or_create(self, tenant: str, transfer_process_id: str):
+        async with self._lock:
+            key = (tenant, transfer_process_id)
+            existing = self._tasks.get(key)
+            if existing is not None:
+                return existing, False
+            task = TransferTask(tenant=tenant, transfer_process_id=transfer_process_id)
+            self._tasks[key] = task
+            self._by_tpid[transfer_process_id] = task
+            return task, True
+
+    async def get_by_transfer_process_id(self, transfer_process_id: str):
+        async with self._lock:
+            return self._by_tpid.get(transfer_process_id)
+
+
+registry = TransferRegistry()
+
+# Background pump workers. The HTTP callback only enqueues; the workers run the
+# transfers. Past PUMP_MAX_CONCURRENCY tasks wait here - queued, not rejected.
+_pump_queue: asyncio.Queue = asyncio.Queue()
+_pump_workers: list[asyncio.Task] = []
+
+
+async def _pump_worker() -> None:
+    while True:
+        task: TransferTask = await _pump_queue.get()
+        try:
+            await task.run()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - task.run must never kill a worker
+            task.fail("PUMP_ERROR", _safe_error(exc))
+        finally:
+            _pump_queue.task_done()
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    for _ in range(PUMP_MAX_CONCURRENCY):
+        _pump_workers.append(asyncio.create_task(_pump_worker()))
+    yield
+    for worker in _pump_workers:
+        worker.cancel()
+
+
+# The generated /openapi.json and /docs are disabled: the single source of truth
+# for this API is the frozen contract at src/consumer-backend-py/openapi.yaml
+# (P3). Two auto-generated contracts would drift and mislead the client repo.
+app = FastAPI(
+    lifespan=_lifespan,
+    openapi_url=None,
+    docs_url=None,
+    redoc_url=None,
+)
+
+# CORS handled by the app (see CORS_ALLOWED_ORIGINS above). The middleware
+# answers browser preflights itself, so an OPTIONS request never reaches a route
+# and does not need X-Api-Key. Explicit origin list - no wildcard, unlike the
+# connector's shared CORS, because these routes carry a secret-bearing key.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Api-Key", "Accept", "Origin"],
+    allow_credentials=False,
+    max_age=600,
+)
+
+
+async def _require_api_key(x_api_key: Optional[str] = Header(default=None, alias="X-Api-Key")) -> None:
+    if x_api_key != EDC_API_KEY:
+        # Server-side only: helps diagnose 401s (a client that has not set the
+        # callback authKey/authCodeId, or a vault value that diverges from
+        # EDC_API_KEY). The response itself is identical for missing and wrong
+        # keys and never reveals whether a transferProcessId is known.
+        if x_api_key is None:
+            logger.warning("Auth rejected: request without X-Api-Key")
+        else:
+            logger.warning("Auth rejected: wrong X-Api-Key")
+        raise HTTPException(
+            status_code=401,
+            detail={"code": "UNAUTHORIZED", "message": "missing or invalid X-Api-Key"},
+        )
 
 
 def _log_phase(event: str, transfer_process_id: Optional[str] = None, **fields) -> None:
@@ -423,6 +643,7 @@ def _upload_to_storage(
     content_type: str,
     transfer_process_id: Optional[str] = None,
     asset_id: Optional[str] = None,
+    progress=None,
 ) -> None:
     """Run in a worker thread: streams `body` into RustFS via managed upload.
 
@@ -430,6 +651,7 @@ def _upload_to_storage(
     `UploadNonSeekableInputManager`: bounded 8 MiB parts, and on any failure -
     including a provider-side error surfaced through `body.read()` - it aborts
     the in-flight multipart upload, so RustFS does not keep orphaned parts.
+    `progress` (the registry's byte counter) receives per-read deltas.
     """
     _log_phase(
         "upload_start",
@@ -447,6 +669,7 @@ def _upload_to_storage(
         object_key,
         ExtraArgs={"ContentType": content_type},
         Config=_TRANSFER_CONFIG,
+        Callback=progress,
     )
 
     _log_phase(
@@ -462,12 +685,19 @@ def _upload_to_storage(
     logger.info(f"Successfully uploaded {object_key} to S3 ({body.total} bytes)")
 
 
-@app.post("/edr-endpoint/{proxy_path:path}")
-@app.post("/edr-endpoint")
+@app.post("/edr-endpoint/{proxy_path:path}", dependencies=[Depends(_require_api_key)])
+@app.post("/edr-endpoint", dependencies=[Depends(_require_api_key)])
 async def edr_endpoint(
     request: Request,
     proxy_path: str = "",
 ):
+    """Accept a transfer callback and return immediately; the pump runs in the background.
+
+    The response is `accepted` (the job was created and queued) or `duplicate`
+    (a job for this transferProcessId already exists - EDC retries callbacks, so
+    a repeated call must not start a second transfer). The connector only reads
+    the status code, so the body change from `success` to `accepted` is safe.
+    """
     logger.info(request)
     logger.info(proxy_path)
     logger.info("Entering edr endpoint")
@@ -483,11 +713,16 @@ async def edr_endpoint(
         logger.info(request_body)
     except Exception as e:
         logger.error("Error parsing request body: %s", str(e))
-        raise HTTPException(status_code=422, detail="Invalid request body")
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "INVALID_REQUEST", "message": "request body is not a TransferProcessStarted event"},
+        )
+
+    transfer_process_id = transfer_process.payload.transfer_process_id
 
     _log_phase(
         "callback_received",
-        transfer_process.payload.transfer_process_id,
+        transfer_process_id,
         assetId=transfer_process.payload.asset_id,
         eventType=transfer_process.type,
     )
@@ -496,6 +731,64 @@ async def edr_endpoint(
 
     s3_config = get_s3_config()
     logger.info({k: ("***" if "key" in k else v) for k, v in s3_config.items()})
+
+    requester_folder = _resolve_requester_folder(transfer_process, s3_config, requester_hint)
+
+    task, created = await registry.get_or_create(requester_folder, transfer_process_id)
+    if not created:
+        logger.info("Duplicate callback for %s (state %s)", transfer_process_id, task.state.value)
+        return JSONResponse(
+            content={"status": "duplicate", "transferProcessId": transfer_process_id},
+            status_code=200,
+        )
+
+    task.transfer_process = transfer_process
+    task.proxy_path = proxy_path
+    task.proxy_query_params = proxy_query_params
+    task.requester_folder = requester_folder
+
+    await _pump_queue.put(task)
+
+    return JSONResponse(
+        content={"status": "accepted", "transferProcessId": transfer_process_id},
+        status_code=200,
+    )
+
+
+@app.get("/transfers/{transfer_process_id}", dependencies=[Depends(_require_api_key)])
+async def get_transfer_status(transfer_process_id: str):
+    """State and progress of one pump job - the only source of truth for the UI.
+
+    Polled roughly once per second; the client stops on COMPLETED or FAILED.
+    Unknown id -> 404. Missing/wrong key -> 401, without revealing whether the id
+    is known.
+    """
+    task = await registry.get_by_transfer_process_id(transfer_process_id)
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "NOT_FOUND", "message": "no job for this transferProcessId"},
+        )
+    return task.to_status()
+
+
+async def _pump_transfer(
+    task: TransferTask,
+    transfer_process: TransferProcessStarted,
+    proxy_path: str,
+    proxy_query_params: List[tuple],
+    requester_folder: str,
+) -> None:
+    """Stream the provider payload through to storage, never buffering it whole.
+
+    One pass over the single-shot httpx stream: the first `PEEK_BYTES` are
+    collected for content-type detection and re-attached to the queue, the rest
+    is pipelined into `upload_fileobj` running in a worker thread. Total time
+    moves from fetch+upload to max(fetch, upload); RSS stops growing with the
+    file size. Runs in a background worker (S2), with progress reported to the
+    task registry.
+    """
+    s3_config = get_s3_config()
     if not s3_config["endpoint_url"]:
         raise HTTPException(status_code=500, detail="S3 endpoint is not configured (S3_ENDPOINT_URL or STORAGE_ENDPOINT)")
     if not s3_config["access_key"] or not s3_config["secret_key"]:
@@ -510,48 +803,13 @@ async def edr_endpoint(
         config=Config(signature_version="s3v4"),
     )
 
-    requester_folder = _resolve_requester_folder(transfer_process, s3_config, requester_hint)
-
-    # Concurrency limit for fetch+upload pumps. Past the limit callbacks wait on
-    # the semaphore - queued, not rejected. Queueing is per-process, so with a
-    # multi-tenant virtual connector the bound still applies to the whole set of
-    # participants served by this replica.
-    async with _pump_semaphore:
-        await _pump_transfer(
-            transfer_process,
-            proxy_path,
-            proxy_query_params,
-            s3_client,
-            s3_config,
-            requester_folder,
-        )
-
-    return JSONResponse(content={"status": "success"}, status_code=200)
-
-
-async def _pump_transfer(
-    transfer_process: TransferProcessStarted,
-    proxy_path: str,
-    proxy_query_params: List[tuple],
-    s3_client,
-    s3_config: dict,
-    requester_folder: str,
-) -> None:
-    """Stream the provider payload through to storage, never buffering it whole.
-
-    One pass over the single-shot httpx stream: the first `PEEK_BYTES` are
-    collected for content-type detection and re-attached to the queue, the rest
-    is pipelined into `upload_fileobj` running in a worker thread. Total time
-    moves from fetch+upload to max(fetch, upload); RSS stops growing with the
-    file size.
-    """
     properties = transfer_process.payload.data_address.properties
     endpoint = properties.endpoint
     auth_type = properties.auth_type
     auth_code = properties.authorization
 
     if not endpoint or not auth_type or not auth_code:
-        logger.error(f"Missing endpoint, auth_type or auth_code. endpoint={endpoint}, auth_type={auth_type}, auth_code={auth_code}")
+        logger.error(f"Missing endpoint, auth_type or auth_code. endpoint={endpoint}, auth_type={auth_type}")
         raise HTTPException(status_code=400, detail="Missing or invalid endpoint, authKey or authCode parameters.")
 
     if proxy_path is not None and proxy_path:
@@ -561,8 +819,6 @@ async def _pump_transfer(
         endpoint = f"{endpoint}?{urlencode(proxy_query_params, doseq=True)}"
 
     logger.info(f"Fetching asset from provider: {endpoint}")
-    headers = {"Authorization": auth_code}
-    logger.info(f"Headers: {headers}")
 
     transfer_process_id = transfer_process.payload.transfer_process_id
     asset_id = transfer_process.payload.asset_id
@@ -594,7 +850,7 @@ async def _pump_transfer(
     response_headers: dict = {}
 
     async with httpx.AsyncClient(timeout=PROVIDER_HTTP_TIMEOUT) as client:
-        async with client.stream("GET", endpoint, headers=headers) as response:
+        async with client.stream("GET", endpoint, headers={"Authorization": auth_code}) as response:
             status_code = response.status_code
             response_headers = response.headers
             try:
@@ -621,6 +877,8 @@ async def _pump_transfer(
                                 s3_config, asset_id, requester_folder, transfer_process_id,
                                 _extension_for(content_type),
                             )
+                            task.object_key = object_key
+                            task._touch()
                             await loop.run_in_executor(None, ensure_bucket_exists, s3_client, bucket)
                             logger.info(
                                 f"Content-Type: {content_type}, Key: {object_key}"
@@ -629,7 +887,7 @@ async def _pump_transfer(
                                 None,
                                 _upload_to_storage,
                                 s3_client, body, bucket, object_key, content_type,
-                                transfer_process_id, asset_id,
+                                transfer_process_id, asset_id, task.add_progress,
                             )
 
                     await _queue_put(queue, chunk, upload_failed)
@@ -670,14 +928,23 @@ async def _pump_transfer(
             s3_config, asset_id, requester_folder, transfer_process_id,
             _extension_for(content_type),
         )
+        task.object_key = object_key
+        task._touch()
         await loop.run_in_executor(None, ensure_bucket_exists, s3_client, bucket)
         logger.info(f"Content-Type: {content_type}, Key: {object_key}")
         uploader = loop.run_in_executor(
             None,
             _upload_to_storage,
             s3_client, body, bucket, object_key, content_type,
-            transfer_process_id, asset_id,
+            transfer_process_id, asset_id, task.add_progress,
         )
+
+    content_length = response_headers.get("content-length")
+    if content_length is not None:
+        try:
+            task.total_bytes = int(content_length)
+        except (TypeError, ValueError):
+            task.total_bytes = None
 
     _log_phase(
         "provider_fetch_done",

@@ -341,7 +341,9 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             "events": [
                 "transfer.process.started"
             ],
-            "uri": this.getCallbackUrl(backendUrl, proxyDataAddressOptions)
+            "uri": this.getCallbackUrl(backendUrl, proxyDataAddressOptions),
+            "authKey": "X-Api-Key",
+            "authCodeId": "consumer-callback-api-key"
             }
         );
         }

@@ -1,11 +1,13 @@
-random_storage_user: "{{ lookup('password', '/dev/null length=12 chars=ascii_lowercase') }}"
-random_storage_pass: "{{ lookup('password', '/dev/null length=16 chars=ascii_letters,digits') }}"
-
 consback_configmap__05_defaults:
-  MINIO_ENDPOINT: "{{ storage_address }}"
+  S3_ENDPOINT_URL: "{{ storage_address }}"
+  S3_BUCKET: "downloads"
+  S3_DEFAULT_PREFIX: "edc-transfers"
+  S3_DEFAULT_FOLDER: "anonymous"
+  CORS_ALLOWED_ORIGINS: "{{ consumer_dashboard_address }},{{ provider_dashboard_address }}"
 
+# TODO do wrzucenia do inventory
 consback_secret__05_defaults:
-  MINIO_ACCESS_KEY:
-    when_missing: "{{ random_storage_user }}"
-  MINIO_SECRET_KEY:
-    when_missing: "{{ random_storage_pass }}"
+  S3_ACCESS_KEY: "change-me-rustfs-access-key"
+  S3_SECRET_KEY: "change-me-rustfs-secret-key"
+  # EDC_API_KEY is the same as connector's
+  EDC_API_KEY: "change-me-consumer-backend-api-key"

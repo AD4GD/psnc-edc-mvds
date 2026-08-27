@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: MVDS consumer-backend — transfer API
-  version: 1.0.0
+  version: 1.1.0
   summary: 'Storage-track routes: connector callback, transfer progress, file download.'
   description: |
     Contract for the `consumer-backend` routes used by the Storage track
@@ -12,6 +12,10 @@ info:
     consumes these routes lives in a different repository and will be written after the implementation
     — so any divergence between this document and the code is either a bug in the code or a deliberate
     contract change. It is never a "clarification".
+
+    **1.1.0 (2026-08-26):** the callback accepts every job and queues it — the 503
+    "queue full" responses were removed. FastAPI's auto-generated `/openapi.json` and `/docs` are
+    disabled in the service, so this file is the single source of truth.
 
     Rationale, tenant model, transfer states and the list of pitfalls: `docs/transfer-contract.md`
     (in Polish).
@@ -58,6 +62,10 @@ paths:
         `transferProcessId` (within the same participant) must not start a second transfer and returns
         `status: duplicate`.
 
+        **Queueing, not rejection (1.1.0):** every accepted job is enqueued and the pump runs in the
+        background; past the concurrency limit tasks wait in the queue (state `QUEUED` on the progress
+        route) instead of being refused. The response is always `200` for a well-formed request.
+
         Note the change in semantics relative to the state before S2: today this route responds only
         **after** the download and upload have finished, so `200` means "done". After S2, `200` means
         "accepted for processing". That is why the `status` field says `accepted` rather than `success`.
@@ -82,14 +90,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '422':
           description: The request body is not a `TransferProcessStarted` event.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '503':
-          description: |
-            Job queue is full — the concurrency limit from S1 is exhausted and the queue accepts no more.
-            The connector will retry the callback.
           content:
             application/json:
               schema:
@@ -137,12 +137,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '422':
           description: The request body is not a `TransferProcessStarted` event.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '503':
-          description: Job queue is full; the connector will retry the callback.
           content:
             application/json:
               schema:

@@ -398,7 +398,12 @@ def start_transfer(asset_id, agreement_id, callback_url):
     }
     if callback_url:
         body["callbackAddresses"] = [
-            {"events": ["transfer.process.started"], "uri": callback_url}]
+            {"events": ["transfer.process.started"], "uri": callback_url,
+             # S2 (DEM-699): the callback route is authed; EDC forwards the
+             # header named by authKey, resolving the value from the consumer
+             # connector's vault under authCodeId.
+             "authKey": "X-Api-Key",
+             "authCodeId": "consumer-callback-api-key"}]
 
     started = time.monotonic()
     response = requests.post(f"{CFG['consumer_mgmt']}/v3/transferprocesses",

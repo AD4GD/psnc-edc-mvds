@@ -11,3 +11,5 @@ data:
   S3_BUCKET: "{{ storage_bucket }}"
   S3_DEFAULT_PREFIX: "{{ consumer_backend_s3_default_prefix }}"
   S3_DEFAULT_FOLDER: "{{ consumer_backend_s3_default_folder }}"
+  # Browser origins allowed cross-origin; CORS is handled by the app.
+  CORS_ALLOWED_ORIGINS: "{{ consumer_backend_cors_origins }}"

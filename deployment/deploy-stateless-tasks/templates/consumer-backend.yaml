@@ -78,18 +78,3 @@
         selector:
           application: "{{ application }}"
           component: "{{ component }}"
-      envFrom:
-        - configMapRef:
-            name: "{{ application }}-{{ component }}"
-            optional: true
-      env:
-        - name: S3_STORAGE_ACCESS_KEY
-          valueFrom:
-            secretKeyRef:
-              name: "{{ application }}-minio"
-              key: MINIO_ACCESS_KEY
-        - name: S3_STORAGE_SECRET_KEY
-          valueFrom:
-            secretKeyRef:
-              name: "{{ application }}-minio"
-              key: MINIO_SECRET_KEY

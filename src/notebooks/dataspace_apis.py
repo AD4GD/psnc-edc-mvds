@@ -221,7 +221,14 @@ def request_consumer_pull_transfer(
                 "dataDestination": {
                     "type": "HttpProxy",
                 },
-                "callbackAddresses": [{"events": ["transfer.process.started"], "uri": consumer_callback_backend_url}],
+                "callbackAddresses": [
+                    {
+                        "events": ["transfer.process.started"],
+                        "uri": consumer_callback_backend_url,
+                        "authKey": "X-Api-Key",
+                        "authCodeId": "consumer-callback-api-key",
+                    }
+                ],
             }
         ),
         url=f"{consumer_connector_management_url}/v3/transferprocesses",

@@ -176,6 +176,32 @@ if kubectl -n "$NAMESPACE" get deploy "${APPLICATION_NAME}-identity-hub" >/dev/n
   kubectl -n "$NAMESPACE" rollout restart "deploy/${APPLICATION_NAME}-identity-hub" >/dev/null
 fi
 
+# Seeds in the vault under secret/consumer-callback-api-key. The value must equal
+# EDC_API_KEY on consumer-backend (= CONNECTOR_API_KEY).
+seed_callback_api_key() {
+  local key="consumer-callback-api-key"
+  local value=""
+  if kubectl -n "$NAMESPACE" get secret consumer-backend-secret >/dev/null 2>&1; then
+    value="$(kubectl -n "$NAMESPACE" get secret consumer-backend-secret -o jsonpath='{.data.EDC_API_KEY}' 2>/dev/null | base64 -d 2>/dev/null || true)"
+  fi
+  if [[ -z "$value" ]]; then
+    echo "consumer-backend-secret has no EDC_API_KEY; skipping callback api key seed." >&2
+    return 0
+  fi
+
+  local existing
+  existing="$(vault_exec "VAULT_ADDR=${VAULT_ADDR_LOCAL} VAULT_TOKEN='${VAULT_ROOT_TOKEN}' vault kv get -field=content secret/$key" 2>/dev/null || true)"
+  if [[ -n "$existing" && "$existing" == "$value" ]]; then
+    echo "Vault: callback api key '$key' already present and current." >&2
+    return 0
+  fi
+
+  vault_exec "VAULT_ADDR=${VAULT_ADDR_LOCAL} VAULT_TOKEN='${VAULT_ROOT_TOKEN}' vault kv put secret/$key content='$value' >/dev/null"
+  echo "Vault: seeded callback api key '$key'." >&2
+}
+
+seed_callback_api_key
+
 echo "Vault is initialized and unsealed."
 echo "Generated values stored in: $VAULT_SECRETS_FILE"
 echo "Vault service token propagated to connector/identity-hub Kubernetes secrets."

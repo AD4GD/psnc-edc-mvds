@@ -252,7 +252,12 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
             "events": [
               "transfer.process.started"
             ],
-            "uri": this.getCallbackUrl(backendUrl!, proxyDataAddressOptions)
+            "uri": this.getCallbackUrl(backendUrl!, proxyDataAddressOptions),
+            // S2 (DEM-699): the callback route is authed; EDC forwards the header
+            // named by authKey, resolving the value from the consumer connector's
+            // vault under authCodeId.
+            "authKey": "X-Api-Key",
+            "authCodeId": "consumer-callback-api-key"
           }
         )
       }
