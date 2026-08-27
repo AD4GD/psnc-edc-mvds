@@ -295,6 +295,22 @@ class AsyncPostgresService:
             result = await session.execute(select(Connector).where(Connector.did == did))
             return result.scalars().first()
 
+    async def list_connectors_by_dids(self, dids: List[str]) -> List[tuple]:
+        """Connectors whose DID is in `dids`, each paired with its participant's name.
+
+        Returns `(Connector, participant_name)` rows; `Connector.participant` is lazy and
+        cannot be walked outside the session.
+        """
+        if not dids:
+            return []
+        async with self.session_factory() as session:
+            result = await session.execute(
+                select(Connector, Participant.name)
+                .join(Participant, Participant.id == Connector.participant_id)
+                .where(Connector.did.in_(dids))
+            )
+            return list(result.all())
+
     async def get_virtual_connector(self, participant_id) -> Optional[Connector]:
         """Return the participant's virtual-connector registration, if any (one per participant)."""
         async with self.session_factory() as session:

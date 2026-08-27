@@ -1,6 +1,6 @@
 {
   "did": "did:web:virtual.ih.localhost:testcompany",
-  "participant_context_id": "55a9df55-2030-4024-b448-9fe4c5a999bd",
+  "participant_context_id": "testcompany",
   "sts_client_secret_alias": "testcompany-sts-secret",
   "identity_hub": {
     "base_url": "http://virtual.ih.localhost",

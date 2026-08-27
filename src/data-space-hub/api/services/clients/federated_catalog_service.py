@@ -30,12 +30,12 @@ class FederatedCatalogService:
               raise HTTPException(status_code=502, detail={"create_target_node_error": r.text})
           return r.json() if r.text else {}
 
-    async def delete_target_node(self, did):
+    async def delete_target_node(self, did) -> bool:
         """Remove a target node from the Federated Catalog (keyed by DID).
 
         Posts the DID in the body rather than the path: a did:web with a port carries a
         literal %3A, which the FC's servlet container would percent-decode out of a path
-        param. 404 means the node was already gone.
+        param. Returns False when the node was already gone (404).
         """
         url = f"{FederatedCatalogSettings.targets_url}/v1/targets/delete"
         headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}
@@ -44,6 +44,24 @@ class FederatedCatalogService:
           r = await client.post(url, headers=headers, json={"participantId": did})
           if r.status_code not in (200, 204, 404):
               raise HTTPException(status_code=502, detail={"delete_target_node_error": r.text})
+          return r.status_code != 404
+
+    async def list_target_nodes(self) -> list:
+        """All target nodes the crawler visits: `[{id, name, url, supportedProtocols}]`."""
+        url = f"{FederatedCatalogSettings.targets_url}/v1/targets"
+        headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}
+
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                r = await client.get(url, headers=headers)
+        except httpx.RequestError as exc:
+            raise HTTPException(status_code=502, detail=f"Could not reach Federated Catalog: {exc}")
+
+        if r.status_code == 204 or not r.text:
+            return []
+        if r.status_code not in (200, 201):
+            raise HTTPException(status_code=502, detail=f"FC returned {r.status_code}: {r.text}")
+        return r.json()
 
     def health(self) -> bool:
         return True

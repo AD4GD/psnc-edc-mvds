@@ -120,11 +120,31 @@ export interface IssuedVc {
   } | null;
 }
 
+/** The hub connector behind a catalog entry - absent for entries with no stored connector. */
+export interface FcTargetConnector {
+  id: string;
+  name: string;
+  participant_id: string;
+  participant_name: string;
+  is_virtual: boolean;
+  visible_in_catalog: boolean;
+}
+
 export interface FcTarget {
   id: string;
   url: string;
   name?: string;
   supportedProtocols?: string[];
+  connector?: FcTargetConnector | null;
+}
+
+export interface FcTargetDeleteResult {
+  message: string;
+  participant_id: string;
+  removed_from_catalog: boolean;
+  connector_id?: string | null;
+  connector_name?: string | null;
+  visibility_disabled: boolean;
 }
 
 /**
@@ -280,6 +300,19 @@ export function useApi() {
     return res.json();
   }
 
+  /** Drops the catalog entry and hides the stored connector; the connector itself is kept.
+   * The DID goes in the body - a did:web with a port carries a literal %3A that a URL path
+   * would decode away. */
+  async function deleteFcTarget(participantId: string): Promise<FcTargetDeleteResult> {
+    const res = await fetch(`${apiBaseUrl}/v1/fc/targets/delete`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ participant_id: participantId }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
   // ── Self-service: own participant & connectors ────────────────────
 
   async function getMyParticipant(): Promise<Participant> {
@@ -427,6 +460,7 @@ export function useApi() {
     listParticipants,
     getParticipant,
     getFcTargets,
+    deleteFcTarget,
     getMyParticipant,
     listMyConnectors,
     getVirtualConnectorRegistration,

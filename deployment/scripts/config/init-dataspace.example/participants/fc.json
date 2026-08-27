@@ -1,5 +1,5 @@
 {
-  "did": "did:web:fc.ih.localhost:piotr",
+  "did": "did:web:fc.ih.localhost:authority",
   "participant_context_id": "authority",
   "sts_client_secret_alias": "fc-sts-secret",
   "identity_hub": {
@@ -13,7 +13,7 @@
     "public_key_pem_path": "certs/fc_public.pem"
   },
   "connector": {
-    "management_api_url": "http://fc.localhost/api/management",
+    "management_api_url": "http://fc.localhost/api/catalog",
     "dsp_url": "http://fc.localhost/api/dsp"
   }
 }

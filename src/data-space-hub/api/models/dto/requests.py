@@ -79,6 +79,23 @@ class VirtualConnectorRegistrationRequest(BaseModel):
         return v
 
 
+class FcTargetDeleteRequest(BaseModel):
+    """Remove one entry from the Federated Catalog.
+
+    The DID travels in the body, not the path: a did:web with a port carries a literal
+    %3A that a path segment would percent-decode away.
+    """
+    participant_id: str = Field(..., min_length=1, description="Catalog entry id (the connector's DID)")
+
+    @field_validator("participant_id")
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("participant_id must not be blank")
+        return v
+
+
 class DataProcessorClaimsRequest(BaseModel):
     """User-declared claims embedded in the DataProcessorCredential (unverified for now)."""
     region: str = Field(..., min_length=1, description="Region the participant operates in (e.g. eu)")

@@ -1,6 +1,6 @@
 {
   "did": "did:web:virtual.ih.localhost:psnc",
-  "participant_context_id": "7c1b3b35-e5ab-442b-9802-4f5b1da92bde",
+  "participant_context_id": "psnc",
   "sts_client_secret_alias": "psnc-sts-secret",
   "identity_hub": {
     "base_url": "http://virtual.ih.localhost",

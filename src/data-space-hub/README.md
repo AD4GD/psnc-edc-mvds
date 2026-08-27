@@ -14,6 +14,24 @@ CREATE SCHEMA public;
 GRANT ALL ON SCHEMA public TO postgres;
 GRANT ALL ON SCHEMA public TO public;
 
+## Deleting a Federated Catalog entry
+
+`POST /api/v1/fc/targets/delete` (admin) takes `{"participant_id": "<did>"}`. It removes the
+target node from the catalog and then sets `visible_in_catalog = false` on the connector
+carrying that DID. The connector row, its participant, its Keycloak user and its credentials
+are all kept - "delete" here means the connector leaves the catalog, not the Data Space.
+Offboarding is a separate action (`DELETE /api/v1/participants/{id}` or the virtual-connector
+offboard route).
+
+- The DID goes in the body, not the path, for the reason in
+  `src/federated-catalog/extensions/catalog-node-management-api/README.md`.
+- Catalog first, then the DB: the reverse order can leave the crawler visiting a connector
+  the hub already reports as hidden.
+- A `%3A` in the node id is matched against a literal `:` in the stored DID, so entries
+  seeded outside the hub still find their connector.
+- Entries with no matching connector are dropped from the catalog alone; `404` only when
+  neither the catalog nor the DB knows the DID.
+
 ## Virtual connector key naming
 Two different identifiers, do not merge them (`api/services/clients/virtual_connector_service.py`):
 

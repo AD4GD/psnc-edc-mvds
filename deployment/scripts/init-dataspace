@@ -412,11 +412,6 @@ process_participant() {
 
     local credential_service_endpoint="${ih_credentials_url}/v1/participants/${participant_context_id}"
 
-    # For this DSH request only: when using HTTP, force localhost as the host.
-    local ih_identity_url_for_request="$ih_identity_url"
-    if [[ "$ih_identity_url_for_request" =~ ^http://[^/:]+(:[0-9]+)?(.*)$ ]]; then
-        ih_identity_url_for_request="http://localhost${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
-    fi
 
 
     local body
