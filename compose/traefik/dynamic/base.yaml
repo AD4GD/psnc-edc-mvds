@@ -8,6 +8,8 @@ http:
     portal:           { rule: "Host(`portal.localhost`)", service: portal }
     consumer-backend: { rule: "Host(`consumer.backend.localhost`)", service: consumer-backend }
     storage-api:      { rule: "Host(`storage.localhost`) && PathPrefix(`/api`)", service: storage-api }
+    # S3 objects live at /{bucket}/{key}; a presigned download URL must hit the S3 API (9000).
+    storage-s3:       { rule: "Host(`storage.localhost`) && PathPrefix(`/downloads`)", service: storage-api }
     storage-ui:       { rule: "Host(`storage.localhost`)", service: storage-ui }
 
     # ── Data Space Hub ────────────────────────────────────────────────────

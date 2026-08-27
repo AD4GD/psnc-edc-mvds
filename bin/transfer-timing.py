@@ -699,7 +699,9 @@ def run_once(lane, size_label, size_bytes, asset_id, run_index, containers, veri
             transfer_budget = (size_bytes * 8 / rate_bps) * 1.5 if rate_bps else 0
             budget = max(120.0, 30.0 + size_bytes / (1024 * 1024), 60.0 + transfer_budget)
 
-            prefix = f"{CFG['s3_folder']}/{asset_id}-"
+            # Object key is {participant}/transfers/{transferProcessId}/{asset}-{ts}{ext}
+            # scoping the prefix to the transfer id keeps each run looking at exactly its own object.
+            prefix = f"{CFG['s3_folder']}/transfers/{transfer['transfer_process_id']}/"
             key, waited = wait_for_new_object(prefix, wall_start, budget, exclude=seen_objects or frozenset())
             if seen_objects is not None and key is not None:
                 seen_objects.add(key)

@@ -23,7 +23,7 @@ from botocore.client import Config
 from botocore.exceptions import ClientError
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 logging.basicConfig(level=logging.INFO)
@@ -69,6 +69,9 @@ CORS_ALLOWED_ORIGINS = [
     ).split(",")
     if o.strip()
 ]
+
+# Presigned GET lifetime. Short and explicit, the redirect sends Cache-Control: no-store)
+DOWNLOAD_URL_TTL_SECONDS = int(os.environ.get("DOWNLOAD_URL_TTL_SECONDS", "300"))
 
 # ~8 MiB multipart parts (S0: RustFS multipart confirmed). multipart_threshold
 # and multipart_chunksize are explicit so a small file takes the single-put path
@@ -607,13 +610,13 @@ def _build_object_key(
         fallback=s3_config.get("default_folder") or "default",
     )
     timestamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
-    # transferProcessId makes the key unique per transfer. The timestamp alone
-    # has second resolution: two transfers of the same asset from the same
-    # participant landing in the same second would build the same key and the
-    # second upload would silently overwrite the first (S3 replaces by key).
-    # The transfer id also ties the object to the S2 task-registry identity.
-    filename = f"{asset_id}-{timestamp}-{transfer_process_id}{ext}"
-    return posixpath.join(participant_folder, filename)
+    # Domain-segmented key (S4): {uczestnik}/transfers/{transferProcessId}/{asset}-{ts}{ext}.
+    # transferProcessId scopes the object to one tenant+transfer namespace, keeps the
+    # key collision-free (S1), ties it to the S2 registry identity, and leaves
+    # {uczestnik}/assets/{...} free for a future asset-file upload. The presigned
+    # download URL is therefore confined to exactly this key.
+    filename = f"{asset_id}-{timestamp}{ext}"
+    return posixpath.join(participant_folder, "transfers", transfer_process_id, filename)
 
 
 def ensure_bucket_exists(client, bucket_name: str) -> None:
@@ -753,6 +756,58 @@ async def edr_endpoint(
         content={"status": "accepted", "transferProcessId": transfer_process_id},
         status_code=200,
     )
+
+
+def _presign_get(object_key: str) -> str:
+    """Presigned GET for one object, signed against the storage endpoint.
+
+    The host in the signature comes from the same `S3_ENDPOINT_URL` the backend
+    uploads through - which must therefore be the browser-reachable URL (e.g.
+    http://storage.localhost via traefik, or the public storage host in a real
+    deployment), not an internal container name. Signing is pure computation
+    (no network I/O); the signature covers exactly `object_key`, so it cannot be
+    widened to a tenant or bucket prefix.
+    """
+    s3_config = get_s3_config()
+    endpoint = s3_config["endpoint_url"]
+    if not endpoint:
+        raise HTTPException(status_code=500, detail="S3 endpoint is not configured")
+    client = boto3.client(
+        "s3",
+        endpoint_url=endpoint,
+        aws_access_key_id=s3_config["access_key"],
+        aws_secret_access_key=s3_config["secret_key"],
+        region_name=s3_config["region"],
+        config=Config(signature_version="s3v4"),
+    )
+    return client.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": s3_config["bucket"], "Key": object_key},
+        ExpiresIn=DOWNLOAD_URL_TTL_SECONDS,
+    )
+
+
+@app.get("/transfers/{transfer_process_id}/download", dependencies=[Depends(_require_api_key)])
+async def download_transferred_object(transfer_process_id: str):
+    """302 to a presigned GET for the stored object.
+
+    Bytes never pass through `consumer-backend` - it only signs and redirects,
+    so the browser gets Range/resume and its own download indicator for free.
+    The redirect is not cached because the signature expires.
+    """
+    task = await registry.get_by_transfer_process_id(transfer_process_id)
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "NOT_FOUND", "message": "no job for this transferProcessId"},
+        )
+    if task.state != TaskState.COMPLETED or not task.object_key:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "NOT_COMPLETED", "message": "transfer is not completed"},
+        )
+    url = _presign_get(task.object_key)
+    return RedirectResponse(url, status_code=302, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/transfers/{transfer_process_id}", dependencies=[Depends(_require_api_key)])

@@ -6,8 +6,8 @@ metadata:
     app: "{{ application }}"
     component: consumer-backend
 data:
-  # S3 / storage endpoint (non-sensitive)
-  S3_ENDPOINT_URL: "http://{{ application }}-storage:9000"
+  # S3 storage endpoint: used for the upload AND to sign presigned download URLs
+  S3_ENDPOINT_URL: "{{ consumer_backend_s3_endpoint_url }}"
   S3_BUCKET: "{{ storage_bucket }}"
   S3_DEFAULT_PREFIX: "{{ consumer_backend_s3_default_prefix }}"
   S3_DEFAULT_FOLDER: "{{ consumer_backend_s3_default_folder }}"
