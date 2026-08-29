@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: MVDS consumer-backend — transfer API
-  version: 1.1.0
+  version: 1.2.0
   summary: 'Storage-track routes: connector callback, transfer progress, file download.'
   description: |
     Contract for the `consumer-backend` routes used by the Storage track
@@ -382,6 +382,17 @@ components:
             - $ref: '#/components/schemas/Error'
             - type: 'null'
           description: Populated in state `FAILED` only.
+        verification:
+          type: [string, 'null']
+          enum: [VERIFIED, SKIPPED, DISABLED]
+          description: |
+            Outcome of the S6 post-upload truncation check, populated in state `COMPLETED`.
+            `VERIFIED` — the payload was re-fetched and matched the stored object by size and sha256.
+            `SKIPPED` — the re-fetch was refused by the provider (e.g. a single-use or expired EDR
+            token); the object was accepted without comparison. `DISABLED` — the check is turned off
+            (`PUMP_VERIFY_AFTER_UPLOAD=false`); a truncated stream can then be stored as complete.
+            `null` before `COMPLETED`. Clients may treat `VERIFIED` and `SKIPPED` identically; the
+            field is diagnostics for operators.
         createdAt:
           type: string
           format: date-time

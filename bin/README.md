@@ -52,4 +52,23 @@ baseline says: [docs/transfer-timing-baseline.md](../docs/transfer-timing-baseli
 
 `w0-bytes-source.py` - provider-side source serving payloads of a requested size
 (`/bytes/16MiB`, `/sha256/16MiB`), so the baseline can cover more than one file size. Brought up as
-`w0-source` by the overlay above; standalone it needs nothing but the stdlib.
+`w0-source` by the overlay above; standalone it needs nothing but the stdlib. S6 adds break modes for
+forced-disconnection tests: `?cut=<N>` (clean EOF after N bytes, no exception), `?rst=<N>` (TCP RST
+after N bytes) and `?failfirst=<M>` (break only the first M requests); see the file header.
+
+### S6 resilience (DEM-704)
+
+`verify-s6-resilience.py` - verifies consumer-backend's retry/backoff, silent-truncation detection,
+multipart cleanup and attempt exhaustion by POSTing crafted callbacks straight at `/edr-endpoint`
+(no connector in the loop) pointed at `w0-bytes-source` in its break modes:
+
+```bash
+bin/devstack -f w0.yaml up -d w0-source storage consumer-backend
+venv/bin/python bin/verify-s6-resilience.py
+```
+
+Four scenarios: silent truncation retried to a sha256-matching object, hard RST retried to a
+sha256-matching object, a persistent break exhausting `PUMP_RETRY_MAX_ATTEMPTS` into a visible
+`FAILED` with no leftover object and no orphaned multipart, and a non-200 from the provider failing
+fast without storing the error body. Design, the `.trash` space measurement
+and the config knobs: [docs/s6-resilience.md](../docs/s6-resilience.md).

@@ -13,3 +13,11 @@ data:
   S3_DEFAULT_FOLDER: "{{ consumer_backend_s3_default_folder }}"
   # Browser origins allowed cross-origin; CORS is handled by the app.
   CORS_ALLOWED_ORIGINS: "{{ consumer_backend_cors_origins }}"
+  # S6 resilience: provider-fetch retry with backoff, and post-upload
+  # verification (a re-fetch compared by size+sha256) that catches a silently
+  # truncated stream. Defaults match app.py.
+  PUMP_RETRY_MAX_ATTEMPTS: "3"
+  PUMP_RETRY_BACKOFF_BASE_S: "1.0"
+  PUMP_RETRY_BACKOFF_MAX_S: "30.0"
+  PUMP_VERIFY_AFTER_UPLOAD: "true"
+  PUMP_UPLOAD_ABORT_WAIT_S: "60.0"
