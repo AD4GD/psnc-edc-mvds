@@ -84,7 +84,8 @@
             }
           },
           "options": {
-            "buildTarget": "project-name:build"
+            "buildTarget": "project-name:build",
+            "proxyConfig": "proxy.conf.json"
           },
           "defaultConfiguration": "development"
         },

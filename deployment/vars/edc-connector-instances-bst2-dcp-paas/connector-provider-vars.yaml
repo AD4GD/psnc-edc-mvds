@@ -1,4 +1,4 @@
-connectorprovider_configmap__05_defaults:
+﻿connectorprovider_configmap__05_defaults:
   # control plane specific config
   EDC_IAM_ISSUER_ID: did:web:provider-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:bob
   WEB_HTTP_PORT: 8080
@@ -70,7 +70,7 @@ connectorprovider_configmap__05_defaults:
   EDC_CATALOG_PROXY_DSP_COUNTERPARTY_ADDRESS: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl/api/catalog
   EDC_CATALOG_PROXY_DSP_COUNTERPARTY_ID: federated-catalog
   EDC_CATALOG_PROXY_DSP_PROTOCOL: dataspace-protocol-http
-  EDC_CATALOG_PROXY_HTTP_TARGET_URL: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl/api/catalog/v1alpha/catalog/query
+  EDC_CATALOG_PROXY_HTTP_TARGET_URL: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl/api/catalog/v3/catalogs/request
   EDC_CATALOG_PROXY_HTTP_APIKEY_HEADER: x-api-key
 
   #aud

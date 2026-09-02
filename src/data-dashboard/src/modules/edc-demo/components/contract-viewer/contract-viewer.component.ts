@@ -5,9 +5,9 @@ import {
   MIME_TO_EXTENSION,
   QUERY_LIMIT,
   TransferProcessService
-} from "../../../mgmt-api-client";
+} from "../../../management-api-client";
 import { asyncScheduler, forkJoin, Observable, scheduled } from "rxjs";
-import { ContractAgreement, TransferProcessInput, IdResponse, TransferProcess } from "../../../mgmt-api-client/model";
+import { ContractAgreement, TransferProcessInput, IdResponse, TransferProcess } from "../../../management-api-client/model";
 import { ContractOffer } from "../../models/contract-offer";
 import { filter, first, map, switchMap, tap } from "rxjs/operators";
 import { CatalogBrowserTransferDialog } from "../catalog-browser-transfer-dialog/catalog-browser-transfer-dialog.component";
@@ -16,8 +16,8 @@ import { Router } from "@angular/router";
 import { TransferProcessStates } from "../../models/transfer-process-states";
 import { AppConfigService } from '../../../app/app-config.service';
 import { DATASET_CONTEXT, METADATA_CONTEXT, STORAGE_TYPE } from 'src/modules/app/variables';
-import { EdrService } from 'src/modules/mgmt-api-client/api/edr.service';
-import { PublicService } from 'src/modules/mgmt-api-client/api/public.service';
+import { EdrService } from 'src/modules/management-api-client/api/edr.service';
+import { PublicService } from 'src/modules/management-api-client/api/public.service';
 import { EdcConnectorClientContext } from '@think-it-labs/edc-connector-client';
 import { SorterService, CatalogBrowserService, NotificationService, UtilService } from '../../services';
 import { MetadataDisplayComponent } from '../common/metadata-display/metadata-display.component';
@@ -202,7 +202,6 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
   onTransferClicked(contract: ContractAgreementWithOfferData) {
 
     const offer = contract.contractOffer!;
-    console.log(offer);
 
     const dialogRef = this.dialog.open(CatalogBrowserTransferDialog, {
       data: {
@@ -216,8 +215,6 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
         return;
       }
 
-      console.log(result);
-
       const storageTypeId: string = result.storageTypeId;
       const proxyDataAddressOptions: any = {
         proxyPath: result.proxyUrlPath,
@@ -227,7 +224,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       this.createTransferRequest(contract, storageTypeId, proxyDataAddressOptions)
         .pipe(switchMap(trq => this.transferService.initiateTransfer(trq)))
         .subscribe(transferId => {
-          this.startPolling(transferId, contract["@id"]!, storageTypeId, proxyDataAddressOptions);
+          this.startPolling(transferId, contract.id ?? contract["@id"]!, storageTypeId, proxyDataAddressOptions);
         }, error => {
           console.error(error);
           this.notificationService.showError("Error initiating transfer");
@@ -242,13 +239,14 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
   private createTransferRequest(contract: ContractAgreement, storageTypeId: string, proxyDataAddressOptions: any): Observable<TransferProcessInput> {
     return this.getContractOfferForAssetIdAsync(contract.assetId!).pipe(map(contractOffer => {
       const backendUrl = this.appConfigService.getConfig()?.backendUrl;
-      console.log(backendUrl);
 
       const callbackAddresses = [];
 
       if (storageTypeId == STORAGE_TYPE) {
         callbackAddresses.push(
           {
+            "@type": "CallbackAddress",
+            "transactional": false,
             "events": [
               "transfer.process.started"
             ],
@@ -257,15 +255,17 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
         )
       }
 
+      const counterPartyAddress = contractOffer?.originator.includes('2025-1') ? 
+                            contractOffer?.originator : 
+                            `${contractOffer?.originator}/2025-1`;
+
       const iniateTransfer : any = {
-        connectorId: contract.providerId,
-        counterPartyAddress: contractOffer.originator,
-        contractId: contract.id,
-        assetId: contractOffer.assetId,
+        '@context': ['https://w3id.org/edc/connector/management/v2'],
+        '@type': 'TransferRequest',
+        counterPartyAddress: counterPartyAddress,
+        contractId: contract.id ?? contract["@id"]!,
         transferType: "HttpData-PULL",
-        dataDestination: {
-          "type": storageTypeId,
-        },
+            protocol: 'dataspace-protocol-http:2025-1',
         callbackAddresses: callbackAddresses
       };
 
@@ -281,7 +281,6 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
    * @param assetId Asset ID of the asset that is associated with the contract.
    */
   private getContractOfferForAssetIdAsync(assetId: string): Observable<ContractOffer> {
-    console.log(assetId);
     return this.catalogService.getContractOffers()
       .pipe(
         map(offers => {
@@ -298,7 +297,6 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
   }
 
   private getContractOfferForAssetId(assetId: string, contractOffers: ContractOffer[]): ContractOffer | null {
-    // console.log(assetId);
     const offer = contractOffers.find(o => o.assetId === assetId);
     if (offer) {
       return offer;
@@ -350,15 +348,12 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
         if (this.runningTransfers.length === 0) {
           clearInterval(this.pollingHandleTransfer);
           this.pollingHandleTransfer = undefined;
-          console.log("cleared interval");
         }
       }, error => this.notificationService.showError(error))
     }
   }
 
   private processStartedTransfer = (transfer: TransferProcess, storageType: string, proxyDataAddressOptions: any) => {
-    console.log(transfer);
-    console.log(storageType);
 
     if (storageType == STORAGE_TYPE) {
       this.completeTransfer(transfer);
@@ -369,15 +364,15 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
   }
 
   private processStartedLocalTransfer = async (transfer: TransferProcess, proxyDataAddressOptions: any) => {
-    console.log(transfer);
+    console.log('[Transfer] Starting local transfer for:', transfer);
     try {
       const address = await this.edrService.requestDataAddress(transfer.id).toPromise();
       console.log(address);
 
-      const endpoint = address["https://w3id.org/edc/v0.0.1/ns/endpoint"][0]["@value"];
-      const authCode = address["https://w3id.org/edc/v0.0.1/ns/authorization"][0]["@value"];
-      console.log(endpoint);
-      console.log(authCode);
+      const endpoint = address.endpoint;
+      const authCode = address.authorization;
+      console.log('[EDR] Received address:', address);
+      console.log('[EDR] Received auth code:', authCode);
 
       const adjustedEndpoint = this.adjustServiceUrl(endpoint);
       const publicEndpoint = this.getUrlWithQueryParams(adjustedEndpoint, proxyDataAddressOptions);
@@ -502,6 +497,12 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
     const connectorId = this.appConfigService.getConfig()?.connectorId || 'consumer';
     callbackUrl.searchParams.set('requester', connectorId);
     return callbackUrl.toString();
+  }
+
+  public getContractSigningDate(contract: ContractAgreementWithOfferData) {
+    return this.asDate(
+      contract["edc:contractSigningDate"] ??
+      contract.contractSigningDate);
   }
 
   onSelect(offer: ContractOffer) {

@@ -33,13 +33,13 @@ variables:
   - name: vc-to-delete
     value: "{{ENTER_VALUE_HERE}}"
   - name: CONSUMER_DID
-    value: did:web:consumer.ih.localhost:alice
+    value: did:web:consumer.ih.localhost:anonymous
   - name: CONSUMER_DSP_URL
-    value: http://consumer.connector.localhost/api/dsp
+    value: http://consumer.connector.localhost/api/dsp/anonymous/2025-1
   - name: PROVIDER_DID
-    value: did:web:provider.ih.localhost:bob
+    value: did:web:provider.ih.localhost:anonymous
   - name: PROVIDER_DSP_URL
-    value: http://provider.connector.localhost/api/dsp
+    value: http://provider.connector.localhost/api/dsp/anonymous/2025-1
   - name: PROVIDER_CONNECTOR_MANAGEMENT_URL
     value: http://provider.connector.localhost/api/management
   - name: policy-id
@@ -50,9 +50,39 @@ variables:
     value: cdef-test
   - name: FEDERATED_CATALOG_TARGETS_URL
     value: http://fc.localhost
-  - name: CONSUMER_IH_BASE64
-    value: ZGlkOndlYjpjb25zdW1lci5paC5sb2NhbGhvc3Q6YWxpY2U=
-  - name: PROVIDER_IH_BASE64
-    value: ZGlkOndlYjpwcm92aWRlci5paC5sb2NhbGhvc3Q6Ym9i
-  - name: FC_IH_BASE64
-    value: ZGlkOndlYjpmYy5paC5sb2NhbGhvc3Q6cGlvdHI=
+  - name: VIRTUAL_CONNECTOR_URL
+    value: http://virtual.connector.localhost
+  - name: VIRTUAL_CONNECTOR_BEARER_TOKEN
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: VIRTUAL_CONNECTOR_KEYCLOAK_TOKEN_URL
+    value: http://dsh.keycloak.localhost/realms/Organizations/protocol/openid-connect/token
+  - name: VIRTUAL_CONNECTOR_CLIENT_ID
+    value: data-space-users
+  - name: VIRTUAL_CONNECTOR_USERNAME
+    value: superuser
+  - name: VIRTUAL_CONNECTOR_PASSWORD
+    value: edc
+  - name: participant-id
+    value: 55a9df55-2030-4024-b448-9fe4c5a999bd
+  - name: participant-context-id
+    value: did:web:virtual.ih.localhost:atos
+  - name: STS_TOKEN_URL
+    value: http://virtual.ih.localhost/api/sts/token
+  - name: VIRTUAL_IH_IDENTITY_URL
+    value: http://virtual.ih.localhost/api/identity
+  - name: PROVIDER_IH_IDENTITY_URL
+    value: http://provider.ih.localhost/api/identity
+  - name: FEDERATED_CATALOG_IH_IDENTITY_URL
+    value: http://fc.ih.localhost/api/identity
+  - name: VIRTUAL_IH_API_KEY
+    value: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=
+  - name: VIRTUAL_IH_PARTICIPANT_DID
+    value: did:web:virtual.ih.localhost:psnc
+  - name: VIRTUAL_PARTICIPANT_CONTEXT_ID
+    value: 7c1b3b35-e5ab-442b-9802-4f5b1da92bde
+  - name: PROVIDER_PARTICIPANT_CONTEXT_ID
+    value: 4f8a1c2e-9b73-4d5f-8c61-2e7a9f0b3d42
+  - name: FEDERATED_CATALOG_CONTEXT_ID
+    value: 9d4f2a81-6c3e-4b79-a12f-0e8c5d7b3a64
+  - name: VIRTUAL_STS_ACCESS_TOKEN
+    value: eyJraWQiOiJkaWQ6d2ViOnZpcnR1YWwtaWglM0E3MTEzOnBzbmMja2V5LTEiLCJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJkaWQ6d2ViOnZpcnR1YWwtaWglM0E3MTEzOnBzbmMiLCJhdWQiOiJkaWQ6d2ViOnByb3ZpZGVyLWloJTNBNzA5Mzpib2IiLCJuYmYiOjE3ODAzMzA5MDQsImlzcyI6ImRpZDp3ZWI6dmlydHVhbC1paCUzQTcxMTM6cHNuYyIsImV4cCI6MTc4MDMzMTIwNCwiaWF0IjoxNzgwMzMwOTA0LCJqdGkiOiJmZmZkY2ZiZS03OWYxLTRhMzYtYjNjZS1iMDBlMWM0YzhjNzcifQ.vYV93crThp3b6ZKFm-usAkb4riJy_bCzBaOFATjGfrLm_mEVk8mRVeDeW7ZM1ZoTzk3xlIlfyI8gpQ7RLTou9Q

@@ -29,22 +29,81 @@ export class PolicyRuleViewerComponent implements OnInit {
   }
 
   private getTransformedRules(): PolicyRule[] {
-    
-    const rawRulesArray: any[] = [];
-    this.addIfExists(rawRulesArray, this.permissionRules, PERMISSION_RULE.id);
-    this.addIfExists(rawRulesArray, this.prohibitionRules, PROHIBITION_RULE.id);
-    this.addIfExists(rawRulesArray, this.obligationRules, OBLIGATION_RULE.id);
+    const permissionRules = this.normalizeRules(this.permissionRules);
+    const prohibitionRules = this.normalizeRules(this.prohibitionRules);
+    const obligationRules = this.normalizeRules(this.obligationRules);
 
-    return rawRulesArray.flatMap((x: any) => 
-      x.array.map((rawRule: any) => this.getTransformedRule(rawRule, x.type)));
+    return [
+      ...permissionRules.map((rule: any) =>
+        this.getTransformedRule(rule, PERMISSION_RULE.id)
+      ),
+      ...prohibitionRules.map((rule: any) =>
+        this.getTransformedRule(rule, PROHIBITION_RULE.id)
+      ),
+      ...obligationRules.map((rule: any) =>
+        this.getTransformedRule(rule, OBLIGATION_RULE.id)
+      ),
+    ];
   }
 
-  private addIfExists(rawRulesArray: any[], arrayToAdd: JsonLdObject[] | undefined, type: string) {
-    if (arrayToAdd === undefined || arrayToAdd.length == 0) {
-      return;
+  private normalizeRules(rules: any): any[] {
+    return this.asArray(rules).map((rule: any) => this.normalizeRule(rule));
+  }
+
+  private asArray<T>(value: T | T[] | null | undefined): T[] {
+    if (value == null) {
+      return [];
     }
 
-    rawRulesArray.push({ type: type, array: arrayToAdd });
+    return Array.isArray(value) ? value : [value];
+  }
+
+  private normalizeRule(rawRule: any): any {
+    if (!rawRule) {
+      return rawRule;
+    }
+
+    const normalized: any = {};
+
+    for (const [key, value] of Object.entries(rawRule)) {
+      if (key === 'odrl:action' || key === 'action') {
+        normalized.action = this.normalizeOdrlValue(value);
+        continue;
+      }
+
+      if (key.startsWith('odrl:')) {
+        normalized[this.stripPrefix(key)] = this.normalizeOdrlValue(value);
+        continue;
+      }
+
+      normalized[key] = this.normalizeOdrlValue(value);
+    }
+
+    return normalized;
+  }
+
+  private normalizeOdrlValue(value: any): any {
+    if (value == null) {
+      return value;
+    }
+
+    if (typeof value === 'string') {
+      return this.stripPrefix(value);
+    }
+
+    if (Array.isArray(value)) {
+      return value.map((x) => this.normalizeOdrlValue(x));
+    }
+
+    if (typeof value === 'object' && '@id' in value) {
+      return this.stripPrefix(value['@id']);
+    }
+
+    return value;
+  }
+
+  private stripPrefix(value: string): string {
+    return value.includes(':') ? value.split(':').pop()! : value;
   }
 
   private getTransformedRule(rawRule: JsonLdObject, type: string): PolicyRule {

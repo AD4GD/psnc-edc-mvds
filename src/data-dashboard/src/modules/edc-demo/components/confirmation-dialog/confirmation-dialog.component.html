@@ -4,6 +4,10 @@
 
 <div mat-dialog-content>
   <p>{{data.message}}</p>
+  <p *ngIf="data.warning" class="dialog-warning">
+    <mat-icon inline>warning</mat-icon>
+    {{data.warning}}
+  </p>
 </div>
 
 <div mat-dialog-actions>

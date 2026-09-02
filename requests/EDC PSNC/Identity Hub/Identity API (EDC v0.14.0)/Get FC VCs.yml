@@ -9,7 +9,6 @@ http:
   headers:
     - name: x-api-key
       value: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=
-  auth: inherit
 
 settings:
   encodeUrl: false

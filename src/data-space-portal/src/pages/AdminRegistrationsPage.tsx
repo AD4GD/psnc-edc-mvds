@@ -88,7 +88,7 @@ export function AdminRegistrationsPage() {
         const form = r.request_form;
         return (
           <>
-            <strong>{form?.full_name || form?.name || "—"}</strong>
+            <strong>{form?.full_name || form?.name || "-"}</strong>
             {form?.VAT_number && <div className="text-muted">{form.VAT_number}</div>}
           </>
         );
@@ -96,7 +96,7 @@ export function AdminRegistrationsPage() {
     },
     {
       header: "Email",
-      render: (r: RegistrationRequest) => r.request_form?.email || "—",
+      render: (r: RegistrationRequest) => r.request_form?.email || "-",
     },
     {
       header: "Status",
@@ -108,7 +108,7 @@ export function AdminRegistrationsPage() {
     },
     {
       header: "Submitted",
-      render: (r: RegistrationRequest) => r.created_at ? formatDate(r.created_at) : "—",
+      render: (r: RegistrationRequest) => r.created_at ? formatDate(r.created_at) : "-",
     },
     {
       header: "Actions",

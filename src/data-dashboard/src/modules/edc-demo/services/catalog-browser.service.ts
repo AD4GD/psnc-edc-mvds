@@ -6,12 +6,14 @@ import {Catalog} from '../models/catalog';
 import {ContractOffer} from '../models/contract-offer';
 import {
   ContractNegotiationService,
+  MANAGEMENT_API_CONTEXT,
   QUERY_LIMIT,
   TransferProcessService,
-} from "../../mgmt-api-client";
+} from "../../management-api-client";
 import {CONNECTOR_CATALOG_API, CONNECTOR_MANAGEMENT_API} from "../../app/variables";
 import { OAuthService } from 'angular-oauth2-oidc';
 import { AppConfigService } from '../../app/app-config.service';
+import { TokenClaimsService } from '../../app/auth/token-claims.service';
 // import TypeEnum = Policy.TypeEnum; //TODO Use TypeEnum https://github.com/Think-iT-Labs/edc-connector-client/issues/103
 import {
   ContractNegotiationRequest,
@@ -19,8 +21,9 @@ import {
   PolicyInput,
   TransferProcess,
   TransferProcessInput
-} from "../../mgmt-api-client/model";
+} from "../../management-api-client/model";
 import { EdcConnectorClient } from '@think-it-labs/edc-connector-client';
+import { ManagementRouteService } from 'src/modules/management-api-client/common/managementRoute.service';
 
 
 
@@ -32,15 +35,25 @@ import { EdcConnectorClient } from '@think-it-labs/edc-connector-client';
 })
 export class CatalogBrowserService {
 
+  // (e.g. "dcat:dataset") and fully expanded (e.g. "http://www.w3.org/ns/dcat#dataset")
+  // responses. The "edc:" base matches METADATA_CONTEXT ("https://w3id.org/edc/v0.0.1/ns/...").
+  private static readonly PREFIX_IRIS: { [prefix: string]: string } = {
+    "dcat:": "http://www.w3.org/ns/dcat#",
+    "odrl:": "http://www.w3.org/ns/odrl/2/",
+    "dspace:": "https://w3id.org/dspace/2025/1/",
+    "edc:": "https://w3id.org/edc/v0.0.1/ns/",
+  };
+
   constructor(
     private httpClient: HttpClient,
     private transferProcessService: TransferProcessService,
     private negotiationService: ContractNegotiationService,
-    @Inject(CONNECTOR_MANAGEMENT_API) private managementApiUrl: string,
+    private managementRouteService: ManagementRouteService,
     @Inject(CONNECTOR_CATALOG_API) private catalogApiUrl: string,
     private appConfig: AppConfigService,
     private oauthService: OAuthService,
-    private edcConnectorClient: EdcConnectorClient
+    private edcConnectorClient: EdcConnectorClient,
+    private tokenClaims: TokenClaimsService
   ) { }
 
   getContractOffers(): Observable<ContractOffer[]> {
@@ -63,19 +76,21 @@ export class CatalogBrowserService {
     // and @vocab terms like "name"), not expanded-IRI keys.
     const dcatPrefix = "dcat:";
     const odrlPrefix = "odrl:";
-    const dspacePrefix = "dspace:";
+    const dspacePrefix = "https://w3id.org/dspace/2025/1/";
 
     return catalogs$
       .pipe(map(catalogs => catalogs.map(catalog => {
         const arr = Array<ContractOffer>();
-        console.log(catalog["dcat:dataset"])
         let datasets = this.getItemProperties(catalog, "dataset", dcatPrefix);
         if (!Array.isArray(datasets)) {
           datasets = [datasets];
         }
 
-        // console.log(catalog);
-        // console.log(datasets);
+        // Skip catalogs that have no datasets (e.g. federated catalog service entries)
+        datasets = datasets.filter((d: any) => d != null && d["@id"] != null);
+        if (datasets.length === 0) {
+          return arr;
+        }
 
         for(let i = 0; i < datasets.length; i++) {
           const dataSet: any = datasets[i];
@@ -95,6 +110,11 @@ export class CatalogBrowserService {
           const hasPolicy = this.getFirstPolicy(this.getItemProperty(dataSet, "hasPolicy", odrlPrefix));
           // console.log(hasPolicy);
 
+          // Skip datasets with no policy
+          if (!hasPolicy) {
+            continue;
+          }
+
           const policy: PolicyInput = {
             //currently hardcoded to Set since parsed type is {"@policytype": "set"}
             "@type": "Set", //TODO Use TypeEnum https://github.com/Think-iT-Labs/edc-connector-client/issues/103
@@ -108,6 +128,10 @@ export class CatalogBrowserService {
             "target": this.getItemProperty(hasPolicy, "target", odrlPrefix)
           };
 
+          const participantId = this.getItemProperty(catalog, "participantId", dspacePrefix) ?
+            this.getItemProperty(catalog, "participantId", dspacePrefix)["@id"] :
+            this.getItemProperty(catalog, "participantId", "dspace:");
+
           const newContractOffer: ContractOffer = {
             assetId: assetId,
             properties: properties,
@@ -117,7 +141,7 @@ export class CatalogBrowserService {
             // originator is also an @vocab term in this compacted JSON-LD response.
             originator: this.getItemProperty(catalog, "originator", ""),
             policy: policy,
-            participantId: this.getItemProperty(catalog, "participantId", dspacePrefix),
+            participantId: participantId,
           };
 
           arr.push(newContractOffer)
@@ -160,17 +184,16 @@ export class CatalogBrowserService {
   }
 
   requestDatasetById(counterPartyAddress: string, counterPartyId: string, datasetId: string): Observable<any> {
-    const baseUrl = this.managementApiUrl.replace(/\/$/, "");
-    const url = `${baseUrl}/v3/catalog/dataset/request`;
+    const baseUrl = this.managementRouteService.getManagementBaseUrl();
+    const url = `${baseUrl}/catalog/dataset/request`;
+
     const body = {
-      "@context": {
-        "edc": "https://w3id.org/edc/v0.0.1/ns/"
-      },
+      "@context": [MANAGEMENT_API_CONTEXT],
       "@type": "DatasetRequest",
       counterPartyAddress: counterPartyAddress,
       counterPartyId: counterPartyId,
       "@id": datasetId,
-      protocol: "dataspace-protocol-http"
+      protocol: 'dataspace-protocol-http:2025-1',
     };
 
     return this.httpClient.post<any>(url, body, {
@@ -194,7 +217,7 @@ export class CatalogBrowserService {
   }
 
   initiateNegotiation(initiate: ContractNegotiationRequest): Observable<string> {
-    return this.negotiationService.initiateContractNegotiation(initiate).pipe(map(t => t.id!))
+    return this.negotiationService.initiateContractNegotiation(initiate).pipe(map(t => t['@id']!))
   }
 
   getNegotiationState(id: string): Observable<ContractNegotiation> {
@@ -251,7 +274,7 @@ export class CatalogBrowserService {
       if (prefix.endsWith(":")) {
         const ctx = item["@context"];
         const ctxPrefix = prefix.substring(0, prefix.length - 1);
-        const iriBase = ctx != null ? ctx[ctxPrefix] : undefined;
+        const iriBase = ctx != null && !Array.isArray(ctx) ? ctx[ctxPrefix] : undefined;
         if (typeof iriBase === "string" && iriBase.length > 0) {
           const expandedKey = `${iriBase}${property}`;
           if (Object.prototype.hasOwnProperty.call(item, expandedKey)) {
@@ -259,9 +282,32 @@ export class CatalogBrowserService {
           }
         }
       }
+
+      // 2b) Try the known expanded IRI for this prefix, e.g.
+      // "dcat:dataset" -> "http://www.w3.org/ns/dcat#dataset",
+      // "odrl:hasPolicy" -> "http://www.w3.org/ns/odrl/2/hasPolicy".
+      // Covers fully expanded JSON-LD responses (EDC v0.17.0 / protocol 2025-1).
+      const knownIriBase = CatalogBrowserService.PREFIX_IRIS[prefix];
+      if (knownIriBase != null) {
+        const knownExpandedKey = `${knownIriBase}${property}`;
+        if (Object.prototype.hasOwnProperty.call(item, knownExpandedKey)) {
+          return item[knownExpandedKey];
+        }
+      }
     }
 
-    // 3) Try @vocab term (unprefixed), e.g. "name", "originator", "proxyPath"
+    // 3) EDC-namespace fallbacks for unprefixed properties (e.g. "name", "originator",
+    // "baseUrl"). Newer responses serialize these as "edc:name" or the expanded EDC IRI.
+    const edcCompactKey = `edc:${property}`;
+    if (Object.prototype.hasOwnProperty.call(item, edcCompactKey)) {
+      return item[edcCompactKey];
+    }
+    const edcExpandedKey = `${CatalogBrowserService.PREFIX_IRIS["edc:"]}${property}`;
+    if (Object.prototype.hasOwnProperty.call(item, edcExpandedKey)) {
+      return item[edcExpandedKey];
+    }
+
+    // 4) Try @vocab term (unprefixed), e.g. "name", "originator", "proxyPath"
     if (Object.prototype.hasOwnProperty.call(item, property)) {
       return item[property];
     }
@@ -319,7 +365,7 @@ export class CatalogBrowserService {
       id: hasPolicy?.["@id"] ?? datasetId,
       originator: this.getItemProperty(payload, "originator", "") ?? originator,
       policy: policy,
-      participantId: this.getItemProperty(payload, "participantId", dspacePrefix) ?? participantId,
+      participantId: participantId,
     };
   }
 

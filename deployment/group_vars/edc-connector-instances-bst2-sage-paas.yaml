@@ -238,6 +238,8 @@ data_space_hub_keyvault_address: "https://data-space-hub-keyvault-sage-data-spac
 mail_service_address: "https://mail-service-sage-data-space.apps.bst2.paas.psnc.pl"
 storage_address: "https://storage-sage-data-space.apps.bst2.paas.psnc.pl"
 dataspaceportal_address_shorten: "data-space-portal-sage-data-space.apps.bst2.paas.psnc.pl"
+dataspaceportal_logo_resource: "{{ playbook_dir }}/resources/sage-logo.png"
+dataspaceportal_favicon_resource: "{{ playbook_dir }}/resources/sage-favicon.png"
 data_space_keycloak_address: "https://data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl"
 data_space_keycloak_hostname: "data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl"
 

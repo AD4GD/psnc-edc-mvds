@@ -1,0 +1,11 @@
+.dialog-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e65100;
+  font-weight: 500;
+
+  mat-icon {
+    flex-shrink: 0;
+  }
+}

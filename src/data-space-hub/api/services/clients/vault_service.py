@@ -82,7 +82,7 @@ class VaultService:
             logger.info(f"Signing key '{key_name}' already exists")
             return key
         except exceptions.InvalidPath:
-            # Key does not exist → expected path
+            # Key does not exist -> expected path
             pass
 
         try:

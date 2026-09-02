@@ -1,4 +1,32 @@
 
+- name: "deploy branding configmap/{{ application }}-{{ component }}"
+  tags:
+    - "{{ component }}"
+    - configmap
+  when: >-
+    lookup('vars', component + '_logo_resource', default='') is exists
+    or lookup('vars', component + '_favicon_resource', default='') is exists
+  k8s:
+    definition:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: "{{ application }}-{{ component }}-branding"
+        labels:
+          application: "{{ application }}"
+      binaryData: >-
+        {{
+          (
+            ({'logo.png': lookup('file', lookup('vars', component + '_logo_resource'), rstrip=false) | b64encode}
+             if lookup('vars', component + '_logo_resource', default='') is exists else {})
+            |
+            combine(
+              {'favicon.png': lookup('file', lookup('vars', component + '_favicon_resource'), rstrip=false) | b64encode}
+              if lookup('vars', component + '_favicon_resource', default='') is exists else {}
+            )
+          )
+        }}
+
 - name: "deploy configmap/{{ application }}-{{ component }}"
   tags:
     - "{{ component }}"
@@ -94,6 +122,14 @@
                   - name: "{{ component }}-app-config"
                     mountPath: "/usr/share/nginx/html/app.config.json"
                     subPath: "app.config.json"
+                  - name: "{{ component }}-branding"
+                    mountPath: "/usr/share/nginx/html/logo.png"
+                    subPath: "logo.png"
+                    readOnly: true
+                  - name: "{{ component }}-branding"
+                    mountPath: "/usr/share/nginx/html/favicon.png"
+                    subPath: "favicon.png"
+                    readOnly: true
             volumes:
               - name: "{{ component }}-tmp"
                 emptyDir:
@@ -104,6 +140,10 @@
               - name: "{{ component }}-app-config"
                 configMap:
                   name: "{{ application }}-{{ component }}-config"
+              - name: "{{ component }}-branding"
+                configMap:
+                  name: "{{ application }}-{{ component }}-branding"
+                  optional: true
 
 - name: "deploy service/{{ application }}-{{ component }}"
   tags:

@@ -25,6 +25,60 @@ export interface RegistrationRequest {
   updated_at: string;
 }
 
+export interface Connector {
+  id: string;
+  participant_id: string;
+  name: string;
+  did: string;
+  participant_context_id: string;
+  dsp_url: string | null;
+  identity_hub_url: string | null;
+  visible_in_catalog: boolean;
+  /** True for the managed virtual-connector registration (read-only in the list). */
+  is_virtual?: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface VirtualConnectorRegistration {
+  message: string;
+  connector_id: string;
+  did: string;
+  participant_context_id: string;
+  keycloak_username: string;
+  sts_secret_alias: string;
+  visible_in_catalog: boolean;
+  dsp_endpoint: string;
+  credentials_emailed: boolean;
+  credentials_emailed_to?: string | null;
+  dashboard_url?: string | null;
+}
+
+export interface VirtualConnectorInfo {
+  registered: boolean;
+  connector_id?: string;
+  did?: string;
+  participant_context_id?: string;
+  keycloak_username?: string;
+  sts_secret_alias?: string;
+  visible_in_catalog?: boolean;
+  dsp_endpoint?: string;
+  /** null/undefined when Keycloak could not be asked - distinct from false. */
+  password_temporary?: boolean | null;
+  dashboard_url?: string | null;
+}
+
+export interface ConnectorInput {
+  name: string;
+  did: string;
+  /** Optional - the backend defaults it to the last segment of the DID when omitted. */
+  participant_context_id?: string;
+  /** Optional - required only when visible_in_catalog. */
+  dsp_url?: string;
+  identity_hub_url?: string;
+  visible_in_catalog?: boolean;
+}
+
 export interface Participant {
   id: string;
   name: string;
@@ -39,12 +93,9 @@ export interface Participant {
     street: string;
     building_number: string;
   } | null;
-  data_space_components: {
-    connector_did?: string;
-    connector_dsp_url?: string;
-    identity_hub_url?: string;
-    [key: string]: string | undefined;
-  };
+  /** Legacy blob - connector/identity data now lives in `connectors`. */
+  data_space_components: Record<string, string | undefined>;
+  connectors: Connector[];
   created_at: string;
   updated_at: string;
 }
@@ -60,11 +111,23 @@ export interface IssuedVc {
   status: "active" | "revoked" | "expired";
   credential_type: string | null;
   credential_metadata: {
+    connector_id?: string;
+    connector_name?: string;
     connector_did?: string;
-    connector_dsp_url?: string;
+    participant_context_id?: string;
     raw_vc?: string;
     [key: string]: string | undefined;
   } | null;
+}
+
+/** The hub connector behind a catalog entry - absent for entries with no stored connector. */
+export interface FcTargetConnector {
+  id: string;
+  name: string;
+  participant_id: string;
+  participant_name: string;
+  is_virtual: boolean;
+  visible_in_catalog: boolean;
 }
 
 export interface FcTarget {
@@ -72,6 +135,16 @@ export interface FcTarget {
   url: string;
   name?: string;
   supportedProtocols?: string[];
+  connector?: FcTargetConnector | null;
+}
+
+export interface FcTargetDeleteResult {
+  message: string;
+  participant_id: string;
+  removed_from_catalog: boolean;
+  connector_id?: string | null;
+  connector_name?: string | null;
+  visibility_disabled: boolean;
 }
 
 /**
@@ -227,21 +300,142 @@ export function useApi() {
     return res.json();
   }
 
-  // ── VC request (authenticated participant) ────────────────────────
+  /** Drops the catalog entry and hides the stored connector; the connector itself is kept.
+   * The DID goes in the body - a did:web with a port carries a literal %3A that a URL path
+   * would decode away. */
+  async function deleteFcTarget(participantId: string): Promise<FcTargetDeleteResult> {
+    const res = await fetch(`${apiBaseUrl}/v1/fc/targets/delete`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ participant_id: participantId }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
 
-  async function requestVc(data: {
-    connector_did: string;
-    connector_dsp_url: string;
-    identity_hub_identity_url: string;
-    identity_hub_api_key?: string;
-  }) {
-    const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/request`, {
+  // ── Self-service: own participant & connectors ────────────────────
+
+  async function getMyParticipant(): Promise<Participant> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function listMyConnectors(): Promise<Connector[]> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/connectors`, {
+      headers: authHeaders(),
+    });
+    if (res.status === 204 || res.status === 404) return [];
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function getVirtualConnectorRegistration(): Promise<VirtualConnectorInfo> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/virtual-connector-registration`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function registerVirtualConnector(
+    login: string,
+    visibleInCatalog: boolean
+  ): Promise<VirtualConnectorRegistration> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/virtual-connector-registration`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ login, visible_in_catalog: visibleInCatalog }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function offboardVirtualConnector(): Promise<{ message: string }> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/virtual-connector-registration`, {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function createConnector(data: ConnectorInput): Promise<Connector> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/connectors`, {
       method: "POST",
       headers: authHeaders(),
       body: JSON.stringify(data),
     });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
+  }
+
+  async function updateConnector(id: string, data: Partial<ConnectorInput>): Promise<Connector> {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/connectors/${id}`, {
+      method: "PUT",
+      headers: authHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function deleteConnector(id: string) {
+    const res = await fetch(`${apiBaseUrl}/v1/participants/me/connectors/${id}`, {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  // ── VC request (authenticated participant) ────────────────────────
+
+  async function requestVc(
+    connectorId: string,
+    credentialTypes: string[],
+    claims?: { region: string; purpose: string }
+  ) {
+    const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/request`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        connector_id: connectorId,
+        credential_types: credentialTypes,
+        ...(claims ? { claims } : {}),
+      }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function pushVc(vcId: string, data: { identity_hub_identity_url: string; identity_hub_api_key: string }) {
+    const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/${vcId}/push`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  /** Lists credentials stored in a connector's Identity Hub. The API key is
+   * forwarded for this single request and never stored by the backend. */
+  async function listIhCredentials(data: {
+    connector_id: string;
+    identity_hub_identity_url: string;
+    identity_hub_api_key: string;
+  }): Promise<unknown[]> {
+    const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/identity-hub/credentials`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const body = await res.json();
+    return Array.isArray(body) ? body : [];
   }
 
   async function getMyVcs(): Promise<IssuedVc[]> {
@@ -266,7 +460,18 @@ export function useApi() {
     listParticipants,
     getParticipant,
     getFcTargets,
+    deleteFcTarget,
+    getMyParticipant,
+    listMyConnectors,
+    getVirtualConnectorRegistration,
+    registerVirtualConnector,
+    offboardVirtualConnector,
+    createConnector,
+    updateConnector,
+    deleteConnector,
     requestVc,
+    pushVc,
+    listIhCredentials,
     getMyVcs,
   };
 }

@@ -1,0 +1,39 @@
+info:
+  name: Get Superuser Token
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{VIRTUAL_CONNECTOR_KEYCLOAK_TOKEN_URL}}"
+  headers:
+    - name: Content-Type
+      value: application/x-www-form-urlencoded
+  body:
+    type: form-urlencoded
+    data:
+      - name: grant_type
+        value: password
+      - name: client_id
+        value: "{{VIRTUAL_CONNECTOR_CLIENT_ID}}"
+      - name: username
+        value: "{{VIRTUAL_CONNECTOR_USERNAME}}"
+      - name: password
+        value: "{{VIRTUAL_CONNECTOR_PASSWORD}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 200 && res.body.access_token) {
+          bru.setEnvVar("VIRTUAL_CONNECTOR_BEARER_TOKEN", res.body.access_token);
+          console.log("✅ VIRTUAL_CONNECTOR_BEARER_TOKEN updated (expires in " + res.body.expires_in + "s)");
+        } else {
+          console.error("❌ Token request failed: " + res.status);
+        }
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -16,7 +16,7 @@ import {EdcDemoModule} from '../edc-demo/edc-demo.module';
 import {MAT_FORM_FIELD_DEFAULT_OPTIONS} from '@angular/material/form-field';
 import {AppConfigService} from "./app-config.service";
 import {MatSnackBarModule} from "@angular/material/snack-bar";
-import {CONNECTOR_CATALOG_API, CONNECTOR_MANAGEMENT_API, LOCAL_STORAGE_TYPE, STORAGE_TYPE} from "./variables";
+import {CONNECTOR_CATALOG_API, CONNECTOR_MANAGEMENT_API, IS_VIRTUAL_CONNECTOR, LOCAL_STORAGE_TYPE, STORAGE_TYPE} from "./variables";
 import { EdcConnectorClient } from "@think-it-labs/edc-connector-client";
 import { MatChipsModule } from '@angular/material/chips';
 import { CUSTOM_PRESET, LOCATION_PRESET, PURPOSE_PRESET, TIME_INTERVAL_PRESET } from './policy-presets';
@@ -26,6 +26,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatDialogModule } from '@angular/material/dialog';
 import { HTTP_INTERCEPTORS } from '@angular/common/http';
 import { UnauthorizedHttpInterceptor } from './auth/unauthorized-http.interceptor';
+import { AuthHttpInterceptor } from './auth/auth-http.interceptor';
 
 
 @NgModule({
@@ -57,6 +58,11 @@ import { UnauthorizedHttpInterceptor } from './auth/unauthorized-http.intercepto
       multi: true
     },
     {
+      provide: HTTP_INTERCEPTORS,
+      useClass: AuthHttpInterceptor,
+      multi: true
+    },
+    {
       provide: APP_INITIALIZER,
       useFactory: (configService: AppConfigService) => () => configService.loadConfig(),
       deps: [AppConfigService],
@@ -66,6 +72,11 @@ import { UnauthorizedHttpInterceptor } from './auth/unauthorized-http.intercepto
     {
       provide: CONNECTOR_MANAGEMENT_API,
       useFactory: (s: AppConfigService) => s.getConfig()?.managementApiUrl,
+      deps: [AppConfigService]
+    },
+    {
+      provide: IS_VIRTUAL_CONNECTOR,
+      useFactory: (s: AppConfigService) => s.getConfig()?.isVirtualConnector ?? false,
       deps: [AppConfigService]
     },
     {

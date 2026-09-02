@@ -1,5 +1,5 @@
 import {DataService} from "./data-service";
-import {PolicyInput} from "../../mgmt-api-client/model";
+import {PolicyInput} from "../../management-api-client/model";
 
 export interface ContractOffer {
   id: string;

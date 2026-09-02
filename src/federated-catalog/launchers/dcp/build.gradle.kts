@@ -19,35 +19,24 @@ plugins {
 }
 
 dependencies {
+    runtimeOnly(libs.edc.bom.fc.base)
+    runtimeOnly(libs.edc.bom.fc.dcp)
+
+    // Custom PSNC extensions / shared libs
     implementation(project(":extensions:did-example-resolver"))
-    implementation(libs.psnc.dcp.impl)
     implementation(project(":extensions:catalog-node-management-api"))
+    implementation(libs.psnc.dcp.impl)
+    implementation(libs.psnc.auth.composite)
+
+    // Secrets management API (SecretService is provided by connector-core/vault from the base BOM)
     runtimeOnly(libs.edc.api.secrets)
 
-    runtimeOnly(libs.bundles.connector) // base runtime
-    runtimeOnly(libs.edc.api.management)
-    runtimeOnly(libs.edc.api.management.config)
-    runtimeOnly(libs.edc.controlplane.core) //default store impls, etc.
-    runtimeOnly(libs.edc.controlplane.services) // aggregate services
-    runtimeOnly(libs.edc.core.edrstore)
-    runtimeOnly(libs.edc.dsp) // protocol webhook
-    runtimeOnly(libs.bundles.dcp) // DCP protocol impl
-    runtimeOnly(libs.edc.api.dsp.config) // json-ld expansion
-
-    implementation(libs.edc.configuration.filesystem)
-
-    runtimeOnly(libs.edc.fc.core)
-    runtimeOnly(libs.edc.fc.core08)
-    runtimeOnly(libs.edc.fc.api)
-
     if (project.properties.getOrDefault("persistence", "false") == "true") {
+        runtimeOnly(libs.edc.bom.fc.sql)
         runtimeOnly(libs.edc.vault.hashicorp)
-        runtimeOnly(libs.bundles.edc.sql.federatedcatalog)
     } else {
         runtimeOnly(project(":extensions:catalog-node-resolver"))
     }
-
-    implementation(libs.psnc.auth.composite)
 }
 
 application {

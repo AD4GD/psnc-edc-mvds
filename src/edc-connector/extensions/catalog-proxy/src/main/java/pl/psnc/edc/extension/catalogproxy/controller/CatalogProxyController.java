@@ -137,7 +137,7 @@ public class CatalogProxyController {
         var dspMessage = dspMessageBuilder.build();
 
         // DSP catalog dispatcher returns raw JSON as byte[]; dispatching as Catalog.class causes ClassCastException ([B -> Catalog).
-        CompletableFuture<StatusResult<byte[]>> dspFuture = dispatcherRegistry.dispatch(byte[].class, dspMessage);
+        CompletableFuture<StatusResult<byte[]>> dspFuture = dispatcherRegistry.dispatch(dspProtocol, byte[].class, dspMessage);
 
         dspFuture.orTimeout(30, TimeUnit.SECONDS).whenComplete((catalogResult, throwable) -> {
             if (throwable == null && catalogResult != null && catalogResult.succeeded()) {

@@ -32,6 +32,9 @@ public class TargetNodeManagementApiExtension implements ServiceExtension {
     public void initialize(ServiceExtensionContext context) {
         portMappingRegistry.register(new PortMapping("targets", apiConfiguration.port(), apiConfiguration.path()));
 
+        // A launcher built without -Ppersistence=true binds a no-op directory, so name what we got.
+        context.getMonitor().info("Target Node Management API using %s".formatted(targetNodeDirectory.getClass().getName()));
+
         // "targets" must match web.http.targets.* configuration
         webService.registerResource("targets",
                 new TargetNodeManagementApiController(targetNodeDirectory));

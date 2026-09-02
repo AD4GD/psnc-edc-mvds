@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { useApi } from "../api/apiClient";
+import { useApi, type Connector } from "../api/apiClient";
 
 function Row({ label, value }: { label: string; value?: string | null }) {
   if (!value) return null;
@@ -19,6 +20,15 @@ export function DashboardPage() {
   const [offboardReason, setOffboardReason] = useState("");
   const [offboardError, setOffboardError] = useState("");
   const [offboarding, setOffboarding] = useState(false);
+  // The auth context caches the participant from login time, so connectors
+  // registered afterwards would be missing - fetch them fresh.
+  const [freshConnectors, setFreshConnectors] = useState<Connector[] | null>(null);
+
+  useEffect(() => {
+    if (user?.participant && !user.is_admin) {
+      api.listMyConnectors().then(setFreshConnectors).catch(() => {});
+    }
+  }, [user?.participant?.id]);
 
   const handleSelfOffboard = async () => {
     setOffboarding(true);
@@ -33,11 +43,11 @@ export function DashboardPage() {
   };
 
   if (!user) {
-    return <div className="page"><p>Loading…</p></div>;
+    return <div className="page"><p>Loading...</p></div>;
   }
 
   const p = user.participant;
-  const dsc = p?.data_space_components;
+  const connectors = freshConnectors ?? p?.connectors ?? [];
   const loc = p?.location;
 
   // Build address string from all available parts
@@ -65,13 +75,13 @@ export function DashboardPage() {
               <input
                 value={offboardReason}
                 onChange={(e) => setOffboardReason(e.target.value)}
-                placeholder="e.g. No longer needed…"
+                placeholder="e.g. No longer needed..."
               />
             </div>
             {offboardError && <div className="error-banner">{offboardError}</div>}
             <div className="modal-actions">
               <button className="btn btn-danger" onClick={handleSelfOffboard} disabled={offboarding}>
-                {offboarding ? "Removing…" : "Confirm — Leave Data Space"}
+                {offboarding ? "Removing..." : "Confirm - Leave Data Space"}
               </button>
               <button
                 className="btn btn-secondary"
@@ -102,46 +112,51 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {dsc && Object.keys(dsc).length > 0 && (
-        <>
-          {dsc.connector_dsp_url && (
-            <div className="card">
-              <h3>🔌 Connector</h3>
-              <div className="detail-grid">
-                <div className="detail-row">
-                  <span className="detail-label">DSP URL</span>
-                  <span className="detail-value">
-                    <a href={dsc.connector_dsp_url} target="_blank" rel="noopener noreferrer">{dsc.connector_dsp_url}</a>
-                  </span>
-                </div>
+      {!user.is_admin && p && (
+      <div className="card">
+        <h3>🔌 Connectors</h3>
+        {connectors.length === 0 ? (
+          <p className="text-muted" style={{ fontSize: "13px", marginBottom: "12px" }}>
+            No connectors registered yet.
+          </p>
+        ) : (
+          connectors.slice(0, 2).map((c) => (
+            <div className="detail-grid" key={c.id} style={{ marginBottom: "12px" }}>
+              <Row label="Name" value={c.name} />
+              <div className="detail-row">
+                <span className="detail-label">DID</span>
+                <span className="detail-value">
+                  <code style={{ fontSize: "0.85em", wordBreak: "break-all" }}>{c.did}</code>
+                </span>
+              </div>
+              <div className="detail-row">
+                <span className="detail-label">DSP URL</span>
+                <span className="detail-value">
+                  {c.dsp_url ? (
+                    <a href={c.dsp_url} target="_blank" rel="noopener noreferrer">{c.dsp_url}</a>
+                  ) : (
+                    <span className="text-muted">-</span>
+                  )}
+                </span>
+              </div>
+              <div className="detail-row">
+                <span className="detail-label">Federated Catalog</span>
+                <span className="detail-value">
+                  {c.visible_in_catalog
+                    ? <span className="badge badge-onboarded">visible</span>
+                    : <span className="text-muted">hidden</span>}
+                </span>
               </div>
             </div>
-          )}
-
-          {(dsc.connector_did || dsc.identity_hub_identity_url) && (
-            <div className="card">
-              <h3>🪪 Identity Hub</h3>
-              <div className="detail-grid">
-                {dsc.connector_did && (
-                  <div className="detail-row">
-                    <span className="detail-label">DID</span>
-                    <span className="detail-value">
-                      <code style={{ fontSize: "0.85em", wordBreak: "break-all" }}>{dsc.connector_did}</code>
-                    </span>
-                  </div>
-                )}
-                {dsc.identity_hub_identity_url && (
-                  <div className="detail-row">
-                    <span className="detail-label">Identity URL</span>
-                    <span className="detail-value">
-                      <a href={dsc.identity_hub_identity_url} target="_blank" rel="noopener noreferrer">{dsc.identity_hub_identity_url}</a>
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </>
+          ))
+        )}
+        {connectors.length > 2 && (
+          <Link to="/connectors" className="text-muted" style={{ fontSize: "13px", display: "block", marginBottom: "12px" }}>
+            ...{connectors.length - 2} more
+          </Link>
+        )}
+        <Link to="/connectors" className="btn btn-secondary btn-sm">Manage connectors</Link>
+      </div>
       )}
 
       <div className="card">

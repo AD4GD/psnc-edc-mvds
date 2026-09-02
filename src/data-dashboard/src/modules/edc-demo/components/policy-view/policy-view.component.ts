@@ -1,15 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
-import { PolicyService, QUERY_LIMIT } from "../../../mgmt-api-client";
-import { Observer } from "rxjs";
-import { first } from "rxjs/operators";
+import { PolicyService, ContractDefinitionService } from "../../../management-api-client";
+import { first, map, catchError } from "rxjs/operators";
 import { MatDialog } from "@angular/material/dialog";
 import { NewPolicyDialogComponent } from "../new-policy-dialog/new-policy-dialog.component";
 import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation-dialog/confirmation-dialog.component";
-import { PolicyDefinition, PolicyDefinitionInput, IdResponse } from "../../../mgmt-api-client/model";
+import { PolicyDefinition, PolicyDefinitionInput } from "../../../management-api-client/model";
 import { NotificationService, SorterService, UtilService } from '../../services';
 import { PageEvent } from '@angular/material/paginator';
-import { Subject } from 'rxjs';
+import { Observable, Subject, forkJoin, of } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
 
@@ -20,50 +19,44 @@ import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-stat
 })
 export class PolicyViewComponent implements OnInit, OnDestroy {
   paginationState = {
-    filteredList: [] as PolicyDefinition[],
-    pagedList: [] as PolicyDefinition[],
+    filteredList: [] as any[],
+    pagedList: [] as any[],
     pageIndex: 0,
     pageSize: 20
   };
+  totalPolicies = 0;
   searchText: string = '';
-  allPolicies: PolicyDefinition[] = [];
   isUnauthorized = false;
-  private readonly errorOrUpdateSubscriber: Observer<IdResponse>;
   private readonly destroy$ = new Subject<void>();
 
   constructor(
     private policyService: PolicyService,
+    private contractDefinitionService: ContractDefinitionService,
     private notificationService: NotificationService,
     private readonly dialog: MatDialog,
     private readonly sorterService: SorterService,
     private readonly cdref: ChangeDetectorRef,
     private readonly unauthorizedState: UnauthorizedStateService,
     public readonly utilService: UtilService,
-  ) {
-    this.errorOrUpdateSubscriber = {
-      next: x => this.loadPolicies,
-      error: err => this.showError(err, "An error occurred."),
-      complete: () => {
-        this.notificationService.showInfo("Successfully completed")
-      },
-    }
-  }
+  ) {}
 
   loadPolicies() {
-    this.policyService.queryAllPolicies({ 
-      limit: QUERY_LIMIT,
-      offset: 0,
-      sortField: 'id',
-      sortOrder: 'ASC'
+    const { pageIndex, pageSize } = this.paginationState;
+    this.policyService.queryAllPolicies({
+      limit: pageSize + 1,
+      offset: pageIndex * pageSize,
     }).subscribe({
-      next: policies => {
-        this.allPolicies = policies
-        this.utilService.applyFilterAndPagination(
-          [...this.allPolicies],
-          this.filterPolicies,
-          this.searchText,
-          this.paginationState
+      next: (policies: any[]) => {
+        const hasMore = policies.length > pageSize;
+        const page = hasMore ? policies.slice(0, pageSize) : policies;
+
+        this.paginationState.pagedList = page.sort((a: any, b: any) =>
+          this.sorterService.naturalSort(a.id, b.id)
         );
+        this.paginationState.filteredList = this.paginationState.pagedList;
+        this.totalPolicies = hasMore
+          ? (pageIndex + 2) * pageSize
+          : pageIndex * pageSize + page.length;
       },
       error: (err: HttpErrorResponse) => {
         if (this.unauthorizedState.isUnauthorized('management')) {
@@ -81,7 +74,6 @@ export class PolicyViewComponent implements OnInit, OnDestroy {
       .subscribe((isUnauthorized) => {
         this.isUnauthorized = isUnauthorized;
         if (isUnauthorized) {
-          this.allPolicies = [];
           this.paginationState.filteredList = [];
           this.paginationState.pagedList = [];
         }
@@ -95,67 +87,93 @@ export class PolicyViewComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  filterPolicies(mainList: PolicyDefinition[]): PolicyDefinition[] {
-    return mainList.filter(policy =>
-      (policy.id).toLowerCase().includes(this.searchText.toLowerCase()) ||
-      policy.policy.assigner?.toLowerCase().includes(this.searchText.toLowerCase()) ||
-      policy.policy.assignee?.toLowerCase().includes(this.searchText.toLowerCase())
-    );
-  }
-
   onSearch() {
     this.paginationState.pageIndex = 0;
-    this.utilService.applyFilterAndPagination(
-      [...this.allPolicies],
-      this.filterPolicies.bind(this),
-      this.searchText,
-      this.paginationState
-    );
+    this.loadPolicies();
   }
 
   onPageChange(event: PageEvent) {
-    this.utilService.onPageChange(
-      event, 
-      [...this.allPolicies],
-      this.filterPolicies, 
-      this.searchText,
-      this.paginationState
-    );
+    this.paginationState.pageIndex = event.pageIndex;
+    this.paginationState.pageSize = event.pageSize;
+    this.loadPolicies();
   }
 
   onCreate() {
     const dialogRef = this.dialog.open(NewPolicyDialogComponent);
     dialogRef.afterClosed().pipe(first()).subscribe({ next: (newPolicyDefinition: PolicyDefinitionInput) => {
         if (newPolicyDefinition) {
-          this.policyService.createPolicy(newPolicyDefinition).subscribe(
-            {
-              next: (response: IdResponse) => this.errorOrUpdateSubscriber.next(response),
-              error: (error: Error) => this.showError(error, "An error occurred while creating the policy.")
-            }
-          );
+          this.policyService.createPolicy(newPolicyDefinition).subscribe({
+            next: () => {
+              this.notificationService.showInfo("Policy created successfully");
+              this.loadPolicies();
+            },
+            error: (error: any) => this.showError(error, this.utilService.getApiErrorMessage(error) ?? "An error occurred while creating the policy.")
+          });
         }
       }
     });
   }
 
-  delete(policy: PolicyDefinition) {
-    let policyId = policy['@id']!;
-    const dialogData = ConfirmDialogModel.forDelete("policy", policyId);
-    const ref = this.dialog.open(ConfirmationDialogComponent, {data: dialogData});
-
-    ref.afterClosed().subscribe({
-
-      next: (res: any) => {
-        if (res) {
-          this.policyService.deletePolicy(policyId).subscribe(
-            {
-              next: (response: IdResponse) => this.errorOrUpdateSubscriber.next(response),
-              error: (error: Error) => this.showError(error, "An error occurred while deleting the policy.")
-            }
-          );
+  onEdit(policy: any) {
+    const policyId = policy.id ?? policy['@id'];
+    const dialogRef = this.dialog.open(NewPolicyDialogComponent, { data: policy });
+    dialogRef.afterClosed().pipe(first()).subscribe({ next: (editedPolicyDefinition: PolicyDefinitionInput) => {
+        if (editedPolicyDefinition) {
+          this.policyService.updatePolicy(policyId, editedPolicyDefinition).subscribe({
+            next: () => {
+              this.notificationService.showInfo("Policy updated successfully");
+              this.loadPolicies();
+            },
+            error: (error: any) => this.showError(error, this.utilService.getApiErrorMessage(error) ?? "An error occurred while updating the policy.")
+          });
         }
       }
     });
+  }
+
+  delete(policy: any) {
+    const policyId = policy.id ?? policy['@id'];
+    this.countReferencingContractDefinitions(policyId).subscribe(referenceCount => {
+      const warning = referenceCount > 0
+        ? `This policy is used by ${referenceCount} contract definition(s). The connector will refuse to delete a policy that is still referenced.`
+        : undefined;
+      const dialogData = ConfirmDialogModel.forDelete("policy", policyId, warning);
+      const ref = this.dialog.open(ConfirmationDialogComponent, {data: dialogData});
+
+      ref.afterClosed().subscribe({
+        next: (res: any) => {
+          if (res) {
+            this.policyService.deletePolicy(policyId).subscribe({
+              next: () => {
+                this.notificationService.showInfo("Policy deleted successfully");
+                this.loadPolicies();
+              },
+              error: (error: any) => this.showError(error, this.getDeleteErrorMessage(error))
+            });
+          }
+        }
+      });
+    });
+  }
+
+  private countReferencingContractDefinitions(policyId: string): Observable<number> {
+    const queryByField = (field: string) => this.contractDefinitionService.queryAllContractDefinitions({
+      filterExpression: [{ operandLeft: field, operator: '=', operandRight: policyId }]
+    }).pipe(catchError(() => of([] as any[])));
+
+    return forkJoin([queryByField('accessPolicyId'), queryByField('contractPolicyId')]).pipe(
+      map(([byAccess, byContract]) => new Set([...byAccess, ...byContract].map((cd: any) => cd.id)).size),
+      // the check is best-effort; do not block the action if the query fails
+      catchError(() => of(0))
+    );
+  }
+
+  private getDeleteErrorMessage(error: any): string {
+    const detail = this.utilService.getApiErrorMessage(error);
+    if (detail) return detail;
+    return error?.status === 409
+      ? "The policy cannot be deleted because it is referenced by an existing contract definition."
+      : "An error occurred while deleting the policy.";
   }
 
   private showError(error: Error, errorMessage: string) {

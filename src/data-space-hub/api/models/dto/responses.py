@@ -87,6 +87,69 @@ class ParticipantResponse(BaseModel):
 
         raise ValueError("data_space_components must be dict or string")
 
+class VirtualConnectorRegistrationResponse(BaseModel):
+    """Result of self-registering into the dataspace virtual connector.
+    The connector password is emailed to the participant, never returned/stored."""
+    message: str
+    connector_id: str
+    did: str
+    participant_context_id: str
+    keycloak_username: str
+    sts_secret_alias: str
+    visible_in_catalog: bool
+    dsp_endpoint: str
+    credentials_emailed: bool
+    credentials_emailed_to: Optional[str] = None
+    dashboard_url: Optional[str] = None
+
+
+class VirtualConnectorInfoResponse(BaseModel):
+    """Current virtual-connector registration for the authenticated participant."""
+    registered: bool
+    connector_id: Optional[str] = None
+    did: Optional[str] = None
+    participant_context_id: Optional[str] = None
+    keycloak_username: Optional[str] = None
+    sts_secret_alias: Optional[str] = None
+    visible_in_catalog: Optional[bool] = None
+    dsp_endpoint: Optional[str] = None
+    # None when Keycloak could not be asked - distinct from False.
+    password_temporary: Optional[bool] = None
+    dashboard_url: Optional[str] = None
+
+
+class FcTargetConnectorRef(BaseModel):
+    """The hub's own record for a catalog entry, when the DID matches a stored connector."""
+    id: str
+    name: str
+    participant_id: str
+    participant_name: str
+    is_virtual: bool
+    visible_in_catalog: bool
+
+
+class FcTargetResponse(BaseModel):
+    """A Federated Catalog target node, joined with the connector that owns its DID."""
+    id: str
+    url: Optional[str] = None
+    name: Optional[str] = None
+    supportedProtocols: List[str] = Field(default_factory=list)
+    # None when no stored connector carries this DID - a stale or externally added entry.
+    connector: Optional[FcTargetConnectorRef] = None
+
+
+class FcTargetDeleteResponse(BaseModel):
+    """Outcome of removing one Federated Catalog entry."""
+    message: str
+    participant_id: str
+    removed_from_catalog: bool = Field(..., description="False when the catalog had no such entry")
+    connector_id: Optional[str] = None
+    connector_name: Optional[str] = None
+    visibility_disabled: bool = Field(
+        False, description="True when a stored connector was flipped to hidden; the connector itself is kept"
+    )
+
+
 class HealthResponse(BaseModel):
     """Response model for health check."""
 

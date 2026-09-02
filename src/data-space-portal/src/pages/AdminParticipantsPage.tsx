@@ -65,11 +65,11 @@ export function AdminParticipantsPage() {
     {
       header: "Location",
       render: (p: Participant) =>
-        p.location ? `${p.location.city}, ${p.location.country}` : "—",
+        p.location ? `${p.location.city}, ${p.location.country}` : "-",
     },
     {
       header: "Joined",
-      render: (p: Participant) => p.created_at ? formatDate(p.created_at) : "—",
+      render: (p: Participant) => p.created_at ? formatDate(p.created_at) : "-",
     },
     {
       header: "Actions",
@@ -101,7 +101,7 @@ export function AdminParticipantsPage() {
               <input
                 value={offboardReason}
                 onChange={(e) => setOffboardReason(e.target.value)}
-                placeholder="e.g. Contract expired, policy violation…"
+                placeholder="e.g. Contract expired, policy violation..."
               />
             </div>
             {offboardError && <div className="error-banner">{offboardError}</div>}

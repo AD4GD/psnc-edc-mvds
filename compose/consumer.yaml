@@ -10,6 +10,7 @@ services:
       - consumer-connector
   consumer-connector:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/connector:${IMAGE_TAG}
+    entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
     volumes:
       - ./.generated/docker/connector/config/configuration-consumer.properties:/app/configuration.properties:ro
     environment:
@@ -24,6 +25,7 @@ services:
         condition: service_completed_successfully
   consumer-ih:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
+    entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
     volumes:
       - ./.generated/docker/identity-hub/config/configuration-consumer.properties:/app/configuration.properties:ro
       - ../docker/identity-hub/credentials/consumer:/app/credentials/consumer:ro

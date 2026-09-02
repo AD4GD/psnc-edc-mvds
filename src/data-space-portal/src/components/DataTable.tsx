@@ -39,7 +39,7 @@ export function DataTable<T>({
           {headerExtra}
           {onRefresh && (
             <button className="btn btn-secondary btn-sm" onClick={onRefresh} disabled={loading}>
-              {loading ? "Refreshing…" : "⟳ Refresh"}
+              {loading ? "Refreshing..." : "⟳ Refresh"}
             </button>
           )}
         </div>
@@ -48,7 +48,7 @@ export function DataTable<T>({
       {error && <div className="error-banner">{error}</div>}
 
       {loading ? (
-        <p>Loading…</p>
+        <p>Loading...</p>
       ) : rows.length === 0 ? (
         <p>{emptyMessage}</p>
       ) : (

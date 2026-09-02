@@ -44,7 +44,7 @@ edc.catalog.proxy.dsp.enabled=false
 edc.catalog.proxy.dsp.counterparty.address=__FEDERATED_CATALOG_ADDRESS__/api/catalog
 edc.catalog.proxy.dsp.counterparty.id=__CATALOG_DSP_ID__
 edc.catalog.proxy.dsp.protocol=dataspace-protocol-http
-edc.catalog.proxy.http.target.url=__FEDERATED_CATALOG_ADDRESS__/api/catalog/v1alpha/catalog/query
+edc.catalog.proxy.http.target.url=__FEDERATED_CATALOG_ADDRESS__/api/catalog/v3/catalogs/request
 edc.catalog.proxy.http.apikey.header=x-api-key
 edc.catalog.proxy.http.apikey=__CATALOG_API_KEY__
 

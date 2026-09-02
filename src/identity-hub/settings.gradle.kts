@@ -1,17 +1,23 @@
 
-rootProject.name = "edc-identity-hub"
+rootProject.name = "edc-identity-hub-virtual"
 
 pluginManagement {
     repositories {
         mavenCentral()
         gradlePluginPortal()
+        maven {
+            url = uri("https://oss.sonatype.org/content/repositories/snapshots/")
+        }
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        mavenCentral()
         mavenLocal()
+        maven {
+            url = uri("https://oss.sonatype.org/content/repositories/snapshots/")
+        }
+        mavenCentral()
     }
 }
 

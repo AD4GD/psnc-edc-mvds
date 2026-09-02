@@ -2,9 +2,8 @@ import {ChangeDetectorRef, Component, Inject, OnInit} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {
   AssetService, PolicyService,
-  QUERY_LIMIT
-} from "../../../mgmt-api-client";
-import { Asset, ContractDefinitionInput, PolicyDefinition } from "../../../mgmt-api-client/model"
+} from "../../../management-api-client";
+import { Asset, ContractDefinitionInput, PolicyDefinition } from "../../../management-api-client/model"
 import { UtilService } from '../../services';
 
 
@@ -45,7 +44,7 @@ export class ContractDefinitionEditorDialog implements OnInit {
 
   ngOnInit(): void {
     this.policyService.queryAllPolicies({
-      limit: QUERY_LIMIT,
+      limit: 500,
       offset: 0,
     }).subscribe(policyDefinitions => {
       this.policies = policyDefinitions;
@@ -53,23 +52,27 @@ export class ContractDefinitionEditorDialog implements OnInit {
       this.contractPolicy = this.policies.find(policy => policy['@id'] === this.contractDefinition.contractPolicyId);
     });
     this.assetService.requestAssets({
-      limit: QUERY_LIMIT,
+      limit: 500,
       offset: 0,
       sortField: 'createdAt',
       sortOrder: 'DESC'
     }).subscribe(assets => {
       this.availableAssets = assets;
-      // preselection
+      // preselection; operandRight is an array for 'in' criteria and a scalar for '=' criteria
       if (this.contractDefinition) {
-        const assetIds = this.contractDefinition.assetsSelector.map(c => c.operandRight?.toString());
+        const assetIds = this.contractDefinition.assetsSelector.flatMap(criterion =>
+          Array.isArray(criterion.operandRight)
+            ? criterion.operandRight.map(value => `${value}`)
+            : [criterion.operandRight?.toString()]);
         this.assets = this.availableAssets.filter(asset => assetIds.includes(asset.id));
       }
     })
   }
 
   onSave() {
-    this.contractDefinition.accessPolicyId = this.accessPolicy!['@id']!;
-    this.contractDefinition.contractPolicyId = this.contractPolicy!['@id']!;
+    // keep the current ids when the referenced policy is not part of the loaded selection list
+    this.contractDefinition.accessPolicyId = this.accessPolicy?.['@id'] ?? this.contractDefinition.accessPolicyId;
+    this.contractDefinition.contractPolicyId = this.contractPolicy?.['@id'] ?? this.contractDefinition.contractPolicyId;
     this.contractDefinition.assetsSelector = [];
 
     const ids = this.assets.map(asset => asset.id);

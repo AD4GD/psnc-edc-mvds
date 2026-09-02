@@ -10,10 +10,10 @@ import {
     IdResponse,
     TransferProcess,
     TransferProcessInput
-} from '../../../mgmt-api-client/model';
-import { MIME_TO_EXTENSION, TransferProcessService } from '../../../mgmt-api-client';
-import { EdrService } from 'src/modules/mgmt-api-client/api/edr.service';
-import { PublicService } from 'src/modules/mgmt-api-client/api/public.service';
+} from '../../../management-api-client/model';
+import { MIME_TO_EXTENSION, TransferProcessService } from '../../../management-api-client';
+import { EdrService } from 'src/modules/management-api-client/api/edr.service';
+import { PublicService } from 'src/modules/management-api-client/api/public.service';
 import { AppConfigService } from 'src/modules/app/app-config.service';
 import { DATASET_CONTEXT, METADATA_CONTEXT, STORAGE_TYPE } from 'src/modules/app/variables';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
@@ -29,6 +29,11 @@ interface RunningTransferProcess {
     storageType: string;
     proxyDataAddressOptions: any;
     isTransferStarted: boolean;
+}
+
+interface NegotiationFailure {
+    reason: string;
+    detail: string;
 }
 
 @Component({
@@ -52,8 +57,18 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
     negotiationState = 'IDLE';
     negotiation?: ContractNegotiation;
     negotiationInProgress = false;
+    negotiationFailure?: NegotiationFailure;
+    showNegotiationFailureDetail = false;
     contractAgreementId?: string;
     isDownloading = false;
+
+    private static readonly FAILED_NEGOTIATION_STATES = ['TERMINATED', 'ERROR'];
+
+    private static readonly ERROR_DETAIL_KEYS = [
+        'errorDetail',
+        'edc:errorDetail',
+        'https://w3id.org/edc/v0.0.1/ns/errorDetail'
+    ];
 
     private runningTransfers: RunningTransferProcess[] = [];
     private pollingHandleNegotiation?: any;
@@ -158,56 +173,59 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             return;
         }
 
+        // Fallback: a single unconditional "use" permission (no constraints = always true)
+        const USE_PERMISSION = [{ action: 'use' }];
+
+        const toArray = (v: any): any[] =>
+          v == null ? [] : Array.isArray(v) ? v : [v];
+
+        const permission  = toArray(this.offer.policy.permission);
+        const prohibition = toArray(this.offer.policy.prohibition);
+        const obligation  = toArray(this.offer.policy.obligation);
+
+        const policyFields: Record<string, any> = {};
+        policyFields['permission']  = permission.length  > 0 ? this.normalizeRules(permission)  : USE_PERMISSION;
+        policyFields['prohibition'] = prohibition.length > 0 ? this.normalizeRules(prohibition) : USE_PERMISSION;
+        if (obligation.length > 0) policyFields['obligation'] = this.normalizeRules(obligation);
+
+        const originator = this.offer.originator.includes('2025-1') ? 
+                            this.offer.originator : 
+                            `${this.offer.originator}/2025-1`;
+
         const initiateRequest: any = {
-            "@context": {
-                "edc": "https://w3id.org/edc/v0.0.1/ns/"
-            },
-            "@type": "ContractRequest",
-            counterPartyAddress: this.offer.originator,
-            protocol: "dataspace-protocol-http",
-            policy: {
-                "@context": "http://www.w3.org/ns/odrl.jsonld",
-                "@id": `${this.offer.id}`,
-                "@type": "Offer",
-                assigner: `${this.offer.participantId}`,
-                target: `${this.offer.assetId}`,
-                obligation: this.offer.policy.obligation,
-                permission: this.offer.policy.permission,
-                prohibition: this.offer.policy.prohibition,
-            }
+                "@context": ['https://w3id.org/edc/connector/management/v2'],
+                "@type": "ContractRequest",
+                counterPartyAddress: originator,
+            protocol: 'dataspace-protocol-http:2025-1',
+                policy: {
+                    "@context": "http://www.w3.org/ns/odrl.jsonld",
+                    "@id": `${this.offer.id}`,
+                    "@type": "Offer",
+                    assigner: `${this.offer.participantId}`,
+                    target: `${this.offer.assetId}`,
+                    ...policyFields,
+                }
         };
 
         const finishedNegotiationStates = [
             "FINALIZED",
             "VERIFIED",
-            "TERMINATED",
-            "ERROR"
+            ...OfferDetailsComponent.FAILED_NEGOTIATION_STATES
         ];
 
         this.negotiationInProgress = true;
         this.negotiationState = 'REQUESTED';
+        this.negotiationFailure = undefined;
+        this.showNegotiationFailureDetail = false;
 
         this.catalogService.initiateNegotiation(initiateRequest).subscribe(negotiationId => {
-        if (!this.pollingHandleNegotiation) {
+            console.log(negotiationId);
+            if (!this.pollingHandleNegotiation) {
             this.pollingHandleNegotiation = setInterval(() => {
                 this.catalogService.getNegotiationState(negotiationId).subscribe(updatedNegotiation => {
                     this.negotiation = updatedNegotiation;
                     this.negotiationState = updatedNegotiation.state ?? 'UNKNOWN';
-
-                    if (updatedNegotiation.state === 'TERMINATED') {
-                        const rawError = updatedNegotiation["https://w3id.org/edc/v0.0.1/ns/errorDetail"]?.[0]?.["@value"];
-                        if (rawError) {
-                            try {
-                                const messageJson = JSON.parse(rawError);
-                                const messageString = messageJson["dspace:reason"] ?? '';
-                                if (messageString) {
-                                    this.notificationService.showError(`Error starting negotiation (${messageString})`);
-                                }
-                            } catch (e) {
-                                this.notificationService.showError('Error starting negotiation');
-                            }
-                        }
-                    }
+                    this.negotiationFailure = this.readNegotiationFailure(updatedNegotiation);
 
                     if (finishedNegotiationStates.includes(updatedNegotiation.state ?? '')) {
                         this.negotiationInProgress = false;
@@ -217,19 +235,150 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
                         if (updatedNegotiation.state === 'VERIFIED' || updatedNegotiation.state === 'FINALIZED') {
                             this.contractAgreementId = this.getContractAgreementId(updatedNegotiation);
                             this.notificationService.showInfo('Contract negotiation complete!');
-                        } else if (updatedNegotiation.state === 'ERROR') {
-                            this.notificationService.showError('Negotiation failed - stopped polling');
+                        } else {
+                            this.notificationService.showError(
+                                this.negotiationFailure
+                                    ? `Negotiation ${this.negotiationState.toLowerCase()}: ${this.negotiationFailure.reason}`
+                                    : `Negotiation ${this.negotiationState.toLowerCase()} - stopped polling`
+                            );
                         }
                     }
                 });
             }, 1000);
         }
-        }, error => {
+        }, (error: HttpErrorResponse) => {
             this.negotiationInProgress = false;
+            this.negotiationState = 'ERROR';
+            const reason = this.describeHttpError(error);
+            this.negotiationFailure = { reason, detail: reason };
             console.error(error);
-            this.notificationService.showError('Error starting negotiation');
+            this.notificationService.showError(`Error starting negotiation: ${reason}`);
         });
     }
+
+    isNegotiationFailed(): boolean {
+        return OfferDetailsComponent.FAILED_NEGOTIATION_STATES.includes(this.negotiationState);
+    }
+
+    private readNegotiationFailure(negotiation: ContractNegotiation): NegotiationFailure | undefined {
+        const detail = this.readErrorDetail(negotiation);
+        return detail ? { reason: this.toFailureReason(detail), detail } : undefined;
+    }
+
+    private readErrorDetail(negotiation: ContractNegotiation): string | undefined {
+        for (const key of OfferDetailsComponent.ERROR_DETAIL_KEYS) {
+            const raw = this.asArray((negotiation as any)[key])[0];
+            const value = typeof raw === 'string' ? raw : raw?.['@value'];
+            if (value) {
+                return value;
+            }
+        }
+        return undefined;
+    }
+
+    /**
+     * errorDetail is a human-readable prefix followed by the raw DSP error JSON, e.g.
+     * `Failed to request contract to provider: {"@type":"ContractNegotiationError",...,"reason":[...]}`.
+     * Swap that blob for its "reason" so the page shows the actual cause.
+     */
+    private toFailureReason(errorDetail: string): string {
+        const jsonStart = errorDetail.indexOf('{');
+        if (jsonStart < 0) {
+            return errorDetail;
+        }
+
+        let parsed: any;
+        try {
+            parsed = JSON.parse(errorDetail.substring(jsonStart));
+        } catch {
+            return errorDetail;
+        }
+
+        const reason = this.asArray(parsed?.reason ?? parsed?.['dspace:reason'] ?? parsed?.message)
+            .map((entry: any) => (typeof entry === 'string' ? entry : entry?.['@value']))
+            .filter(Boolean)
+            .join('; ');
+
+        const prefix = errorDetail.substring(0, jsonStart).replace(/[:\s]+$/, '');
+        if (!reason) {
+            return prefix || errorDetail;
+        }
+        return prefix ? `${prefix}: ${reason}` : reason;
+    }
+
+    private describeHttpError(error: HttpErrorResponse): string {
+        const body = error?.error;
+        if (typeof body === 'string' && body) {
+            return body;
+        }
+
+        const messages = this.asArray(body)
+            .map((entry: any) => entry?.message)
+            .filter(Boolean)
+            .join('; ');
+
+        return messages || error?.message || 'Unknown error';
+    }
+
+    private normalizeRules(rules: any): any[] {
+    return this.asArray(rules).map((rule: any) => this.normalizeRule(rule));
+  }
+
+  private asArray<T>(value: T | T[] | null | undefined): T[] {
+    if (value == null) {
+      return [];
+    }
+
+    return Array.isArray(value) ? value : [value];
+  }
+
+  private normalizeRule(rawRule: any): any {
+    if (!rawRule) {
+      return rawRule;
+    }
+
+    const normalized: any = {};
+
+    for (const [key, value] of Object.entries(rawRule)) {
+      if (key === 'odrl:action' || key === 'action') {
+        normalized.action = this.normalizeOdrlValue(value);
+        continue;
+      }
+
+      if (key.startsWith('odrl:')) {
+        normalized[this.stripPrefix(key)] = this.normalizeOdrlValue(value);
+        continue;
+      }
+
+      normalized[key] = this.normalizeOdrlValue(value);
+    }
+
+    return normalized;
+  }
+
+  private normalizeOdrlValue(value: any): any {
+    if (value == null) {
+      return value;
+    }
+
+    if (typeof value === 'string') {
+      return this.stripPrefix(value);
+    }
+
+    if (Array.isArray(value)) {
+      return value.map((x) => this.normalizeOdrlValue(x));
+    }
+
+    if (typeof value === 'object' && '@id' in value) {
+      return this.stripPrefix(value['@id']);
+    }
+
+    return value;
+  }
+
+  private stripPrefix(value: string): string {
+    return value.includes(':') ? value.split(':').pop()! : value;
+  }
 
     onTransferClicked(): void {
         if (!this.offer || !this.contractAgreementId || this.isTransferInProgress()) {
@@ -338,6 +487,8 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         if (storageTypeId == STORAGE_TYPE && backendUrl) {
         callbackAddresses.push(
             {
+            "@type": "CallbackAddress",
+            "transactional": false,
             "events": [
                 "transfer.process.started"
             ],
@@ -346,15 +497,17 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         );
         }
 
+        const counterPartyAddress = this.offer?.originator.includes('2025-1') ? 
+                            this.offer?.originator : 
+                            `${this.offer?.originator}/2025-1`;
+
         const initiateTransfer: any = {
-            connectorId: this.offer?.participantId,
-            counterPartyAddress: this.offer?.originator,
+            '@context': ['https://w3id.org/edc/connector/management/v2'],
+            '@type': 'TransferRequest',
+            counterPartyAddress: counterPartyAddress,
             contractId: contractId,
-            assetId: this.offer?.assetId,
             transferType: 'HttpData-PULL',
-            dataDestination: {
-                "type": storageTypeId,
-            },
+            protocol: 'dataspace-protocol-http:2025-1',
             callbackAddresses: callbackAddresses
         };
         console.log('[Transfer] Request payload:', initiateTransfer);
@@ -448,8 +601,8 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             const address = await this.edrService.requestDataAddress(transfer.id).toPromise();
             console.log('[EDR] Received address:', address);
 
-            const endpoint = address["https://w3id.org/edc/v0.0.1/ns/endpoint"][0]["@value"];
-            const authCode = address["https://w3id.org/edc/v0.0.1/ns/authorization"][0]["@value"];
+            const endpoint = address.endpoint;
+            const authCode = address.authorization;
             console.log('[EDR] Endpoint:', endpoint);
             console.log('[EDR] AuthCode:', authCode);
             console.log('[EDR] Proxy options:', proxyDataAddressOptions);
@@ -695,6 +848,10 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
 
         if (!dataset) {
             return {};
+        }
+
+        if (dataset['edc:metadata']) {
+            return dataset['edc:metadata'];
         }
 
         if (dataset['metadata']) {

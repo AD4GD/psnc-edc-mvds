@@ -1,0 +1,28 @@
+info:
+  name: Add FC participant (virtual)
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{FEDERATED_CATALOG_TARGETS_URL}}/api/targets/v1/targets"
+  body:
+    type: json
+    data: |-
+      {
+          "participantId": "{{VIRTUAL_IH_PARTICIPANT_DID}}",
+          "url": "{{VIRTUAL_CONNECTOR_DSP}}/{{VIRTUAL_PARTICIPANT_CONTEXT_ID}}/http-dsp-profile-2025-1",
+          "supportedProtocols": ["dataspace-protocol-http:2025-1"]
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: VIRTUAL_CONNECTOR_DSP
+      value: http://virtual.connector.localhost/api/dsp
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

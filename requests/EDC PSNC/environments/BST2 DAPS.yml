@@ -50,3 +50,15 @@ variables:
     value: geo-spatial-asset-01
   - name: contract-definition-id
     value: cdef-test
+  - name: VIRTUAL_CONNECTOR_URL
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: VIRTUAL_CONNECTOR_BEARER_TOKEN
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: VIRTUAL_CONNECTOR_KEYCLOAK_TOKEN_URL
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: VIRTUAL_CONNECTOR_CLIENT_ID
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: VIRTUAL_CONNECTOR_USERNAME
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: VIRTUAL_CONNECTOR_PASSWORD
+    value: "{{ENTER_VALUE_HERE}}"
