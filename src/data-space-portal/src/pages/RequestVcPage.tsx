@@ -443,7 +443,7 @@ export function RequestVcPage() {
                   <div
                     key={res.id ?? i}
                     className="card"
-                    style={{ margin: 0, borderLeft: "3px solid #346bea" }}
+                    style={{ margin: 0, borderLeft: "3px solid var(--ceads-green)" }}
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                       <strong>{types.length > 0 ? types.join(", ") : "VerifiableCredential"}</strong>

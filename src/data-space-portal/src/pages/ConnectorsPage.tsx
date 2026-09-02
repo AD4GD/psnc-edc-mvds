@@ -330,8 +330,8 @@ export function ConnectorsPage() {
         style={{
           maxWidth: "960px",
           marginBottom: "1.25rem",
-          background: "linear-gradient(135deg, #346bea22, #7c3aed22)",
-          border: "1px solid #346bea55",
+          background: "linear-gradient(135deg, rgba(53, 160, 74, 0.13), rgba(20, 165, 138, 0.13))",
+          border: "1px solid rgba(53, 160, 74, 0.35)",
         }}
       >
         {vcInfo?.registered ? (
@@ -485,7 +485,7 @@ export function ConnectorsPage() {
                   value={form.participant_context_id ?? ""}
                   onChange={(e) => { setPcidTouched(true); update("participant_context_id", e.target.value); }}
                   placeholder="filled automatically from your DID"
-                  style={{ color: "#8a8d95", background: "#0c0d10" }}
+                  style={{ color: "var(--ceads-text-muted)", background: "var(--ceads-surface-2)" }}
                 />
                 <small className="text-muted" style={{ fontSize: "12px" }}>
                   The id your Identity Hub uses in credential API paths. Auto-filled from the last

@@ -1,10 +1,27 @@
+/* ---- CEADS (Common European Agricultural Data Space) brand palette ---- */
+/* Kept in sync with src/data-dashboard/src/styles.scss */
 :root {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ceads-green: #35a04a;         /* brand green (from the CEADS mark) */
+  --ceads-green-bright: #7bc043;  /* lime accent for headings / links */
+  --ceads-blue: #2f7fbf;          /* brand blue (from the CEADS wordmark) */
+  --ceads-blue-bright: #4f97f0;
+  --ceads-teal: #14a58a;          /* top-bar gradient */
+  --ceads-teal-dark: #0b7a5e;
+
+  --ceads-bg: #0b100d;            /* app background (near-black, green tinted) */
+  --ceads-surface: #121b16;       /* cards */
+  --ceads-surface-2: #0d1410;     /* sidebar / deep surface */
+  --ceads-border: #223029;
+
+  --ceads-text: #e7ede9;
+  --ceads-text-muted: #93a49a;
+
+  font-family: 'Open Sans', 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
   line-height: 1.5;
   font-weight: 400;
   color-scheme: dark;
-  color: #e0e0e0;
-  background-color: #0f1115;
+  color: var(--ceads-text);
+  background-color: var(--ceads-bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -26,9 +43,17 @@ body {
 }
 
 a {
-  color: #6b9bff;
+  color: var(--ceads-green-bright);
   text-decoration: none;
 }
 a:hover {
-  color: #8bb4ff;
+  color: var(--ceads-green);
+}
+
+.material-icons {
+  /* Material Icons ligatures are wide before the font loads; keep them contained. */
+  font-size: 20px;
+  line-height: 1;
+  overflow: hidden;
+  user-select: none;
 }
