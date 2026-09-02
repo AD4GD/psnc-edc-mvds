@@ -87,8 +87,8 @@ export function Layout() {
           )}
         </nav>
 
-        <div className="sidebar-footer">
-          {authenticated && (
+        {authenticated && (
+          <div className="sidebar-footer">
             <div className="user-info">
               <span className="user-email">{user?.email}</span>
               <button className="nav-link nav-btn logout-btn" onClick={logout}>
@@ -96,8 +96,8 @@ export function Layout() {
                 Logout
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </aside>
 
       <main className="main-content">
