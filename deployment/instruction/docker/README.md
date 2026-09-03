@@ -191,11 +191,44 @@ This script:
 - writes snapshot to `secrets/vault.env`
 - prints and checks `${VAULT_ADDRESS}/v1/sys/health` (if `VAULT_ADDRESS` is set)
 
+Run it **once**, before the first `make up`. It is not run automatically.
+
 Token model in this deployment:
 
 - `VAULT_UNSEAL_KEY`: only for `vault operator unseal`
 - `VAULT_ROOT_TOKEN`: admin token used by init script to configure Vault
 - `VAULT_SERVICE_TOKEN`: one runtime token used by both Connector and Identity Hub
+
+### 7.1 Unsealing after a restart
+
+Vault seals itself every time its container restarts, and the Connector and Identity Hub
+cannot read their keys until it is unsealed:
+
+```bash
+make vault-unseal
+```
+
+This only unseals; it does not re-issue the service token, so no config re-render or service
+restart is needed afterwards.
+
+### 7.2 Multi-party unseal (optional)
+
+By default Vault is initialized with a single unseal key (`VAULT_KEY_SHARES=1`,
+`VAULT_KEY_THRESHOLD=1`) kept in `.env.secrets`. To split it across several key holders, set
+both values in `.env` **before** `make vault-init`:
+
+```env
+VAULT_KEY_SHARES=5
+VAULT_KEY_THRESHOLD=3
+```
+
+The shares are then printed once and stored nowhere — distribute them immediately, they
+cannot be recovered. `make vault-unseal` prompts for `VAULT_KEY_THRESHOLD` of them, or reads
+them from `VAULT_UNSEAL_KEYS` (comma-separated) for non-interactive runs.
+
+Do not put `VAULT_UNSEAL_KEYS` into `.env` or `.env.secrets`: that returns every share to the
+Vault host and undoes the split. Changing the threshold on an existing Vault needs
+`vault operator rekey`, not a re-init.
 
 ## 8. Start deployment
 
@@ -212,7 +245,9 @@ make PROFILES="identity" up
 make PROFILES="keycloak identity storage" up
 ```
 
-Note: if `identity` is enabled, `make up` automatically runs Vault init/unseal first to unseal the key-vault.
+Note: if `identity` is enabled, `make up` refuses to start until `make vault-init` has been run
+(it checks `VAULT_SERVICE_TOKEN` in `.env.secrets`), and expects Vault to be unsealed — run
+`make vault-unseal` after a host or container restart.
 
 ## 8.1 Configure Keycloak bootstrap entities
 

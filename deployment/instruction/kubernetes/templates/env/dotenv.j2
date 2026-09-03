@@ -5,6 +5,8 @@ ENABLE_IDENTITY_HUB={{ enable_identity_hub | to_json }}
 IDENTITY_HUB_VAULT_INSTANCE={{ identity_hub_vault_instance | to_json }}
 VAULT_STATEFULSET_NAME={{ (application ~ '-vault-' ~ identity_hub_vault_instance) | to_json }}
 VAULT_INTERNAL_ADDRESS={{ vault_url | to_json }}
+VAULT_KEY_SHARES={{ vault_key_shares | default(1) | to_json }}
+VAULT_KEY_THRESHOLD={{ vault_key_threshold | default(1) | to_json }}
 
 PUBLIC_SCHEME={{ public_scheme | to_json }}
 CONNECTOR_HOST={{ connector_host | to_json }}

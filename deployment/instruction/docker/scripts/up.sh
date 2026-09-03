@@ -19,8 +19,15 @@ if [[ -n "$PROFILES_RAW" ]]; then
   done
 fi
 
+# Vault init/unseal is a deliberate manual step (README section 7): applying the unseal key
+# automatically from a file on the Vault host defeats the point of sealing it.
 if [[ "$has_identity" == true ]]; then
-  "$ROOT_DIR/scripts/vault-init-unseal.sh" "$COMPOSE_FILE" "$ENV_FILE" "$SECRETS_FILE"
+  if ! grep -q "^VAULT_SERVICE_TOKEN=." "$SECRETS_FILE" 2>/dev/null; then
+    echo "Vault is not initialized: VAULT_SERVICE_TOKEN is empty in $SECRETS_FILE" >&2
+    echo "Run 'make vault-init' once, then 'make up'." >&2
+    exit 1
+  fi
+  echo "Note: the identity profile needs Vault unsealed. After a host restart run 'make vault-unseal'."
 fi
 
 "$ROOT_DIR/scripts/render/render-config.sh" "$ENV_FILE" "$SECRETS_FILE"

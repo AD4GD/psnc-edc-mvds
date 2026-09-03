@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: help init check-env deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak-full render-dataspace-config init-identity-hub verify-identity-hub bootstrap-all
+.PHONY: help init check-env deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak-full render-dataspace-config init-identity-hub verify-identity-hub bootstrap-all
 
 ANSIBLE_PLAYBOOK ?= ansible-playbook
 ANSIBLE_ARGS ?=
@@ -50,6 +50,9 @@ deploy-vault: deploy-env ## Deploy only standalone Vault resources
 
 init-vault: check-env ## Initialize/unseal Vault and propagate generated token to connector/identity-hub secrets
 	bash $(VAULT_SCRIPT) ./$(ENV_FILE) $(VAULT_SECRETS_FILE)
+
+unseal-vault: check-env ## Unseal an already-initialized Vault (needed after every pod restart)
+	VAULT_UNSEAL_ONLY=true bash $(VAULT_SCRIPT) ./$(ENV_FILE) $(VAULT_SECRETS_FILE)
 
 deploy: deploy-all ## Alias for full deploy
 

@@ -82,6 +82,11 @@ connector_db_name: "edc_connector_db"
 
 # Vault
 vault_replicas: 1
+# Shamir shares for vault operator init. Above 1, shares are printed once for distribution
+# instead of being stored, and every unseal needs vault_key_threshold of them.
+# Recommended for production: 5 shares, threshold 3.
+vault_key_shares: 1
+vault_key_threshold: 1
 vault_pvc_storage_size: "1Gi"
 vault_storage_class_name: ""
 vault_service_account_name: "default"

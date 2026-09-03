@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: help init check-env render render-dataspace-config vault-init up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub pull clean
+.PHONY: help init check-env render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub pull clean
 
 PROFILES ?=
 SERVICE ?=
@@ -68,6 +68,9 @@ render-dataspace-config: check-env ## Render init/verify dataspace config JSON f
 
 vault-init: check-env ## Initialize/unseal local Vault for identity profile
 	bash ./scripts/vault-init-unseal.sh ./$(COMPOSE_FILE) ./$(ENV_FILE) ./.env.secrets
+
+vault-unseal: check-env ## Unseal an already-initialized Vault (needed after every restart)
+	VAULT_UNSEAL_ONLY=true bash ./scripts/vault-init-unseal.sh ./$(COMPOSE_FILE) ./$(ENV_FILE) ./.env.secrets
 
 up: check-env ## Start required section + optional profiles (from .env COMPOSE_PROFILES or PROFILES override)
 	bash ./scripts/up.sh ./$(COMPOSE_FILE) ./$(ENV_FILE) ./.env.secrets "$(EFFECTIVE_PROFILES)"

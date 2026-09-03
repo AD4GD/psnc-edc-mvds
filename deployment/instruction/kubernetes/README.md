@@ -97,7 +97,9 @@ kubectl get secret dockerhub-creds
 4. Fill secret values in [vars/secrets.yaml](vars/secrets.yaml) (grouped by service).
 5. `make deploy-env` - renderes `.env` files from `vars/` catalog to allow automatic scripts run later
 6. `make deploy-vault` - step to create vault for the first time. You can skip 6 and 7 if vault is already up & running 
-7. `make init-vault` - initializes vault, creates tokens and saves it to local secret file
+7. `make init-vault` - initializes vault, creates tokens and saves it to local secret file.
+   Run once. Vault seals itself on every pod restart; use `make unseal-vault` after that
+   (it unseals only, without re-issuing the service token). See [Vault seal](#vault-seal).
 8. `make deploy` - creates all of the containers \
 ... Usually it takes several minutes to fully launch services
 9. `make sync-vault` - synchronizes vault tokens with the repository variables. Needs to be executed after all services that use key-vault are up.
@@ -213,7 +215,40 @@ Critical note:
 Those instructions were run for a full-deployment. If you want to launch only some of the services, you have to disable/enable desired ones and then provide proper hosts/addresses/secrets for services that are not deployed by your organization but you want to use. 
 
 Operational note:
-This deployment creates Vault pods and persistent storage, but it does not automate `vault operator init`, unseal, or secret seeding.
+`make deploy` only creates the Vault pod and its persistent storage. Initialization, unseal and
+secret seeding are separate, explicit steps - see [Vault seal](#vault-seal).
+
+### Vault seal
+
+`make init-vault` initializes Vault, unseals it, writes the policy and service token, and
+patches that token into the `connector-secret` / `identity-hub-secret` Kubernetes secrets.
+Run it once, after `make deploy-vault`.
+
+The unseal key and root token are written to `secrets/vault.secrets` on **your workstation**
+and are never stored in the cluster. There is no auto-unseal sidecar, so Vault comes back
+sealed after every pod restart and the Connector and Identity Hub cannot read their keys
+until someone unseals it:
+
+```bash
+make unseal-vault
+```
+
+That target unseals only - it does not re-issue the service token, so no secret re-patch or
+rollout restart follows.
+
+By default Vault uses a single unseal key (`vault_key_shares: 1`, `vault_key_threshold: 1` in
+`vars/shared_vars.yaml`). To require several key holders, set both before `make init-vault`:
+
+```yaml
+vault_key_shares: 5
+vault_key_threshold: 3
+```
+
+The shares are printed once and stored nowhere - distribute them immediately, they cannot be
+recovered. `make unseal-vault` then prompts for `vault_key_threshold` of them, or reads
+`VAULT_UNSEAL_KEYS` (comma-separated) for non-interactive runs. Do not persist
+`VAULT_UNSEAL_KEYS` in `.env`: that puts every share back on one machine and undoes the split.
+Changing the threshold on an existing Vault needs `vault operator rekey`, not a re-init.
 
 Secret values should be maintained centrally in [vars/secrets.yaml](vars/secrets.yaml) and referenced from secret manifests with `{{ secrets.<service>.<key> }}`.
 
