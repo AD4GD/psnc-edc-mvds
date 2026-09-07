@@ -9,6 +9,8 @@ ENV_FILE := .env
 SECRETS_FILE := .env.secrets
 VAULT_SECRETS_FILE := ./secrets/vault.secrets
 DATASPACE_CONFIG_DIR ?= ./.generated/dataspace-config
+PARTICIPANT ?=
+VERIFY_VERBOSE ?= false
 
 PROJECT_ROOT := $(abspath ../../..)
 PYTHON_VENV ?= $(PROJECT_ROOT)/venv

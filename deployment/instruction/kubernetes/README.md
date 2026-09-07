@@ -7,6 +7,20 @@
 - Ansible + `kubernetes.core` collection.
 - Package with secrets in YAML format (separate, private repository).
 
+This deployment targets **EDC v0.17.0** and dataspace protocol **2025-1**. Images are
+published as `psncedcmvds/*:<tag>`; `latest`,`v0.10.0-dcp` is the 0.17.0 build this instruction uses.
+
+| Tag | EDC version | Notes |
+| --- | --- | --- |
+| `latest` | v0.17.0 | same as `v0.10.0-dcp` — what this instruction targets |
+| `v0.10.0-dcp` | v0.17.0 | adds virtual connector support |
+| `v0.9.2-dcp` | v0.14.0 | previous major version |
+| `sage-latest` | v0.14.0 | Sage project fork; currently tracks `v0.9.2-dcp` plus custom modifications for participants registry |
+
+Upgrading an existing EDC 0.14.0 deployment: there is no database migration path. The EDC 0.17.0
+runtime checks the schema at boot and aborts on a EDC 0.14.0 shape (`column dataplane_metadata of
+relation edc_asset does not exist`), so the connector and Identity Hub PVCs must be deleted
+and the stack redeployed.
 
 ### Platform and tools
 
@@ -104,7 +118,8 @@ kubectl get secret dockerhub-creds
 ... Usually it takes several minutes to fully launch services
 9. `make sync-vault` - synchronizes vault tokens with the repository variables. Needs to be executed after all services that use key-vault are up.
 10. `make configure-keycloak` - configures keycloak
-11. `make init-identity-hub` - configures identity-hub 
+11. `make init-identity-hub` - configures identity-hub (participant context only; Verifiable
+    Credentials are requested through the Data Space Portal)
 12. `make verify-identity-hub`
 
 
@@ -157,9 +172,47 @@ Most important fields in [vars/shared_vars.yaml](vars/shared_vars.yaml):
 - `k8s_namespace`: namespace for services.
 - `connector_id`: connector instance identifier (set once per new connector deployment).
 - `participant_id`: automatically generated. Can be overwritten explicitly.
+- `participant_context_id`: derived from `connector_id`. Must equal the last `:` segment of
+  `participant_id`.
 - `public_scheme`: public address scheme (http or https).
 - `hosts` section: host addresses for Ingress.
 - `is_auth`: enables/disables token-based auth for connector APIs (defaults to enabled).
+
+### Connector mode (single-tenant or virtual)
+
+Both modes run the same images; only `vars/shared_vars.yaml` values differ.
+
+- **Single-tenant** (the default): this connector serves one participant.
+- **Virtual**: one connector and one shared Identity Hub serve multiple participants
+  instead of just one — deploy this mode if you want to host several tenants behind a
+  single connector, e.g. to share it across your own sub-organizations or with other
+  participants you choose. Participant contexts are created at runtime, each tenant
+  appears in the DSP path (`/api/dsp/<participant-context-id>`) and in the DID
+  (`did:web:<identity_hub_host>:<login>`). Tenants authenticate against the data space's
+  Keycloak, so a virtual deployment runs no Keycloak of its own.
+
+| `shared_vars.yaml` key | single-tenant | virtual |
+| --- | --- | --- |
+| `connector_id` | your connector id | `virtual-connector` (it feeds the catalog-proxy audience) |
+| `participant_context_id` | `{{ connector_id }}` | `anonymous` — the seed context only |
+| `participant_id` | `did:web:{{ identity_hub_host }}:{{ connector_id }}` | `did:web:{{ identity_hub_host }}:anonymous` |
+| `identity_hub_id` | `{{ participant_id }}` | `did:web:{{ identity_hub_host }}` — no participant suffix |
+| `identity_hub_sts_public_key_id` | `{{ participant_id }}#key-1` | `did:web:{{ identity_hub_host }}#key-1` |
+| `sts_client_secret` | your alias | `anonymous-sts-secret` |
+| `keycloak_host` | your own Keycloak | the data space Keycloak host (realm `Organizations`) |
+| `enable_identity_provider` | `true` | `false` — no own Keycloak |
+| `is_virtual_connector` | `false` | `true` |
+
+`is_virtual_connector` only affects the dashboard: `true` makes it build
+`/api/management/v5beta/participants/<ctx>/…` paths and take `<ctx>` from the
+`participant_context_id` claim of the Keycloak token. A tenant whose token lacks that claim
+cannot use the dashboard.
+
+The virtual connector is driven by the data space hub, which is provided by the data space
+operator (like the federated catalog and the portal). The operator has to point their hub at
+this deployment through the `VIRTUAL_CONNECTOR_*` variables — the full list, and the
+warning about their silent defaults, is in the Docker guide under
+[4.4 Connector mode](../docker/README.md#44-connector-mode-single-tenant-or-virtual).
 
 
 Database service names (default):
@@ -192,11 +245,27 @@ After deployment, you can check the status of resources:
 kubectl -n <namespace> get deploy,svc,ingress
 ```
 
+
+### API paths
+
+- Management API: `<public_scheme>://<connector_host>/api/management/v3/…`, or
+  `…/api/management/v5beta/participants/<participant-context-id>/…` in virtual mode.
+- DSP: `<public_scheme>://<connector_host>/api/dsp/<participant-context-id>/2025-1`,
+  protocol string `dataspace-protocol-http:2025-1`.
+  `GET <dsp>/.well-known/dspace-version` needs no auth and is the quickest check that the
+  participant context resolves.
+- Federated catalog: since EDC 0.17.0 its REST API is served on the *management* context at
+  `<federated_catalog_address>/api/catalog`, and queries go to
+  `<federated_catalog_address>/api/catalog/v4/catalogs/request`.
+- The connector log should show `seeded participant context configuration for
+  '<participant_context_id>'` at boot. `No configuration found for participant context`
+  means `participant_context_id` is missing or wrong.
+
 ## Onboard to dataspace as a participant
 Use Data Space Portal to register yourself as a participant to a dataspace. It consists of a few steps:
 1. Sign in or sign up
-2. Confirm your email
-3. Fill necessary information
+2. Fill necessary information
+3. Confirm your email
 4. Request for Verifiable Credentials - fill necessary information and:
     - You can pass api_key to your identity hub so that portal injects VCs automatically straight to your identity hub
     - You can omit that and copy curl command, paste it into console, change API_KEY by yourself (identity hub's super-user key) and run the command

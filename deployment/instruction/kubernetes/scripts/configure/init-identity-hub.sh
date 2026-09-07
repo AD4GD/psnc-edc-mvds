@@ -5,18 +5,18 @@
 #
 # Initializes a DCP-based EDC dataspace by orchestrating all first-run setup
 # in the correct order. Designed to be shared with partners and used in
-# production deployments — all service addresses and DIDs are parameterized.
+# production deployments - all service addresses and DIDs are parameterized.
 #
 # Usage:
 #   ./init-identity-hub --config <config-dir>
 #   ./init-identity-hub --config <config-dir> --participant consumer
-#   ./init-identity-hub --config config/sage-init-identity-hub
+#   ./init-identity-hub --config ./.generated/dataspace-configonfig
 #
 # Config directory must contain:
 #   dataspace.json      - global settings (data-space-hub URL, timeouts)
 #   participants/*.json - one file per participant (consumer.json, provider.json, etc.)
 #
-# See config/init-identity-hub.example/ for reference.
+# "make render-dataspace-config" generates this directory from .env into ./.generated/dataspace-config.
 #
 # Every URL is used verbatim, so it must be reachable from wherever this runs;
 # since DEM-675 a service's routed hostname resolves the same way for everyone.
@@ -79,7 +79,6 @@ fi
 
 DATASPACE_CONFIG="$CONFIG_DIR/dataspace.json"
 
-DSH_URL=$(jq -r '.data_space_hub.url' "$DATASPACE_CONFIG")
 MAX_WAIT_SECONDS=$(jq -r '.timeouts.max_wait_seconds // 120' "$DATASPACE_CONFIG")
 POLL_INTERVAL=$(jq -r '.timeouts.poll_interval_seconds // 3' "$DATASPACE_CONFIG")
 
@@ -172,16 +171,34 @@ wait_for_vault_unsealed() {
     done
 }
 
-base64_encode() {
-    echo -n "$1" | base64 | tr -d '\n'
-}
-
 read_pem() {
     local pem_file="$1"
     if [ ! -f "$pem_file" ]; then
         fail "PEM file not found: $pem_file"
     fi
     cat "$pem_file"
+}
+
+# Derive the Identity Hub participantContextId from a did:web when the config
+# does not set one explicitly: the last ':'-separated segment, URL-decoded.
+# Per the did:web spec the host/port colon is percent-encoded (%3A), so real
+# colons only separate segments. Mirrors data-space-hub api/core/identifiers.py.
+derive_participant_context_id() {
+    local did="$1"
+    local seg="${did##*:}"
+    local bs='\x'   # via a var so the replacement yields \xHH (not a mangled literal)
+    printf '%b' "${seg//%/$bs}"
+}
+
+# Read participant_context_id from a config file, deriving from the DID when absent.
+resolve_participant_context_id() {
+    local config_file="$1" did="$2" pcid
+    pcid=$(jq -r '.participant_context_id // empty' "$config_file")
+    if [ -z "$pcid" ] || [ "$pcid" = "null" ]; then
+        pcid=$(derive_participant_context_id "$did")
+        log "participant_context_id not set in $(basename "$config_file"); derived '${pcid}' from DID"
+    fi
+    echo "$pcid"
 }
 
 # ---------------------------------------------------------------------------
@@ -227,6 +244,38 @@ phase_wait_for_vaults() {
 phase_bootstrap_identity_hubs() {
     log "=== Phase 2: Bootstrapping Identity Hubs (super-user creation) ==="
 
+    # Seed AES encryption keys into each IH vault before bootstrapping
+    local seeded_vaults=""
+    while IFS= read -r config_file; do
+        local vault_addr vault_token aes_alias
+        vault_addr=$(jq -r '.identity_hub.vault_address // empty' "$config_file")
+        vault_token=$(jq -r '.identity_hub.vault_token // empty' "$config_file")
+        aes_alias=$(jq -r '.identity_hub.aes_key_alias // empty' "$config_file")
+        if [ -n "$vault_addr" ] && [ -n "$vault_token" ] && [ -n "$aes_alias" ]; then
+            local vault_key="${vault_addr}/${aes_alias}"
+            if echo "$seeded_vaults" | grep -qF "$vault_key"; then
+                continue  # already seeded for this vault+alias
+            fi
+            seeded_vaults="${seeded_vaults} ${vault_key}"
+            # Generate a 256-bit AES key (base64-encoded)
+            local aes_key
+            aes_key=$(openssl rand -base64 32)
+            log "Seeding AES key '${aes_alias}' into vault at ${vault_addr}..."
+            local seed_resp seed_status
+            seed_resp=$(curl -sk -w "\n%{http_code}" \
+                -X POST "${vault_addr}/v1/secret/data/${aes_alias}" \
+                -H "X-Vault-Token: ${vault_token}" \
+                -H "Content-Type: application/json" \
+                -d "{\"data\":{\"content\":\"${aes_key}\"}}")
+            seed_status=$(echo "$seed_resp" | tail -1)
+            if [ "$seed_status" = "200" ] || [ "$seed_status" = "204" ]; then
+                ok "AES key '${aes_alias}' seeded into vault at ${vault_addr}"
+            else
+                log "WARNING: Failed to seed AES key (HTTP ${seed_status}) - may already exist"
+            fi
+        fi
+    done < <(participant_config_files)
+
     # Collect unique IH bootstrap URLs from selected participant configs
     local ih_configs
     ih_configs=$(participant_config_files | xargs jq -r '.identity_hub.base_url // empty' 2>/dev/null | sort -u)
@@ -245,6 +294,7 @@ phase_bootstrap_identity_hubs() {
                 -X POST "${bootstrap_url}" \
                 -H "Content-Type: application/json" 2>/dev/null || true)
             status_code=$(echo "$response" | tail -1)
+            # local response_body
             response_body=$(echo "$response" | sed '$d')
 
             if [ "$status_code" = "200" ]; then
@@ -293,8 +343,8 @@ process_participant() {
     log "--- Processing participant: ${name} ---"
 
     # Read participant config
-    local did ih_base_url ih_identity_url ih_credentials_url ih_api_key
-    local connector_mgmt_url connector_api_key connector_dsp_url
+    local did participant_context_id ih_base_url ih_identity_url ih_credentials_url ih_api_key
+    local connector_mgmt_url connector_dsp_url
     local public_key_pem_path
 
     did=$(jq -r '.did' "$config_file")
@@ -303,9 +353,9 @@ process_participant() {
     ih_credentials_url=$(jq -r '.identity_hub.credentials_api_url' "$config_file")
     ih_api_key=$(jq -r '.identity_hub.api_key' "$config_file")
     connector_mgmt_url=$(jq -r '.connector.management_api_url' "$config_file")
-    connector_api_key=$(jq -r '.connector.api_key' "$config_file")
     connector_dsp_url=$(jq -r '.connector.dsp_url' "$config_file")
     public_key_pem_path=$(jq -r '.identity_hub.public_key_pem_path' "$config_file")
+    participant_context_id=$(resolve_participant_context_id "$config_file" "$did")
 
     # If bootstrap generated a fresh API key in this run, prefer it over static config.
     if [ -n "$ih_base_url" ] && [ -f "$BOOTSTRAP_KEYS_FILE" ]; then
@@ -336,8 +386,8 @@ process_participant() {
         public_key_pem_path="${CONFIG_DIR}/${public_key_pem_path}"
     fi
 
-    # Wait for connector management API
-    wait_for_url "${name} connector" "${connector_mgmt_url}/v3/secrets" || true
+    # Wait for connector management API (any HTTP response means it is up)
+    wait_for_url "${name} connector" "${connector_mgmt_url%/}/" || true
 
     # Create participant context in Identity Hub
     log "Creating participant context for ${name} (${did})..."
@@ -347,14 +397,12 @@ process_participant() {
     local pem_escaped
     pem_escaped=$(printf '%s' "$pem_value" | awk 'BEGIN{first=1} {sub(/\r$/, ""); if (!first) printf "\\n"; printf "%s", $0; first=0}')
 
-    local participant_context_id_base64
-    participant_context_id_base64=$(base64_encode "$did")
-
-    local credential_service_endpoint="${ih_credentials_url}/v1/participants/${participant_context_id_base64}"
+    local credential_service_endpoint="${ih_credentials_url}/v1/participants/${participant_context_id}"
 
     local body
     body=$(jq -n \
         --arg did "$did" \
+        --arg participant_context_id "$participant_context_id" \
         --arg cred_endpoint "$credential_service_endpoint" \
         --arg dsp_url "$connector_dsp_url" \
         --arg pem "$pem_escaped" \
@@ -369,18 +417,20 @@ process_participant() {
                 },
                 {
                     "type": "ProtocolEndpoint",
-                    "serviceEndpoint": $dsp_url,
+                    "serviceEndpoint": ($dsp_url + "/" + $participant_context_id),
                     "id": "dsp"
                 }
             ],
             "active": true,
-            "participantId": $did,
+            "participantContextId": $participant_context_id,
             "did": $did,
-            "key": {
-                "keyId": ($did + "#key-1"),
-                "privateKeyAlias": "key-1",
-                "publicKeyPem": $pem
-            },
+            "keys": [
+                {
+                    "keyId": ($did + "#key-1"),
+                    "privateKeyAlias": "key-1",
+                    "publicKeyPem": $pem
+                }
+            ],
             "additionalProperties": {
                 "clientSecret": $secret_alias
             }
@@ -395,10 +445,7 @@ process_participant() {
     status_code=$(echo "$response" | tail -1)
     response_body=$(echo "$response" | sed '$d')
 
-    local client_secret=""
-
     if [ "$status_code" = "200" ] || [ "$status_code" = "201" ]; then
-        client_secret=$(echo "$response_body" | jq -r '.clientSecret // empty')
         ok "Created participant ${name}"
     elif [ "$status_code" = "409" ]; then
         log "Participant ${name} already exists (409), skipping"
@@ -406,37 +453,6 @@ process_participant() {
         fail "Failed to create participant ${name}: HTTP ${status_code} - ${response_body}"
     fi
 
-    # Store client secret in connector's vault
-    if [ -n "$client_secret" ]; then
-        log "Storing client secret for ${name} in connector (alias: ${sts_client_secret_alias})..."
-
-        local secret_body
-        secret_body=$(jq -n \
-            --arg alias "$sts_client_secret_alias" \
-            --arg secret "$client_secret" \
-            '{
-                "@context": { "edc": "https://w3id.org/edc/v0.0.1/ns/" },
-                "@type": "https://w3id.org/edc/v0.0.1/ns/Secret",
-                "@id": $alias,
-                "https://w3id.org/edc/v0.0.1/ns/value": $secret
-            }')
-
-        local secret_response secret_status
-        secret_response=$(curl -sk -w "\n%{http_code}" \
-            -X POST "${connector_mgmt_url}/v3/secrets" \
-            -H "Content-Type: application/json" \
-            -H "x-api-key: ${connector_api_key}" \
-            -d "$secret_body")
-        secret_status=$(echo "$secret_response" | tail -1)
-
-        if [ "$secret_status" = "200" ] || [ "$secret_status" = "201" ] || [ "$secret_status" = "204" ] || [ "$secret_status" = "409" ]; then
-            ok "Stored client secret for ${name}"
-        else
-            local secret_response_body
-            secret_response_body=$(echo "$secret_response" | sed '$d')
-            fail "Failed to store secret for ${name}: HTTP ${secret_status} - ${secret_response_body}"
-        fi
-    fi
 }
 
 phase_create_participants() {

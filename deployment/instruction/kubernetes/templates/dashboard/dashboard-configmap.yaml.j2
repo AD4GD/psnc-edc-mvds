@@ -15,7 +15,8 @@ data:
       "backendUrl": "{{ dashboard_backend_url }}/edr-endpoint",
       "oauthIssuer": "{{ public_scheme }}://{{ keycloak_host }}/realms/Organizations",
       "oauthClientId": "{{ dashboard_oauth_client_id }}",
-      "connectorId": "{{ connector_id }}"
+      "connectorId": "{{ connector_id }}",
+      "isVirtualConnector": {{ is_virtual_connector | bool | to_json }}
     }
   # NGINX proxy configuration
   nginx.conf: |

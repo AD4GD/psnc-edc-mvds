@@ -45,12 +45,21 @@ issuer_did: "<issuer-did>"
 federated_catalog_address: "https://federated-catalog.example.org"
 data_space_hub_address: "https://data-space-hub.example.org"
 catalog_api_key: ""
+dataspace_profile: "http-dsp-profile-2025-1"
 
 # Connector identity (single place to manage per new connector)
 # 1) Set connector_id for each connector instance.
 # 2) participant_id can stay derived or be overridden explicitly with your DID.
 connector_id: "change-me-connector-id"
 participant_id: "did:web:{{ identity_hub_host }}:{{ connector_id }}"
+# Must equal the last ":" segment of participant_id - the bootstrap scripts derive it
+# that way when the participant file omits it.
+participant_context_id: "{{ connector_id }}"
+# Identity of the hub itself, and the key id it signs STS tokens with. In virtual mode
+# drop the participant suffix: "did:web:{{ identity_hub_host }}".
+identity_hub_id: "{{ participant_id }}"
+identity_hub_sts_public_key_id: "{{ participant_id }}#key-1"
+identity_hub_aes_key_alias: "ih-aes-key"
 
 # Connector auth defaults
 connector_auth_key: "password"
@@ -59,6 +68,12 @@ sts_client_secret: "sts-client-secret"
 # Auth toggles (Connector APIs)
 # If true, enable token-based auth for management/control/default and composite for catalogproxy.
 is_auth: true
+
+# Connector mode
+# Single-tenant: one participant per connector.
+# Virtual: one connector + one shared identity hub serve every participant of the
+# data space; see "Virtual connector mode" in README.md for the full value set.
+is_virtual_connector: false
 
 # Optional: override audiences/roles. Leave empty to skip audience/role checks.
 web_http_management_auth_audience: []
