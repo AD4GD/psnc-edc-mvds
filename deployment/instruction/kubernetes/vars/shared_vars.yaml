@@ -71,8 +71,8 @@ is_auth: true
 
 # Connector mode
 # Single-tenant: one participant per connector.
-# Virtual: one connector + one shared identity hub serve every participant of the
-# data space; see "Virtual connector mode" in README.md for the full value set.
+# Virtual: one connector + one shared identity hub serve multiple participants; see
+# "Connector mode (single-tenant or virtual)" in README.md for the full value set.
 is_virtual_connector: false
 
 # Optional: override audiences/roles. Leave empty to skip audience/role checks.

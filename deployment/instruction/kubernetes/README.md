@@ -1,4 +1,52 @@
-# Deployment Instructions (Kubernetes)
+## Intro
+### Managed Connector
+For the CEADS and SAGE projects, we also provide the option of using a managed virtual connector. In this case, you don't need to deploy a separate connector you can access the virtual connector directly from the Data Space Portal user interface, on the Connectors page.
+
+### Version
+
+This deployment targets **EDC v0.17.0** and dataspace protocol **2025-1**. Images are
+published as `psncedcmvds/*:<tag>`; `latest`,`v0.10.0-dcp` is the 0.17.0 build this instruction uses.
+
+| Tag | EDC version | Notes |
+| --- | --- | --- |
+| `latest` | v0.17.0 | same as `v0.10.0-dcp` what this instruction targets |
+| `v0.10.0-dcp` | v0.17.0 | adds virtual connector support |
+| `v0.9.2-dcp` | v0.14.0 | previous major version |
+| `sage-latest` | v0.14.0 | Sage project fork; currently tracks `v0.9.2-dcp` plus custom modifications for participants registry |
+
+### Migration
+
+#### Upgrading an existing EDC 0.14.0 deployment
+
+If you already have an EDC v0.14.0 connector deployed, run:
+
+```bash
+make migrate-edc-v0.14.0-to-v0.17.0
+```
+
+It makes the adjustments for you: adds the settings 0.17.0 introduced to
+`vars/shared_vars.yaml`, re-renders the env files, replaces the databases, redeploys the
+stack onto the new images, and re-runs the Vault unseal and Identity Hub bootstrap. Preview
+everything first with `DRY_RUN=true`:
+
+```bash
+make migrate-edc-v0.14.0-to-v0.17.0 DRY_RUN=true
+```
+
+Two important notes:
+
+- **The result is a single-tenant connector.** The migration does not configure the
+  deployment as a virtual one; that is a separate decision, see
+  [Connector mode](#connector-mode-single-tenant-or-virtual).
+- **There is no database migration path.** The EDC 0.17.0 runtime checks the schema at boot
+  and aborts on an EDC 0.14.0 shape (`column dataplane_metadata of relation edc_asset does
+  not exist`). The connector and Identity Hub PVCs therefore have to be deleted and the
+  stack redeployed, which removes all added assets, policies and other connector entities.
+  The script asks for typed confirmation before it does this. Vault and Keycloak are left
+  untouched, so signing keys, DIDs and users survive. To carry connector rows across
+  instead, stop before that step, dump the database and use
+  `deployment/scripts/migrate-connector-data`, which loads 0.14.0 rows into a clean 0.17.0
+  schema.
 
 ## Requirements
 
@@ -6,21 +54,6 @@
 - Plain Kubernetes (without OpenShift Routes) is not supported by this version yet. Plain Kubernetes support will be added later.
 - Ansible + `kubernetes.core` collection.
 - Package with secrets in YAML format (separate, private repository).
-
-This deployment targets **EDC v0.17.0** and dataspace protocol **2025-1**. Images are
-published as `psncedcmvds/*:<tag>`; `latest`,`v0.10.0-dcp` is the 0.17.0 build this instruction uses.
-
-| Tag | EDC version | Notes |
-| --- | --- | --- |
-| `latest` | v0.17.0 | same as `v0.10.0-dcp` — what this instruction targets |
-| `v0.10.0-dcp` | v0.17.0 | adds virtual connector support |
-| `v0.9.2-dcp` | v0.14.0 | previous major version |
-| `sage-latest` | v0.14.0 | Sage project fork; currently tracks `v0.9.2-dcp` plus custom modifications for participants registry |
-
-Upgrading an existing EDC 0.14.0 deployment: there is no database migration path. The EDC 0.17.0
-runtime checks the schema at boot and aborts on a EDC 0.14.0 shape (`column dataplane_metadata of
-relation edc_asset does not exist`), so the connector and Identity Hub PVCs must be deleted
-and the stack redeployed.
 
 ### Platform and tools
 
@@ -121,6 +154,8 @@ kubectl get secret dockerhub-creds
 11. `make init-identity-hub` - configures identity-hub (participant context only; Verifiable
     Credentials are requested through the Data Space Portal)
 12. `make verify-identity-hub`
+13. Virtual connector only: `make register-virtual-participant LOGIN=<name>` per tenant.
+    See [Registering a tenant on a virtual connector](#registering-a-tenant-on-a-virtual-connector).
 
 
 ## How It Works
@@ -184,12 +219,13 @@ Both modes run the same images; only `vars/shared_vars.yaml` values differ.
 
 - **Single-tenant** (the default): this connector serves one participant.
 - **Virtual**: one connector and one shared Identity Hub serve multiple participants
-  instead of just one — deploy this mode if you want to host several tenants behind a
+  instead of just one - deploy this mode if you want to host several tenants behind a
   single connector, e.g. to share it across your own sub-organizations or with other
   participants you choose. Participant contexts are created at runtime, each tenant
   appears in the DSP path (`/api/dsp/<participant-context-id>`) and in the DID
-  (`did:web:<identity_hub_host>:<login>`). Tenants authenticate against the data space's
-  Keycloak, so a virtual deployment runs no Keycloak of its own.
+  (`did:web:<identity_hub_host>:<login>`). Each tenant signs in to the dashboard with a
+  Keycloak user carrying their `participant_context_id`, so this mode requires your own
+  Keycloak — you have to be able to create those users.
 
 | `shared_vars.yaml` key | single-tenant | virtual |
 | --- | --- | --- |
@@ -199,8 +235,8 @@ Both modes run the same images; only `vars/shared_vars.yaml` values differ.
 | `identity_hub_id` | `{{ participant_id }}` | `did:web:{{ identity_hub_host }}` — no participant suffix |
 | `identity_hub_sts_public_key_id` | `{{ participant_id }}#key-1` | `did:web:{{ identity_hub_host }}#key-1` |
 | `sts_client_secret` | your alias | `anonymous-sts-secret` |
-| `keycloak_host` | your own Keycloak | the data space Keycloak host (realm `Organizations`) |
-| `enable_identity_provider` | `true` | `false` — no own Keycloak |
+| `keycloak_host` | your own Keycloak | your own Keycloak (realm `Organizations`) |
+| `enable_identity_provider` | `true` | `true` — required, you create each tenant's user |
 | `is_virtual_connector` | `false` | `true` |
 
 `is_virtual_connector` only affects the dashboard: `true` makes it build
@@ -213,6 +249,53 @@ operator (like the federated catalog and the portal). The operator has to point 
 this deployment through the `VIRTUAL_CONNECTOR_*` variables — the full list, and the
 warning about their silent defaults, is in the Docker guide under
 [4.4 Connector mode](../docker/README.md#44-connector-mode-single-tenant-or-virtual).
+
+#### Registering a tenant on a virtual connector
+
+Running a virtual connector requires **your own Keycloak** (`enable_identity_provider:
+true`): every tenant needs a user there to sign in to the dashboard, and only its admin can
+create one. The script refuses to run without the deployment's Keycloak admin credentials.
+
+`make init-identity-hub` only bootstraps the deployment itself (Identity Hub super-user, AES
+key, the seed participant context). Each tenant is provisioned separately:
+
+```bash
+make register-virtual-participant LOGIN=alice
+```
+
+The login becomes the tenant's participant context id, so it is also the last segment of
+their DID and the tenant segment of their DSP path. It must be 3–64 characters of
+`[a-zA-Z0-9._-]` — Keycloak rejects shorter usernames and Vault rejects long key names.
+
+Per tenant, the script
+([scripts/configure/register-virtual-participant.sh](scripts/configure/register-virtual-participant.sh)):
+
+1. generates a P-256 key pair and writes it into the shared Vault as `<login>#key-1` and
+   `<login>#key-1-private`
+2. creates the connector participant context (`@id` = login) and pushes its config —
+   dataspace profile, STS client id/secret alias, transfer-proxy key aliases
+3. creates the matching Identity Hub participant context, which generates the STS client
+   secret under `<login>-sts-secret`
+4. creates the tenant's Keycloak user in realm `Organizations`, carrying the
+   `participant_context_id` attribute
+
+That Keycloak user is **how the tenant accesses the dashboard** — it is their sign-in. The
+script prints the username and a temporary password to hand over out of band; Keycloak
+forces a change on first login. The dashboard reads the tenant's context from the
+`participant_context_id` attribute, so a user without it can sign in but cannot address the
+virtual connector's management paths.
+
+Re-running is safe: an existing context or user is left alone. To free a login again:
+
+```bash
+make register-virtual-participant LOGIN=alice REMOVE=true
+```
+
+Verifiable Credentials are deliberately **not** issued here — the tenant requests them
+through the Data Space Portal (see
+[Onboard to dataspace as a participant](#onboard-to-dataspace-as-a-participant)). Until they
+are issued, DSP requests for that context fail verification. Making the tenant visible in
+the federated catalog is likewise the data space operator's side.
 
 
 Database service names (default):
