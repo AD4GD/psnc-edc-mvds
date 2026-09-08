@@ -1,11 +1,33 @@
 ## Intro
 ### Managed Connector
-For the CEADS and SAGE projects, we also provide the option of using a managed virtual connector. In this case, you don't need to deploy a separate connector you can access the virtual connector directly from the Data Space Portal user interface, on the Connectors page.
+
+PSNC runs centralized services responsible for authority and user onboarding for the CEADS and SAGE projects including the Data Space Hub, the Data Space Portal, the Federated Catalog, and the data space Keycloak as well as a managed virtual connector (multi-tenant connector), which participants can use for onboarding in case they want to avoid deploying their own.
+
+That gives you three ways to join:
+
+| Option | You deploy | Onboarding |
+| --- | --- | --- |
+| **PSNC managed virtual connector** | nothing | register on the Connectors page of the Data Space Portal |
+| **Your own connector** (single-tenant) | this guide, single-tenant mode | you run the bootstrap steps below |
+| **Your own virtual connector** | this guide, virtual mode | you provision each tenant yourself |
+
+Using our managed virtual connector means there is nothing to deploy and nothing in the rest
+of this guide applies to you: you register in the Portal, the data space hub creates your
+participant context, keys and dashboard user on our infrastructure, and the sign-in
+credentials are emailed to the address on your Portal account. Your DID is issued under our
+Identity Hub (`did:web:<psnc-identity-hub>:<your-login>`) and its signing key lives in our
+Vault. You can offboard from the Portal, which frees your login for re-registration.
+
+Follow this guide instead when you would rather run the connector yourself to keep the
+data plane, keys and logs in your own infrastructure, or to reach data sources only your
+network can access. You can deploy it single-tenant for yourself, or deploy your own virtual
+connector and host several participants on it, for instance to share it with other participants. Both are supported; see
+[Connector mode](#connector-mode-single-tenant-or-virtual).
 
 ### Version
 
 This deployment targets **EDC v0.17.0** and dataspace protocol **2025-1**. Images are
-published as `psncedcmvds/*:<tag>`; `latest`,`v0.10.0-dcp` is the 0.17.0 build this instruction uses.
+published as `psncedcmvds/*:<tag>`; `latest`,`v0.10.0-dcp` is the EDC 0.17.0 build this instruction uses.
 
 | Tag | EDC version | Notes |
 | --- | --- | --- |
@@ -229,12 +251,12 @@ Both modes run the same images; only `vars/shared_vars.yaml` values differ.
 
 | `shared_vars.yaml` key | single-tenant | virtual |
 | --- | --- | --- |
-| `connector_id` | your connector id | `virtual-connector` (it feeds the catalog-proxy audience) |
-| `participant_context_id` | `{{ connector_id }}` | `anonymous` — the seed context only |
-| `participant_id` | `did:web:{{ identity_hub_host }}:{{ connector_id }}` | `did:web:{{ identity_hub_host }}:anonymous` |
-| `identity_hub_id` | `{{ participant_id }}` | `did:web:{{ identity_hub_host }}` — no participant suffix |
+| `connector_id` | your connector id | your connector id (it feeds the catalog-proxy audience) |
+| `participant_context_id` | `{{ connector_id }}` | a seed context id of your choice, e.g. `anonymous` — tenants get their own at runtime |
+| `participant_id` | `did:web:{{ identity_hub_host }}:{{ connector_id }}` | `did:web:{{ identity_hub_host }}:<seed context id>` |
+| `identity_hub_id` | `{{ participant_id }}` | `did:web:{{ identity_hub_host }}` — no participant suffix, the hub serves many |
 | `identity_hub_sts_public_key_id` | `{{ participant_id }}#key-1` | `did:web:{{ identity_hub_host }}#key-1` |
-| `sts_client_secret` | your alias | `anonymous-sts-secret` |
+| `sts_client_secret` | your alias | the seed context's alias, e.g. `anonymous-sts-secret` |
 | `keycloak_host` | your own Keycloak | your own Keycloak (realm `Organizations`) |
 | `enable_identity_provider` | `true` | `true` — required, you create each tenant's user |
 | `is_virtual_connector` | `false` | `true` |
@@ -244,10 +266,6 @@ Both modes run the same images; only `vars/shared_vars.yaml` values differ.
 `participant_context_id` claim of the Keycloak token. A tenant whose token lacks that claim
 cannot use the dashboard.
 
-The virtual connector is driven by the data space hub, which is provided by the data space
-operator (like the federated catalog and the portal). The operator has to point their hub at
-this deployment through the `VIRTUAL_CONNECTOR_*` variables — the full list, and the
-warning about their silent defaults, is in the Docker guide under
 [4.4 Connector mode](../docker/README.md#44-connector-mode-single-tenant-or-virtual).
 
 #### Registering a tenant on a virtual connector
@@ -294,8 +312,14 @@ make register-virtual-participant LOGIN=alice REMOVE=true
 Verifiable Credentials are deliberately **not** issued here — the tenant requests them
 through the Data Space Portal (see
 [Onboard to dataspace as a participant](#onboard-to-dataspace-as-a-participant)). Until they
-are issued, DSP requests for that context fail verification. Making the tenant visible in
-the federated catalog is likewise the data space operator's side.
+are issued, DSP requests for that context fail verification. Getting the tenant into the
+federated catalog is likewise on the operator's side, since PSNC runs it.
+
+These are the same steps the data space hub performs when a participant self-registers on
+PSNC's managed virtual connector
+(`src/data-space-hub/api/services/app/virtual_registration_service.py`) — the script does
+them for a deployment the hub does not drive, so a tenant provisioned here looks the same to
+the data space as one registered there.
 
 
 Database service names (default):
