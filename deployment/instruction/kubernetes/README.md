@@ -65,10 +65,7 @@ Two important notes:
   not exist`). The connector and Identity Hub PVCs therefore have to be deleted and the
   stack redeployed, which removes all added assets, policies and other connector entities.
   The script asks for typed confirmation before it does this. Vault and Keycloak are left
-  untouched, so signing keys, DIDs and users survive. To carry connector rows across
-  instead, stop before that step, dump the database and use
-  `deployment/scripts/migrate-connector-data`, which loads 0.14.0 rows into a clean 0.17.0
-  schema.
+  untouched, so signing keys, DIDs and users survive.
 
 ## Requirements
 
@@ -312,14 +309,8 @@ make register-virtual-participant LOGIN=alice REMOVE=true
 Verifiable Credentials are deliberately **not** issued here — the tenant requests them
 through the Data Space Portal (see
 [Onboard to dataspace as a participant](#onboard-to-dataspace-as-a-participant)). Until they
-are issued, DSP requests for that context fail verification. Getting the tenant into the
-federated catalog is likewise on the operator's side, since PSNC runs it.
-
-These are the same steps the data space hub performs when a participant self-registers on
-PSNC's managed virtual connector
-(`src/data-space-hub/api/services/app/virtual_registration_service.py`) — the script does
-them for a deployment the hub does not drive, so a tenant provisioned here looks the same to
-the data space as one registered there.
+are issued, DSP requests for that context fail verification. Making the tenant visible in
+the federated catalog is likewise the data space operator's side.
 
 
 Database service names (default):
