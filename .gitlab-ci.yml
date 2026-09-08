@@ -7,6 +7,10 @@ variables:
     value: "false"
     options: ["false", "true"]
     description: "Skip image build + upload and go straight to the deploy buttons (config-only changes)."
+  FORCE_BUILD:
+    value: "false"
+    options: ["false", "true"]
+    description: "Build + upload even when nothing under src/, docker/ or modules/ changed."
 
 stages:
   - build
@@ -16,29 +20,53 @@ stages:
   - deploy-staging
   - deploy
 
+# ---------------------------------------------------------------------------
+# What can change an image. A commit touching none of this cannot produce a
+# different image, so build + upload are skipped and the deploy buttons become
+# clickable immediately instead of waiting on two long jobs.
+#
+# modules/ and .dockerignore are NOT optional here: docker/base/Dockerfile does
+# "COPY modules/service-arguments" and base is what every other image builds on,
+# while .dockerignore decides what the build context contains. Leaving either
+# out would skip a build that was needed and silently deploy a stale image.
+#
+# rules:changes is only meaningful on branch and merge request pipelines; on tag
+# pipelines it evaluates true, which errs towards building. When it guesses
+# wrong, FORCE_BUILD=true overrides it (and SKIP_BUILD=true still wins over
+# both).
+# ---------------------------------------------------------------------------
+.build_inputs: &build_inputs
+  - src/**/*
+  - docker/**/*
+  - modules/**/*
+  - .dockerignore
+
+.build_rules: &build_rules
+  - if: '$SKIP_BUILD == "true"'
+    when: never
+  - if: '$FORCE_BUILD == "true"'
+    when: on_success
+    variables:
+      REGISTRY_PROJECT: "demeter"
+  - changes: *build_inputs
+    when: on_success
+    variables:
+      REGISTRY_PROJECT: "demeter"
+  - when: never
+
 Build images:
   stage: build
   variables:
     ULIMIT_NOFILE: "16384:16384"
   script:
     - devlab_build_images
-  rules:
-    - if: '$SKIP_BUILD == "true"'
-      when: never
-    - when: on_success
-      variables:
-        REGISTRY_PROJECT: "demeter"
+  rules: *build_rules
 
 Upload images:
   stage: upload
   script:
     - devlab_push_images
-  rules:
-    - if: '$SKIP_BUILD == "true"'
-      when: never
-    - when: on_success
-      variables:
-        REGISTRY_PROJECT: "demeter"
+  rules: *build_rules
 
 # ---------------------------------------------------------------------------
 # Public DockerHub publishing
@@ -86,12 +114,18 @@ Upload images:
 # with delete permission; without it the cleanup only warns.
 #
 # needs: the button only becomes clickable once the private upload has finished.
+# It is optional because Upload is absent from the pipeline when nothing under
+# src/, docker/ or modules/ changed - without that, pipeline CREATION fails with
+# "needs 'Upload images', but it was not added to the pipeline". This job
+# carries the same changes guard, so there is no button when there is no new
+# image to publish: it pulls this pipeline's CI_IMAGE_TAG, which would not exist.
 # ---------------------------------------------------------------------------
 Publish images to public DockerHub:
   stage: publish
   needs:
     - job: Upload images
       artifacts: false
+      optional: true
   inputs:
     variant:
       default: CHOOSE
@@ -105,7 +139,7 @@ Publish images to public DockerHub:
       # are both a legal DockerHub tag component and shell-safe. A space
       # separated list is allowed; `type: array` is not used because its shell
       # rendering is undocumented and the UI wants JSON typed into the field.
-      regex: '^$|^[A-Za-z0-9][A-Za-z0-9._-]*( [A-Za-z0-9][A-Za-z0-9._-]*)*$'
+      regex: '^([A-Za-z0-9][A-Za-z0-9._-]*( [A-Za-z0-9][A-Za-z0-9._-]*)*)?$'
       description: >-
         Release version, e.g. `v0.10.0-dcp` - WITHOUT the variant prefix, that
         is added for you. Space separate to give one build several names, e.g.
@@ -120,32 +154,33 @@ Publish images to public DockerHub:
     - apt update
     - apt install -y curl jq
     - cd ${CI_PROJECT_DIR}/docker
-    - |
-      export PUBLIC_IMAGE_VARIANT='${{ job.inputs.variant }}'
-      export PUBLIC_IMAGE_VERSION='${{ job.inputs.version }}'
-      export PUBLIC_IMAGE_PUBLISH_LATEST='${{ job.inputs.publish_latest }}'
-      case "${PUBLIC_IMAGE_VARIANT}${PUBLIC_IMAGE_VERSION}${PUBLIC_IMAGE_PUBLISH_LATEST}" in
-        *'${{'*)
-          echo "Job inputs were not interpolated - this needs GitLab Runner 18.9 or later."
-          echo "Until the runner is upgraded, type PUBLIC_IMAGE_VARIANT / PUBLIC_IMAGE_VERSION"
-          echo "into the manual job's variable box instead and drop the inputs block."
-          exit 1
-          ;;
-      esac
+    - export PUBLIC_IMAGE_VARIANT='${{ job.inputs.variant }}'
+    - export PUBLIC_IMAGE_VERSION='${{ job.inputs.version }}'
+    - export PUBLIC_IMAGE_PUBLISH_LATEST='${{ job.inputs.publish_latest }}'
     - ./push-images-public.sh
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
-    - when: manual
+    - if: '$FORCE_BUILD == "true"'
+      when: manual
       allow_failure: true
+    - changes: *build_inputs
+      when: manual
+      allow_failure: true
+    - when: never
 
 # ---------------------------------------------------------------------------
 # Deployment
 #
-# Build + upload run automatically on every commit and only publish images.
-# Deployment never happens automatically: each target below is a manual button
-# in the pipeline view. Click the target(s) you want, on any branch, to point
-# that environment's inventory at the image this pipeline built.
+# Build + upload run automatically on any commit that touches an image input
+# (see .build_inputs) and only publish images. Deployment never happens
+# automatically: each target below is a manual button in the pipeline view.
+# Click the target(s) you want, on any branch, to point that environment's
+# inventory at the image this pipeline built.
+#
+# When build + upload are skipped there is no new image for this commit, so a
+# deploy behaves as it always has under SKIP_BUILD=true - check the deploy log's
+# "without changing version" line to confirm it left the running version alone.
 #
 # IMPORTANT: deployment only works from a PROTECTED branch. The push tokens and
 # hostnames are protected CI/CD variables and are exposed to jobs only on
