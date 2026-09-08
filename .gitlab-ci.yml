@@ -44,41 +44,43 @@ Upload images:
 # Public DockerHub publishing
 #
 # Several long-lived branches are maintained in parallel and each produces a
-# DIFFERENT flavour of the same images. So that one branch can never overwrite
-# another one's images, every ref maps to a "variant" and all of its tags are
-# prefixed with it: <variant>-latest, <variant>-<sha>, <variant>-<git-tag>.
+# DIFFERENT flavour of the same images. Every tag is prefixed with a "variant"
+# so one branch can never overwrite another one's: <variant>-<sha>,
+# <variant>-<version>, <variant>-latest.
 #
-# DELIBERATELY no branch names here. The ref -> variant mapping lives in the
-# PUBLIC_IMAGE_VARIANT_MAP project variable (Settings > CI/CD > Variables), so
-# it applies to every branch and every pipeline at once. Keeping it in this file
-# would mean each branch carries its own copy - which both diverges until merged
-# and reintroduces the merge conflicts this setup exists to remove.
+# HOW TO RELEASE. Select the JOB NAME (not the play button), pick the variant
+# and type the version, then Run job:
 #
-# Expected project variables (NOT "Protected" - they must be readable on the
+#   variant=main   version=v0.10.0-dcp  -> connector:main-v0.10.0-dcp
+#                                          connector:v0.10.0-dcp
+#   variant=ceads  version=v0.10.0-dcp  -> connector:ceads-v0.10.0-dcp
+#   variant=sage   version=<empty>      -> connector:sage-<sha> only
+#
+# connector:<variant>-<sha> is published on EVERY run, so "I just need fresh
+# images" needs no version at all.
+#
+# Nothing is inferred from the branch or the git tag. The variant defaults to
+# CHOOSE and the job refuses to run until you pick one, so a blind click on the
+# play button cannot publish under a name nobody chose.
+#
+# MOVING TAGS ARE CURRENTLY FROZEN. :latest, sage-latest and ceads-latest are
+# what running deployments pull, so nothing republishes them - whatever is on
+# DockerHub today stays. Tick publish_latest (or set
+# PUBLIC_IMAGE_PUBLISH_LATEST=true) to restore them once the versioned tags are
+# proven.
+#
+# Expected project variable (NOT "Protected" - it must be readable on the
 # unprotected feature branches too):
 #
-#   PUBLIC_IMAGE_VARIANT_MAP = develop=main;master=main;@tag=main;
-#                              CEADS-related=ceads;DEM-579_PR-extension=sage
 #   PUBLIC_IMAGE_UNPREFIXED_VARIANT = main
 #
-# "@tag" is the lookup key for tag pipelines, which have no branch name. Only
-# PUBLIC_IMAGE_UNPREFIXED_VARIANT writes the bare :latest / :<git-tag>, which
-# the deployment instructions and the k8s vars still reference.
-#
-# Adding a variant is now a one-line edit of a project variable - no commit, no
-# merge into the other branches.
-#
-# The job is MANUAL on EVERY ref. Unmapped branches are not blocked: click the
-# button with PUBLIC_IMAGE_VARIANT set (Run job > Variables) for a one-off
-# publish. Give it a fresh name, e.g. the issue key - it gets its own tag
-# namespace and its own retention window. A hand-typed variant can never move
-# the bare :latest, even when it is spelled "main". With no variant and no map
-# entry the job fails fast and prints what to set.
+# That names the one variant which additionally writes the bare :latest /
+# :<version> that the deployment instructions and the k8s vars reference.
 #
 # Retention: the script keeps the 5 newest <variant>-<sha> tags per image and
 # deletes older ones through the DockerHub API. The count is applied PER
 # VARIANT, so a busy branch can never prune a quiet branch's tags, and only
-# <variant>-<sha> tags are ever considered - moving and release tags are safe.
+# <variant>-<sha> tags are ever considered - moving and version tags are safe.
 # Tune with PUBLIC_IMAGE_KEEP (0 disables), pin a build with
 # PUBLIC_IMAGE_PROTECT. Deleting requires DOCKERHUB_PASS to be an access token
 # with delete permission; without it the cleanup only warns.
@@ -90,10 +92,46 @@ Publish images to public DockerHub:
   needs:
     - job: Upload images
       artifacts: false
+  inputs:
+    variant:
+      default: CHOOSE
+      options: [CHOOSE, main, ceads, sage]
+      description: >-
+        Which flavour these images are for. `main` additionally writes the bare
+        `:<version>`. Add a variant by adding it to this list.
+    version:
+      default: ""
+      # Interpolated into the shell script below, so keep it to characters that
+      # are both a legal DockerHub tag component and shell-safe. A space
+      # separated list is allowed; `type: array` is not used because its shell
+      # rendering is undocumented and the UI wants JSON typed into the field.
+      regex: '^$|^[A-Za-z0-9][A-Za-z0-9._-]*( [A-Za-z0-9][A-Za-z0-9._-]*)*$'
+      description: >-
+        Release version, e.g. `v0.10.0-dcp` - WITHOUT the variant prefix, that
+        is added for you. Space separate to give one build several names, e.g.
+        `v0.10.1-dcp v0.10-dcp`. Empty publishes only `<variant>-<sha>`.
+    publish_latest:
+      type: boolean
+      default: false
+      description: >-
+        Also move `<variant>-latest` (and `:latest` for mainline). FROZEN -
+        leave false until the versioned tags are proven.
   script:
     - apt update
     - apt install -y curl jq
     - cd ${CI_PROJECT_DIR}/docker
+    - |
+      export PUBLIC_IMAGE_VARIANT='${{ job.inputs.variant }}'
+      export PUBLIC_IMAGE_VERSION='${{ job.inputs.version }}'
+      export PUBLIC_IMAGE_PUBLISH_LATEST='${{ job.inputs.publish_latest }}'
+      case "${PUBLIC_IMAGE_VARIANT}${PUBLIC_IMAGE_VERSION}${PUBLIC_IMAGE_PUBLISH_LATEST}" in
+        *'${{'*)
+          echo "Job inputs were not interpolated - this needs GitLab Runner 18.9 or later."
+          echo "Until the runner is upgraded, type PUBLIC_IMAGE_VARIANT / PUBLIC_IMAGE_VERSION"
+          echo "into the manual job's variable box instead and drop the inputs block."
+          exit 1
+          ;;
+      esac
     - ./push-images-public.sh
   rules:
     - if: '$SKIP_BUILD == "true"'
