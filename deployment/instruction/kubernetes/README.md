@@ -8,8 +8,8 @@ That gives you three ways to join:
 | Option | You deploy | Onboarding |
 | --- | --- | --- |
 | **PSNC managed virtual connector** | nothing | register on the Connectors page of the Data Space Portal |
-| **Your own connector** (single-tenant) | this guide, single-tenant mode | you run the bootstrap steps below |
-| **Your own virtual connector** | this guide, virtual mode | you provision each tenant yourself |
+| **Your own connector** (single-tenant) | this guide, single-tenant mode | run the bootstrap steps below |
+| **Your own virtual connector** | this guide, virtual mode | run the bootstrap steps below & provision each tenant |
 
 Using our managed virtual connector means there is nothing to deploy and nothing in the rest
 of this guide applies to you: you register in the Portal, the data space hub creates your
@@ -60,12 +60,9 @@ Two important notes:
 - **The result is a single-tenant connector.** The migration does not configure the
   deployment as a virtual one; that is a separate decision, see
   [Connector mode](#connector-mode-single-tenant-or-virtual).
-- **There is no database migration path.** The EDC 0.17.0 runtime checks the schema at boot
-  and aborts on an EDC 0.14.0 shape (`column dataplane_metadata of relation edc_asset does
-  not exist`). The connector and Identity Hub PVCs therefore have to be deleted and the
-  stack redeployed, which removes all added assets, policies and other connector entities.
-  The script asks for typed confirmation before it does this. Vault and Keycloak are left
-  untouched, so signing keys, DIDs and users survive.
+- **There is no database migration path for connector entities.** There is no database migration path. Due to schema incompatibilities between EDC versions, the connector and Identity Hub PVCs have to be deleted and the stack redeployed, which removes all added assets, policies and other connector entities. The script asks for typed confirmation before it does this. Vault and Keycloak will not be deleted, so signing keys, DIDs and users are preserved.
+
+If you haven't already deployed an EDC connector, follow the instructions below.
 
 ## Requirements
 
