@@ -15,14 +15,16 @@ The project is based on PSNC skeletons, and has the following structure:
 ## Components
 The full and up-to-date list of components can be found in the `/src` directory. Key components include:
 
-- connector (based on EDC v0.14.0)
-- data-dashboard (compatible with EDC v0.14.0)
-- federated-catalog (based on EDC v0.14.0)
-- identity-hub (based on EDC v0.14.0)
+- connector (based on EDC v0.17.0)
+- data-dashboard (compatible with EDC v0.17.0)
+- federated-catalog (based on EDC v0.17.0)
+- identity-hub (based on EDC v0.17.0)
 - data-space-hub
 - data-space-portal
 - consumer-backend
 - mail-service
+
+The connector is built once and can be deployed in either of two modes: **single-tenant**, where the participant it serves comes from the connector's configuration file, or **virtual (multi-tenant)**, where one deployment serves multiple participants through participant contexts registered at runtime via the Management API. See `/src/edc-connector/README.md` for details.
 
 ## Build & Run locally
 Build images
