@@ -97,12 +97,7 @@ done
 UNPREFIXED=false
 [ "${VARIANT}" = "${PUBLIC_IMAGE_UNPREFIXED_VARIANT:-}" ] && UNPREFIXED=true
 
-# A boolean job input arrives as interpolated text, so accept the spellings it
-# could plausibly render as rather than silently staying frozen.
-case "${PUBLIC_IMAGE_PUBLISH_LATEST:-false}" in
-  [Tt]rue | 1 | [Yy]es) PUBLISH_LATEST=true ;;
-  *) PUBLISH_LATEST=false ;;
-esac
+PUBLISH_LATEST="${PUBLIC_IMAGE_PUBLISH_LATEST:-false}"
 
 SHORT_SHA="${CI_COMMIT_SHORT_SHA:-$(git rev-parse --short HEAD)}"
 KEEP="${PUBLIC_IMAGE_KEEP:-5}"
