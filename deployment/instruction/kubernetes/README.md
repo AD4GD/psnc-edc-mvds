@@ -1,13 +1,11 @@
+# Deployment Instructions (Kubernetes)
+
 ## Intro
-### Managed Connector
-
-PSNC runs centralized services responsible for authority and user onboarding for the CEADS and SAGE projects including the Data Space Hub, the Data Space Portal, the Federated Catalog, and the data space Keycloak as well as a managed virtual connector (multi-tenant connector), which participants can use for onboarding in case they want to avoid deploying their own.
-
-That gives you three ways to join:
+### Onboarding options
 
 | Option | You deploy | Onboarding |
 | --- | --- | --- |
-| **PSNC managed virtual connector** | nothing | register on the Connectors page of the Data Space Portal |
+| **PSNC managed virtual connector** | nothing | register on the Connectors page of the Data Space Portal [Onboard to dataspace as a participant](#onboard-to-dataspace-as-a-participant) |
 | **Your own connector** (single-tenant) | this guide, single-tenant mode | run the bootstrap steps below |
 | **Your own virtual connector** | this guide, virtual mode | run the bootstrap steps below & provision each tenant |
 
@@ -31,10 +29,9 @@ published as `psncedcmvds/*:<tag>`; `latest`,`v0.10.0-dcp` is the EDC 0.17.0 bui
 
 | Tag | EDC version | Notes |
 | --- | --- | --- |
-| `latest` | v0.17.0 | same as `v0.10.0-dcp` what this instruction targets |
+| `latest`, `main-latest`, `sage-latest`, `ceads-latest` | v0.17.0 | same as `v0.10.0-dcp` what this instruction targets |
 | `v0.10.0-dcp` | v0.17.0 | adds virtual connector support |
 | `v0.9.2-dcp` | v0.14.0 | previous major version |
-| `sage-latest` | v0.14.0 | Sage project fork; currently tracks `v0.9.2-dcp` plus custom modifications for participants registry |
 
 ### Migration
 
@@ -233,69 +230,60 @@ Most important fields in [vars/shared_vars.yaml](vars/shared_vars.yaml):
 
 Both modes run the same images; only `vars/shared_vars.yaml` values differ.
 
-- **Single-tenant** (the default): this connector serves one participant.
-- **Virtual**: one connector and one shared Identity Hub serve multiple participants
-  instead of just one - deploy this mode if you want to host several tenants behind a
-  single connector, e.g. to share it across your own sub-organizations or with other
-  participants you choose. Participant contexts are created at runtime, each tenant
-  appears in the DSP path (`/api/dsp/<participant-context-id>`) and in the DID
-  (`did:web:<identity_hub_host>:<login>`). Each tenant signs in to the dashboard with a
-  Keycloak user carrying their `participant_context_id`, so this mode requires your own
-  Keycloak — you have to be able to create those users.
+- **Single-tenant** (the default): the connector serves one participant.
+- **Virtual**: one connector and one shared Identity Hub serve several participants, for
+  instance your own sub-organizations or other participants you choose to host. Participant
+  contexts are created at runtime; each tenant gets its own DSP path
+  (`/api/dsp/<participant-context-id>`) and DID (`did:web:<identity_hub_host>:<login>`).
+  Requires your own Keycloak, because every tenant needs a user there to sign in to the
+  dashboard.
 
 | `shared_vars.yaml` key | single-tenant | virtual |
 | --- | --- | --- |
-| `connector_id` | your connector id | your connector id (it feeds the catalog-proxy audience) |
-| `participant_context_id` | `{{ connector_id }}` | a seed context id of your choice, e.g. `anonymous` — tenants get their own at runtime |
+| `connector_id` | your connector id | your connector id (feeds the catalog-proxy audience) |
+| `participant_context_id` | `{{ connector_id }}` | a seed context id, e.g. `anonymous` - tenants get their own at runtime |
 | `participant_id` | `did:web:{{ identity_hub_host }}:{{ connector_id }}` | `did:web:{{ identity_hub_host }}:<seed context id>` |
-| `identity_hub_id` | `{{ participant_id }}` | `did:web:{{ identity_hub_host }}` — no participant suffix, the hub serves many |
+| `identity_hub_id` | `{{ participant_id }}` | `did:web:{{ identity_hub_host }}` - no participant suffix, the hub serves many |
 | `identity_hub_sts_public_key_id` | `{{ participant_id }}#key-1` | `did:web:{{ identity_hub_host }}#key-1` |
 | `sts_client_secret` | your alias | the seed context's alias, e.g. `anonymous-sts-secret` |
 | `keycloak_host` | your own Keycloak | your own Keycloak (realm `Organizations`) |
-| `enable_identity_provider` | `true` | `true` — required, you create each tenant's user |
+| `enable_identity_provider` | `true` | `true` - required, you create each tenant's user |
 | `is_virtual_connector` | `false` | `true` |
 
-`is_virtual_connector` only affects the dashboard: `true` makes it build
+`is_virtual_connector` only affects the dashboard: it makes the dashboard build
 `/api/management/v5beta/participants/<ctx>/…` paths and take `<ctx>` from the
 `participant_context_id` claim of the Keycloak token. A tenant whose token lacks that claim
 cannot use the dashboard.
 
-[4.4 Connector mode](../docker/README.md#44-connector-mode-single-tenant-or-virtual).
-
 #### Registering a tenant on a virtual connector
 
-Running a virtual connector requires **your own Keycloak** (`enable_identity_provider:
-true`): every tenant needs a user there to sign in to the dashboard, and only its admin can
-create one. The script refuses to run without the deployment's Keycloak admin credentials.
-
-`make init-identity-hub` only bootstraps the deployment itself (Identity Hub super-user, AES
-key, the seed participant context). Each tenant is provisioned separately:
+`make init-identity-hub` bootstraps the deployment itself (Identity Hub super-user, AES key,
+the seed participant context). Tenants are provisioned one by one:
 
 ```bash
 make register-virtual-participant LOGIN=alice
 ```
 
 The login becomes the tenant's participant context id, so it is also the last segment of
-their DID and the tenant segment of their DSP path. It must be 3–64 characters of
-`[a-zA-Z0-9._-]` — Keycloak rejects shorter usernames and Vault rejects long key names.
+their DID and the tenant segment of their DSP path. It must be 3-64 characters of
+`[a-zA-Z0-9._-]`: Keycloak rejects shorter usernames and Vault rejects long key names.
 
-Per tenant, the script
-([scripts/configure/register-virtual-participant.sh](scripts/configure/register-virtual-participant.sh)):
+Per tenant,
+[scripts/configure/register-virtual-participant.sh](scripts/configure/register-virtual-participant.sh):
 
-1. generates a P-256 key pair and writes it into the shared Vault as `<login>#key-1` and
+1. generates a P-256 key pair in the shared Vault as `<login>#key-1` and
    `<login>#key-1-private`
-2. creates the connector participant context (`@id` = login) and pushes its config —
+2. creates the connector participant context (`@id` = login) and pushes its config -
    dataspace profile, STS client id/secret alias, transfer-proxy key aliases
 3. creates the matching Identity Hub participant context, which generates the STS client
    secret under `<login>-sts-secret`
-4. creates the tenant's Keycloak user in realm `Organizations`, carrying the
+4. creates the tenant's Keycloak user in realm `Organizations` with the
    `participant_context_id` attribute
 
-That Keycloak user is **how the tenant accesses the dashboard** — it is their sign-in. The
-script prints the username and a temporary password to hand over out of band; Keycloak
-forces a change on first login. The dashboard reads the tenant's context from the
-`participant_context_id` attribute, so a user without it can sign in but cannot address the
-virtual connector's management paths.
+Step 4 needs the deployment's Keycloak admin credentials; the script refuses to run without
+them. It prints the username and a temporary password to hand over out of band, and Keycloak
+forces a change on first login. A user without the `participant_context_id` attribute can
+sign in but cannot address the virtual connector's management paths.
 
 Re-running is safe: an existing context or user is left alone. To free a login again:
 
@@ -303,11 +291,10 @@ Re-running is safe: an existing context or user is left alone. To free a login a
 make register-virtual-participant LOGIN=alice REMOVE=true
 ```
 
-Verifiable Credentials are deliberately **not** issued here — the tenant requests them
-through the Data Space Portal (see
-[Onboard to dataspace as a participant](#onboard-to-dataspace-as-a-participant)). Until they
-are issued, DSP requests for that context fail verification. Making the tenant visible in
-the federated catalog is likewise the data space operator's side.
+Verifiable Credentials are not issued here - the tenant requests them through the Data Space
+Portal (see [Onboard to dataspace as a participant](#onboard-to-dataspace-as-a-participant)).
+Until they are issued, DSP requests for that context fail verification. Making the tenant
+visible in the federated catalog is the data space operator's side too.
 
 
 Database service names (default):
@@ -361,10 +348,11 @@ Use Data Space Portal to register yourself as a participant to a dataspace. It c
 1. Sign in or sign up
 2. Fill necessary information
 3. Confirm your email
-4. Request for Verifiable Credentials - fill necessary information and:
+4. [If you deployed a connector] Request for Verifiable Credentials - fill necessary information and:
     - You can pass api_key to your identity hub so that portal injects VCs automatically straight to your identity hub
     - You can omit that and copy curl command, paste it into console, change API_KEY by yourself (identity hub's super-user key) and run the command
-5. Check your offers in Federated Catalog browser
+5. [If you decided to use PSNC managed connector] Register in the dataspace's virtual connector - click 'Register now' in the Connectors page, and provide your participant name which will be used as login
+6. Check your offers in Federated Catalog browser
 
 ## Notes
 
@@ -431,4 +419,3 @@ Fill `issuer_did`, `federated_catalog_address`, `data_space_hub_address` in `var
 - If a participant does not need internal S3-compatible storage for transfers, disable `storage`.
 - Keep section ownership strict. Do not move services between sections just because two images happen to talk to each other.
 
-### FAQ & debugging
