@@ -29,7 +29,9 @@ published as `psncedcmvds/*:<tag>`; `latest`,`v0.10.0-dcp` is the EDC 0.17.0 bui
 
 | Tag | EDC version | Notes |
 | --- | --- | --- |
-| `latest`, `main-latest`, `sage-latest`, `ceads-latest` | v0.17.0 | same as `v0.10.0-dcp` what this instruction targets |
+| `latest`, `main-latest` | v0.17.0 | same as `v0.10.0-dcp` what this instruction targets |
+| `sage-latest` | v0.17.0 | same as `v0.10.0-dcp` with custom modifications for the SAGE project |
+| `ceads-latest` | v0.17.0 | same as `v0.10.0-dcp` with custom modifications for the CEADS project |
 | `v0.10.0-dcp` | v0.17.0 | adds virtual connector support |
 | `v0.9.2-dcp` | v0.14.0 | previous major version |
 
