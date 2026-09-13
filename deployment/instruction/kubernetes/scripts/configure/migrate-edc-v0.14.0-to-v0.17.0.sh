@@ -13,8 +13,7 @@
 #
 # DESTRUCTIVE. Step 3 drops every asset, policy, contract definition and
 # agreement held by the connector. Vault and Keycloak are left untouched, so
-# signing keys, DIDs and users survive. To carry connector rows across instead,
-# take a dump first and see deployment/scripts/migrate-connector-data.
+# signing keys, DIDs and users survive.
 #
 # The result is a single-tenant connector. Virtual mode is a separate decision -
 # see "Connector mode (single-tenant or virtual)" in README.md.
@@ -176,22 +175,12 @@ phase_patch_vars() {
         has_key "$key" || missing+=("$key")
     done
 
-    local bump_vault=false
-    if grep -qE '^vault_image:.*vault:1\.16"?[[:space:]]*$' "$VARS_FILE"; then
-        bump_vault=true
-    fi
-
-    if [ "${#missing[@]}" -eq 0 ] && [ "$bump_vault" = false ]; then
+    if [ "${#missing[@]}" -eq 0 ]; then
         ok "${VARS_FILE} already carries every 0.17.0 setting"
         return 0
     fi
 
-    if [ "${#missing[@]}" -gt 0 ]; then
-        log "Missing settings: ${missing[*]}"
-    fi
-    if [ "$bump_vault" = true ]; then
-        log "vault_image still pinned to 1.16; 0.17.0 ships 1.16.24"
-    fi
+    log "Missing settings: ${missing[*]}"
 
     if [ "$DRY_RUN" = true ]; then
         echo "[migrate-0.17] would back up ${VARS_FILE} and append the missing settings"
@@ -202,43 +191,36 @@ phase_patch_vars() {
     cp "$VARS_FILE" "$backup"
     ok "Backed up ${VARS_FILE} to ${backup}"
 
-    if [ "$bump_vault" = true ]; then
-        sed -i -E 's|^(vault_image:[[:space:]]*")([^"]*)vault:1\.16(")|\1\2vault:1.16.24\3|' "$VARS_FILE"
-        ok "vault_image -> hashicorp/vault:1.16.24"
-    fi
-
     # Appended rather than merged in place: these are top-level keys, so order is
     # irrelevant to Ansible and appending cannot disturb the operator's comments.
-    if [ "${#missing[@]}" -gt 0 ]; then
-        {
-            echo ""
-            echo "# --- added by migrate-edc-v0.14.0-to-v0.17.0 ---"
-            for key in "${missing[@]}"; do
-                case "$key" in
-                    participant_context_id)
-                        echo "# Local context id of this runtime; must equal the last \":\" segment of participant_id."
-                        echo "participant_context_id: \"{{ connector_id }}\"" ;;
-                    dataspace_profile)
-                        echo "dataspace_profile: \"http-dsp-profile-2025-1\"" ;;
-                    identity_hub_id)
-                        echo "# Identity of the hub itself, and the key id it signs STS tokens with."
-                        echo "identity_hub_id: \"{{ participant_id }}\"" ;;
-                    identity_hub_sts_public_key_id)
-                        echo "identity_hub_sts_public_key_id: \"{{ participant_id }}#key-1\"" ;;
-                    identity_hub_aes_key_alias)
-                        echo "identity_hub_aes_key_alias: \"ih-aes-key\"" ;;
-                    is_virtual_connector)
-                        echo "# Single-tenant; see \"Connector mode\" in README.md before switching this on."
-                        echo "is_virtual_connector: false" ;;
-                    vault_key_shares)
-                        echo "vault_key_shares: 1" ;;
-                    vault_key_threshold)
-                        echo "vault_key_threshold: 1" ;;
-                esac
-            done
-        } >> "$VARS_FILE"
-        ok "Appended ${#missing[@]} setting(s) to ${VARS_FILE}"
-    fi
+    {
+        echo ""
+        echo "# --- added by migrate-edc-v0.14.0-to-v0.17.0 ---"
+        for key in "${missing[@]}"; do
+            case "$key" in
+                participant_context_id)
+                    echo "# Local context id of this runtime; must equal the last \":\" segment of participant_id."
+                    echo "participant_context_id: \"{{ connector_id }}\"" ;;
+                dataspace_profile)
+                    echo "dataspace_profile: \"http-dsp-profile-2025-1\"" ;;
+                identity_hub_id)
+                    echo "# Identity of the hub itself, and the key id it signs STS tokens with."
+                    echo "identity_hub_id: \"{{ participant_id }}\"" ;;
+                identity_hub_sts_public_key_id)
+                    echo "identity_hub_sts_public_key_id: \"{{ participant_id }}#key-1\"" ;;
+                identity_hub_aes_key_alias)
+                    echo "identity_hub_aes_key_alias: \"ih-aes-key\"" ;;
+                is_virtual_connector)
+                    echo "# Single-tenant; see \"Connector mode\" in README.md before switching this on."
+                    echo "is_virtual_connector: false" ;;
+                vault_key_shares)
+                    echo "vault_key_shares: 1" ;;
+                vault_key_threshold)
+                    echo "vault_key_threshold: 1" ;;
+            esac
+        done
+    } >> "$VARS_FILE"
+    ok "Appended ${#missing[@]} setting(s) to ${VARS_FILE}"
 
     python3 -c "import yaml,sys; yaml.safe_load(open('${VARS_FILE}'))" 2>/dev/null \
         || warn "could not YAML-validate ${VARS_FILE} (python3/pyyaml missing?) - check it before continuing"
@@ -312,9 +294,6 @@ confirm_destructive() {
     echo "  This drops every asset, policy, contract definition and agreement in the"
     echo "  connector, and the Identity Hub's participant contexts and stored VCs."
     echo "  Vault and Keycloak are NOT touched: signing keys, DIDs and users survive."
-    echo ""
-    echo "  To carry connector rows across instead, stop here, dump the database and"
-    echo "  see deployment/scripts/migrate-connector-data."
     echo ""
 
     if [ "$DRY_RUN" = true ]; then
@@ -399,8 +378,8 @@ phase_rebootstrap() {
         return 0
     fi
 
-    # The vault_image bump recreates the pod, and Vault comes back sealed.
-    # unseal-vault never re-initializes, so the existing keys are safe.
+    # Vault is sealed after any pod restart; unseal-vault never re-initializes,
+    # so the existing keys are safe.
     run make unseal-vault
     run make init-identity-hub
     run make verify-identity-hub

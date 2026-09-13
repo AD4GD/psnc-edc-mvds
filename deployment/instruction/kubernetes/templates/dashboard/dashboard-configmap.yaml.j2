@@ -9,8 +9,8 @@ data:
   # Data Dashboard app configuration
   app.config.json: |
     {
-      "managementApiUrl": "{{ public_scheme }}://{{ connector_host }}/api/management",
-      "catalogUrl": "{{ public_scheme }}://{{ connector_host }}/api/catalog-proxy/catalog/request",
+      "managementApiUrl": "/api/management",
+      "catalogUrl": "/api/catalog-proxy/catalog/request",
       "theme": "{{ dashboard_theme }}",
       "backendUrl": "{{ dashboard_backend_url }}/edr-endpoint",
       "oauthIssuer": "{{ public_scheme }}://{{ keycloak_host }}/realms/Organizations",
@@ -33,13 +33,13 @@ data:
         location / {
           try_files $uri $uri/ /index.html;
         }
-        location /management {
+        location /api/management {
           proxy_pass {{ public_scheme }}://{{ connector_host }}/api/management;
         }
-        location /catalog-proxy/ {
+        location /api/catalog-proxy/ {
           proxy_pass {{ public_scheme }}://{{ connector_host }}/api/catalog-proxy/;
         }
-        location /catalog {
+        location /api/catalog {
           proxy_pass {{ public_scheme }}://{{ connector_host }}/api/catalog-proxy/catalog/request;
         }
       }

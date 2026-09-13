@@ -37,22 +37,21 @@ published as `psncedcmvds/*:<tag>`; `latest`,`v0.10.0-dcp` is the EDC 0.17.0 bui
 
 ### Migration
 
-#### Upgrading an existing EDC 0.14.0 deployment
+#### Upgrading an existing EDC 0.14.0 deployment (wipes connector, identity hub databases)
 
-If you already have an EDC v0.14.0 connector deployed, run:
+If you already have an EDC v0.14.0 connector deployed.
 
-```bash
-make migrate-edc-v0.14.0-to-v0.17.0
-```
+Using the updated instruction do the following steps:
+1. `make init` - initializes the repository for `env` files
+2. Fill in settings in [vars/shared_vars.yaml](vars/shared_vars.yaml).
+3. Fill secret values in [vars/secrets.yaml](vars/secrets.yaml) (grouped by service).
+4. `make deploy-env` - renderes `.env` files from `vars/` catalog to allow automatic scripts run later
+5. `make migrate-edc-v0.14.0-to-v0.17.0` (`make migrate-edc-v0.14.0-to-v0.17.0 DRY_RUN=true` for preview)
+6. Request and push a new set of VCs from the Data Space Portal
 
 It makes the adjustments for you: adds the settings 0.17.0 introduced to
 `vars/shared_vars.yaml`, re-renders the env files, replaces the databases, redeploys the
-stack onto the new images, and re-runs the Vault unseal and Identity Hub bootstrap. Preview
-everything first with `DRY_RUN=true`:
-
-```bash
-make migrate-edc-v0.14.0-to-v0.17.0 DRY_RUN=true
-```
+stack onto the new images, and re-runs the Vault unseal and Identity Hub bootstrap.
 
 Two important notes:
 

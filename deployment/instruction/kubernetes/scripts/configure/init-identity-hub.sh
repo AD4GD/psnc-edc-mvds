@@ -10,7 +10,7 @@
 # Usage:
 #   ./init-identity-hub --config <config-dir>
 #   ./init-identity-hub --config <config-dir> --participant consumer
-#   ./init-identity-hub --config ./.generated/dataspace-configonfig
+#   ./init-identity-hub --config ./.generated/dataspace-config
 #
 # Config directory must contain:
 #   dataspace.json      - global settings (data-space-hub URL, timeouts)
