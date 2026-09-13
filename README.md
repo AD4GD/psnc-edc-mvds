@@ -1,7 +1,7 @@
 ## Intro
 This repository contains the source code of all components required by Minimum Viable Dataspace (MVD).
 
-Current MVD solution utilizes **Dataspace Protocol (DCP)** for establishing trust between the participants.
+Current MVD solution utilizes **Decentralized Claims Protocol (DCP)** for establishing trust between the participants.
 
 The project is based on PSNC skeletons, and has the following structure:
 - `/src` (source code of each component, see below for the full list)

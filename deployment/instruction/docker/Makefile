@@ -1,10 +1,14 @@
 %:
 	@:
-.PHONY: help init check-env render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub pull clean
+.PHONY: help init check-env render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub register-virtual-participant migrate-edc-v0.14.0-to-v0.17.0 pull clean
 
 PROFILES ?=
 SERVICE ?=
 PARTICIPANT ?=
+LOGIN ?=
+REMOVE ?=
+CONFIRM ?=
+DRY_RUN ?=
 VERIFY_VERBOSE ?=false
 DATASPACE_CONFIG_DIR ?=./.generated/dataspace-config
 
@@ -30,7 +34,7 @@ help: ## Show help (profiles from .env: COMPOSE_PROFILES)
 	@echo '  make PROFILES="keycloak identity storage" up'
 	@echo ''
 	@echo 'Targets:'
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
 init: ## Create .env and .env.secrets from examples
 	@if [ ! -f $(ENV_FILE) ]; then \
@@ -141,6 +145,21 @@ verify-identity-hub: render-dataspace-config ## Verify dataspace state using sam
 	if [ -n "$(PARTICIPANT)" ]; then args="$$args --participant $(PARTICIPANT)"; fi; \
 	if [ "$(VERIFY_VERBOSE)" = "true" ] || [ "$(VERIFY_VERBOSE)" = "1" ]; then args="$$args --verbose"; fi; \
 	bash ./scripts/configure/verify-identity-hub.sh $$args
+
+register-virtual-participant: check-env ## Provision one tenant on a virtual connector (LOGIN=<name>, REMOVE=true to undo)
+	@if [ -z "$(LOGIN)" ]; then \
+		echo "Set LOGIN=<name>, e.g. make register-virtual-participant LOGIN=alice"; \
+		exit 1; \
+	fi
+	@args="--login $(LOGIN) --env ./$(ENV_FILE)"; \
+	if [ "$(REMOVE)" = "true" ] || [ "$(REMOVE)" = "1" ]; then args="$$args --remove"; fi; \
+	bash ./scripts/configure/register-virtual-participant.sh $$args
+
+migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0 (DESTRUCTIVE; DRY_RUN=true to preview)
+	@args=""; \
+	if [ "$(CONFIRM)" = "yes" ]; then args="$$args --yes"; fi; \
+	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
+	bash ./scripts/configure/migrate-edc-v0.14.0-to-v0.17.0.sh $$args
 
 pull: check-env ## Pull images for selected profiles
 	$(COMPOSE) $(PROFILE_ARGS) pull

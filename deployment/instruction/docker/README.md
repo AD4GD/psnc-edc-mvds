@@ -12,6 +12,75 @@ It covers the full flow of deployment using:
 This guide covers deployment and bootstrap of Data Space participant services on Linux hosts.
 Recommended platform is Linux on amd64/x86_64 architecture. It does not cover VM provisioning itself, only service deployment and configuration.
 
+### Onboarding options
+
+| Option | You deploy | Onboarding |
+| --- | --- | --- |
+| **PSNC managed virtual connector** | nothing | register on the Connectors page of the Data Space Portal [Onboard to dataspace as a participant](#9-onboard-to-dataspace-as-a-participant) |
+| **Your own connector** (single-tenant) | this guide, single-tenant mode | run the bootstrap steps below |
+| **Your own virtual connector** | this guide, virtual mode | run the bootstrap steps below & provision each tenant |
+
+Using our managed virtual connector means there is nothing to deploy and nothing in the rest
+of this guide applies to you: you register in the Portal, the data space hub creates your
+participant context, keys and dashboard user on our infrastructure, and the sign-in
+credentials are emailed to the address on your Portal account. Your DID is issued under our
+Identity Hub (`did:web:<psnc-identity-hub>:<your-login>`) and its signing key lives in our
+Vault. You can offboard from the Portal, which frees your login for re-registration.
+
+Follow this guide instead when you would rather run the connector yourself to keep the
+data plane, keys and logs in your own infrastructure, or to reach data sources only your
+network can access. You can deploy it single-tenant for yourself, or deploy your own virtual
+connector and host several participants on it, for instance to share it with other
+participants. Both are supported; see
+[Connector mode](#44-connector-mode-single-tenant-or-virtual).
+
+### Version
+
+This deployment targets **EDC v0.17.0** and dataspace protocol **2025-1**. Images are
+published as `psncedcmvds/*:<tag>`; `latest`,`v0.10.0-dcp` is the EDC 0.17.0 build this instruction uses.
+
+| Tag | EDC version | Notes |
+| --- | --- | --- |
+| `latest`, `main-latest` | v0.17.0 | same as `v0.10.0-dcp` what this instruction targets |
+| `sage-latest` | v0.17.0 | same as `v0.10.0-dcp` with custom modifications for the SAGE project |
+| `ceads-latest` | v0.17.0 | same as `v0.10.0-dcp` with custom modifications for the CEADS project |
+| `v0.10.0-dcp` | v0.17.0 | adds virtual connector support |
+| `v0.9.2-dcp` | v0.14.0 | previous major version |
+
+Pick the tag with `IMAGE_TAG` in `.env`. Every build is also published immutably as
+`<variant>-<short-commit-sha>` - use that to pin a build.
+
+### Migration
+
+#### Upgrading an existing EDC 0.14.0 deployment (wipes connector, identity hub databases)
+
+If you already have an EDC v0.14.0 connector deployed.
+
+Using the updated instruction do the following steps:
+
+1. `make init` - creates `.env` and `.env.secrets` if they are missing (an existing `.env` is
+   left alone)
+2. Check the settings in `.env`, in particular `IMAGE_TAG` and the hosts
+3. `make migrate-edc-v0.14.0-to-v0.17.0` (`make migrate-edc-v0.14.0-to-v0.17.0 DRY_RUN=true`
+   for preview)
+
+It makes the adjustments for you: adds the settings 0.17.0 introduced to `.env`, re-renders
+the generated config, replaces the databases, pulls the new images and recreates the stack,
+and re-runs the Vault unseal and Identity Hub bootstrap.
+
+Two important notes:
+
+- **The result is a single-tenant connector.** The migration does not configure the
+  deployment as a virtual one; that is a separate decision, see
+  [Connector mode](#44-connector-mode-single-tenant-or-virtual).
+- **There is no database migration path for connector entities.** Due to schema
+  incompatibilities between EDC versions, the connector and Identity Hub database volumes
+  have to be deleted and the stack recreated, which removes all added assets, policies and
+  other connector entities. The script asks for typed confirmation before it does this.
+  Vault and Keycloak will not be deleted, so signing keys, DIDs and users are preserved.
+
+If you haven't already deployed an EDC connector, follow the instructions below.
+
 ## 1. Requirements
 
 #### 1.1. Operating system and architecture
@@ -30,6 +99,7 @@ Recommended platform is Linux on amd64/x86_64 architecture. It does not cover VM
 - Docker + Docker Compose v2
 - `make`
 - `openssl`
+- `jq` (used by the Vault and dataspace bootstrap scripts)
 - `htpasswd` (from apache2-utils / httpd-tools)
 - Python 3
 - `pip` (for Python dependencies used by Keycloak bootstrap scripts)
@@ -154,9 +224,39 @@ At minimum, verify and set:
 - Identity:
   - `CONNECTOR_ID`
   - `PARTICIPANT_ID` - automatically generated
+  - `PARTICIPANT_CONTEXT_ID` - derived from `CONNECTOR_ID`. Must equal the last `:` segment
+    of `PARTICIPANT_ID`.
 
 
 Do not keep placeholders from `.env.example` in production. These two values must be provided by Data Space owners.
+
+#### [Optional] 4.4 Connector mode (single-tenant or virtual)
+
+Both modes run the same images; only `.env` values differ.
+
+- **Single-tenant** (the default): the connector serves one participant (current path).
+- **Virtual**: one connector and one shared Identity Hub serve several participants, for
+  instance your own sub-organizations or other participants you choose to host. Participant
+  contexts are created at runtime; each tenant gets its own DSP path
+  (`/api/dsp/<participant-context-id>`) and DID (`did:web:<IDENTITY_HUB_HOST>:<login>`).
+  Requires your own Keycloak, because every tenant needs a user there to sign in to the
+  dashboard.
+
+| `.env` key | single-tenant | virtual |
+| --- | --- | --- |
+| `CONNECTOR_ID` | your connector id | your connector id (feeds the catalog-proxy audience) |
+| `PARTICIPANT_CONTEXT_ID` | `${CONNECTOR_ID}` | a seed context id, e.g. `anonymous` - tenants get their own at runtime |
+| `PARTICIPANT_ID` | `did:web:${IDENTITY_HUB_HOST}:${CONNECTOR_ID}` | `did:web:${IDENTITY_HUB_HOST}:<seed context id>` |
+| `IDENTITY_HUB_ID` | `${PARTICIPANT_ID}` | `did:web:${IDENTITY_HUB_HOST}` - no participant suffix, the hub serves many |
+| `IDENTITY_HUB_STS_PUBLIC_KEY_ID` | `"${PARTICIPANT_ID}#key-1"` | `"did:web:${IDENTITY_HUB_HOST}#key-1"` |
+| `CONNECTOR_STS_CLIENT_SECRET_ALIAS` | your alias | the seed context's alias, e.g. `anonymous-sts-secret` |
+| `COMPOSE_PROFILES` | as needed | must include `keycloak` and `identity` - you create each tenant's user |
+| `IS_VIRTUAL_CONNECTOR` | `false` | `true` |
+
+`IS_VIRTUAL_CONNECTOR` only affects the dashboard: it makes the dashboard build
+`/api/management/v5beta/participants/<ctx>/…` paths and take `<ctx>` from the
+`participant_context_id` claim of the Keycloak token. A tenant whose token lacks that claim
+cannot use the dashboard.
 
 ## 5. Render generated configuration
 
@@ -270,7 +370,8 @@ Config for these scripts is auto-rendered from `.env` and `.env.secrets` into:
 
 - `.generated/dataspace-config`
 
-Initialize dataspace (Identity Hub context + connector secret):
+Initialize the dataspace (Identity Hub super-user, AES encryption key and participant
+context; Verifiable Credentials are requested through the Data Space Portal):
 
 ```bash
 make init-identity-hub
@@ -301,15 +402,57 @@ make init-identity-hub DATASPACE_CONFIG_DIR=./scripts/configure/config
 make verify-identity-hub DATASPACE_CONFIG_DIR=./scripts/configure/config
 ```
 
+## 8.3 [Optional] Registering a tenant on a virtual connector
+
+Only for `IS_VIRTUAL_CONNECTOR=true`. `make init-identity-hub` bootstraps the deployment
+itself (Identity Hub super-user, AES key, the seed participant context). Tenants are
+provisioned one by one:
+
+```bash
+make register-virtual-participant LOGIN=alice
+```
+
+The login becomes the tenant's participant context id, so it is also the last segment of
+their DID and the tenant segment of their DSP path. It must be 3-64 characters of
+`[a-zA-Z0-9._-]`: Keycloak rejects shorter usernames and Vault rejects long key names.
+
+Per tenant, `scripts/configure/register-virtual-participant.sh`:
+
+1. generates a P-256 key pair in the shared Vault as `<login>#key-1` and
+   `<login>#key-1-private`
+2. creates the connector participant context (`@id` = login) and pushes its config -
+   dataspace profile, STS client id/secret alias, transfer-proxy key aliases
+3. creates the matching Identity Hub participant context, which generates the STS client
+   secret under `<login>-sts-secret`
+4. creates the tenant's Keycloak user in realm `Organizations` with the
+   `participant_context_id` attribute
+
+Step 4 needs the deployment's Keycloak admin credentials; the script refuses to run without
+them. It prints the username and a temporary password to hand over out of band, and Keycloak
+forces a change on first login. A user without the `participant_context_id` attribute can
+sign in but cannot address the virtual connector's management paths.
+
+Re-running is safe: an existing context or user is left alone. To free a login again:
+
+```bash
+make register-virtual-participant LOGIN=alice REMOVE=true
+```
+
+Verifiable Credentials are not issued here - the tenant requests them through the Data Space
+Portal (see [Onboard to dataspace as a participant](#9-onboard-to-dataspace-as-a-participant)).
+Until they are issued, DSP requests for that context fail verification. Making the tenant
+visible in the federated catalog is the data space operator's side too.
+
 ## 9. Onboard to dataspace as a participant
 Use Data Space Portal to register yourself as a participant to a dataspace. It consists of a few steps:
 1. Sign in or sign up
-2. Confirm your email
-3. Fill necessary information
-4. Request for Verifiable Credentials - fill necessary information and:
+2. Fill necessary information
+3. Confirm your email
+4. [If you deployed a connector] Request for Verifiable Credentials - fill necessary information and:
     - You can pass api_key to your identity hub so that portal injects VCs automatically straight to your identity hub
     - You can omit that and copy curl command, paste it into console, change API_KEY by yourself (identity hub's super-user key) and run the command
-5. Check your offers in Federated Catalog browser
+5. [If you decided to use PSNC managed connector] Register in the dataspace's virtual connector - click 'Register now' in the Connectors page, and provide your participant name which will be used as login
+6. Check your offers in Federated Catalog browser
 
 ## 10. Verify deployment
 
@@ -323,6 +466,21 @@ Useful checks:
 - Connector: `https://<CONNECTOR_HOST>/api`
 - Dashboard: `https://<DASHBOARD_HOST>`
 - Vault health: `${VAULT_ADDRESS}/v1/sys/health`
+
+### API paths
+
+- Management API: `https://<CONNECTOR_HOST>/api/management/v3/…`, or
+  `…/api/management/v5beta/participants/<participant-context-id>/…` in virtual mode.
+- DSP: `https://<CONNECTOR_HOST>/api/dsp/<participant-context-id>/2025-1`,
+  protocol string `dataspace-protocol-http:2025-1`.
+  `GET <dsp>/.well-known/dspace-version` needs no auth and is the quickest check that the
+  participant context resolves.
+- Federated catalog: since EDC 0.17.0 its REST API is served on the *management* context at
+  `<FEDERATED_CATALOG_ADDRESS>/api/catalog`, and queries go to
+  `<FEDERATED_CATALOG_ADDRESS>/api/catalog/v4/catalogs/request`.
+- The connector log should show `seeded participant context configuration for
+  '<participant_context_id>'` at boot. `No configuration found for participant context`
+  means `PARTICIPANT_CONTEXT_ID` is missing or wrong.
 
 ## 11. Stop or clean up
 

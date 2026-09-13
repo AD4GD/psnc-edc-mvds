@@ -1,9 +1,10 @@
 {
-  "managementApiUrl": "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/management",
-  "catalogUrl": "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/catalog-proxy/catalog/request",
+  "managementApiUrl": "/api/management",
+  "catalogUrl": "/api/catalog-proxy/catalog/request",
   "theme": "theme-3",
   "backendUrl": "${CONSUMER_BACKEND_URL}",
   "oauthIssuer": "${PUBLIC_SCHEME}://${KEYCLOAK_HOST}/realms/Organizations",
   "oauthClientId": "data-space-users",
-  "connectorId": "${CONNECTOR_ID}"
+  "connectorId": "${CONNECTOR_ID}",
+  "isVirtualConnector": false
 }
