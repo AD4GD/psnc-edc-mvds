@@ -28,7 +28,7 @@ export class IntroductionComponent {
   readonly aboutUrl = 'https://ceads.eu';
   readonly websiteUrl = 'https://ceads.eu';
   readonly documentationUrl = 'https://ceads.eu/how-ceads-works';
-  readonly onboardingUrl = 'https://ceads.eu/call';
+  readonly onboardingUrl = 'https://data-space-portal-ceads-data-space.apps.bst2.paas.psnc.pl/';
 
   readonly capabilities: Capability[] = [
     {icon: 'search', label: 'Browse agricultural datasets and services', link: '/browse-catalog'},
