@@ -89,3 +89,11 @@ edc.vault.hashicorp.token.ttl=0
 edc.vault.hashicorp.token.scheduled-renew-enabled=false
 
 edc.trusted.issuers=["__ISSUER_DID__"]
+
+# DCP presentation scopes. Required: the verifier requests DataProcessorCredential
+# alongside MembershipCredential, and a token that does not authorize it is refused
+# by the holder's CredentialService with 403.
+# The alias must stay a single word: env keys map _ to . , so DATAPROCESSOR is one level.
+edc.iam.dcp.scopes.dataprocessor.id=dataprocessor
+edc.iam.dcp.scopes.dataprocessor.type=default
+edc.iam.dcp.scopes.dataprocessor.value=org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
