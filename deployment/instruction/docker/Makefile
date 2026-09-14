@@ -113,7 +113,7 @@ python-deps: python-venv ## Install Python dependencies into repo virtualenv
 	fi; \
 	python -m pip install -r ./scripts/keycloak/requirements.txt
 
-configure-participant: check-env python-venv ## Configure participant Keycloak realm/clients/groups
+configure-participant: check-env python-deps ## Configure participant Keycloak realm/clients/groups
 	@set -a; \
 	. ./$(ENV_FILE); \
 	. ./.env.secrets; \
@@ -123,7 +123,7 @@ configure-participant: check-env python-venv ## Configure participant Keycloak r
 	fi; \
 	$(PYTHON_BIN) ./scripts/keycloak/configure_participant.py
 
-ensure-connector: check-env python-venv ## Ensure connector client/role/group for participant
+ensure-connector: check-env python-deps ## Ensure connector client/role/group for participant
 	@set -a; \
 	. ./$(ENV_FILE); \
 	. ./.env.secrets; \
