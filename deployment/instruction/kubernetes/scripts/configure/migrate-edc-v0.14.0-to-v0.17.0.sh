@@ -353,6 +353,13 @@ phase_redeploy() {
 
     run make deploy
 
+    # If the apply recreated the Vault pod (an image or spec change does that) it
+    # comes back sealed, and the Identity Hub never becomes ready - the rollout
+    # wait below would then burn its full timeout. Unsealing is idempotent.
+    if [ "$ENABLE_IDENTITY_HUB" = "true" ] || [ "$DRY_RUN" = true ]; then
+        run make unseal-vault
+    fi
+
     # A Deployment whose spec did not change is not rolled by an apply, so the
     # pods would keep the 0.14.0 image and the old config. Restart them.
     local name

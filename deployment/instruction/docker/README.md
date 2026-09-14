@@ -58,11 +58,14 @@ If you already have an EDC v0.14.0 connector deployed.
 
 Using the updated instruction do the following steps:
 
-1. `make init` - creates `.env` and `.env.secrets` if they are missing (an existing `.env` is
-   left alone)
-2. Check the settings in `.env`, in particular `IMAGE_TAG` and the hosts
-3. `make migrate-edc-v0.14.0-to-v0.17.0` (`make migrate-edc-v0.14.0-to-v0.17.0 DRY_RUN=true`
-   for preview)
+1. Update this instruction directory to the 0.17.0 version (`git pull`, or re-download it).
+   The migration patches `.env` only - it does not update `docker-compose.yaml` or the
+   config templates, and it refuses to run against the 0.14.0 ones.
+2. `make init` - creates `.env` and `.env.secrets` if they are missing (an existing `.env` is
+   left alone, so your hosts, passwords and Vault secrets are kept)
+3. Set `IMAGE_TAG` in `.env` to `main-latest` (or `ceads-latest`/`sage-latest`).
+4. `make migrate-edc-v0.14.0-to-v0.17.0 DRY_RUN=true` to preview, then the same without
+   `DRY_RUN` to apply
 
 It makes the adjustments for you: adds the settings 0.17.0 introduced to `.env`, re-renders
 the generated config, replaces the databases, pulls the new images and recreates the stack,

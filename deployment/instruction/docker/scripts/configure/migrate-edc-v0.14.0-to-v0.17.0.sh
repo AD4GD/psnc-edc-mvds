@@ -147,7 +147,21 @@ phase_preflight() {
         command -v "$tool" >/dev/null 2>&1 || fail "${tool} not found in PATH"
     done
 
-    ok "Using settings ${ENV_FILE}, compose ${COMPOSE_FILE}"
+    # The instruction files must already be the 0.17.0 ones - this script patches
+    # .env, it does not update templates or the compose file.
+    grep -q 'PARTICIPANT_CONTEXT_ID' config/templates/connector.properties.template 2>/dev/null \
+        || fail "config/templates/connector.properties.template is still the 0.14.0 one - update the instruction (git pull) before migrating"
+
+    # Migrating while pinned to a 0.14.0 image would redeploy 0.14.0 and look like
+    # it worked.
+    local tag
+    tag="$(env_from_file IMAGE_TAG)"
+    case "$tag" in
+        *0.9.2*|*v0.9*)
+            fail "IMAGE_TAG is '${tag}', a 0.14.0 build. Set it to main-latest (or ceads-latest/sage-latest) in ${ENV_FILE} first" ;;
+    esac
+
+    ok "Using settings ${ENV_FILE}, compose ${COMPOSE_FILE}, image tag ${tag:-<unset>}"
 }
 
 # ---------------------------------------------------------------------------
@@ -339,12 +353,42 @@ phase_drop_databases() {
 # Phase 5: Redeploy
 # ---------------------------------------------------------------------------
 
+# "make up" reads the current health state, and the key-vault healthcheck only
+# polls every 10s, so an unseal that just happened is not visible yet.
+wait_for_vault_healthy() {
+    local cid elapsed=0
+    if [ "$DRY_RUN" = true ]; then
+        echo "[migrate-0.17] would wait for key-vault to report healthy"
+        return 0
+    fi
+    cid=$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps -q key-vault 2>/dev/null)
+    [ -n "$cid" ] || return 0
+    while [ "$elapsed" -lt 150 ]; do
+        if [ "$(docker inspect -f '{{.State.Health.Status}}' "$cid" 2>/dev/null)" = "healthy" ]; then
+            ok "Vault is unsealed and healthy"
+            return 0
+        fi
+        sleep 5
+        elapsed=$((elapsed + 5))
+    done
+    warn "key-vault did not report healthy within 150s; 'make up' may fail on the dependency"
+}
+
 phase_redeploy() {
     log "=== Phase 5: Redeploying on 0.17.0 ==="
 
     # A tag like "latest" does not change, so the new digest has to be pulled
     # explicitly or compose would recreate the containers on the 0.14.0 image.
     run make pull
+
+    # Phase 4 took the stack down, so Vault is sealed again. identity-hub waits on
+    # the key-vault healthcheck, which requires sealed:false - unseal before "up"
+    # or the stack deadlocks for ~130s and then fails.
+    if [ "$HAS_IDENTITY" = true ] || [ "$DRY_RUN" = true ]; then
+        run make vault-unseal
+        wait_for_vault_healthy
+    fi
+
     run make up
 
     ok "Stack redeployed"
@@ -362,8 +406,8 @@ phase_rebootstrap() {
         return 0
     fi
 
-    # Vault is sealed after any container restart; vault-unseal never
-    # re-initializes, so the existing keys are safe.
+    # Vault was unsealed in phase 5; repeat only in case "up" recreated the pod.
+    # vault-unseal never re-initializes, so the existing keys are safe.
     run make vault-unseal
     run make init-identity-hub
     run make verify-identity-hub
