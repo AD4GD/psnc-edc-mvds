@@ -30,7 +30,7 @@ if [[ "$has_identity" == true ]]; then
   echo "Note: the identity profile needs Vault unsealed. After a host restart run 'make vault-unseal'."
 fi
 
-"$ROOT_DIR/scripts/render/render-config.sh" "$ENV_FILE" "$SECRETS_FILE"
-"$ROOT_DIR/scripts/render/render-dashboard.sh" "$ENV_FILE"
+bash "$ROOT_DIR/scripts/render/render-config.sh" "$ENV_FILE" "$SECRETS_FILE"
+bash "$ROOT_DIR/scripts/render/render-dashboard.sh" "$ENV_FILE"
 
 docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${profile_args[@]}" up -d
