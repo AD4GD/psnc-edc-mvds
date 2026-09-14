@@ -85,18 +85,15 @@
     app_config_path: /usr/share/nginx/html/assets/config/app.config.json
     app_config_var: sagepublicdashboard_app_config_obj
     nginx_locations:
-      - path: /management
+      - path: /api/management
         target: "{{ sage_public_connector_address }}/api/management"
-      - path: /catalog-proxy/
+      - path: /api/catalog-proxy/
         target: "{{ sage_public_connector_address }}/api/catalog-proxy/"
-      - path: /catalog
+      - path: /api/catalog
         target: "{{ sage_public_connector_address }}/api/catalog-proxy/catalog/request"
 
-- name: "Deploy sage-public keycloak"
-  include_tasks: deploy-stateless-tasks/templates/keycloak.yaml
-  vars:
-    component: sagepublicidentityprovider
-    kc_tmp_volume: "sage-public-keycloak-tmp"
+# No sage-public keycloak: sage-public is the VIRTUAL connector and delegates
+# delegated auth to the shared data-space Keycloak (realm Organizations).
 
 - name: "Deploy edwin edc connector"
   include_tasks: deploy-stateless-tasks/templates/edc-service.yaml
@@ -162,11 +159,11 @@
     app_config_path: /usr/share/nginx/html/assets/config/app.config.json
     app_config_var: edwindashboard_app_config_obj
     nginx_locations:
-      - path: /management
+      - path: /api/management
         target: "{{ edwin_connector_address }}/api/management"
-      - path: /catalog-proxy/
+      - path: /api/catalog-proxy/
         target: "{{ edwin_connector_address }}/api/catalog-proxy/"
-      - path: /catalog
+      - path: /api/catalog
         target: "{{ edwin_connector_address }}/api/catalog-proxy/catalog/request"
 
 - name: "Deploy edwin keycloak"
@@ -184,16 +181,14 @@
       - name: api
         containerPort: 8290
         protocol: TCP
-      - name: management
-        containerPort: 8291
-        protocol: TCP
       - name: dsp
         containerPort: 8292
         protocol: TCP
       - name: control
         containerPort: 8293
         protocol: TCP
-      - name: catalog
+      # 0.17.0: the FC REST API moved from the 'catalog' context to 'management'
+      - name: management
         containerPort: 8294
         protocol: TCP
       - name: version

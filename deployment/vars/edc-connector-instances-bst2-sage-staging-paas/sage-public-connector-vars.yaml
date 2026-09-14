@@ -91,9 +91,8 @@
   # trusted issuers (JSON array of DIDs)
   EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl'] | to_json }}"
 
-  # DCP presentation scopes. Only MembershipCredential is requested by default, so the purpose and
-  # location policy constraints would never see a DataProcessorCredential and would fail closed.
-  # The alias must stay a single word: env keys map _ to . , so DATAPROCESSOR is one config level.
+  # No-op today: DcpPatchExtension hardcodes the requested scopes and never reads
+  # edc.iam.dcp.scopes.* (see src/shared-extensions/dcp-impl).
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
