@@ -85,11 +85,11 @@
     app_config_path: /usr/share/nginx/html/assets/config/app.config.json
     app_config_var: consumer_dashboard_app_config_obj
     nginx_locations:
-      - path: /management
+      - path: /api/management
         target: "{{ consumer_connector_address }}/api/management"
-      - path: /catalog-proxy/
+      - path: /api/catalog-proxy/
         target: "{{ consumer_connector_address }}/api/catalog-proxy/"
-      - path: /catalog
+      - path: /api/catalog
         target: "{{ consumer_connector_address }}/api/catalog-proxy/catalog/request"
 
 - name: "Deploy consumer keycloak"
@@ -162,11 +162,11 @@
     app_config_path: /usr/share/nginx/html/assets/config/app.config.json
     app_config_var: provider_dashboard_app_config_obj
     nginx_locations:
-      - path: /management
+      - path: /api/management
         target: "{{ provider_connector_address }}/api/management"
-      - path: /catalog-proxy/
+      - path: /api/catalog-proxy/
         target: "{{ provider_connector_address }}/api/catalog-proxy/"
-      - path: /catalog
+      - path: /api/catalog
         target: "{{ provider_connector_address }}/api/catalog-proxy/catalog/request"
 
 - name: "Deploy provider keycloak"
@@ -184,16 +184,14 @@
       - name: api
         containerPort: 8290
         protocol: TCP
-      - name: management
-        containerPort: 8291
-        protocol: TCP
       - name: dsp
         containerPort: 8292
         protocol: TCP
       - name: control
         containerPort: 8293
         protocol: TCP
-      - name: catalog
+      # 0.17.0: the FC REST API moved from the 'catalog' context to 'management'
+      - name: management
         containerPort: 8294
         protocol: TCP
       - name: version

@@ -54,6 +54,14 @@ VAULT_STS_NAME="${VAULT_STATEFULSET_NAME:-${APPLICATION_NAME}-vault-${VAULT_INST
 VAULT_POD_NAME="${VAULT_STS_NAME}-0"
 VAULT_ADDR_LOCAL="http://127.0.0.1:8200"
 
+# Shamir seal. A threshold above 1 means the shares are never written to disk: they are
+# printed once for out-of-band distribution and supplied per unseal via VAULT_UNSEAL_KEYS.
+VAULT_KEY_SHARES="${VAULT_KEY_SHARES:-1}"
+VAULT_KEY_THRESHOLD="${VAULT_KEY_THRESHOLD:-1}"
+
+# Unseal an already-initialized Vault and stop there (used after a pod restart).
+UNSEAL_ONLY="${VAULT_UNSEAL_ONLY:-false}"
+
 echo "Using namespace: ${NAMESPACE}"
 echo "Using Vault StatefulSet: ${VAULT_STS_NAME}"
 
@@ -62,6 +70,34 @@ kubectl -n "$NAMESPACE" wait --for=condition=Ready "pod/${VAULT_POD_NAME}" --tim
 vault_exec() {
   local cmd="$1"
   kubectl -n "$NAMESPACE" exec "$VAULT_POD_NAME" -- sh -lc "$cmd"
+}
+
+unseal_vault() {
+  local keys=() key i
+  if (( VAULT_KEY_THRESHOLD <= 1 )); then
+    keys=("${VAULT_UNSEAL_KEY:-}")
+  elif [[ -n "${VAULT_UNSEAL_KEYS:-}" ]]; then
+    IFS=', ' read -r -a keys <<< "$VAULT_UNSEAL_KEYS"
+  elif [[ -t 0 ]]; then
+    for (( i = 1; i <= VAULT_KEY_THRESHOLD; i++ )); do
+      read -r -s -p "Unseal share ${i}/${VAULT_KEY_THRESHOLD}: " key && echo
+      keys+=("$key")
+    done
+  else
+    echo "Vault needs ${VAULT_KEY_THRESHOLD} unseal shares: set VAULT_UNSEAL_KEYS or run this script interactively" >&2
+    exit 1
+  fi
+
+  for key in "${keys[@]}"; do
+    [[ -n "$key" ]] || continue
+    vault_exec "VAULT_ADDR=${VAULT_ADDR_LOCAL} vault operator unseal '${key}' >/dev/null" || true
+    if vault_exec "VAULT_ADDR=${VAULT_ADDR_LOCAL} vault status -format=json" | jq -e '.sealed == false' >/dev/null; then
+      return 0
+    fi
+  done
+
+  echo "Vault is still sealed after ${#keys[@]} share(s)" >&2
+  exit 1
 }
 
 status_json="$(vault_exec "VAULT_ADDR=${VAULT_ADDR_LOCAL} vault status -format=json" 2>/dev/null || true)"
@@ -74,29 +110,51 @@ initialized="$(echo "$status_json" | jq -r '.initialized')"
 sealed="$(echo "$status_json" | jq -r '.sealed')"
 
 if [[ "$initialized" != "true" ]]; then
-  echo "Vault is not initialized, running init"
-  init_json="$(vault_exec "VAULT_ADDR=${VAULT_ADDR_LOCAL} vault operator init -key-shares=1 -key-threshold=1 -format=json")"
-  VAULT_UNSEAL_KEY="$(echo "$init_json" | jq -r '.unseal_keys_b64[0]')"
+  echo "Vault is not initialized, running init (shares=${VAULT_KEY_SHARES}, threshold=${VAULT_KEY_THRESHOLD})"
+  init_json="$(vault_exec "VAULT_ADDR=${VAULT_ADDR_LOCAL} vault operator init -key-shares=${VAULT_KEY_SHARES} -key-threshold=${VAULT_KEY_THRESHOLD} -format=json")"
   VAULT_ROOT_TOKEN="$(echo "$init_json" | jq -r '.root_token')"
 
-  if [[ -z "$VAULT_UNSEAL_KEY" || -z "$VAULT_ROOT_TOKEN" || "$VAULT_UNSEAL_KEY" == "null" || "$VAULT_ROOT_TOKEN" == "null" ]]; then
+  if [[ -z "$VAULT_ROOT_TOKEN" || "$VAULT_ROOT_TOKEN" == "null" ]]; then
     echo "Vault init failed: ${init_json}" >&2
     exit 1
   fi
 
-  upsert_env "$VAULT_SECRETS_FILE" "VAULT_UNSEAL_KEY" "$VAULT_UNSEAL_KEY"
   upsert_env "$VAULT_SECRETS_FILE" "VAULT_ROOT_TOKEN" "$VAULT_ROOT_TOKEN"
+
+  if (( VAULT_KEY_THRESHOLD > 1 )); then
+    echo
+    echo "Distribute these ${VAULT_KEY_SHARES} unseal shares to separate key holders now."
+    echo "They are not stored anywhere; ${VAULT_KEY_THRESHOLD} of them are required for every unseal."
+    echo
+    echo "$init_json" | jq -r '.unseal_keys_b64[]'
+    echo
+  else
+    VAULT_UNSEAL_KEY="$(echo "$init_json" | jq -r '.unseal_keys_b64[0]')"
+    upsert_env "$VAULT_SECRETS_FILE" "VAULT_UNSEAL_KEY" "$VAULT_UNSEAL_KEY"
+  fi
   sealed="true"
 fi
 
-if [[ -z "${VAULT_UNSEAL_KEY:-}" || -z "${VAULT_ROOT_TOKEN:-}" ]]; then
-  echo "VAULT_UNSEAL_KEY or VAULT_ROOT_TOKEN is missing. Check $VAULT_SECRETS_FILE" >&2
+if (( VAULT_KEY_THRESHOLD <= 1 )) && [[ -z "${VAULT_UNSEAL_KEY:-}" ]]; then
+  echo "VAULT_UNSEAL_KEY is missing. Check $VAULT_SECRETS_FILE" >&2
   exit 1
 fi
 
 if [[ "$sealed" == "true" ]]; then
   echo "Vault is sealed, unsealing"
-  vault_exec "VAULT_ADDR=${VAULT_ADDR_LOCAL} vault operator unseal '${VAULT_UNSEAL_KEY}' >/dev/null"
+  unseal_vault
+fi
+
+# An unseal-only run stops here: policy and service token already exist, and minting a new
+# token would force a re-patch of the Kubernetes secrets plus a rollout restart.
+if [[ "$UNSEAL_ONLY" == "true" ]]; then
+  echo "Vault is unsealed."
+  exit 0
+fi
+
+if [[ -z "${VAULT_ROOT_TOKEN:-}" ]]; then
+  echo "VAULT_ROOT_TOKEN is missing. Check $VAULT_SECRETS_FILE" >&2
+  exit 1
 fi
 
 mounts_json="$(vault_exec "VAULT_ADDR=${VAULT_ADDR_LOCAL} VAULT_TOKEN='${VAULT_ROOT_TOKEN}' vault secrets list -format=json")"

@@ -1,10 +1,14 @@
 %:
 	@:
-.PHONY: help init check-env render render-dataspace-config vault-init up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub pull clean
+.PHONY: help init check-env render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub register-virtual-participant migrate-edc-v0.14.0-to-v0.17.0 pull clean
 
 PROFILES ?=
 SERVICE ?=
 PARTICIPANT ?=
+LOGIN ?=
+REMOVE ?=
+CONFIRM ?=
+DRY_RUN ?=
 VERIFY_VERBOSE ?=false
 DATASPACE_CONFIG_DIR ?=./.generated/dataspace-config
 
@@ -30,7 +34,7 @@ help: ## Show help (profiles from .env: COMPOSE_PROFILES)
 	@echo '  make PROFILES="keycloak identity storage" up'
 	@echo ''
 	@echo 'Targets:'
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
 init: ## Create .env and .env.secrets from examples
 	@if [ ! -f $(ENV_FILE) ]; then \
@@ -69,6 +73,9 @@ render-dataspace-config: check-env ## Render init/verify dataspace config JSON f
 vault-init: check-env ## Initialize/unseal local Vault for identity profile
 	bash ./scripts/vault-init-unseal.sh ./$(COMPOSE_FILE) ./$(ENV_FILE) ./.env.secrets
 
+vault-unseal: check-env ## Unseal an already-initialized Vault (needed after every restart)
+	VAULT_UNSEAL_ONLY=true bash ./scripts/vault-init-unseal.sh ./$(COMPOSE_FILE) ./$(ENV_FILE) ./.env.secrets
+
 up: check-env ## Start required section + optional profiles (from .env COMPOSE_PROFILES or PROFILES override)
 	bash ./scripts/up.sh ./$(COMPOSE_FILE) ./$(ENV_FILE) ./.env.secrets "$(EFFECTIVE_PROFILES)"
 
@@ -106,7 +113,7 @@ python-deps: python-venv ## Install Python dependencies into repo virtualenv
 	fi; \
 	python -m pip install -r ./scripts/keycloak/requirements.txt
 
-configure-participant: check-env python-venv ## Configure participant Keycloak realm/clients/groups
+configure-participant: check-env python-deps ## Configure participant Keycloak realm/clients/groups
 	@set -a; \
 	. ./$(ENV_FILE); \
 	. ./.env.secrets; \
@@ -116,7 +123,7 @@ configure-participant: check-env python-venv ## Configure participant Keycloak r
 	fi; \
 	$(PYTHON_BIN) ./scripts/keycloak/configure_participant.py
 
-ensure-connector: check-env python-venv ## Ensure connector client/role/group for participant
+ensure-connector: check-env python-deps ## Ensure connector client/role/group for participant
 	@set -a; \
 	. ./$(ENV_FILE); \
 	. ./.env.secrets; \
@@ -138,6 +145,21 @@ verify-identity-hub: render-dataspace-config ## Verify dataspace state using sam
 	if [ -n "$(PARTICIPANT)" ]; then args="$$args --participant $(PARTICIPANT)"; fi; \
 	if [ "$(VERIFY_VERBOSE)" = "true" ] || [ "$(VERIFY_VERBOSE)" = "1" ]; then args="$$args --verbose"; fi; \
 	bash ./scripts/configure/verify-identity-hub.sh $$args
+
+register-virtual-participant: check-env ## Provision one tenant on a virtual connector (LOGIN=<name>, REMOVE=true to undo)
+	@if [ -z "$(LOGIN)" ]; then \
+		echo "Set LOGIN=<name>, e.g. make register-virtual-participant LOGIN=participant1"; \
+		exit 1; \
+	fi
+	@args="--login $(LOGIN) --env ./$(ENV_FILE)"; \
+	if [ "$(REMOVE)" = "true" ] || [ "$(REMOVE)" = "1" ]; then args="$$args --remove"; fi; \
+	bash ./scripts/configure/register-virtual-participant.sh $$args
+
+migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0 (DESTRUCTIVE; DRY_RUN=true to preview)
+	@args=""; \
+	if [ "$(CONFIRM)" = "yes" ]; then args="$$args --yes"; fi; \
+	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
+	bash ./scripts/configure/migrate-edc-v0.14.0-to-v0.17.0.sh $$args
 
 pull: check-env ## Pull images for selected profiles
 	$(COMPOSE) $(PROFILE_ARGS) pull

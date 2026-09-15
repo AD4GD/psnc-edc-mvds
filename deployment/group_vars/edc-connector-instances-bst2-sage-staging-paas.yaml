@@ -370,7 +370,6 @@ routes:
     service: "{{ application }}-keyvaultsagepublic"
     target_port: vault-http
 
-  # sage-public keycloak
   # sage-public backend
   - name: sage-public-backend
     host: "{{ sage_public_backend_address | regex_replace('^https?://', '') }}"

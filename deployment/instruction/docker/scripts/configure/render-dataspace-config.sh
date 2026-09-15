@@ -45,23 +45,32 @@ load_dotenv_file() {
 normalize_string_value() {
   local value="$1"
 
-  # Remove surrounding quotes repeatedly, e.g. '""secret""' -> 'secret'.
-  while true; do
-    if [[ "$value" =~ ^".*"$ ]]; then
-      value="${value:1:${#value}-2}"
-      continue
-    fi
-    if [[ "$value" =~ ^'.*'$ ]]; then
-      value="${value:1:${#value}-2}"
-      continue
-    fi
-    break
+  # Unescape wrapped quotes and trim any repeated surrounding quotes.
+  value="${value//\\\"/\"}"
+  while [[ -n "$value" && ( "${value:0:1}" == '"' || "${value:0:1}" == "'" ) ]]; do
+    value="${value:1}"
+  done
+  while [[ -n "$value" && ( "${value: -1}" == '"' || "${value: -1}" == "'" ) ]]; do
+    value="${value::-1}"
   done
 
   echo "$value"
 }
 
+normalize_int_value() {
+  local value="$1"
+  local fallback="$2"
+  value="$(normalize_string_value "$value")"
+  if [[ "$value" =~ ^[0-9]+$ ]]; then
+    echo "$value"
+  else
+    echo "$fallback"
+  fi
+}
+
 load_dotenv_file "$ENV_FILE"
+# make vault-init writes VAULT_SERVICE_TOKEN here; the participant file needs it to
+# seed the identity hub's AES key.
 load_dotenv_file "$SECRETS_FILE"
 
 PUBLIC_SCHEME="${PUBLIC_SCHEME:-https}"
@@ -85,7 +94,6 @@ if [[ -z "$PARTICIPANT_ID" || "$PARTICIPANT_ID" == *'${'* ]]; then
   PARTICIPANT_ID="did:web:${IDENTITY_HUB_HOST}:${CONNECTOR_ID}"
 fi
 CONNECTOR_STS_CLIENT_SECRET_ALIAS="${CONNECTOR_STS_CLIENT_SECRET_ALIAS:-sts-client-secret}"
-CONNECTOR_API_KEY="${CONNECTOR_API_KEY:-edc}"
 IDENTITY_HUB_SUPERUSER_KEY="${IDENTITY_HUB_SUPERUSER_KEY:-CHANGE_ME_IDENTITY_HUB_SUPERUSER_KEY}"
 DATASPACE_HUB_URL="${DATASPACE_HUB_URL:-${DATA_SPACE_HUB_URL:-CHANGE_ME_DATASPACE_HUB_URL}}"
 DATASPACE_MAX_WAIT_SECONDS="${DATASPACE_MAX_WAIT_SECONDS:-120}"
@@ -96,44 +104,65 @@ CONNECTOR_STS_CLIENT_SECRET_ALIAS="$(normalize_string_value "$CONNECTOR_STS_CLIE
 IDENTITY_HUB_ADDRESS="$(normalize_string_value "$IDENTITY_HUB_ADDRESS")"
 IDENTITY_HUB_SUPERUSER_KEY="$(normalize_string_value "$IDENTITY_HUB_SUPERUSER_KEY")"
 VAULT_ADDRESS="$(normalize_string_value "$VAULT_ADDRESS")"
-CONNECTOR_API_KEY="$(normalize_string_value "$CONNECTOR_API_KEY")"
 DATASPACE_HUB_URL="$(normalize_string_value "$DATASPACE_HUB_URL")"
 PUBLIC_SCHEME="$(normalize_string_value "$PUBLIC_SCHEME")"
 CONNECTOR_HOST="$(normalize_string_value "$CONNECTOR_HOST")"
+DATASPACE_MAX_WAIT_SECONDS="$(normalize_int_value "$DATASPACE_MAX_WAIT_SECONDS" "120")"
+DATASPACE_POLL_INTERVAL_SECONDS="$(normalize_int_value "$DATASPACE_POLL_INTERVAL_SECONDS" "3")"
+
+# Context id is the last ":" segment of the DID, matching how init-identity-hub.sh
+# derives it when the participant file omits it.
+PARTICIPANT_CONTEXT_ID="$(normalize_string_value "${PARTICIPANT_CONTEXT_ID:-}")"
+if [[ -z "$PARTICIPANT_CONTEXT_ID" || "$PARTICIPANT_CONTEXT_ID" == *'${'* ]]; then
+  PARTICIPANT_CONTEXT_ID="${PARTICIPANT_ID##*:}"
+fi
+IDENTITY_HUB_AES_KEY_ALIAS="$(normalize_string_value "${IDENTITY_HUB_AES_KEY_ALIAS:-ih-aes-key}")"
+VAULT_SERVICE_TOKEN="$(normalize_string_value "${VAULT_SERVICE_TOKEN:-}")"
 
 mkdir -p "$OUT_DIR/participants"
 
-cat > "$OUT_DIR/dataspace.json" <<EOF
-{
-  "data_space_hub": {
-    "url": "${DATASPACE_HUB_URL}"
-  },
-  "timeouts": {
-    "max_wait_seconds": ${DATASPACE_MAX_WAIT_SECONDS},
-    "poll_interval_seconds": ${DATASPACE_POLL_INTERVAL_SECONDS}
-  }
-}
-EOF
+jq -n \
+  --arg url "$DATASPACE_HUB_URL" \
+  --argjson max_wait "$DATASPACE_MAX_WAIT_SECONDS" \
+  --argjson poll_interval "$DATASPACE_POLL_INTERVAL_SECONDS" \
+  '{
+    data_space_hub: { url: $url },
+    timeouts: {
+      max_wait_seconds: $max_wait,
+      poll_interval_seconds: $poll_interval
+    }
+  }' > "$OUT_DIR/dataspace.json"
 
-cat > "$OUT_DIR/participants/participant.json" <<EOF
-{
-  "did": "${PARTICIPANT_ID}",
-  "sts_client_secret_alias": "${CONNECTOR_STS_CLIENT_SECRET_ALIAS}",
-  "identity_hub": {
-    "base_url": "${IDENTITY_HUB_ADDRESS}",
-    "identity_api_url": "${IDENTITY_HUB_ADDRESS}/api/identity",
-    "credentials_api_url": "${IDENTITY_HUB_ADDRESS}/api/credentials",
-    "api_key": "${IDENTITY_HUB_SUPERUSER_KEY}",
-    "vault_address": "${VAULT_ADDRESS}",
-    "public_key_pem_path": "certs/consumer_public.pem"
-  },
-  "connector": {
-    "management_api_url": "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/api/management",
-    "api_key": "${CONNECTOR_API_KEY}",
-    "dsp_url": "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/api/dsp"
-  }
-}
-EOF
+jq -n \
+  --arg did "$PARTICIPANT_ID" \
+  --arg participant_context_id "$PARTICIPANT_CONTEXT_ID" \
+  --arg sts_alias "$CONNECTOR_STS_CLIENT_SECRET_ALIAS" \
+  --arg ih_base "$IDENTITY_HUB_ADDRESS" \
+  --arg ih_api_key "$IDENTITY_HUB_SUPERUSER_KEY" \
+  --arg vault_addr "$VAULT_ADDRESS" \
+  --arg vault_token "$VAULT_SERVICE_TOKEN" \
+  --arg aes_key_alias "$IDENTITY_HUB_AES_KEY_ALIAS" \
+  --arg connector_mgmt_url "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/api/management" \
+  --arg connector_dsp_url "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/api/dsp" \
+  '{
+    did: $did,
+    participant_context_id: $participant_context_id,
+    sts_client_secret_alias: $sts_alias,
+    identity_hub: {
+      base_url: $ih_base,
+      identity_api_url: ($ih_base + "/api/identity"),
+      credentials_api_url: ($ih_base + "/api/credentials"),
+      api_key: $ih_api_key,
+      vault_address: $vault_addr,
+      vault_token: $vault_token,
+      aes_key_alias: $aes_key_alias,
+      public_key_pem_path: "certs/consumer_public.pem"
+    },
+    connector: {
+      management_api_url: $connector_mgmt_url,
+      dsp_url: $connector_dsp_url
+    }
+  }' > "$OUT_DIR/participants/participant.json"
 
 if [[ -f "./scripts/configure/config/certs/consumer_public.pem" ]]; then
   mkdir -p "$OUT_DIR/certs"

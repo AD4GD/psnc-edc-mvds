@@ -370,7 +370,6 @@ routes:
     service: "{{ application }}-keyvaultceadspublic"
     target_port: vault-http
 
-  # ceads-public keycloak
   # ceads-public backend
   - name: ceads-public-backend
     host: "{{ ceads_public_backend_address | regex_replace('^https?://', '') }}"

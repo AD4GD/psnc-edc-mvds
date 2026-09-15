@@ -82,7 +82,8 @@
   # trusted issuers (JSON array of DIDs)
   EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl'] | to_json }}"
 
-  # DCP presentation scopes. Only MembershipCredential is requested by default
+  # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
+  # and a token that does not authorize it is refused with 403 by the holder.
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read

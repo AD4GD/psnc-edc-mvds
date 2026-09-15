@@ -1,11 +1,10 @@
-random_storage_user: "{{ lookup('password', '/dev/null length=12 chars=ascii_lowercase') }}"
-random_storage_pass: "{{ lookup('password', '/dev/null length=16 chars=ascii_letters,digits') }}"
-
 consback_configmap__05_defaults:
-  MINIO_ENDPOINT: "{{ storage_address }}"
+  # In-cluster: the backend uploads server-side, so the public storage route is only
+  # for the RustFS console.
+  S3_ENDPOINT_URL: "http://{{ application }}-storage:9000"
+  S3_BUCKET: "downloads"
+  S3_DEFAULT_PREFIX: "edc-transfers"
+  S3_DEFAULT_FOLDER: "default"
 
-consback_secret__05_defaults:
-  MINIO_ACCESS_KEY:
-    when_missing: "{{ random_storage_user }}"
-  MINIO_SECRET_KEY:
-    when_missing: "{{ random_storage_pass }}"
+# S3_ACCESS_KEY / S3_SECRET_KEY are not set here - the consumer-backend deployment
+# reads them straight from the storage secret (see storage-vars.yaml).

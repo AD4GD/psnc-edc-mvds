@@ -18,7 +18,7 @@ base_image_registry_domain: "{{ registry_domain }}"
 base_image_registry_project: "base"
 connectorconsumer_init_containers_base_image: "{{ base_image_registry_domain }}/{{ base_image_registry_project }}/alpine:3.8"
 connectorprovider_init_containers_base_image: "{{ base_image_registry_domain }}/{{ base_image_registry_project }}/alpine:3.8"
-minio_init_containers_base_image: "{{ base_image_registry_domain }}/{{ base_image_registry_project }}/alpine:3.8"
+storage_init_containers_base_image: "{{ base_image_registry_domain }}/{{ base_image_registry_project }}/library/busybox:1.36"
 vault_init_containers_base_image: "{{ base_image_registry_domain }}/{{ base_image_registry_project }}/library/busybox:1.36"
 
 readiness_probe_initial_delay: 3
@@ -62,7 +62,7 @@ stateless_services_image_tag: "{{ image_tag }}"
 # TODO DV-276: this should be a fixed value
 stateful_services_image_tag: "{{ image_tag }}"
 use_backup_velero_io_backup_volumes_annotation: false
-use_minio_backup_velero_io_backup_volumes_annotation: false
+use_storage_backup_velero_io_backup_volumes_annotation: false
 
 stateless_services_image_pull_policy: "{{ 'IfNotPresent' if stateless_services_image_tag.startswith('commit-') else 'Always' }}"
 
@@ -77,7 +77,7 @@ SENTRY_DSN: "https://132b6f2afb0c43b993b3f094c58a6658@sentry.apps.psnc.pl/6"
 SECRET_KEY:
   when_missing: "{{ random_django_secret_key }}"
 
-deployed_parameters_packs: "{{ ['connectorconsumer', 'identityhubconsumer', 'consumerdashboard', 'identityproviderconsumer', 'connectorprovider', 'identityhubprovider', 'providerdashboard', 'identityproviderprovider', 'consback', 'federatedcatalog', 'dataspacehub', 'identityproviderdataspace', 'dataspaceportal', 'identityhubfederatedcatalog', 'keyvaultconsumer', 'keyvaultprovider', 'keyvaultdataspacehub', 'keyvaultfederatedcatalog', 'mailservice'] }}"
+deployed_parameters_packs: "{{ ['connectorconsumer', 'identityhubconsumer', 'consumerdashboard', 'identityproviderconsumer', 'connectorprovider', 'identityhubprovider', 'providerdashboard', 'identityproviderprovider', 'consback', 'storage', 'federatedcatalog', 'dataspacehub', 'identityproviderdataspace', 'dataspaceportal', 'identityhubfederatedcatalog', 'keyvaultconsumer', 'keyvaultprovider', 'keyvaultdataspacehub', 'keyvaultfederatedcatalog', 'mailservice'] }}"
 
 # RESOURCES
 #consumer
@@ -113,12 +113,15 @@ consback_resources:
     cpu: "1"
     memory: "400Mi"
 
-minio_resources:
+# object storage (RustFS, S3-compatible)
+storage_image: "rustfs/rustfs:1.0.0-alpha.87"
+storage_pvc_size: "10Gi"
+storage_resources:
   requests:
-    cpu: "1000m"
+    cpu: "100m"
     memory: "300Mi"
   limits:
-    cpu: "1500m"
+    cpu: "1"
     memory: "1Gi"
 
 identityproviderconsumer_resources:
@@ -243,8 +246,8 @@ data_space_keycloak_hostname: "data-space-keycloak-dcp-data-space.apps.bst2.paas
 
 # CONFIG OBJECTS
 consumer_dashboard_app_config_obj:
-  managementApiUrl: "https://consumer-connector-dcp-data-space.apps.bst2.paas.psnc.pl/api/management"
-  catalogUrl: "https://consumer-connector-dcp-data-space.apps.bst2.paas.psnc.pl/api/catalog-proxy/catalog/request"
+  managementApiUrl: "/api/management"
+  catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-4"
   deploymentMode: "production"
   backendUrl: "https://consumer-backend-dcp-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
@@ -252,8 +255,8 @@ consumer_dashboard_app_config_obj:
   oauthClientId: "data-space-users"
 
 provider_dashboard_app_config_obj:
-  managementApiUrl: "https://provider-connector-dcp-data-space.apps.bst2.paas.psnc.pl/api/management"
-  catalogUrl: "https://provider-connector-dcp-data-space.apps.bst2.paas.psnc.pl/api/catalog-proxy/catalog/request"
+  managementApiUrl: "/api/management"
+  catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-3"
   deploymentMode: "production"
   backendUrl: "https://consumer-backend-dcp-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
@@ -378,6 +381,19 @@ routes:
     service: "{{ application }}-consback"
     target_port: receiver
 
+  # object storage: the RustFS console lives on / and calls the S3 port under /api,
+  # so both routes share one host and the more specific path wins.
+  - name: storage-api
+    host: "{{ storage_address | regex_replace('^https?://', '') }}"
+    path: "/api"
+    service: "{{ application }}-storage"
+    target_port: s3
+
+  - name: storage-console
+    host: "{{ storage_address | regex_replace('^https?://', '') }}"
+    service: "{{ application }}-storage"
+    target_port: console
+
   # provider connector
   - name: provider-connector-api
     host: "{{ provider_connector_address | regex_replace('^https?://', '') }}"
@@ -488,12 +504,6 @@ routes:
     service: "{{ application }}-federatedcatalog"
     target_port: api
 
-  - name: federated-catalog-management
-    host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
-    path: "/api/management"
-    service: "{{ application }}-federatedcatalog"
-    target_port: management
-
   - name: federated-catalog-dsp
     host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
     path: "/api/dsp"
@@ -506,11 +516,13 @@ routes:
     service: "{{ application }}-federatedcatalog"
     target_port: control
 
+  # 0.17.0: the FC REST API is served by the management context. The external path
+  # stays /api/catalog, so clients and the connectors' catalog proxy are unaffected.
   - name: federated-catalog-catalog
     host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
     path: "/api/catalog"
     service: "{{ application }}-federatedcatalog"
-    target_port: catalog
+    target_port: management
 
   - name: federated-catalog-version
     host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
