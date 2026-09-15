@@ -25,7 +25,7 @@ GIT_TAG_TAGS := $(if $(filter $(GIT_IS_CLEAN),clean),$(foreach tag,$(shell git t
 
 IMAGES := $(subst /,\:,$(subst /Dockerfile,,$(DOCKERFILES)))
 BUILD_IMAGES := $(foreach image,$(IMAGES),build-$(image))
-PUSH_IMAGES := $(filter-out push-base, $(filter-out %-builder, $(foreach image,$(IMAGES),push-$(image))))
+PUSH_IMAGES := $(filter-out %-builder, $(foreach image,$(IMAGES),push-$(image)))
 HISTORY_IMAGES := $(foreach image,$(IMAGES),history-$(image))
 RUN_IMAGES := $(foreach image,$(IMAGES),run-$(image))
 CLEAN_IMAGES := $(foreach image,$(IMAGES),clean-$(image))
