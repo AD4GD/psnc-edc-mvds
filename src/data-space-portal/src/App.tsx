@@ -5,6 +5,7 @@ import { HomePage } from "./pages/HomePage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { ConnectorsPage } from "./pages/ConnectorsPage";
 import { RequestVcPage } from "./pages/RequestVcPage";
 import { AdminRegistrationsPage } from "./pages/AdminRegistrationsPage";
 import { AdminParticipantsPage } from "./pages/AdminParticipantsPage";
@@ -29,6 +30,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/connectors"
+            element={
+              <ProtectedRoute>
+                <ConnectorsPage />
               </ProtectedRoute>
             }
           />

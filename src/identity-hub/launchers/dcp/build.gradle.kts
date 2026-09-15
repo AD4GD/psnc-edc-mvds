@@ -26,6 +26,7 @@ dependencies {
     implementation(libs.edc.ih.spi.credentials) // needed in the extensions here
 
     runtimeOnly(libs.edc.bom.identityhub)
+    runtimeOnly(libs.edc.encryption.aes)
     if (project.properties.getOrDefault("persistence", "false") == "true") {
         runtimeOnly(libs.edc.vault.hashicorp)
         runtimeOnly(libs.edc.bom.identityhub.sql)

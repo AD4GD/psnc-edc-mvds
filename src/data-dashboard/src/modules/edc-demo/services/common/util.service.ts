@@ -12,6 +12,29 @@ export class UtilService {
         return element.offsetWidth < element.scrollWidth;
     }
 
+    /**
+     * Extracts a human-readable message from a management API error response.
+     * EDC returns errors as an array of ApiErrorDetail objects: [{message, type, path, invalidValue}].
+     */
+    getApiErrorMessage(err: any): string | null {
+        let body = err?.error;
+        if (typeof body === 'string') {
+            try {
+                body = JSON.parse(body);
+            } catch {
+                return body || null;
+            }
+        }
+        if (Array.isArray(body)) {
+            const messages = body.map((detail: any) => detail?.message).filter((message: any) => !!message);
+            if (messages.length) return messages.join('; ');
+        }
+        if (body && typeof body === 'object' && typeof body.message === 'string') {
+            return body.message;
+        }
+        return null;
+    }
+
     searchThroughMetadata(metadata: Record<string, any>, searchText: string) {
         const lowerSearch = searchText.toLowerCase();
 

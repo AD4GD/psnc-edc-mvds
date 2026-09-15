@@ -5,11 +5,13 @@ services:
       - ../docker/mail-service/config/configuration.properties:/app/.env:ro
   federated-catalog:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/federated-catalog:${IMAGE_TAG}
+    entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
     volumes:
       - ./.generated/docker/federated-catalog/config/configuration.properties:/app/configuration.properties:ro
       - 'federated-catalog-postgresql:/bitnami/postgresql'
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
+      HEALTH_CHECK_PORT: "8290"
     depends_on:
       federated-catalog-postgres:
         condition: service_healthy
@@ -21,11 +23,20 @@ services:
         condition: service_started
   fc-ih:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
+    entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
+    ports:
+      - "7100:7100"
+      - "7101:7101"
+      - "7102:7102"
+      - "7103:7103"
+      - "7105:7105"
+      - "7106:7106"
     volumes:
       - ./.generated/docker/identity-hub/config/configuration-fc.properties:/app/configuration.properties:ro
       - ../docker/identity-hub/credentials/federated-catalog:/app/credentials/federated-catalog:ro
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
+      HEALTH_CHECK_PORT: "7100"
     depends_on:
       federated-catalog-ih-postgres:
         condition: service_healthy
@@ -154,11 +165,14 @@ services:
         condition: service_started
       fc-ih-vault:
         condition: service_started
+      virtual-vault:
+        condition: service_started
     environment:
       DSH_VAULT_ADDR: http://data-space-hub-vault:8200
       PROVIDER_VAULT_ADDR: http://provider-ih-vault:8200
       CONSUMER_VAULT_ADDR: http://consumer-ih-vault:8200
       FC_VAULT_ADDR: http://fc-ih-vault:8200
+      VIRTUAL_VAULT_ADDR: http://virtual-vault:8200
     volumes:
       - ../bin/vault-init-unseal.sh:/work/vault-init-unseal.sh:ro
       - ../compose/vaults.json:/work/vaults.json:ro

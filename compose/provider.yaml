@@ -1,10 +1,12 @@
 services:
   provider-connector:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/connector:${IMAGE_TAG}
+    entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
     volumes:
       - ./.generated/docker/connector/config/configuration-provider.properties:/app/configuration.properties:ro
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
+      HEALTH_CHECK_PORT: "8190"
     user: "root"
     depends_on:
       provider-postgres:
@@ -28,6 +30,17 @@ services:
       timeout: 5s
       retries: 10
 
+  data-source:
+    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/data-source:${IMAGE_TAG}
+    ports:
+      - "5050:5000"
+    environment:
+      KEYCLOAK_JWKS_URL: http://provider.keycloak.localhost/realms/Organizations/protocol/openid-connect/certs
+      # KEYCLOAK_ISSUER: http://provider.keycloak.localhost/realms/Organizations  # optional, to also verify iss
+    depends_on:
+      provider-keycloak:
+        condition: service_started
+
   provider-dashboard:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/data-dashboard:${IMAGE_TAG}
     restart: unless-stopped
@@ -40,11 +53,13 @@ services:
   # Digital Wallet System
   provider-ih:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
+    entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
     volumes:
       - ./.generated/docker/identity-hub/config/configuration-provider.properties:/app/configuration.properties:ro
       - ../docker/identity-hub/credentials/provider:/app/credentials/provider:ro
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
+      HEALTH_CHECK_PORT: "7090"
     depends_on:
       provider-connector:
         condition: service_started

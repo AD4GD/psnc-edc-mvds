@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+# Publish shared extensions to the local maven repo (launchers depend on them)
+cd /libs
+chmod +x ./gradlew
+./gradlew publishToMavenLocal --no-daemon
+
+# Build the launcher and stage the jar
+cd /app
+chmod +x ./gradlew
+./gradlew --version
+./gradlew "launchers:${LAUNCHER_TYPE}:build" --no-daemon
+cp "/app/launchers/${LAUNCHER_TYPE}/build/libs/${JAR_NAME}" /app/app.jar

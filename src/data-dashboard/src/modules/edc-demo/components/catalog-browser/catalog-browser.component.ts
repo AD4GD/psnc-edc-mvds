@@ -126,11 +126,15 @@ export class CatalogBrowserComponent implements OnInit, OnDestroy {
     })?.[0];
     
     if (!asset) return {};
-    
+
+    if (asset['edc:metadata']) {
+      return asset['edc:metadata'];
+    }
+
     if (asset['metadata']) {
       return asset['metadata'];
     }
-    
+
     // Fallback to METADATA_CONTEXT (old JSON-LD transformed format)
     return asset[METADATA_CONTEXT]?.[0] || {};
   }

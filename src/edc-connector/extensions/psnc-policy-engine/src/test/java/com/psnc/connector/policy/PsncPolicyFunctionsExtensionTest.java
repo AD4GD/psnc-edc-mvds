@@ -1,0 +1,60 @@
+package com.psnc.connector.policy;
+
+import com.psnc.connector.policy.functions.CredentialClaimConstraintFunction;
+import com.psnc.connector.policy.functions.TimeIntervalConstraintFunction;
+import org.eclipse.edc.connector.controlplane.catalog.spi.policy.CatalogPolicyContext;
+import org.eclipse.edc.connector.controlplane.contract.spi.policy.ContractNegotiationPolicyContext;
+import org.eclipse.edc.connector.controlplane.contract.spi.policy.TransferProcessPolicyContext;
+import org.eclipse.edc.connector.policy.monitor.spi.PolicyMonitorContext;
+import org.eclipse.edc.junit.extensions.DependencyInjectionExtension;
+import org.eclipse.edc.policy.engine.spi.PolicyEngine;
+import org.eclipse.edc.policy.engine.spi.RuleBindingRegistry;
+import org.eclipse.edc.policy.model.Duty;
+import org.eclipse.edc.policy.model.Permission;
+import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isA;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+@ExtendWith(DependencyInjectionExtension.class)
+class PsncPolicyFunctionsExtensionTest {
+
+    private final PolicyEngine policyEngine = mock(PolicyEngine.class);
+    private final RuleBindingRegistry ruleBindingRegistry = mock(RuleBindingRegistry.class);
+
+    @BeforeEach
+    void setUp(ServiceExtensionContext context) {
+        context.registerService(PolicyEngine.class, policyEngine);
+        context.registerService(RuleBindingRegistry.class, ruleBindingRegistry);
+    }
+
+    @Test
+    void initialize_registersFunctionsAndBindings(PsncPolicyFunctionsExtension extension, ServiceExtensionContext context) {
+        extension.initialize(context);
+
+        // (2 time + 2 purpose + 2 location + 1 membership aliases) x 3 participant contexts x 3 rule types
+        // + 2 time aliases x 3 rule types in the policy-monitor context
+        verify(policyEngine, times(69)).registerFunction(any(), any(), anyString(), any());
+
+        verify(policyEngine).registerFunction(eq(CatalogPolicyContext.class), eq(Permission.class),
+                eq(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "purpose"), isA(CredentialClaimConstraintFunction.class));
+        verify(policyEngine).registerFunction(eq(TransferProcessPolicyContext.class), eq(Permission.class),
+                eq(PolicyVocabulary.EDC_NAMESPACE + "regionLocation"), isA(CredentialClaimConstraintFunction.class));
+        verify(policyEngine).registerFunction(eq(PolicyMonitorContext.class), eq(Duty.class),
+                eq(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "timeInterval"), isA(TimeIntervalConstraintFunction.class));
+
+        verify(ruleBindingRegistry).bind(PolicyVocabulary.ODRL_USE_ACTION, CatalogPolicyContext.CATALOG_SCOPE);
+        verify(ruleBindingRegistry).bind(PolicyVocabulary.ODRL_USE_ACTION, PolicyMonitorContext.POLICY_MONITOR_SCOPE);
+        verify(ruleBindingRegistry).bind(PolicyVocabulary.EDC_NAMESPACE + "regionLocation", ContractNegotiationPolicyContext.NEGOTIATION_SCOPE);
+        verify(ruleBindingRegistry).bind(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "membership", CatalogPolicyContext.CATALOG_SCOPE);
+        verify(ruleBindingRegistry).bind(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "timeInterval", PolicyMonitorContext.POLICY_MONITOR_SCOPE);
+    }
+}

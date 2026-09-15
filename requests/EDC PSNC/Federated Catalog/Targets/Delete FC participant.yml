@@ -4,12 +4,23 @@ info:
   seq: 2
 
 http:
-  method: DELETE
-  url: "{{FEDERATED_CATALOG_TARGETS_URL}}/api/targets/v1/targets/{{CONSUMER_IH_BASE64}}"
+  method: POST
+  url: "{{FEDERATED_CATALOG_TARGETS_URL}}/api/targets/v1/targets/delete"
+  body:
+    type: json
+    data: |-
+      {
+          "participantId": "{{TARGET_DID}}"
+      }
   auth: inherit
 
+runtime:
+  variables:
+    - name: TARGET_DID
+      value: "{{PROVIDER_DID}}"
+
 settings:
-  encodeUrl: true
+  encodeUrl: false
   timeout: 0
   followRedirects: true
   maxRedirects: 5

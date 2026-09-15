@@ -163,7 +163,7 @@ OFFER_ID=""
 
 # Fetch the catalog and extract the offer_id for the given asset_id
 while [[ $elapsed -lt $max_wait ]]; do
-	CATALOG=$(curl -sL -X POST $HEADERS "$FEDERATED_CATALOG_URL/v1alpha/catalog/query")
+	CATALOG=$(curl -sL -X POST $HEADERS "$FEDERATED_CATALOG_URL/v3/catalogs/request")
 	# Extract offer_id for given asset_id
 	OFFER_ID=$(printf '%s' "$CATALOG" | jq -r --arg asset_id "$ASSET_ID" '
 	.[]

@@ -31,6 +31,7 @@ export class ConfirmDialogModel {
   private _cancelText: string = "Cancel";
   private _cancelColor: "accent" | "warn" | "primary" | "" = "";
   private _confirmColor: "accent" | "warn" | "primary" | "" = "";
+  public warning: string = "";
 
   constructor(public title: string, public message: string) {
   }
@@ -67,11 +68,12 @@ export class ConfirmDialogModel {
     this._confirmText = value;
   }
 
-  public static forDelete(type: string, identifier: string): ConfirmDialogModel {
+  public static forDelete(type: string, identifier: string, warning?: string): ConfirmDialogModel {
     const dialogData = new ConfirmDialogModel("Deletion confirmation", `Please confirm you want to delete ${type} ${identifier}. This action cannot be undone.`)
     dialogData.confirmColor = "warn";
     dialogData.confirmText = "Delete";
     dialogData.cancelText = "Cancel";
+    dialogData.warning = warning ?? "";
     return dialogData;
   }
 }

@@ -1,9 +1,11 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from api.core.logging_config import setup_logging
 from api.core.settings import ProjectSettings
 from api.middleware.error_handlers import register_exception_handlers
 from api.routers.routers import main_router, public_router
+from api.services.app.fc_credential_service import fc_credential_service
 from api.services.clients import vault_service
 from api.services.clients.vault_init import initialize_vault
 from fastapi import FastAPI
@@ -32,9 +34,14 @@ async def lifespan(app: FastAPI):
         else:
             logger.warning("⚠️  Vault health check failed")
 
+    # Backgrounded: the catalog's Identity Hub boots slower than the hub, and issuance
+    # being unavailable must not keep the API from serving.
+    fc_credentials = asyncio.create_task(fc_credential_service.ensure_on_startup())
+
     yield
 
     # Shutdown
+    fc_credentials.cancel()
     logger.info("Application shutting down")
 
 

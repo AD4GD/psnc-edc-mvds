@@ -1,6 +1,6 @@
 {
-  "managementApiUrl": "http://provider.connector.localhost/api/management",
-  "catalogUrl": "http://provider.connector.localhost/api/catalog-proxy/catalog/request",
+  "managementApiUrl": "/api/management",
+  "catalogUrl": "/api/catalog-proxy/catalog/request",
   "theme": "theme-2",
   "backendUrl": "http://consumer.backend.localhost/edr-endpoint",
   "oauthIssuer": "http://provider.keycloak.localhost/realms/Organizations",

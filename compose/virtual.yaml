@@ -1,0 +1,101 @@
+services:
+  virtual-connector:
+    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/connector:${IMAGE_TAG}
+    entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
+    volumes:
+      - ./.generated/docker/connector/config/configuration-virtual.properties:/app/configuration.properties:ro
+    environment:
+      EDC_FS_CONFIG: /app/configuration.properties
+      HEALTH_CHECK_PORT: "8390"
+    user: "root"
+    depends_on:
+      virtual-postgres:
+        condition: service_healthy
+
+  virtual-data-dashboard:
+    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/data-dashboard:${IMAGE_TAG}
+    restart: unless-stopped
+    volumes:
+      - ../docker/data-dashboard/config/conf-virtual/virtual.nginx.conf:/etc/nginx/nginx.conf
+      - ../docker/data-dashboard/config/conf-virtual/virtual.config.json:/usr/share/nginx/html/assets/config/app.config.json
+    user: "root"
+    depends_on:
+      - virtual-connector
+
+  virtual-postgres:
+    image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
+    restart: always
+    environment:
+      POSTGRESQL_USERNAME: edc
+      POSTGRESQL_PASSWORD: edc
+      POSTGRESQL_DATABASE: edc
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRESQL_USERNAME" -d "$$POSTGRESQL_DATABASE"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - 'virtual-postgresql:/bitnami/postgresql'
+
+  # Shared Identity Hub for all virtual connector participants
+  virtual-ih:
+    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
+    entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
+    volumes:
+      - ./.generated/docker/identity-hub/config/configuration-virtual-ih.properties:/app/configuration.properties:ro
+      - ../docker/identity-hub/credentials/virtual:/app/credentials/virtual:ro
+    environment:
+      EDC_FS_CONFIG: /app/configuration.properties
+      HEALTH_CHECK_PORT: "7110"
+    depends_on:
+      virtual-ih-postgres:
+        condition: service_healthy
+      virtual-vault:
+        condition: service_healthy
+
+  virtual-ih-postgres:
+    image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
+    restart: always
+    environment:
+      POSTGRESQL_USERNAME: edc
+      POSTGRESQL_PASSWORD: edc
+      POSTGRESQL_DATABASE: edc
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRESQL_USERNAME" -d "$$POSTGRESQL_DATABASE"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - 'virtual-ih-postgresql:/bitnami/postgresql'
+
+  virtual-vault:
+    image: hashicorp/vault:1.16
+    cap_add:
+      - IPC_LOCK
+    environment:
+      VAULT_API_ADDR: "http://localhost:8200"
+      VAULT_ADDR: "http://localhost:8200"
+    volumes:
+      - virtual-vault:/vault/file
+      - ../docker/identity-hub/kv/vault.hcl:/vault/config/vault.hcl:ro
+    command: vault server -config=/vault/config/vault.hcl
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - vault status -address=http://127.0.0.1:8200 2>/dev/null | grep -Eq 'Initialized[[:space:]]+true' && vault status -address=http://127.0.0.1:8200 2>/dev/null | grep -Eq 'Sealed[[:space:]]+false'
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+volumes:
+  virtual-postgresql:
+    driver: local
+  virtual-ih-postgresql:
+    driver: local
+  virtual-vault:
+    driver: local

@@ -42,6 +42,9 @@ export function Layout() {
                   <NavLink to="/dashboard" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
                     Overview
                   </NavLink>
+                  <NavLink to="/connectors" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
+                    Connectors
+                  </NavLink>
                   <NavLink to="/request-vc" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
                     Verifiable Credentials
                   </NavLink>

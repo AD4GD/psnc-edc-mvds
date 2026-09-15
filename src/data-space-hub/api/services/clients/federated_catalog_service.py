@@ -2,7 +2,6 @@ from api.core.logging_config import setup_logging
 from api.core.settings import FederatedCatalogSettings
 import httpx
 from fastapi import FastAPI, HTTPException
-import base64
 
 logger = setup_logging()
 
@@ -11,14 +10,18 @@ class FederatedCatalogService:
     def __init__(self):
         self.client = None
 
-    async def create_target_node(self, did, dsp_url):
-        """Add a participant as a target node in the Federated Catalog."""
+    async def create_target_node(self, did, dsp_url, participant_context_id):
+        """Add a connector as a target node in the Federated Catalog.
+
+        The FC keys target nodes by the DID (node id doubles as the DSP
+        counterPartyId), so there is exactly one entry per DID.
+        """
         url = f"{FederatedCatalogSettings.targets_url}/v1/targets"
         headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}
         body = {
             "participantId": did,
-            "url": dsp_url,
-            "supportedProtocols": ["dataspace-protocol-http"]
+            "url": f"{dsp_url.rstrip('/')}/{participant_context_id}/2025-1",
+            "supportedProtocols": ["dataspace-protocol-http:2025-1"]
         }
 
         async with httpx.AsyncClient(timeout=10) as client:
@@ -27,25 +30,41 @@ class FederatedCatalogService:
               raise HTTPException(status_code=502, detail={"create_target_node_error": r.text})
           return r.json() if r.text else {}
 
-    async def remove_target_node(self, did):
-        """Remove a participant target node from the Federated Catalog."""
-        participant_context_id_base64 = self._encode_participant_context_id(did)
+    async def delete_target_node(self, did) -> bool:
+        """Remove a target node from the Federated Catalog (keyed by DID).
 
-        url = f"{FederatedCatalogSettings.targets_url}/v1/targets/{participant_context_id_base64}"
+        Posts the DID in the body rather than the path: a did:web with a port carries a
+        literal %3A, which the FC's servlet container would percent-decode out of a path
+        param. Returns False when the node was already gone (404).
+        """
+        url = f"{FederatedCatalogSettings.targets_url}/v1/targets/delete"
         headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}
 
         async with httpx.AsyncClient(timeout=10) as client:
-          r = await client.delete(url, headers=headers)
-          if r.status_code not in (200, 201, 204):
-              raise HTTPException(status_code=502, detail={"remove_target_node_error": r.text})
-          return r.json() if r.text else {}
+          r = await client.post(url, headers=headers, json={"participantId": did})
+          if r.status_code not in (200, 204, 404):
+              raise HTTPException(status_code=502, detail={"delete_target_node_error": r.text})
+          return r.status_code != 404
+
+    async def list_target_nodes(self) -> list:
+        """All target nodes the crawler visits: `[{id, name, url, supportedProtocols}]`."""
+        url = f"{FederatedCatalogSettings.targets_url}/v1/targets"
+        headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}
+
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                r = await client.get(url, headers=headers)
+        except httpx.RequestError as exc:
+            raise HTTPException(status_code=502, detail=f"Could not reach Federated Catalog: {exc}")
+
+        if r.status_code == 204 or not r.text:
+            return []
+        if r.status_code not in (200, 201):
+            raise HTTPException(status_code=502, detail=f"FC returned {r.status_code}: {r.text}")
+        return r.json()
 
     def health(self) -> bool:
         return True
-    
-    def _encode_participant_context_id(self, participant_id: str) -> str:
-      # Base64-encode the exact participantId string used at creation time
-      return base64.b64encode(participant_id.encode("utf-8")).decode("ascii")
 
 # Singleton instance
 federated_catalog_service = FederatedCatalogService()

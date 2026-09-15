@@ -13,7 +13,7 @@
       </mat-form-field>
     
       <mat-paginator
-        [length]="paginationState.filteredList.length"
+        [length]="totalPolicies"
         [hidePageSize]="false"
         [pageIndex]="paginationState.pageIndex"
         [pageSize]="paginationState.pageSize"
@@ -65,6 +65,10 @@
         </policy-rules>
       </mat-card-content>
       <mat-card-actions>
+        <button (click)="onEdit(policyDef)" mat-stroked-button color="accent" matSuffix>
+          <mat-icon>edit</mat-icon>
+          Edit
+        </button>
         <button class="delete-policy-button" (click)="delete(policyDef)" mat-stroked-button color="warn" matSuffix>
           <mat-icon>delete</mat-icon>
           Delete

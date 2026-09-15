@@ -6,6 +6,10 @@ export function FederatedCatalogPage() {
   const [targets, setTargets] = useState<FcTarget[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [removing, setRemoving] = useState<FcTarget | null>(null);
+  const [busy, setBusy] = useState(false);
   const api = useApi();
 
   const fetchTargets = useCallback(async () => {
@@ -25,11 +29,39 @@ export function FederatedCatalogPage() {
     fetchTargets();
   }, [fetchTargets]);
 
+  const handleRemove = async () => {
+    if (!removing) return;
+    setBusy(true);
+    setActionError("");
+    try {
+      const result = await api.deleteFcTarget(removing.id);
+      setRemoving(null);
+      setNotice(
+        result.visibility_disabled
+          ? `Removed from the catalog. Connector "${result.connector_name}" is now hidden - it stays registered in the Data Space Hub.`
+          : result.removed_from_catalog
+            ? "Removed from the catalog. No stored connector carried this DID."
+            : "The catalog had no such entry; nothing to remove.",
+      );
+      await fetchTargets();
+    } catch (err: any) {
+      setActionError(err.message || "Failed to remove the catalog entry");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const columns = [
     {
       header: "Participant DID",
       render: (t: FcTarget) => (
-        <code style={{ fontSize: "0.85em", wordBreak: "break-all" }}>{t.id}</code>
+        <div>
+          <code style={{ fontSize: "0.85em", wordBreak: "break-all" }}>{t.id}</code>
+          {/* The catalog defaults a node's name to its id - only show a real one. */}
+          {t.name && t.name !== t.id && (
+            <div className="text-muted" style={{ fontSize: "0.8em" }}>{t.name}</div>
+          )}
+        </div>
       ),
     },
     {
@@ -41,28 +73,103 @@ export function FederatedCatalogPage() {
       ),
     },
     {
-      header: "Name",
-      render: (t: FcTarget) => t.name || "—",
+      header: "Hub connector",
+      render: (t: FcTarget) =>
+        t.connector ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+              {t.connector.name}
+              {t.connector.is_virtual && <span className="badge badge-participant">managed</span>}
+            </span>
+            <span className="text-muted" style={{ fontSize: "0.8em" }}>
+              {t.connector.participant_name}
+            </span>
+            {/* The hub says hidden while the crawler still visits it - a failed sync. */}
+            {!t.connector.visible_in_catalog && (
+              <span className="badge badge-rejected">out of sync: hidden in hub</span>
+            )}
+          </div>
+        ) : (
+          <span className="text-muted" style={{ fontSize: "0.85em" }}>Not registered in the hub</span>
+        ),
     },
     {
       header: "Protocols",
       render: (t: FcTarget) =>
         t.supportedProtocols && t.supportedProtocols.length > 0
           ? t.supportedProtocols.join(", ")
-          : "—",
+          : "-",
+    },
+    {
+      header: "Actions",
+      stopPropagation: true,
+      render: (t: FcTarget) => (
+        <button className="btn btn-danger btn-sm" onClick={() => setRemoving(t)}>
+          Delete
+        </button>
+      ),
     },
   ];
 
   return (
-    <DataTable
-      title="Federated Catalog"
-      columns={columns}
-      rows={targets}
-      keyFn={(t) => t.id}
-      loading={loading}
-      error={error}
-      emptyMessage="No targets found in the Federated Catalog."
-      onRefresh={fetchTargets}
-    />
+    <>
+      {notice && (
+        <div className="success-banner" style={{ marginBottom: "1rem" }}>
+          {notice}
+        </div>
+      )}
+
+      <DataTable
+        title="Federated Catalog"
+        columns={columns}
+        rows={targets}
+        keyFn={(t) => t.id}
+        loading={loading}
+        error={error || actionError}
+        emptyMessage="No targets found in the Federated Catalog."
+        onRefresh={fetchTargets}
+      />
+
+      {removing && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <h3>Delete catalog entry</h3>
+            <p>
+              The catalog stops crawling{" "}
+              <code style={{ wordBreak: "break-all" }}>{removing.id}</code>, so its assets
+              disappear from every participant's catalog view.
+            </p>
+            {removing.connector ? (
+              <p>
+                Connector <strong>{removing.connector.name}</strong> (
+                {removing.connector.participant_name}) is switched to hidden in the Data Space
+                Hub. The connector, its participant and its credentials are kept
+                {removing.connector.is_virtual
+                  ? " - this is a managed connector, so only its owner can make it visible again by re-registering."
+                  : " - its owner can make it visible again from their Connectors page."}
+              </p>
+            ) : (
+              <p className="text-muted">
+                No connector in the Data Space Hub carries this DID, so only the catalog entry
+                is removed.
+              </p>
+            )}
+            {actionError && <div className="error-banner">{actionError}</div>}
+            <div className="modal-actions">
+              <button className="btn btn-danger" onClick={handleRemove} disabled={busy}>
+                {busy ? "Deleting..." : "Delete"}
+              </button>
+              <button
+                className="btn btn-secondary"
+                onClick={() => setRemoving(null)}
+                disabled={busy}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

@@ -1,0 +1,59 @@
+# Routes for the services defined in compose/virtual.yaml.
+# See traefik.yaml in this directory for the conventions used below.
+#
+# Unlike consumer.yaml/provider.yaml this stack is multi-tenant: one connector
+# and one identity hub serve every virtual participant, so the hostnames carry
+# the owner `virtual` rather than a participant name. The tenant appears in the
+# path instead - /api/dsp/{context} - and in the DID, did:web:virtual.ih.localhost:{login}.
+#
+# The ports differ from the consumer/provider mirror pair because this runtime
+# shares a host with them in the pre-Traefik layout; they are otherwise the
+# same connector and identity-hub images.
+
+http:
+  routers:
+    # ── Connector ─────────────────────────────────────────────────────────
+    # Host-only is the catch-all and also serves /api itself (port 8390).
+    virtual-connector:              { rule: "Host(`virtual.connector.localhost`)",                                     middlewares: [cors], service: virtual-connector-api }
+    virtual-connector-mgmt:         { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/management`)",    middlewares: [cors], service: virtual-connector-mgmt }
+    virtual-connector-protocol:     { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/dsp`)",           middlewares: [cors], service: virtual-connector-protocol }
+    virtual-connector-control:      { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/control`)",       middlewares: [cors], service: virtual-connector-control }
+    virtual-connector-catalog:      { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/catalog`)",       middlewares: [cors], service: virtual-connector-catalog }
+    virtual-connector-catalogproxy: { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/catalog-proxy`)", middlewares: [cors], service: virtual-connector-catalogproxy }
+    virtual-connector-version:      { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/version`)",       middlewares: [cors], service: virtual-connector-version }
+    virtual-connector-public:       { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/public`)",        middlewares: [cors], service: virtual-connector-public }
+
+    # ── Identity Hub ──────────────────────────────────────────────────────
+    # Host-only serves the did:web documents; /api/* goes to the API ports.
+    virtual-ih-did:         { rule: "Host(`virtual.ih.localhost`)", service: virtual-ih-did }
+    virtual-ih-api:         { rule: "Host(`virtual.ih.localhost`) && PathPrefix(`/api`)", service: virtual-ih-api }
+    virtual-ih-credentials: { rule: "Host(`virtual.ih.localhost`) && PathPrefix(`/api/credentials`)", service: virtual-ih-credentials }
+    virtual-ih-identity:    { rule: "Host(`virtual.ih.localhost`) && PathPrefix(`/api/identity`)", service: virtual-ih-identity }
+    virtual-ih-version:     { rule: "Host(`virtual.ih.localhost`) && PathPrefix(`/api/version`)", service: virtual-ih-version }
+    virtual-ih-sts:         { rule: "Host(`virtual.ih.localhost`) && PathPrefix(`/api/sts`)", service: virtual-ih-sts }
+
+    # ── Dashboard / Vault ─────────────────────────────────────────────────
+    # No virtual.keycloak: the tenants authenticate against the data space
+    # Keycloak (dsh.keycloak.localhost), not a per-participant one.
+    virtual-dashboard: { rule: "Host(`virtual.dashboard.localhost`)", service: virtual-dashboard }
+    virtual-vault:     { rule: "Host(`virtual.vault.localhost`)", service: virtual-vault }
+
+  services:
+    virtual-connector-api:          { loadBalancer: { servers: [{ url: "http://virtual-connector:8390" }] } }
+    virtual-connector-mgmt:         { loadBalancer: { servers: [{ url: "http://virtual-connector:8391" }] } }
+    virtual-connector-protocol:     { loadBalancer: { servers: [{ url: "http://virtual-connector:8392" }] } }
+    virtual-connector-control:      { loadBalancer: { servers: [{ url: "http://virtual-connector:8393" }] } }
+    virtual-connector-catalog:      { loadBalancer: { servers: [{ url: "http://virtual-connector:8394" }] } }
+    virtual-connector-version:      { loadBalancer: { servers: [{ url: "http://virtual-connector:8395" }] } }
+    virtual-connector-catalogproxy: { loadBalancer: { servers: [{ url: "http://virtual-connector:8396" }] } }
+    virtual-connector-public:       { loadBalancer: { servers: [{ url: "http://virtual-connector:12101" }] } }
+
+    virtual-ih-api:         { loadBalancer: { servers: [{ url: "http://virtual-ih:7110" }] } }
+    virtual-ih-credentials: { loadBalancer: { servers: [{ url: "http://virtual-ih:7111" }] } }
+    virtual-ih-identity:    { loadBalancer: { servers: [{ url: "http://virtual-ih:7112" }] } }
+    virtual-ih-did:         { loadBalancer: { servers: [{ url: "http://virtual-ih:7113" }] } }
+    virtual-ih-version:     { loadBalancer: { servers: [{ url: "http://virtual-ih:7115" }] } }
+    virtual-ih-sts:         { loadBalancer: { servers: [{ url: "http://virtual-ih:7116" }] } }
+
+    virtual-dashboard: { loadBalancer: { servers: [{ url: "http://virtual-data-dashboard:80" }] } }
+    virtual-vault:     { loadBalancer: { servers: [{ url: "http://virtual-vault:8200" }] } }

@@ -13,7 +13,7 @@ TEMPLATE = """
     "additionalProperties": {}
   },
   "issuanceDate": {issuance_date},
-  "expirationDate": null,
+  "expirationDate": {expiration_date},
   "credentialStatus": null,
   "description": null,
   "name": null

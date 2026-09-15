@@ -5,7 +5,7 @@ from typing import Optional
 from uuid import uuid4
 
 from api.core.settings import ProjectSettings
-from api.exceptions.registration_service_exceptions import UnauthorizedException
+from api.exceptions.registration_service_exceptions import RecordNotFoundException, UnauthorizedException
 from api.services.clients import keycloak_service
 from fastapi import Depends, Header
 
@@ -35,6 +35,29 @@ def require_dsh_api_key(x_api_key: Optional[str] = Header(None)) -> str:
             message="Invalid API key", action="access protected resource"
         )
     return x_api_key
+
+
+async def get_current_participant(token: str = Depends(get_bearer_token)):
+    """Dependency resolving the participant linked to the authenticated Keycloak user."""
+    from api.services.clients import async_postgres_service  # local import to avoid circular import
+
+    try:
+        keycloak_service.introspect_token(token)
+    except Exception:
+        raise UnauthorizedException(message="Invalid or expired token", action="access protected resource")
+
+    keycloak_id = keycloak_service.get_keycloak_id_from_token(token)
+    if not keycloak_id:
+        raise RecordNotFoundException(
+            message="No participant linked to this account. Contact admin.",
+            record_type="participant",
+            status_code=403,
+        )
+
+    participant = await async_postgres_service.get_participant_by_keycloak_id(keycloak_id)
+    if not participant:
+        raise RecordNotFoundException(message="Participant not found", record_type="participant")
+    return participant
 
 
 async def require_admin_token(token: str = Depends(get_bearer_token)):

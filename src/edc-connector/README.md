@@ -3,6 +3,8 @@
 The Connector is a core component of the dataspace.
 It acts as a main processing unit during the data exchange processes. It is based on Eclipse Dataspace Components (EDC) https://github.com/eclipse-edc/Connector.
 
+Current EDC version: **0.17.0**
+
 ## Project
 The following project structure is heavily influenced by the EDC initiative project's structure:
 - `/core` - reused packages by launchers
@@ -11,15 +13,17 @@ The following project structure is heavily influenced by the EDC initiative proj
 - `/launchers` - build targets
 
 ## Connector's structure
-Connector is composed from the standard EDC packages for the connector (control plane, data plane, etc.), with included two custom extensions (persistence and policies). Current version of EDC packages is 0.10.1.
+Connector is composed of the standard EDC packages for the connector (control plane, data plane, etc.), custom extensions, and PSNC-specific libraries. Authentication between connectors follows the **DCP (Dataspace Credential Protocol)** standard, backed by an Identity Hub acting as a digital wallet.
 
 ## Launchers
 There are two launchers:
-- daps - version with enabled OAuth 2.0 inter-connectors authentication mechanism
-- no-daps - version with mocked inter-connectors authentication
+
+- **`dcp`** — standard single-tenant connector; each deployment serves exactly one dataspace participant. Includes both the control plane and the data plane. Uses DCP for inter-connector authentication.
+
+- **`dcp-virtual`** — multi-tenant virtual connector; a single deployment serves multiple dataspace participants via isolated participant contexts. Participant-specific configuration (DID, STS credentials, keys) is registered at runtime through the Management API v5 rather than being baked into the configuration file. Includes the data plane and virtual-connector-specific modules (`dsp-virtual`, task executors, per-context SQL stores, CEL policy engine). Requires EDC 0.17.0+.
 
 ## Build
-`./gradlew <launcher> (e.g. launchers:daps:build)`
+`./gradlew <launcher>` (e.g. `launchers:dcp:build` or `launchers:dcp-virtual:build`)
 
 ## APIs
 - `/api` - used for utility functions (health check, ...)

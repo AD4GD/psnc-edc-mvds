@@ -15,9 +15,10 @@
 package org.eclipse.edc.identityhub.seed;
 
 import jakarta.ws.rs.core.Response;
-import org.eclipse.edc.identityhub.spi.participantcontext.ParticipantContextService;
+import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.CreateParticipantContextResponse;
-import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantContext;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
+import org.eclipse.edc.participantcontext.spi.config.service.ParticipantContextConfigService;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.ServiceResult;
@@ -40,7 +41,8 @@ class BootstrapControllerTest {
     private static final String SUPER_USER = "super-user";
     private static final String VAULT_PROBE_KEY = "__vault_health_probe__";
 
-    private final ParticipantContextService participantContextService = mock();
+    private final IdentityHubParticipantContextService participantContextService = mock();
+    private final ParticipantContextConfigService participantContextConfigService = mock();
     private final Vault vault = mock();
     private final Monitor monitor = mock();
 
@@ -48,7 +50,9 @@ class BootstrapControllerTest {
 
     @BeforeEach
     void setup() {
-        controller = new BootstrapController(participantContextService, vault, monitor, SUPER_USER, null);
+        when(participantContextConfigService.save(any())).thenReturn(ServiceResult.success());
+        controller = new BootstrapController(participantContextService, participantContextConfigService,
+                vault, monitor, SUPER_USER, null, "http://vault:8200", "root", "/v1/secret");
     }
 
     @Test
@@ -68,6 +72,7 @@ class BootstrapControllerTest {
         assertThat(body.get("apiKey")).isEqualTo("generated-api-key");
 
         verify(participantContextService).createParticipantContext(any());
+        verify(participantContextConfigService).save(any());
     }
 
     @Test
@@ -117,7 +122,8 @@ class BootstrapControllerTest {
     @Test
     void bootstrap_usesApiKeyOverrideFromConfig() {
         var overrideKey = "c3VwZXItdXNlcgo=.custom-key";
-        controller = new BootstrapController(participantContextService, vault, monitor, SUPER_USER, overrideKey);
+        controller = new BootstrapController(participantContextService, participantContextConfigService,
+                vault, monitor, SUPER_USER, overrideKey, "http://vault:8200", "root", "/v1/secret");
 
         when(participantContextService.getParticipantContext(eq(SUPER_USER)))
                 .thenReturn(ServiceResult.notFound("not found"))
@@ -135,9 +141,10 @@ class BootstrapControllerTest {
         verify(vault).storeSecret(eq("super-user-apikey"), eq(overrideKey));
     }
 
-    private ParticipantContext.Builder superUserContext() {
-        return ParticipantContext.Builder.newInstance()
+    private IdentityHubParticipantContext.Builder superUserContext() {
+        return IdentityHubParticipantContext.Builder.newInstance()
                 .participantContextId(SUPER_USER)
+                .did("did:web:super-user")
                 .apiTokenAlias("super-user-apikey");
     }
 }

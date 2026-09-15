@@ -1,10 +1,9 @@
 import com.bmuschko.gradle.docker.tasks.image.DockerBuildImage
-import com.github.jengelman.gradle.plugins.shadow.ShadowJavaPlugin
 
 plugins {
     `java-library`
     id("com.bmuschko.docker-remote-api") version "9.4.0"
-    id("com.github.johnrengelman.shadow") version "8.1.1"
+    id("com.gradleup.shadow") version "9.0.0"
     alias(libs.plugins.edc.build)
 }
 
@@ -25,19 +24,10 @@ allprojects {
     configure<org.eclipse.edc.plugins.autodoc.AutodocExtension> {
         outputDirectory.set(project.layout.buildDirectory.asFile)
     }
-
-    configure<org.eclipse.edc.plugins.edcbuild.extensions.BuildExtension> {
-        swagger {
-            title.set("Identity HUB REST API")
-            description = "Identity HUB REST APIs - merged by OpenApiMerger"
-            outputFilename.set(project.name)
-            outputDirectory.set(file("${rootProject.projectDir.path}/resources/openapi/yaml"))
-        }
-    }
 }
 subprojects {
     afterEvaluate {
-        if (project.plugins.hasPlugin("com.github.johnrengelman.shadow") &&
+        if (project.plugins.hasPlugin("com.gradleup.shadow") &&
             file("${project.projectDir}/src/main/docker/Dockerfile").exists()
         ) {
 
@@ -56,7 +46,7 @@ subprojects {
                 inputDir.set(file(dockerContextDir))
             }
             // make sure  always runs after "dockerize" and after "copyOtel"
-            dockerTask.dependsOn(tasks.named(ShadowJavaPlugin.SHADOW_JAR_TASK_NAME))
+            dockerTask.dependsOn(tasks.named("shadowJar"))
         }
     }
 }

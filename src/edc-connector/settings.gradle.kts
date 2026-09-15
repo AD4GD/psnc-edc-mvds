@@ -15,11 +15,22 @@ dependencyResolutionManagement {
     }
 }
 
-include("launchers:dcp")
-include("extensions:did-example-resolver")
+include("launchers:virtual")
 
-include("extensions:policy-engine")
+include("extensions:psnc-policy-engine")
 include("extensions:data-plane-oauth2-access-token")
 include("extensions:catalog-proxy")
 include("extensions:did-example-resolver")
-include("extensions:superuser-seed")
+include("extensions:participant-context-config-seed")
+
+// virtual connector — multi-tenant participant context modules (EDC >= 0.17.0)
+include(":extensions:control-plane:tasks:listener:tasks-store-poll-executor")
+include(":extensions:common:banner-extension")
+
+include(":extensions:data-plane-public-api-v2")
+
+// BOM modules ----------------------------------------------------------------
+include(":dist:bom:virtual-controlplane-base-bom")
+include(":dist:bom:virtual-controlplane-memory-bom")
+include(":dist:bom:virtual-controlplane-feature-dcp-bom")
+include(":dist:bom:virtual-controlplane-feature-sql-bom")

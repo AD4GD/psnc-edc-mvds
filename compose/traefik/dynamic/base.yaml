@@ -19,7 +19,6 @@ http:
 
     # ── Federated Catalog ─────────────────────────────────────────────────
     fc:          { rule: "Host(`fc.localhost`)", service: fc-api }
-    fc-mgmt:     { rule: "Host(`fc.localhost`) && PathPrefix(`/api/management`)", service: fc-mgmt }
     fc-protocol: { rule: "Host(`fc.localhost`) && PathPrefix(`/api/dsp`)", service: fc-protocol }
     fc-control:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/control`)", service: fc-control }
     fc-catalog:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/catalog`)", service: fc-catalog }
@@ -49,7 +48,6 @@ http:
     dsh-vault:    { loadBalancer: { servers: [{ url: "http://data-space-hub-vault:8200" }] } }
 
     fc-api:      { loadBalancer: { servers: [{ url: "http://federated-catalog:8290" }] } }
-    fc-mgmt:     { loadBalancer: { servers: [{ url: "http://federated-catalog:8291" }] } }
     fc-protocol: { loadBalancer: { servers: [{ url: "http://federated-catalog:8292" }] } }
     fc-control:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8293" }] } }
     fc-catalog:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8294" }] } }

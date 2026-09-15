@@ -1,4 +1,4 @@
-from typing import Any, Dict, TypedDict
+from typing import Any, Dict, List, TypedDict
 from uuid import uuid4
 
 from api.core.database import Base
@@ -12,11 +12,12 @@ class ParticipantDict(TypedDict):
     name: str
     full_name: str
     VAT_number: str
-    data_space_components: JSON
+    data_space_components: Dict[str, Any]
     email: str
     keycloak_id: str
     location_id: str
     location: Dict[str, Any]
+    connectors: List[Dict[str, Any]]
     created_at: int
     updated_at: int
 
@@ -33,6 +34,7 @@ class Participant(Base):
     keycloak_id = Column(String(255), nullable=True, unique=True, index=True)  # Keycloak 'sub' (user UUID)
     location_id = Column(UUID(as_uuid=True), ForeignKey("location.id"), nullable=True)
     location = relationship("Location", lazy="subquery")
+    connectors = relationship("Connector", back_populates="participant", lazy="subquery", cascade="all, delete-orphan")
 
     created_at = Column(TIMESTAMP(timezone=True), default=text("now()"))
     updated_at = Column(TIMESTAMP(timezone=True), default=text("now()"), onupdate=text("now()"))
@@ -43,11 +45,12 @@ class Participant(Base):
             "name": f"{self.name}",
             "full_name": f"{self.full_name}",
             "VAT_number": f"{self.VAT_number}",
-            "data_space_components": f"{self.data_space_components}",
+            "data_space_components": self.data_space_components or {},
             "email": f"{self.email}",
             "keycloak_id": f"{self.keycloak_id}" if self.keycloak_id else None,
             "location_id": f"{self.location_id}",
-            "location": self.location.to_dict(),
+            "location": self.location.to_dict() if self.location else None,
+            "connectors": [c.to_dict() for c in self.connectors],
             "created_at": f"{self.created_at}",
             "updated_at": f"{self.updated_at}",
         }

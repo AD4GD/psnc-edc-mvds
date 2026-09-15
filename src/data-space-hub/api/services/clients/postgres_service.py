@@ -4,7 +4,7 @@ from typing import Any, AsyncGenerator, Dict, List, Optional
 
 from api.core.database import AsyncSessionLocal
 from api.core.logging_config import setup_logging
-from api.models.db import IssuedCredentials, Location, Participant, RegistrationRequest
+from api.models.db import Connector, IssuedCredentials, Location, Participant, RegistrationRequest
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -261,6 +261,103 @@ class AsyncPostgresService:
                 logger.error(f"Failed to delete registration_request: {ex}")
                 return 0
 
+    # --- Connector helpers ---
+    async def create_connector(self, data: Dict[str, Any]) -> Optional[Connector]:
+        """Insert new connector record."""
+        async with self.session_factory() as session:
+            connector = Connector(**data)
+            session.add(connector)
+            try:
+                await session.commit()
+                await session.refresh(connector)
+                return connector
+            except Exception as e:  # pylint: disable=W0718
+                await session.rollback()
+                logger.error(f"Failed to create connector: {e}")
+                return None
+
+    async def get_connector(self, connector_id) -> Optional[Connector]:
+        """Get connector by ID."""
+        async with self.session_factory() as session:
+            return await session.get(Connector, connector_id)
+
+    async def list_connectors(self, participant_id) -> List[Connector]:
+        """List connectors of a participant."""
+        async with self.session_factory() as session:
+            result = await session.execute(
+                select(Connector).where(Connector.participant_id == participant_id).order_by(Connector.created_at)
+            )
+            return result.scalars().all()
+
+    async def get_connector_by_did(self, did: str) -> Optional[Connector]:
+        """Find any connector with the given DID (across all participants)."""
+        async with self.session_factory() as session:
+            result = await session.execute(select(Connector).where(Connector.did == did))
+            return result.scalars().first()
+
+    async def list_connectors_by_dids(self, dids: List[str]) -> List[tuple]:
+        """Connectors whose DID is in `dids`, each paired with its participant's name.
+
+        Returns `(Connector, participant_name)` rows; `Connector.participant` is lazy and
+        cannot be walked outside the session.
+        """
+        if not dids:
+            return []
+        async with self.session_factory() as session:
+            result = await session.execute(
+                select(Connector, Participant.name)
+                .join(Participant, Participant.id == Connector.participant_id)
+                .where(Connector.did.in_(dids))
+            )
+            return list(result.all())
+
+    async def get_virtual_connector(self, participant_id) -> Optional[Connector]:
+        """Return the participant's virtual-connector registration, if any (one per participant)."""
+        async with self.session_factory() as session:
+            result = await session.execute(
+                select(Connector).where(
+                    Connector.participant_id == participant_id, Connector.is_virtual.is_(True)
+                )
+            )
+            return result.scalars().first()
+
+    async def get_visible_connector_by_did(self, did: str, exclude_connector_id=None) -> Optional[Connector]:
+        """Find a catalog-visible connector with the given DID (any participant), optionally excluding one."""
+        async with self.session_factory() as session:
+            stmt = select(Connector).where(Connector.did == did, Connector.visible_in_catalog.is_(True))
+            if exclude_connector_id:
+                stmt = stmt.where(Connector.id != exclude_connector_id)
+            result = await session.execute(stmt)
+            return result.scalars().first()
+
+    async def update_connector(self, connector_id, fields: Dict[str, Any]) -> Optional[Connector]:
+        """Partial update of connector fields. Returns updated connector or None."""
+        async with self.session_factory() as session:
+            try:
+                await session.execute(
+                    update(Connector)
+                    .where(Connector.id == connector_id)
+                    .values(**{**fields, "updated_at": datetime.now(timezone.utc)})
+                )
+                await session.commit()
+                return await session.get(Connector, connector_id)
+            except Exception as e:  # pylint: disable=W0718
+                await session.rollback()
+                logger.error(f"Failed to update connector {connector_id}: {e}")
+                return None
+
+    async def delete_connector(self, connector_id) -> bool:
+        """Delete connector by id. Returns True if deleted."""
+        async with self.session_factory() as session:
+            try:
+                outcome = await session.execute(delete(Connector).where(Connector.id == connector_id))
+                await session.commit()
+                return outcome.rowcount > 0
+            except Exception as ex:  # pylint: disable=W0718
+                await session.rollback()
+                logger.error(f"Failed to delete connector: {ex}")
+                return False
+
     async def create_issued_credential(self, data: Dict[str, Any]) -> IssuedCredentials:
         """Create issued_credential row (status pending/active)."""
         async with self.session_factory() as session:
@@ -296,8 +393,9 @@ class AsyncPostgresService:
         """Update issued credential fields (partial)."""
         async with self.session_factory() as session:
             try:
+                # issued_credentials has no updated_at column - update only the given fields
                 await session.execute(
-                    update(IssuedCredentials).where(IssuedCredentials.id == issued_id).values(**{**fields, "updated_at": datetime.now(timezone.utc)})
+                    update(IssuedCredentials).where(IssuedCredentials.id == issued_id).values(**fields)
                 )
                 await session.commit()
                 return await session.get(IssuedCredentials, issued_id)

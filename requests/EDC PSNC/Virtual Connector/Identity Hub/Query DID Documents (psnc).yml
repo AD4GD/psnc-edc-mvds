@@ -1,0 +1,22 @@
+info:
+  name: Query DID Documents (psnc)
+  type: http
+  seq: 12
+
+http:
+  method: POST
+  url: "{{VIRTUAL_IH_IDENTITY_URL}}/v1alpha/participants/{{VIRTUAL_PARTICIPANT_CONTEXT_ID}}/dids/query"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: x-api-key
+      value: "{{VIRTUAL_IH_API_KEY}}"
+  body:
+    type: json
+    data: "{}"
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,8 +1,14 @@
+<h2 mat-dialog-title>{{ editMode ? 'Edit asset' : 'Create asset' }}</h2>
 <mat-dialog-content>
+  <div *ngIf="editMode && agreementCount > 0" class="agreement-warning">
+    <mat-icon inline>warning</mat-icon>
+    This asset is referenced by {{agreementCount}} contract agreement(s).
+    Existing agreements keep their negotiated terms, but transfers will use the updated data address.
+  </div>
   <div>
     <mat-form-field class="form-field" color="accent">
       <mat-label>Id</mat-label>
-      <input [(ngModel)]="id" matInput>
+      <input [(ngModel)]="id" [disabled]="editMode" matInput>
     </mat-form-field>
     <mat-form-field class="form-field" color="accent">
       <mat-label>Name</mat-label>
@@ -66,7 +72,7 @@
       <h5>Authentication header (Optional)</h5>
 
       <!-- Authentication Tabs -->
-      <mat-tab-group (selectedTabChange)="onAuthorizationTypeTabChange($event)">
+      <mat-tab-group [selectedIndex]="selectedAuthTabIndex" (selectedTabChange)="onAuthorizationTypeTabChange($event)">
         <mat-tab label="Authorization Token">
           <div class="tab-content">
             <mat-form-field class="form-field">
@@ -153,7 +159,11 @@
 
 
 <mat-dialog-actions>
-    <button (click)="onSave()" color="accent" mat-stroked-button>
+    <button (click)="onSave()" *ngIf="editMode" color="accent" mat-stroked-button>
+        <mat-icon>save</mat-icon> Save
+    </button>
+
+    <button (click)="onSave()" *ngIf="!editMode" color="accent" mat-stroked-button>
         <mat-icon>add_circle_outline</mat-icon> Create
     </button>
 

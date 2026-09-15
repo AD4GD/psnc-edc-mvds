@@ -24,34 +24,43 @@ class KeycloakService:
             verify=True,
         )
 
-        # Admin client for user management (lazy init)
-        self._keycloak_admin: Optional[KeycloakAdmin] = None
+        # Admin clients for user management, one per target realm (lazy init).
+        self._admins: Dict[str, KeycloakAdmin] = {}
 
-    def _create_keycloak_admin(self) -> KeycloakAdmin:
-        """Create a fresh KeycloakAdmin instance."""
+    def _create_keycloak_admin(self, realm: str) -> KeycloakAdmin:
+        """Create a fresh KeycloakAdmin instance targeting the given realm.
+        Admin auth is always against `master` with admin-cli."""
         return KeycloakAdmin(
             server_url=KeycloakSettings.keycloak_server_url,
             username=KeycloakSettings.keycloak_admin_username,
             password=KeycloakSettings.keycloak_admin_password,
-            realm_name=KeycloakSettings.keycloak_realm,
+            realm_name=realm,
             user_realm_name="master",
             client_id="admin-cli",
             verify=True,
         )
 
+    def _admin(self, realm: Optional[str] = None) -> KeycloakAdmin:
+        """Return a KeycloakAdmin bound to `realm` (defaults to the portal realm),
+        re-authenticating if its token has expired."""
+        realm = realm or KeycloakSettings.keycloak_realm
+        admin = self._admins.get(realm)
+        if admin is None:
+            admin = self._create_keycloak_admin(realm)
+            self._admins[realm] = admin
+        else:
+            try:
+                admin.get_server_info()
+            except Exception:
+                logger.info(f"Keycloak admin token for realm '{realm}' expired or invalid, re-authenticating")
+                admin = self._create_keycloak_admin(realm)
+                self._admins[realm] = admin
+        return admin
+
     @property
     def keycloak_admin(self) -> KeycloakAdmin:
-        """Lazy-initialised KeycloakAdmin instance with automatic token refresh."""
-        if self._keycloak_admin is None:
-            self._keycloak_admin = self._create_keycloak_admin()
-        else:
-            # Re-authenticate if the admin token has expired to avoid 401 errors
-            try:
-                self._keycloak_admin.get_server_info()
-            except Exception:
-                logger.info("Keycloak admin token expired or invalid, re-authenticating")
-                self._keycloak_admin = self._create_keycloak_admin()
-        return self._keycloak_admin
+        """KeycloakAdmin for the default (portal) realm."""
+        return self._admin(KeycloakSettings.keycloak_realm)
 
     def health(self) -> bool:
         """Check Keycloak server health."""
@@ -198,7 +207,7 @@ class KeycloakService:
             "lastName": last_name,
             "enabled": enabled,
             "emailVerified": email_verified,
-            # Only ask for a password change on first login – profile is already complete.
+            # Only ask for a password change on first login - profile is already complete.
             "requiredActions": ["UPDATE_PASSWORD"],
         }
         if attributes:
@@ -280,6 +289,56 @@ class KeycloakService:
         users = self.keycloak_admin.get_users(query={"email": email, "exact": True})
         return users[0] if users else None
 
+    def get_user_by_username(self, username: str, *, realm: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """Look up a user by username in the given realm. Returns user dict or None."""
+        users = self._admin(realm).get_users(query={"username": username, "exact": True})
+        return users[0] if users else None
+
+    def create_connector_user(
+        self, username: str, participant_context_id: str, *, realm: Optional[str] = None, length: int = 20
+    ) -> tuple[str, str]:
+        """Create the participant's connector user; returns (user_id, temporary_password).
+
+        Until the participant replaces the temporary password, the password grant
+        refuses tokens with "Account is not fully set up".
+        """
+        admin = self._admin(realm)
+        payload: Dict[str, Any] = {
+            "username": username,
+            "email": f"{username}@virtual-connector.local",
+            "firstName": username,
+            "lastName": "virtual-connector",
+            "enabled": True,
+            "emailVerified": True,
+            "attributes": {"participant_context_id": [participant_context_id]},
+            # Password only - the profile is set above, so Keycloak skips UPDATE_PROFILE.
+            "requiredActions": ["UPDATE_PASSWORD"],
+        }
+        user_id = admin.create_user(payload, exist_ok=False)
+        alphabet = string.ascii_letters + string.digits
+        password = "".join(secrets.choice(alphabet) for _ in range(length))
+        admin.set_user_password(user_id=user_id, password=password, temporary=True)
+        logger.info(f"Created virtual-connector Keycloak user '{username}' -> {user_id} (realm={realm or KeycloakSettings.keycloak_realm})")
+        return user_id, password
+
+    def connector_password_is_temporary(self, user_id: str, *, realm: Optional[str] = None) -> Optional[bool]:
+        """Whether UPDATE_PASSWORD is still pending on the connector user.
+
+        None when Keycloak cannot be asked - distinct from False, so callers can fall
+        back to state-neutral wording.
+        """
+        try:
+            user = self._admin(realm).get_user(user_id)
+        except Exception as e:  # pylint: disable=W0718
+            logger.warning(f"Could not read requiredActions for connector user {user_id}: {e}")
+            return None
+        return "UPDATE_PASSWORD" in (user.get("requiredActions") or [])
+
+    def delete_user(self, user_id: str, *, realm: Optional[str] = None) -> None:
+        """Delete a Keycloak user by id in the given realm (best-effort, used for rollback/offboard)."""
+        self._admin(realm).delete_user(user_id)
+        logger.info(f"Deleted Keycloak user {user_id} (realm={realm or KeycloakSettings.keycloak_realm})")
+
     def delete_user_by_email(self, email: str) -> bool:
         """
         Delete the Keycloak user with the given email.
@@ -288,7 +347,7 @@ class KeycloakService:
         """
         user = self.get_user_by_email(email)
         if not user:
-            logger.warning(f"Keycloak user not found for email {email} – skipping KC deletion")
+            logger.warning(f"Keycloak user not found for email {email} - skipping KC deletion")
             return False
         user_id = user["id"]
         self.keycloak_admin.delete_user(user_id)

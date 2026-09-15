@@ -4,6 +4,21 @@
     margin-right: 10px;
 }
 
+.agreement-warning {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    margin-bottom: 16px;
+    border: 1px solid #e65100;
+    border-radius: 4px;
+    color: #e65100;
+
+    mat-icon {
+        flex-shrink: 0;
+    }
+}
+
 .tab-content {
     margin-top: 16px;
     padding: 8px;

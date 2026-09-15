@@ -50,6 +50,22 @@
                   - secretRef:
                       name: "{{ application }}-{{ component }}"
                       optional: true
+                # The storage pack owns the S3 credentials, so read them from its
+                # secret rather than duplicating them here. Optional: targets that
+                # deploy no object storage run the backend without S3.
+                env:
+                  - name: S3_ACCESS_KEY
+                    valueFrom:
+                      secretKeyRef:
+                        name: "{{ application }}-storage"
+                        key: RUSTFS_ACCESS_KEY
+                        optional: true
+                  - name: S3_SECRET_KEY
+                    valueFrom:
+                      secretKeyRef:
+                        name: "{{ application }}-storage"
+                        key: RUSTFS_SECRET_KEY
+                        optional: true
                 volumeMounts:
                   - name: "{{ component }}-tmp"
                     mountPath: "/tmp"

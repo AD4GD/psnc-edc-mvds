@@ -6,5 +6,4 @@
 **/venv
 **/reports
 **/node_modules
-**/dist
 **/.gradle

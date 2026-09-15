@@ -31,6 +31,14 @@
             "envFile": "secrets/fc-ih.env",
             "tokenEnv": "FC_VAULT_TOKEN",
             "shardEnv": "FC_VAULT_UNSEAL_SHARD"
+        },
+        {
+            "name": "VIRTUAL",
+            "addressEnv": "VIRTUAL_VAULT_ADDR",
+            "defaultAddr": "http://virtual.vault.localhost",
+            "envFile": "secrets/virtual.env",
+            "tokenEnv": "VIRTUAL_VAULT_TOKEN",
+            "shardEnv": "VIRTUAL_VAULT_UNSEAL_SHARD"
         }
     ]
 }
