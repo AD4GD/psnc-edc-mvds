@@ -62,7 +62,12 @@ data:
   EDC_VAULT_HASHICORP_URL: "{{ vault_url }}"
   EDC_VAULT_HASHICORP_TOKEN_TTL: "0"
   EDC_VAULT_HASHICORP_TOKEN_SCHEDULED_RENEW_ENABLED: "false"
-  JAVA_TOOL_OPTIONS: "-Dedc.vault.hashicorp.token.scheduled-renew-enabled=false"
+  # State-machine tick of contract negotiation and transfer processes (DEM-689 / W2).
+  # These go in JAVA_TOOL_OPTIONS rather than as EDC_* entries above: EDC maps an
+  # env var with `key.toLowerCase().replace("_", ".")` (ConfigFactory.fromEnvironment),
+  # so a hyphenated key cannot be expressed as an env var at all - it would arrive as
+  # edc.negotiation.state.machine.iteration.wait.millis and be silently ignored.
+  JAVA_TOOL_OPTIONS: "-Dedc.vault.hashicorp.token.scheduled-renew-enabled=false -Dedc.negotiation.state-machine.iteration-wait-millis=200 -Dedc.transfer.state-machine.iteration-wait-millis=200"
 
   # Catalog proxy
   EDC_CATALOG_PROXY_DSP_ENABLED: "false"

@@ -4,6 +4,14 @@
 # control plane specific config
 edc.iam.issuer.id=__PARTICIPANT_ID__
 edc.hostname=__CONNECTOR_HOST__
+
+# State-machine tick of contract negotiation and transfer processes (DEM-689 / W2).
+# 200 ms instead of the 1000 ms default; the handshake dominates the time of a small
+# transfer. Shorter values raise CPU load and DB polling frequency with no real gain.
+# EDC 0.17.0 configures negotiation once - the old per-role keys
+# (edc.negotiation.consumer.* / edc.negotiation.provider.*) no longer exist.
+edc.negotiation.state-machine.iteration-wait-millis=200
+edc.transfer.state-machine.iteration-wait-millis=200
 web.http.port=8080
 web.http.path=/api
 web.http.management.port=8081
