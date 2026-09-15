@@ -50,13 +50,7 @@
   EDC_SQL_SCHEMA_AUTOCREATE: true
   EDC_VAULT_HASHICORP_URL: https://provider-keyvault-dcp-data-space.apps.bst2.paas.psnc.pl
   EDC_VAULT_HASHICORP_TOKEN_TTL: 0
-  EDC_VAULT_HASHICORP_TOKEN_SCHEDULED_RENEW_ENABLED: false
-  # State-machine tick of contract negotiation and transfer processes (DEM-689 / W2).
-  # Passed as -D system properties, not as EDC_* env vars: EDC maps an env var with
-  # `key.toLowerCase().replace("_", ".")` (ConfigFactory.fromEnvironment), so a
-  # hyphenated key is unreachable that way - EDC_NEGOTIATION_STATE_MACHINE_ITERATION_WAIT_MILLIS
-  # would become edc.negotiation.state.machine.iteration.wait.millis and be ignored.
-  # Same reason the vault flag below is already a -D.
+  # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.
   JAVA_TOOL_OPTIONS: >-
     -Dedc.vault.hashicorp.token.scheduled-renew-enabled=false
     -Dedc.negotiation.state-machine.iteration-wait-millis=200

@@ -58,7 +58,7 @@ federatedcatalog_configmap__05_defaults:
   EDC_SQL_STORE_FEDERATEDCATALOG_DATASOURCE: default
   EDC_VAULT_HASHICORP_URL: https://federated-catalog-keyvault-dcp-data-space.apps.bst2.paas.psnc.pl
   EDC_VAULT_HASHICORP_TOKEN_TTL: 0
-  EDC_VAULT_HASHICORP_TOKEN_SCHEDULED_RENEW_ENABLED: false
+  # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.
   JAVA_TOOL_OPTIONS: -Dedc.vault.hashicorp.token.scheduled-renew-enabled=false
 
   # trusted issuers (JSON array of DIDs)
