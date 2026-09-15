@@ -430,9 +430,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       }
     }
 
-    // Priority 3: Fallback. Unknown or octet-stream content is binary, not
-    // JSON - defaulting to .json stamps a wrong extension on the file
-    // (W0: binary payload was saved as .json).
+    // Priority 3: Fallback. Unknown or octet-stream content is binary
     console.log('[Download] Using .bin for unknown/octet-stream content');
     return '.bin';
   }

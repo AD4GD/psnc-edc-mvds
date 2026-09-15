@@ -6,16 +6,12 @@ metadata:
     app: "{{ application }}"
     component: consumer-backend
 data:
-  # S3 storage endpoint: used for the upload AND to sign presigned download URLs
   S3_ENDPOINT_URL: "{{ consumer_backend_s3_endpoint_url }}"
   S3_BUCKET: "{{ storage_bucket }}"
   S3_DEFAULT_PREFIX: "{{ consumer_backend_s3_default_prefix }}"
   S3_DEFAULT_FOLDER: "{{ consumer_backend_s3_default_folder }}"
   # Browser origins allowed cross-origin; CORS is handled by the app.
   CORS_ALLOWED_ORIGINS: "{{ consumer_backend_cors_origins }}"
-  # S6 resilience: provider-fetch retry with backoff, and post-upload
-  # verification (a re-fetch compared by size+sha256) that catches a silently
-  # truncated stream. Defaults match app.py.
   PUMP_RETRY_MAX_ATTEMPTS: "3"
   PUMP_RETRY_BACKOFF_BASE_S: "1.0"
   PUMP_RETRY_BACKOFF_MAX_S: "30.0"
