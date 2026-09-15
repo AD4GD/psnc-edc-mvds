@@ -58,7 +58,10 @@
   # hyphenated key is unreachable that way - EDC_NEGOTIATION_STATE_MACHINE_ITERATION_WAIT_MILLIS
   # would become edc.negotiation.state.machine.iteration.wait.millis and be ignored.
   # Same reason the vault flag below is already a -D.
-  JAVA_TOOL_OPTIONS: "-Dedc.vault.hashicorp.token.scheduled-renew-enabled=false -Dedc.negotiation.state-machine.iteration-wait-millis=200 -Dedc.transfer.state-machine.iteration-wait-millis=200"
+  JAVA_TOOL_OPTIONS: >-
+    -Dedc.vault.hashicorp.token.scheduled-renew-enabled=false
+    -Dedc.negotiation.state-machine.iteration-wait-millis=200
+    -Dedc.transfer.state-machine.iteration-wait-millis=200
 
   # catalog proxy
   EDC_CATALOG_PROXY_DSP_ENABLED: false

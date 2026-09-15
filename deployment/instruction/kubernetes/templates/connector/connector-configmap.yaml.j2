@@ -67,7 +67,10 @@ data:
   # env var with `key.toLowerCase().replace("_", ".")` (ConfigFactory.fromEnvironment),
   # so a hyphenated key cannot be expressed as an env var at all - it would arrive as
   # edc.negotiation.state.machine.iteration.wait.millis and be silently ignored.
-  JAVA_TOOL_OPTIONS: "-Dedc.vault.hashicorp.token.scheduled-renew-enabled=false -Dedc.negotiation.state-machine.iteration-wait-millis=200 -Dedc.transfer.state-machine.iteration-wait-millis=200"
+  JAVA_TOOL_OPTIONS: >-
+    -Dedc.vault.hashicorp.token.scheduled-renew-enabled=false
+    -Dedc.negotiation.state-machine.iteration-wait-millis=200
+    -Dedc.transfer.state-machine.iteration-wait-millis=200
 
   # Catalog proxy
   EDC_CATALOG_PROXY_DSP_ENABLED: "false"
