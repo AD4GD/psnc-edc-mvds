@@ -154,7 +154,16 @@ phase_preflight() {
         command -v "$tool" >/dev/null 2>&1 || fail "${tool} not found in PATH"
     done
 
-    ok "Using ${KUBECTL}, settings ${VARS_FILE}"
+    # Migrating while pinned to a 0.14.0 image would redeploy 0.14.0 and look like
+    # it worked. image_tag lives in the vars file, not the rendered .env.
+    local tag
+    tag=$(grep -E '^image_tag:' "$VARS_FILE" 2>/dev/null | head -1 | sed -e 's/^image_tag:[[:space:]]*//' -e 's/^["'"'"']//' -e 's/["'"'"']$//')
+    case "$tag" in
+        *0.9.2*|*v0.9*)
+            fail "image_tag is '${tag}', a 0.14.0 build. Set it to main-latest (or ceads-latest/sage-latest) in ${VARS_FILE} first" ;;
+    esac
+
+    ok "Using ${KUBECTL}, settings ${VARS_FILE}, image tag ${tag:-<unset>}"
 }
 
 # ---------------------------------------------------------------------------

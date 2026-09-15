@@ -148,7 +148,7 @@ verify-identity-hub: render-dataspace-config ## Verify dataspace state using sam
 
 register-virtual-participant: check-env ## Provision one tenant on a virtual connector (LOGIN=<name>, REMOVE=true to undo)
 	@if [ -z "$(LOGIN)" ]; then \
-		echo "Set LOGIN=<name>, e.g. make register-virtual-participant LOGIN=alice"; \
+		echo "Set LOGIN=<name>, e.g. make register-virtual-participant LOGIN=participant1"; \
 		exit 1; \
 	fi
 	@args="--login $(LOGIN) --env ./$(ENV_FILE)"; \

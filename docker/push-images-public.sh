@@ -134,8 +134,7 @@ TAGS=("${VARIANT}-latest" "${VARIANT}-${SHORT_SHA}")
 [ -n "${GIT_TAG}" ] && TAGS+=("${VARIANT}-${GIT_TAG}")
 
 if [ "${UNPREFIXED}" = "true" ]; then
-  # Temporarily frozen: :latest must keep pointing at the build it points at now.
-  # TAGS+=("latest")
+  TAGS+=("latest")
   [ -n "${GIT_TAG}" ] && TAGS+=("${GIT_TAG}")
 fi
 

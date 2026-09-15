@@ -32,7 +32,7 @@ data plane, keys and logs in your own infrastructure, or to reach data sources o
 network can access. You can deploy it single-tenant for yourself, or deploy your own virtual
 connector and host several participants on it, for instance to share it with other
 participants. Both are supported; see
-[Connector mode](#44-connector-mode-single-tenant-or-virtual).
+[Virtual connector mode](#44-virtual-connector-mode---optional-skip-unless-you-need-it).
 
 ### Version
 
@@ -41,7 +41,7 @@ published as `psncedcmvds/*:<tag>`; `latest`,`v0.10.0-dcp` is the EDC 0.17.0 bui
 
 | Tag | EDC version | Notes |
 | --- | --- | --- |
-| `latest`, `main-latest` | v0.17.0 | same as `v0.10.0-dcp` what this instruction targets |
+| `latest`, `main-latest` | v0.17.0 | same as `v0.10.0-dcp` |
 | `sage-latest` | v0.17.0 | same as `v0.10.0-dcp` with custom modifications for the SAGE project |
 | `ceads-latest` | v0.17.0 | same as `v0.10.0-dcp` with custom modifications for the CEADS project |
 | `v0.10.0-dcp` | v0.17.0 | adds virtual connector support |
@@ -75,12 +75,18 @@ Two important notes:
 
 - **The result is a single-tenant connector.** The migration does not configure the
   deployment as a virtual one; that is a separate decision, see
-  [Connector mode](#44-connector-mode-single-tenant-or-virtual).
+  [Virtual connector mode](#44-virtual-connector-mode---optional-skip-unless-you-need-it).
 - **There is no database migration path for connector entities.** Due to schema
   incompatibilities between EDC versions, the connector and Identity Hub database volumes
   have to be deleted and the stack recreated, which removes all added assets, policies and
   other connector entities. The script asks for typed confirmation before it does this.
   Vault and Keycloak will not be deleted, so signing keys, DIDs and users are preserved.
+- **Your Verifiable Credentials are wiped with the Identity Hub database.** The participant
+  context and DID are recreated, but the credentials issued to them are not. Until you
+  request them again through the Data Space Portal (see
+  [Onboard to dataspace as a participant](#9-onboard-to-dataspace-as-a-participant)), every
+  DSP exchange fails verification and `make verify-identity-hub` reports
+  "No credentials found in Identity Hub". This is expected immediately after migrating.
 
 If you haven't already deployed an EDC connector, follow the instructions below.
 
@@ -233,33 +239,31 @@ At minimum, verify and set:
 
 Do not keep placeholders from `.env.example` in production. These two values must be provided by Data Space owners.
 
-#### [Optional] 4.4 Connector mode (single-tenant or virtual)
+#### 4.4 Virtual connector mode - optional, skip unless you need it
 
-Both modes run the same images; only `.env` values differ.
+The default is **single-tenant**: one connector, one participant. Leave
+`IS_VIRTUAL_CONNECTOR=false` and go to section 5.
 
-- **Single-tenant** (the default): the connector serves one participant (current path).
-- **Virtual**: one connector and one shared Identity Hub serve several participants, for
-  instance your own sub-organizations or other participants you choose to host. Participant
-  contexts are created at runtime; each tenant gets its own DSP path
-  (`/api/dsp/<participant-context-id>`) and DID (`did:web:<IDENTITY_HUB_HOST>:<login>`).
-  Requires your own Keycloak, because every tenant needs a user there to sign in to the
-  dashboard.
+A **virtual** connector hosts several participants on one deployment - your own
+sub-organizations, or others you agree to host. Each tenant gets its own DID
+(`did:web:${IDENTITY_HUB_HOST}:<login>`) and DSP path (`/api/dsp/<login>`), and tenants are
+added at runtime, one command each (section 8.3). It needs your own Keycloak, because every
+tenant needs a user there to sign in to the dashboard.
 
-| `.env` key | single-tenant | virtual |
-| --- | --- | --- |
-| `CONNECTOR_ID` | your connector id | your connector id (feeds the catalog-proxy audience) |
-| `PARTICIPANT_CONTEXT_ID` | `${CONNECTOR_ID}` | a seed context id, e.g. `anonymous` - tenants get their own at runtime |
-| `PARTICIPANT_ID` | `did:web:${IDENTITY_HUB_HOST}:${CONNECTOR_ID}` | `did:web:${IDENTITY_HUB_HOST}:<seed context id>` |
-| `IDENTITY_HUB_ID` | `${PARTICIPANT_ID}` | `did:web:${IDENTITY_HUB_HOST}` - no participant suffix, the hub serves many |
-| `IDENTITY_HUB_STS_PUBLIC_KEY_ID` | `"${PARTICIPANT_ID}#key-1"` | `"did:web:${IDENTITY_HUB_HOST}#key-1"` |
-| `CONNECTOR_STS_CLIENT_SECRET_ALIAS` | your alias | the seed context's alias, e.g. `anonymous-sts-secret` |
-| `COMPOSE_PROFILES` | as needed | must include `keycloak` and `identity` - you create each tenant's user |
-| `IS_VIRTUAL_CONNECTOR` | `false` | `true` |
+To use it, change these in `.env` - everything else stays as it is:
 
-`IS_VIRTUAL_CONNECTOR` only affects the dashboard: it makes the dashboard build
-`/api/management/v5beta/participants/<ctx>/…` paths and take `<ctx>` from the
-`participant_context_id` claim of the Keycloak token. A tenant whose token lacks that claim
-cannot use the dashboard.
+| `.env` key | virtual value |
+| --- | --- |
+| `IS_VIRTUAL_CONNECTOR` | `true` |
+| `PARTICIPANT_CONTEXT_ID` | a seed context id, e.g. `anonymous` |
+| `PARTICIPANT_ID` | `"did:web:${IDENTITY_HUB_HOST}:anonymous"` |
+| `IDENTITY_HUB_ID` | `"did:web:${IDENTITY_HUB_HOST}"` - no participant suffix, the hub serves many |
+| `IDENTITY_HUB_STS_PUBLIC_KEY_ID` | `"did:web:${IDENTITY_HUB_HOST}#key-1"` |
+| `CONNECTOR_STS_CLIENT_SECRET_ALIAS` | the seed context's alias, e.g. `anonymous-sts-secret` |
+| `COMPOSE_PROFILES` | must include `keycloak` and `identity` |
+
+The seed context is a placeholder the connector boots with; real tenants are added later and
+do not use it.
 
 ## 5. Render generated configuration
 
@@ -405,46 +409,51 @@ make init-identity-hub DATASPACE_CONFIG_DIR=./scripts/configure/config
 make verify-identity-hub DATASPACE_CONFIG_DIR=./scripts/configure/config
 ```
 
-## 8.3 [Optional] Registering a tenant on a virtual connector
+## 8.3 Virtual connector: adding tenants - optional, skip unless you need it
 
-Only for `IS_VIRTUAL_CONNECTOR=true`. `make init-identity-hub` bootstraps the deployment
-itself (Identity Hub super-user, AES key, the seed participant context). Tenants are
-provisioned one by one:
+Only for `IS_VIRTUAL_CONNECTOR=true` (see [4.4](#44-virtual-connector-mode---optional-skip-unless-you-need-it)).
+
+Virtual mode uses two Keycloak user attributes, and `make configure-keycloak-full` adds a
+protocol mapper for each on the `data-space-users` client when `IS_VIRTUAL_CONNECTOR=true`:
+
+| attribute | purpose |
+| --- | --- |
+| `participant_context_id` | which tenant a user belongs to |
+| `edc_role` | `provisioner` marks the account that administers the connector, as opposed to an ordinary tenant |
+
+Setting an attribute on a user is not enough on its own - without the mapper the claim never
+reaches the token and the dashboard cannot read it. Run `make configure-keycloak-full` before
+adding tenants.
+
+You also need one **provisioner** account in realm `Organizations`: a user carrying
+`edc_role=provisioner` plus a `participant_context_id`. Create it manually in the Keycloak admin
+console (Users -> Add user -> Attributes).
+
+Then one command per tenant:
 
 ```bash
-make register-virtual-participant LOGIN=alice
+make register-virtual-participant LOGIN=participant1
 ```
 
-The login becomes the tenant's participant context id, so it is also the last segment of
-their DID and the tenant segment of their DSP path. It must be 3-64 characters of
-`[a-zA-Z0-9._-]`: Keycloak rejects shorter usernames and Vault rejects long key names.
+The login becomes the tenant's participant context id - the last segment of their DID and
+the tenant segment of their DSP path. It must be 3-64 characters of `[a-zA-Z0-9._-]`:
+Keycloak rejects shorter usernames, Vault rejects long key names.
 
-Per tenant, `scripts/configure/register-virtual-participant.sh`:
+It creates, per tenant: a P-256 key pair in the shared Vault, the connector participant
+context and its config, the matching Identity Hub context (which generates the STS client
+secret), and the tenant's Keycloak user carrying the `participant_context_id` attribute.
+It prints a temporary password to hand over out of band; Keycloak forces a change on first
+login.
 
-1. generates a P-256 key pair in the shared Vault as `<login>#key-1` and
-   `<login>#key-1-private`
-2. creates the connector participant context (`@id` = login) and pushes its config -
-   dataspace profile, STS client id/secret alias, transfer-proxy key aliases
-3. creates the matching Identity Hub participant context, which generates the STS client
-   secret under `<login>-sts-secret`
-4. creates the tenant's Keycloak user in realm `Organizations` with the
-   `participant_context_id` attribute
-
-Step 4 needs the deployment's Keycloak admin credentials; the script refuses to run without
-them. It prints the username and a temporary password to hand over out of band, and Keycloak
-forces a change on first login. A user without the `participant_context_id` attribute can
-sign in but cannot address the virtual connector's management paths.
-
-Re-running is safe: an existing context or user is left alone. To free a login again:
+Re-running is safe - existing contexts and users are left alone. To free a login:
 
 ```bash
 make register-virtual-participant LOGIN=alice REMOVE=true
 ```
 
-Verifiable Credentials are not issued here - the tenant requests them through the Data Space
-Portal (see [Onboard to dataspace as a participant](#9-onboard-to-dataspace-as-a-participant)).
-Until they are issued, DSP requests for that context fail verification. Making the tenant
-visible in the federated catalog is the data space operator's side too.
+Each tenant requests their own Verifiable Credentials through the Data Space Portal (see
+[section 9](#9-onboard-to-dataspace-as-a-participant)); until then their DSP exchanges fail
+verification.
 
 ## 9. Onboard to dataspace as a participant
 Use Data Space Portal to register yourself as a participant to a dataspace. It consists of a few steps:

@@ -141,6 +141,8 @@ phase_preflight() {
     [ -f "$ENV_FILE" ]     || fail "settings file not found: ${INSTRUCTION_DIR}/${ENV_FILE} - run 'make init' first"
 
     docker compose version >/dev/null 2>&1 || fail "docker compose v2 not available"
+    docker info >/dev/null 2>&1 \
+        || fail "cannot reach the docker daemon - add yourself to the docker group (usermod -aG docker \$USER, then re-login) or run this via sudo"
 
     local tool
     for tool in make jq openssl; do
@@ -160,6 +162,17 @@ phase_preflight() {
         *0.9.2*|*v0.9*)
             fail "IMAGE_TAG is '${tag}', a 0.14.0 build. Set it to main-latest (or ceads-latest/sage-latest) in ${ENV_FILE} first" ;;
     esac
+
+    # Pull before anything destructive. An image that no longer resolves (0.14.0
+    # instructions pinned hashicorp/vault:1.16.24, which does not exist) would
+    # otherwise fail in phase 5, with the databases already gone.
+    if [ "$DRY_RUN" = true ]; then
+        echo "[migrate-0.17] would run: make pull  (validates every image before anything is deleted)"
+    else
+        log "Pulling images to validate them before the destructive step..."
+        make pull || fail "could not pull every image - fix the *_IMAGE / IMAGE_TAG values in ${ENV_FILE} before migrating (nothing has been changed yet)"
+        ok "All images resolve"
+    fi
 
     ok "Using settings ${ENV_FILE}, compose ${COMPOSE_FILE}, image tag ${tag:-<unset>}"
 }
@@ -377,9 +390,7 @@ wait_for_vault_healthy() {
 phase_redeploy() {
     log "=== Phase 5: Redeploying on 0.17.0 ==="
 
-    # A tag like "latest" does not change, so the new digest has to be pulled
-    # explicitly or compose would recreate the containers on the 0.14.0 image.
-    run make pull
+    # Images were already pulled and validated in phase 1.
 
     # Phase 4 took the stack down, so Vault is sealed again. identity-hub waits on
     # the key-vault healthcheck, which requires sealed:false - unseal before "up"
@@ -406,9 +417,9 @@ phase_rebootstrap() {
         return 0
     fi
 
-    # Vault was unsealed in phase 5; repeat only in case "up" recreated the pod.
-    # vault-unseal never re-initializes, so the existing keys are safe.
-    run make vault-unseal
+    # No unseal here: phase 5 already did it and waited for healthy. Re-running it
+    # recreates Traefik (it does "up -d key-vault traefik" with a narrower profile
+    # set), and the bootstrap below then 404s while Traefik re-registers backends.
     run make init-identity-hub
     run make verify-identity-hub
 }
