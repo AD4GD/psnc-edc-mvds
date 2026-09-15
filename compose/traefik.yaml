@@ -14,14 +14,6 @@ services:
       # Internal traffic goes through here too (DEM-675), so the DSP handshake
       # and every service-to-service call show up in one access log.
       - "--accesslog=true"
-      # JSON, so tooling can parse it: the W0 timing harness reads DID document
-      # fetches and their durations out of this log (bin/transfer-timing).
-      - "--accesslog.format=json"
-      - "--accesslog.fields.headers.defaultmode=drop"
-      # Uwaga: musi zostac tutaj. Traefik ignoruje TRAEFIK_ACCESSLOG_* kiedy
-      # dostaje flagi CLI, wiec tego nie da sie przeniesc do overlaya w0.yaml
-      # przez `environment` - sprawdzone. Do usuniecia razem z tymi dwiema
-      # linijkami, jesli JSON w logu okaze sie niepotrzebny.
     ports:
       - "80:80"
     volumes:
