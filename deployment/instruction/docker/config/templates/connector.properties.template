@@ -2,7 +2,6 @@
 # DO NOT put ${...} placeholders here. Use scripts/render-config.sh.
 
 # control plane specific config
-edc.iam.issuer.id=__PARTICIPANT_ID__
 edc.hostname=__CONNECTOR_HOST__
 web.http.port=8080
 web.http.path=/api
@@ -25,12 +24,18 @@ edc.https.enforce=true
 edc.iam.sts.privatekey.alias=key-1
 edc.iam.sts.publickey.id=__CONNECTOR_PUBLIC_KEY_ID__
 
-edc.dsp.callback.address=__PUBLIC_SCHEME__://__CONNECTOR_HOST__/api/dsp
+# %s is substituted with the participant context id; 0.17.0 routes DSP per context.
+edc.dsp.callback.address=__PUBLIC_SCHEME__://__CONNECTOR_HOST__/api/dsp/%s
 edc.participant.id=__PARTICIPANT_ID__
+# Local context id of this runtime, not a DID; it is what %s above expands to.
+edc.participant.context.id=__PARTICIPANT_CONTEXT_ID__
 edc.management.context.enabled=true
 edc.iam.sts.oauth.client.secret.alias=__CONNECTOR_STS_CLIENT_SECRET_ALIAS__
 edc.iam.sts.oauth.client.id=__PARTICIPANT_ID__
 edc.iam.sts.oauth.token.url=__IDENTITY_HUB_ADDRESS__/api/sts/token
+edc.iam.oauth2.jwks.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs
+edc.iam.oauth2.issuer=__KEYCLOAK_ADDRESS__/realms/Organizations
+edc.dataspace.profiles=__DATASPACE_PROFILE__
 
 web.http.catalogproxy.auth.type=composite
 web.http.catalogproxy.auth.includes=["tokenbased", "delegated"]
@@ -44,7 +49,7 @@ edc.catalog.proxy.dsp.enabled=false
 edc.catalog.proxy.dsp.counterparty.address=__FEDERATED_CATALOG_ADDRESS__/api/catalog
 edc.catalog.proxy.dsp.counterparty.id=__CATALOG_DSP_ID__
 edc.catalog.proxy.dsp.protocol=dataspace-protocol-http
-edc.catalog.proxy.http.target.url=__FEDERATED_CATALOG_ADDRESS__/api/catalog/v3/catalogs/request
+edc.catalog.proxy.http.target.url=__FEDERATED_CATALOG_ADDRESS__/api/catalog/v4/catalogs/request
 edc.catalog.proxy.http.apikey.header=x-api-key
 edc.catalog.proxy.http.apikey=__CATALOG_API_KEY__
 
@@ -84,3 +89,11 @@ edc.vault.hashicorp.token.ttl=0
 edc.vault.hashicorp.token.scheduled-renew-enabled=false
 
 edc.trusted.issuers=["__ISSUER_DID__"]
+
+# DCP presentation scopes. Required: the verifier requests DataProcessorCredential
+# alongside MembershipCredential, and a token that does not authorize it is refused
+# by the holder's CredentialService with 403.
+# The alias must stay a single word: env keys map _ to . , so DATAPROCESSOR is one level.
+edc.iam.dcp.scopes.dataprocessor.id=dataprocessor
+edc.iam.dcp.scopes.dataprocessor.type=default
+edc.iam.dcp.scopes.dataprocessor.value=org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read

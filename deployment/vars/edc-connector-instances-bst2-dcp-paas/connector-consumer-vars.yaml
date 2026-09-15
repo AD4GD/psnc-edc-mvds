@@ -1,6 +1,5 @@
 ﻿connectorconsumer_configmap__05_defaults:
   # control plane specific config
-  EDC_IAM_ISSUER_ID: did:web:consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:alice
   WEB_HTTP_PORT: 8080
   WEB_HTTP_PATH: /api
   WEB_HTTP_MANAGEMENT_PORT: 8081
@@ -16,12 +15,15 @@
   EDC_IAM_DID_WEB_USE_HTTPS: true
   EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
   EDC_IAM_STS_PUBLICKEY_ID: did:web:consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:alice#key-1
-  EDC_DSP_CALLBACK_ADDRESS: https://consumer-connector-dcp-data-space.apps.bst2.paas.psnc.pl/api/dsp
+  EDC_DSP_CALLBACK_ADDRESS: https://consumer-connector-dcp-data-space.apps.bst2.paas.psnc.pl/api/dsp/%s
   EDC_PARTICIPANT_ID: did:web:consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:alice
+  EDC_PARTICIPANT_CONTEXT_ID: alice
   EDC_MANAGEMENT_CONTEXT_ENABLED: true
   EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: consumer-sts-secret
   EDC_IAM_STS_OAUTH_CLIENT_ID: did:web:consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:alice
   EDC_IAM_STS_OAUTH_TOKEN_URL: https://consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl/api/sts/token
+  EDC_IAM_OAUTH2_JWKS_URL: https://consumer-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
+  EDC_IAM_OAUTH2_ISSUER: https://consumer-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl/realms/Organizations
 
   # control plane AUTH (tokenbased, delegated, composite, none)
   WEB_HTTP_AUTH_TYPE: composite
@@ -71,7 +73,7 @@
   EDC_CATALOG_PROXY_DSP_COUNTERPARTY_ADDRESS: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl/api/catalog
   EDC_CATALOG_PROXY_DSP_COUNTERPARTY_ID: federated-catalog
   EDC_CATALOG_PROXY_DSP_PROTOCOL: dataspace-protocol-http
-  EDC_CATALOG_PROXY_HTTP_TARGET_URL: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl/api/catalog/v3/catalogs/request
+  EDC_CATALOG_PROXY_HTTP_TARGET_URL: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl/api/catalog/v4/catalogs/request
   EDC_CATALOG_PROXY_HTTP_APIKEY_HEADER: x-api-key
 
   #aud
@@ -80,3 +82,9 @@
 
   # trusted issuers (JSON array of DIDs)
   EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-dcp-data-space.apps.bst2.paas.psnc.pl'] | to_json }}"
+
+  # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
+  # and a token that does not authorize it is refused with 403 by the holder.
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read

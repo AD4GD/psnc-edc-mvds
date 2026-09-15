@@ -4,6 +4,7 @@ set -euo pipefail
 ENV_FILE="${1:-.env}"
 # SECRETS_FILE="${2:-.env.secrets}"
 OUT_DIR="${3:-./.generated/dataspace-config}"
+VAULT_SECRETS_FILE="${VAULT_SECRETS_FILE:-./secrets/vault.secrets}"
 
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "[ERROR] Missing env file: $ENV_FILE" >&2
@@ -70,6 +71,11 @@ normalize_int_value() {
 
 load_dotenv_file "$ENV_FILE"
 # load_dotenv_file "$SECRETS_FILE"
+# init-vault writes VAULT_SERVICE_TOKEN here; the participant file needs it to seed
+# the identity hub's AES key.
+if [[ -f "$VAULT_SECRETS_FILE" ]]; then
+  load_dotenv_file "$VAULT_SECRETS_FILE"
+fi
 
 PUBLIC_SCHEME="${PUBLIC_SCHEME:-https}"
 CONNECTOR_HOST="${CONNECTOR_HOST:-connector.example.com}"
@@ -92,7 +98,6 @@ if [[ -z "$PARTICIPANT_ID" || "$PARTICIPANT_ID" == *'${'* ]]; then
   PARTICIPANT_ID="did:web:${IDENTITY_HUB_HOST}:${CONNECTOR_ID}"
 fi
 CONNECTOR_STS_CLIENT_SECRET_ALIAS="${CONNECTOR_STS_CLIENT_SECRET_ALIAS:-sts-client-secret}"
-CONNECTOR_API_KEY="${CONNECTOR_API_KEY:-edc}"
 IDENTITY_HUB_SUPERUSER_KEY="${IDENTITY_HUB_SUPERUSER_KEY:-CHANGE_ME_IDENTITY_HUB_SUPERUSER_KEY}"
 DATASPACE_HUB_URL="${DATASPACE_HUB_URL:-${DATA_SPACE_HUB_URL:-CHANGE_ME_DATASPACE_HUB_URL}}"
 DATASPACE_MAX_WAIT_SECONDS="${DATASPACE_MAX_WAIT_SECONDS:-120}"
@@ -103,12 +108,20 @@ CONNECTOR_STS_CLIENT_SECRET_ALIAS="$(normalize_string_value "$CONNECTOR_STS_CLIE
 IDENTITY_HUB_ADDRESS="$(normalize_string_value "$IDENTITY_HUB_ADDRESS")"
 IDENTITY_HUB_SUPERUSER_KEY="$(normalize_string_value "$IDENTITY_HUB_SUPERUSER_KEY")"
 VAULT_ADDRESS="$(normalize_string_value "$VAULT_ADDRESS")"
-CONNECTOR_API_KEY="$(normalize_string_value "$CONNECTOR_API_KEY")"
 DATASPACE_HUB_URL="$(normalize_string_value "$DATASPACE_HUB_URL")"
 PUBLIC_SCHEME="$(normalize_string_value "$PUBLIC_SCHEME")"
 CONNECTOR_HOST="$(normalize_string_value "$CONNECTOR_HOST")"
 DATASPACE_MAX_WAIT_SECONDS="$(normalize_int_value "$DATASPACE_MAX_WAIT_SECONDS" "120")"
 DATASPACE_POLL_INTERVAL_SECONDS="$(normalize_int_value "$DATASPACE_POLL_INTERVAL_SECONDS" "3")"
+
+# Context id is the last ":" segment of the DID, matching how init-identity-hub.sh
+# derives it when the participant file omits it.
+PARTICIPANT_CONTEXT_ID="$(normalize_string_value "${PARTICIPANT_CONTEXT_ID:-}")"
+if [[ -z "$PARTICIPANT_CONTEXT_ID" || "$PARTICIPANT_CONTEXT_ID" == *'${'* ]]; then
+  PARTICIPANT_CONTEXT_ID="${PARTICIPANT_ID##*:}"
+fi
+IDENTITY_HUB_AES_KEY_ALIAS="$(normalize_string_value "${IDENTITY_HUB_AES_KEY_ALIAS:-ih-aes-key}")"
+VAULT_SERVICE_TOKEN="$(normalize_string_value "${VAULT_SERVICE_TOKEN:-}")"
 
 mkdir -p "$OUT_DIR/participants"
 
@@ -117,9 +130,7 @@ jq -n \
   --argjson max_wait "$DATASPACE_MAX_WAIT_SECONDS" \
   --argjson poll_interval "$DATASPACE_POLL_INTERVAL_SECONDS" \
   '{
-    data_space_hub: { 
-      url: $url 
-    },
+    data_space_hub: { url: $url },
     timeouts: {
       max_wait_seconds: $max_wait,
       poll_interval_seconds: $poll_interval
@@ -128,15 +139,18 @@ jq -n \
 
 jq -n \
   --arg did "$PARTICIPANT_ID" \
+  --arg participant_context_id "$PARTICIPANT_CONTEXT_ID" \
   --arg sts_alias "$CONNECTOR_STS_CLIENT_SECRET_ALIAS" \
   --arg ih_base "$IDENTITY_HUB_ADDRESS" \
   --arg ih_api_key "$IDENTITY_HUB_SUPERUSER_KEY" \
   --arg vault_addr "$VAULT_ADDRESS" \
-  --arg connector_api_key "$CONNECTOR_API_KEY" \
+  --arg vault_token "$VAULT_SERVICE_TOKEN" \
+  --arg aes_key_alias "$IDENTITY_HUB_AES_KEY_ALIAS" \
   --arg connector_mgmt_url "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/api/management" \
   --arg connector_dsp_url "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/api/dsp" \
   '{
     did: $did,
+    participant_context_id: $participant_context_id,
     sts_client_secret_alias: $sts_alias,
     identity_hub: {
       base_url: $ih_base,
@@ -144,11 +158,12 @@ jq -n \
       credentials_api_url: ($ih_base + "/api/credentials"),
       api_key: $ih_api_key,
       vault_address: $vault_addr,
+      vault_token: $vault_token,
+      aes_key_alias: $aes_key_alias,
       public_key_pem_path: "certs/consumer_public.pem"
     },
     connector: {
       management_api_url: $connector_mgmt_url,
-      api_key: $connector_api_key,
       dsp_url: $connector_dsp_url
     }
   }' > "$OUT_DIR/participants/participant.json"

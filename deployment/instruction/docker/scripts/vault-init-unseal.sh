@@ -41,6 +41,47 @@ source "$ENV_FILE"
 source "$SECRETS_FILE"
 set +a
 
+# Shamir seal. A threshold above 1 means the shares are never written to disk: they are
+# printed once for out-of-band distribution and supplied per unseal via VAULT_UNSEAL_KEYS.
+# Note that `make up` calls this script, so a threshold above 1 makes startup interactive.
+VAULT_KEY_SHARES="${VAULT_KEY_SHARES:-1}"
+VAULT_KEY_THRESHOLD="${VAULT_KEY_THRESHOLD:-1}"
+
+# Unseal an already-initialized Vault and stop there (used after a restart).
+UNSEAL_ONLY="${VAULT_UNSEAL_ONLY:-false}"
+
+kv_exec() {
+  docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc "$1"
+}
+
+unseal_vault() {
+  local keys=() key i
+  if (( VAULT_KEY_THRESHOLD <= 1 )); then
+    keys=("${VAULT_UNSEAL_KEY:-}")
+  elif [[ -n "${VAULT_UNSEAL_KEYS:-}" ]]; then
+    IFS=', ' read -r -a keys <<< "$VAULT_UNSEAL_KEYS"
+  elif [[ -t 0 ]]; then
+    for (( i = 1; i <= VAULT_KEY_THRESHOLD; i++ )); do
+      read -r -s -p "Unseal share ${i}/${VAULT_KEY_THRESHOLD}: " key && echo
+      keys+=("$key")
+    done
+  else
+    echo "Vault needs ${VAULT_KEY_THRESHOLD} unseal shares: set VAULT_UNSEAL_KEYS or run this script interactively" >&2
+    exit 1
+  fi
+
+  for key in "${keys[@]}"; do
+    [[ -n "$key" ]] || continue
+    kv_exec "vault operator unseal '${key}' >/dev/null" || true
+    if kv_exec "vault status -format=json" | jq -e '.sealed == false' >/dev/null; then
+      return 0
+    fi
+  done
+
+  echo "Vault is still sealed after ${#keys[@]} share(s)" >&2
+  exit 1
+}
+
 
 # Start Vault and Traefik containers if not running
 docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" --profile identity up -d key-vault traefik
@@ -71,17 +112,27 @@ initialized="$(echo "$status_json" | jq -r '.initialized')"
 sealed="$(echo "$status_json" | jq -r '.sealed')"
 
 if [[ "$initialized" != "true" ]]; then
-  echo "Vault not initialized, running init..."
-  init_json="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc 'vault operator init -key-shares=1 -key-threshold=1 -format=json')"
-  unseal_key="$(echo "$init_json" | jq -r '.unseal_keys_b64[0]')"
+  echo "Vault not initialized, running init (shares=${VAULT_KEY_SHARES}, threshold=${VAULT_KEY_THRESHOLD})..."
+  init_json="$(kv_exec "vault operator init -key-shares=${VAULT_KEY_SHARES} -key-threshold=${VAULT_KEY_THRESHOLD} -format=json")"
   root_token="$(echo "$init_json" | jq -r '.root_token')"
-  if [[ -z "$unseal_key" || -z "$root_token" || "$unseal_key" == "null" || "$root_token" == "null" ]]; then
+  if [[ -z "$root_token" || "$root_token" == "null" ]]; then
     echo "Vault init failed, response: $init_json" >&2
     exit 1
   fi
-  upsert_env "$SECRETS_FILE" "VAULT_UNSEAL_KEY" "$unseal_key"
   upsert_env "$SECRETS_FILE" "VAULT_ROOT_TOKEN" "$root_token"
-  echo "Vault initialized. Keys saved to $SECRETS_FILE"
+
+  if (( VAULT_KEY_THRESHOLD > 1 )); then
+    echo
+    echo "Distribute these ${VAULT_KEY_SHARES} unseal shares to separate key holders now."
+    echo "They are not stored anywhere; ${VAULT_KEY_THRESHOLD} of them are required for every unseal."
+    echo
+    echo "$init_json" | jq -r '.unseal_keys_b64[]'
+    echo
+  else
+    unseal_key="$(echo "$init_json" | jq -r '.unseal_keys_b64[0]')"
+    upsert_env "$SECRETS_FILE" "VAULT_UNSEAL_KEY" "$unseal_key"
+    echo "Vault initialized. Keys saved to $SECRETS_FILE"
+  fi
   sealed="true"
 fi
 
@@ -89,14 +140,26 @@ set -a
 source "$SECRETS_FILE"
 set +a
 
-if [[ -z "${VAULT_UNSEAL_KEY:-}" || -z "${VAULT_ROOT_TOKEN:-}" ]]; then
-  echo "VAULT_UNSEAL_KEY / VAULT_ROOT_TOKEN missing in $SECRETS_FILE" >&2
+if (( VAULT_KEY_THRESHOLD <= 1 )) && [[ -z "${VAULT_UNSEAL_KEY:-}" ]]; then
+  echo "VAULT_UNSEAL_KEY missing in $SECRETS_FILE" >&2
   exit 1
 fi
 
 if [[ "$sealed" == "true" ]]; then
   echo "Vault is sealed, unsealing..."
-  docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc "vault operator unseal '$VAULT_UNSEAL_KEY' >/dev/null"
+  unseal_vault
+fi
+
+# An unseal-only run stops here: policy and service token already exist, and minting a new
+# token would force a config re-render plus a connector/identity-hub restart.
+if [[ "$UNSEAL_ONLY" == "true" ]]; then
+  echo "Vault is unsealed."
+  exit 0
+fi
+
+if [[ -z "${VAULT_ROOT_TOKEN:-}" ]]; then
+  echo "VAULT_ROOT_TOKEN missing in $SECRETS_FILE" >&2
+  exit 1
 fi
 
 # Login and create policy/token

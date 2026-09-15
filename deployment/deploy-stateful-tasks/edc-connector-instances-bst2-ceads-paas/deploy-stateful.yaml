@@ -28,4 +28,5 @@
     vault_instance: "keyvaultdataspacehub"
 
 # object storage
-# TODO
+- name: "deploy object storage"
+  include_tasks: deploy-stateful-tasks/templates/object-storage.yaml

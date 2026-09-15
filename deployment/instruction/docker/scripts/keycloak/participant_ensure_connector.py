@@ -82,8 +82,48 @@ def add_connector(kc: KeycloakAdmin, realm: str, connector_client_id: str, conne
             print(f"Audience Resolve mapper already exists on '{users_client_id}'.")
     except Exception as e:
         print(f"[WARN] Failed to add resolve mapper: {e}")
-        
+
+    # 5.3 virtual connector claims
+    if ku.env("IS_VIRTUAL_CONNECTOR", "false").strip().lower() == "true":
+        for attr in ("participant_context_id", "edc_role"):
+            ensure_user_attribute_mapper(kc, users_client_uuid, users_client_id, attr)
+
     print(f"=== Connector '{connector_client_id}' registered successfully. ===")
+
+
+def ensure_user_attribute_mapper(kc: KeycloakAdmin, users_client_uuid: str,
+                                 users_client_id: str, attribute: str):
+    """Expose a user attribute as a token claim.
+
+    Setting the attribute on the user is not enough: without a mapper the claim never
+    reaches the token. The dashboard reads participant_context_id to tell which tenant
+    is signed in, and edc_role to tell a provisioner from an ordinary tenant.
+    """
+    mapper = {
+        "name": attribute,
+        "protocol": "openid-connect",
+        "protocolMapper": "oidc-usermodel-attribute-mapper",
+        "consentRequired": False,
+        "config": {
+            "user.attribute": attribute,
+            "claim.name": attribute,
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "multivalued": "false",
+        },
+    }
+    try:
+        client_info = kc.get_client(client_id=users_client_uuid)
+        current = client_info.get("protocolMappers", []) or []
+        if any(m["name"] == attribute for m in current):
+            print(f"{attribute} mapper already exists on '{users_client_id}'.")
+            return
+        kc.add_mapper_to_client(client_id=users_client_uuid, payload=mapper)
+        print(f"{attribute} mapper added to '{users_client_id}'.")
+    except Exception as e:
+        print(f"[WARN] Failed to add {attribute} mapper: {e}")
 
 
 def main():

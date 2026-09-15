@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: help init check-env deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak-full render-dataspace-config init-identity-hub verify-identity-hub bootstrap-all
+.PHONY: help init check-env deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub register-virtual-participant migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
 
 ANSIBLE_PLAYBOOK ?= ansible-playbook
 ANSIBLE_ARGS ?=
@@ -9,6 +9,12 @@ ENV_FILE := .env
 SECRETS_FILE := .env.secrets
 VAULT_SECRETS_FILE := ./secrets/vault.secrets
 DATASPACE_CONFIG_DIR ?= ./.generated/dataspace-config
+PARTICIPANT ?=
+VERIFY_VERBOSE ?= false
+LOGIN ?=
+REMOVE ?= false
+CONFIRM ?=
+DRY_RUN ?= false
 
 PROJECT_ROOT := $(abspath ../../..)
 PYTHON_VENV ?= $(PROJECT_ROOT)/venv
@@ -28,7 +34,7 @@ help: ## Show available targets
 	@echo '  make bootstrap-all'
 	@echo ''
 	@echo 'Targets:'
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-26s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
 init: deploy-env ## Render .env, .env.secrets and secrets/vault.secrets
 
@@ -50,6 +56,9 @@ deploy-vault: deploy-env ## Deploy only standalone Vault resources
 
 init-vault: check-env ## Initialize/unseal Vault and propagate generated token to connector/identity-hub secrets
 	bash $(VAULT_SCRIPT) ./$(ENV_FILE) $(VAULT_SECRETS_FILE)
+
+unseal-vault: check-env ## Unseal an already-initialized Vault (needed after every pod restart)
+	VAULT_UNSEAL_ONLY=true bash $(VAULT_SCRIPT) ./$(ENV_FILE) $(VAULT_SECRETS_FILE)
 
 deploy: deploy-all ## Alias for full deploy
 
@@ -107,4 +116,19 @@ verify-identity-hub: render-dataspace-config ## Verify dataspace state using the
 	if [ "$(VERIFY_VERBOSE)" = "true" ] || [ "$(VERIFY_VERBOSE)" = "1" ]; then args="$$args --verbose"; fi; \
 	bash $(CONFIGURE_SCRIPTS_DIR)/verify-identity-hub.sh $$args
 
-bootstrap-all: deploy-all-with-init-vault configure-keycloak-full init-identity-hub verify-identity-hub ## Full end-to-end deploy + init + keycloak + dataspace config
+register-virtual-participant: check-env ## Provision one tenant on a virtual connector (LOGIN=<name>, REMOVE=true to undo)
+	@if [ -z "$(LOGIN)" ]; then \
+		echo "Set LOGIN=<name>, e.g. make register-virtual-participant LOGIN=alice"; \
+		exit 1; \
+	fi
+	@args="--login $(LOGIN) --env ./$(ENV_FILE)"; \
+	if [ "$(REMOVE)" = "true" ] || [ "$(REMOVE)" = "1" ]; then args="$$args --remove"; fi; \
+	VAULT_SECRETS_FILE=$(VAULT_SECRETS_FILE) bash $(CONFIGURE_SCRIPTS_DIR)/register-virtual-participant.sh $$args
+
+migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0 (DESTRUCTIVE; DRY_RUN=true to preview)
+	@args=""; \
+	if [ "$(CONFIRM)" = "yes" ]; then args="$$args --yes"; fi; \
+	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
+	bash $(CONFIGURE_SCRIPTS_DIR)/migrate-edc-v0.14.0-to-v0.17.0.sh $$args
+
+bootstrap-all: deploy-all-with-init-vault configure-keycloak init-identity-hub verify-identity-hub ## Full end-to-end deploy + init + keycloak + dataspace config

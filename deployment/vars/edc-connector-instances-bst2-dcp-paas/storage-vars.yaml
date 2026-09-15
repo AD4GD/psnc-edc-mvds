@@ -1,0 +1,17 @@
+random_storage_access_key: "{{ lookup('password', '/dev/null length=20 chars=ascii_uppercase,digits') }}"
+random_storage_secret_key: "{{ lookup('password', '/dev/null length=40 chars=ascii_letters,digits') }}"
+
+storage_configmap__05_defaults:
+  RUSTFS_CONSOLE_ENABLE: "true"
+  # Empty means "no file log", which keeps the structured JSON log on stdout where
+  # kubectl logs can see it. Given a writable directory RustFS logs to a file there
+  # instead and stdout goes silent.
+  RUSTFS_OBS_LOG_DIRECTORY: ""
+
+# The storage pack owns the S3 credentials; consback reads them from this
+# secret via secretKeyRef, so the two cannot drift apart.
+storage_secret__05_defaults:
+  RUSTFS_ACCESS_KEY:
+    when_missing: "{{ random_storage_access_key }}"
+  RUSTFS_SECRET_KEY:
+    when_missing: "{{ random_storage_secret_key }}"

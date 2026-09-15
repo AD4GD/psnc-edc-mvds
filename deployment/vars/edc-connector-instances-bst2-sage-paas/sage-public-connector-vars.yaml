@@ -1,6 +1,5 @@
 ﻿sagepublicconnector_configmap__05_defaults:
   # control plane specific config
-  EDC_IAM_ISSUER_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:sage-public
   WEB_HTTP_PORT: 8080
   WEB_HTTP_PATH: /api
   WEB_HTTP_MANAGEMENT_PORT: 8081
@@ -15,29 +14,40 @@
   WEB_HTTP_VERSION_PATH: /api/version
   EDC_IAM_DID_WEB_USE_HTTPS: true
   EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
-  EDC_IAM_STS_PUBLICKEY_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:sage-public#key-1
-  EDC_DSP_CALLBACK_ADDRESS: https://sage-public-connector-sage-data-space.apps.bst2.paas.psnc.pl/api/dsp
-  EDC_PARTICIPANT_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:sage-public
+  EDC_IAM_STS_PUBLICKEY_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:anonymous#key-1
+  EDC_DSP_CALLBACK_ADDRESS: https://sage-public-connector-sage-data-space.apps.bst2.paas.psnc.pl/api/dsp/%s
+  EDC_PARTICIPANT_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:anonymous
+  EDC_PARTICIPANT_CONTEXT_ID: anonymous
   EDC_MANAGEMENT_CONTEXT_ENABLED: true
-  EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: sage-public-sts-secret
-  EDC_IAM_STS_OAUTH_CLIENT_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:sage-public
+  EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: anonymous-sts-secret
+  EDC_IAM_STS_OAUTH_CLIENT_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:anonymous
   EDC_IAM_STS_OAUTH_TOKEN_URL: https://sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl/api/sts/token
+  EDC_IAM_OAUTH2_JWKS_URL: https://data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
+  EDC_IAM_OAUTH2_ISSUER: https://data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl/realms/Organizations
+
+  # virtual (multi-tenant) mode: participant contexts are created at runtime by
+  # the data-space-hub. 'anonymous' above is only the default/seed context, and
+  # EDC_DSP_CALLBACK_ADDRESS carries the /%s per-context routing placeholder.
+  EDC_DATASPACE_ENABLE_PROFILES_ALL: true
+  EDC_DATASPACE_PROFILES: http-dsp-profile-2025-1
+  EDC_JSONLD_HTTP_ENABLED: true
+  EDC_JSONLD_HTTPS_ENABLED: true
 
   # control plane AUTH (tokenbased, delegated, composite, none)
   WEB_HTTP_AUTH_TYPE: composite
   WEB_HTTP_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
-  WEB_HTTP_AUTH_DAC_KEY_URL: https://sage-public-keycloak-sage-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
+  WEB_HTTP_AUTH_DAC_KEY_URL: https://data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
 
   WEB_HTTP_MANAGEMENT_AUTH_TYPE: composite
   WEB_HTTP_MANAGEMENT_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
 
-  WEB_HTTP_MANAGEMENT_AUTH_DAC_KEY_URL: https://sage-public-keycloak-sage-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
+  WEB_HTTP_MANAGEMENT_AUTH_DAC_KEY_URL: https://data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
 
   WEB_HTTP_CONTROL_AUTH_TYPE: tokenbased
 
   # dataplane specific config
   EDC_DATAPLANE_API_PUBLIC_BASEURL: "https://sage-public-connector-sage-data-space.apps.bst2.paas.psnc.pl/api/public"
-  EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:sage-public#key-1
+  EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS: key1-public
   EDC_TRANSFER_PROXY_TOKEN_SIGNER_PRIVATEKEY_ALIAS: key-1
   EDC_DPF_SELECTOR_URL: https://sage-public-connector-sage-data-space.apps.bst2.paas.psnc.pl/api/control/v1/dataplanes
   WEB_HTTP_PUBLIC_PORT: 11001
@@ -64,14 +74,14 @@
   # tokenbased - api-key, delegated - oauth2/daps
   WEB_HTTP_CATALOGPROXY_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
   WEB_HTTP_CATALOGPROXY_AUTH_CONTEXT: catalogproxy
-  WEB_HTTP_CATALOGPROXY_AUTH_DAC_KEY_URL: https://sage-public-keycloak-sage-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
-  WEB_HTTP_CATALOGPROXY_AUTH_AUDIENCE: "{{ [] | to_json }}"
-  WEB_HTTP_CATALOGPROXY_AUTH_ROLES: "{{ [] | to_json }}"
+  WEB_HTTP_CATALOGPROXY_AUTH_DAC_KEY_URL: https://data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
+  WEB_HTTP_CATALOGPROXY_AUTH_AUDIENCE: "{{ ['federated-catalog', 'virtual-connector'] | to_json }}"
+  WEB_HTTP_CATALOGPROXY_AUTH_ROLES: "{{ ['access-catalog'] | to_json }}"
 
   EDC_CATALOG_PROXY_DSP_COUNTERPARTY_ADDRESS: https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl/api/catalog
   EDC_CATALOG_PROXY_DSP_COUNTERPARTY_ID: federated-catalog
   EDC_CATALOG_PROXY_DSP_PROTOCOL: dataspace-protocol-http
-  EDC_CATALOG_PROXY_HTTP_TARGET_URL: https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl/api/catalog/v3/catalogs/request
+  EDC_CATALOG_PROXY_HTTP_TARGET_URL: https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl/api/catalog/v4/catalogs/request
   EDC_CATALOG_PROXY_HTTP_APIKEY_HEADER: x-api-key
 
   #aud
@@ -80,3 +90,9 @@
 
   # trusted issuers (JSON array of DIDs)
   EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl'] | to_json }}"
+
+  # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
+  # and a token that does not authorize it is refused with 403 by the holder.
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
