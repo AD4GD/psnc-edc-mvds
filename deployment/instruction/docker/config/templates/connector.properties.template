@@ -3,6 +3,8 @@
 
 # control plane specific config
 edc.hostname=__CONNECTOR_HOST__
+edc.negotiation.state-machine.iteration-wait-millis=200
+edc.transfer.state-machine.iteration-wait-millis=200
 web.http.port=8080
 web.http.path=/api
 web.http.management.port=8081

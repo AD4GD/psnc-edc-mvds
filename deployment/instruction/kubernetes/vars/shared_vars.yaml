@@ -177,6 +177,8 @@ storage_pvc_size: "10Gi"
 consumer_backend_s3_endpoint_url: "{{ public_scheme }}://{{ storage_host }}"
 consumer_backend_s3_default_prefix: "edc-transfers"
 consumer_backend_s3_default_folder: "anonymous"
+# Browser origins allowed cross-origin; CORS is handled by the app.
+consumer_backend_cors_origins: "{{ public_scheme }}://{{ dashboard_host }}"
 
 # Dashboard app config
 dashboard_theme: "theme-3"

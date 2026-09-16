@@ -1,10 +1,9 @@
 consback_configmap__05_defaults:
-  # In-cluster: the backend uploads server-side, so the public storage route is only
-  # for the RustFS console.
-  S3_ENDPOINT_URL: "http://{{ application }}-storage:9000"
+  S3_ENDPOINT_URL: "{{ storage_address }}"
   S3_BUCKET: "downloads"
   S3_DEFAULT_PREFIX: "edc-transfers"
-  S3_DEFAULT_FOLDER: "default"
+  S3_DEFAULT_FOLDER: "anonymous"
+  CORS_ALLOWED_ORIGINS: "{{ consumer_dashboard_address }},{{ provider_dashboard_address }}"
 
 # S3_ACCESS_KEY / S3_SECRET_KEY are not set here - the consumer-backend deployment
 # reads them straight from the storage secret (see storage-vars.yaml).

@@ -250,7 +250,11 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
             "events": [
               "transfer.process.started"
             ],
-            "uri": this.getCallbackUrl(backendUrl!, proxyDataAddressOptions)
+            "uri": this.getCallbackUrl(backendUrl!, proxyDataAddressOptions),
+            // EDC forwards the header named by authKey, resolving its value from
+            // the consumer connector's vault under authCodeId.
+            "authKey": "X-Api-Key",
+            "authCodeId": "consumer-callback-api-key"
           }
         )
       }
@@ -425,9 +429,9 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       }
     }
 
-    // Priority 3: Fallback to .json as default
-    console.log('[Download] Using default .json extension');
-    return '.json';
+    // Unknown or octet-stream content is binary, not JSON.
+    console.log('[Download] Using .bin for unknown/octet-stream content');
+    return '.bin';
   }
 
   private saveFileToDownloads = async (data: Response, transfer: TransferProcess, endpointUrl?: string) => {

@@ -117,7 +117,7 @@ services:
       - storage
 
   storage:
-    image: rustfs/rustfs:1.0.0-alpha.85 # ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/storage:${IMAGE_TAG}
+    image: rustfs/rustfs:${RUSTFS_IMAGE_TAG:-1.0.0-alpha.85}
     environment:
       - HOSTNAME=storage
       - RUSTFS_ACCESS_KEY=rustfs-admin

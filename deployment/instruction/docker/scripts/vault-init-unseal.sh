@@ -193,6 +193,31 @@ source "$SECRETS_FILE"
 set +a
 
 
+# The connector reads this when delivering the transfer callback, so it must equal
+# EDC_API_KEY on consumer-backend.
+seed_callback_api_key() {
+  local key="consumer-callback-api-key"
+  local value="${CONNECTOR_API_KEY:-}"
+
+  if [ -z "$value" ]; then
+    echo "CONNECTOR_API_KEY is empty; skipping callback api key seed." >&2
+    return 0
+  fi
+
+  local existing
+  existing="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc "VAULT_TOKEN='$VAULT_ROOT_TOKEN' vault kv get -field=content secret/$key" 2>/dev/null || true)"
+
+  if [ -n "$existing" ] && [ "$existing" == "$value" ]; then
+    echo "Vault: callback api key '$key' already present and current." >&2
+    return 0
+  fi
+
+  docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc "VAULT_TOKEN='$VAULT_ROOT_TOKEN' vault kv put secret/$key content='$value' >/dev/null"
+  echo "Vault: seeded callback api key '$key'." >&2
+}
+
+seed_callback_api_key
+
 echo "Vault is initialized and unsealed. Service token updated in $SECRETS_FILE"
 
 # if [[ -n "${VAULT_ADDRESS:-}" ]]; then

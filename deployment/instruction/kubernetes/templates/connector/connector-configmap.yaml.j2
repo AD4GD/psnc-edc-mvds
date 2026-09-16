@@ -66,8 +66,11 @@ data:
   EDC_SQL_SCHEMA_AUTOCREATE: "true"
   EDC_VAULT_HASHICORP_URL: "{{ vault_url }}"
   EDC_VAULT_HASHICORP_TOKEN_TTL: "0"
-  EDC_VAULT_HASHICORP_TOKEN_SCHEDULED_RENEW_ENABLED: "false"
-  JAVA_TOOL_OPTIONS: "-Dedc.vault.hashicorp.token.scheduled-renew-enabled=false"
+  # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.
+  JAVA_TOOL_OPTIONS: >-
+    -Dedc.vault.hashicorp.token.scheduled-renew-enabled=false
+    -Dedc.negotiation.state-machine.iteration-wait-millis=200
+    -Dedc.transfer.state-machine.iteration-wait-millis=200
 
   # Catalog proxy
   EDC_CATALOG_PROXY_DSP_ENABLED: "false"

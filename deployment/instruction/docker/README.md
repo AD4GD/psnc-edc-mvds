@@ -295,6 +295,7 @@ This script:
 - starts `key-vault`
 - initializes and unseals Vault
 - writes `VAULT_UNSEAL_KEY`, `VAULT_ROOT_TOKEN`, and one shared `VAULT_SERVICE_TOKEN` to `.env.secrets`
+- **seeds the transfer-callback API key** (`consumer-callback-api-key`, value = `CONNECTOR_API_KEY`): the connector sends `X-Api-Key` on the transfer callback, resolving this value from the vault; consumer-backend verifies the same key (`EDC_API_KEY`)
 - writes snapshot to `secrets/vault.env`
 - prints and checks `${VAULT_ADDRESS}/v1/sys/health` (if `VAULT_ADDRESS` is set)
 

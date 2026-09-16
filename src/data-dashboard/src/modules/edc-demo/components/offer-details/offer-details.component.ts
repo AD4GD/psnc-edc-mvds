@@ -492,7 +492,9 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             "events": [
                 "transfer.process.started"
             ],
-            "uri": this.getCallbackUrl(backendUrl, proxyDataAddressOptions)
+            "uri": this.getCallbackUrl(backendUrl, proxyDataAddressOptions),
+            "authKey": "X-Api-Key",
+            "authCodeId": "consumer-callback-api-key"
             }
         );
         }
@@ -669,9 +671,10 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             }
         }
 
-        // Priority 3: Fallback to .json as default
-        console.log('[Download] Using default .json extension');
-        return '.json';
+        // Unknown or octet-stream content is binary, not JSON - a .json default
+        // stamps a wrong extension on the file.
+        console.log('[Download] Using .bin for unknown/octet-stream content');
+        return '.bin';
     }
 
     private saveFileToDownloads = async (data: Response, transfer: TransferProcess, endpointUrl?: string) => {
