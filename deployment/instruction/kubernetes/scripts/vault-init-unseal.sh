@@ -181,11 +181,22 @@ fi
 seed_callback_api_key() {
   local key="consumer-callback-api-key"
   local value=""
+
+  # Prefer what consumer-backend actually runs with, in case the secret was
+  # edited by hand. That secret only exists after `make deploy`, and this
+  # script also runs before it (step 7 of the README), so fall back to
+  # CONNECTOR_API_KEY from the env file - templates/env/dotenv.j2 renders it
+  # from secrets.connector.web_http_management_auth_key, which is the same
+  # value vars/secrets.yaml gives to consumer_backend.edc_api_key.
   if kubectl -n "$NAMESPACE" get secret consumer-backend-secret >/dev/null 2>&1; then
     value="$(kubectl -n "$NAMESPACE" get secret consumer-backend-secret -o jsonpath='{.data.EDC_API_KEY}' 2>/dev/null | base64 -d 2>/dev/null || true)"
   fi
   if [[ -z "$value" ]]; then
-    echo "consumer-backend-secret has no EDC_API_KEY; skipping callback api key seed." >&2
+    value="${CONNECTOR_API_KEY:-}"
+  fi
+
+  if [[ -z "$value" ]]; then
+    echo "Neither consumer-backend-secret/EDC_API_KEY nor CONNECTOR_API_KEY is set; skipping callback api key seed." >&2
     return 0
   fi
 

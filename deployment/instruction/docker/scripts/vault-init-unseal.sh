@@ -142,14 +142,14 @@ seed_callback_api_key() {
   fi
 
   local existing
-  existing="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc "VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN='$VAULT_ROOT_TOKEN' vault kv get -field=content secret/$key" 2>/dev/null || true)"
+  existing="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc "VAULT_TOKEN='$VAULT_ROOT_TOKEN' vault kv get -field=content secret/$key" 2>/dev/null || true)"
 
   if [ -n "$existing" ] && [ "$existing" == "$value" ]; then
     echo "Vault: callback api key '$key' already present and current." >&2
     return 0
   fi
 
-  docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc "VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN='$VAULT_ROOT_TOKEN' vault kv put secret/$key content='$value' >/dev/null"
+  docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc "VAULT_TOKEN='$VAULT_ROOT_TOKEN' vault kv put secret/$key content='$value' >/dev/null"
   echo "Vault: seeded callback api key '$key'." >&2
 }
 
