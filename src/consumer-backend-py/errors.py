@@ -1,9 +1,5 @@
-"""Domain exceptions raised by the transfer pump, plus the error sanitiser.
-
-These are deliberately *not* `HTTPException`: the pump runs in a background
-worker, long after the HTTP callback was answered with 202, so a status code
-would never reach a client. It would only end up stringified into a task's
-`error.message`.
+"""Pump exceptions. Deliberately not `HTTPException`: the pump runs in a background
+worker, so a status code raised here would never reach a client.
 """
 
 
@@ -12,21 +8,17 @@ class UploadAborted(Exception):
 
 
 class TruncationDetected(Exception):
-    """The payload differs between the upload pass and the verification pass.
+    """An upload that ended cleanly does not match a re-fetch of the same URL.
 
-    Raised when a "clean" upload turns out not to match a re-fetch of the
-    same URL - the silent-truncation scenario (a source killed mid-stream, or a
-    connector restart, ends with a clean EOF and no exception; httpx cannot see
-    the break and the object would otherwise be stored as complete).
+    A source killed mid-stream ends with a clean EOF and no exception, so without
+    this the truncated object would be stored as complete.
     """
 
 
 class ConfigurationError(Exception):
-    """The deployment or the callback payload cannot produce a usable transfer.
+    """Missing S3 endpoint, credentials, or an EDR without endpoint/token.
 
-    A missing S3 endpoint, absent credentials, or an EDR without endpoint/token:
-    conditions that repeat identically on every attempt, so the pump treats them
-    as non-retryable and fails the task immediately.
+    Repeats identically on every attempt, so the pump does not retry it.
     """
 
 

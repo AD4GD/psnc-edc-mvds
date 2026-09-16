@@ -232,11 +232,8 @@ services:
       S3_BUCKET: downloads
       S3_DEFAULT_PREFIX: edc-transfers
       S3_DEFAULT_FOLDER: anonymous
-      # Browser origins allowed to call consumer-backend cross-origin; See app.py CORS_ALLOWED_ORIGINS.
       CORS_ALLOWED_ORIGINS: "http://consumer.dashboard.localhost,http://provider.dashboard.localhost"
-      # S6 resilience: provider-fetch retry with backoff, and post-upload
-      # verification (a re-fetch compared by size+sha256) that catches a
-      # silently truncated stream. Defaults match app.py.
+      # Defaults match config.py.
       PUMP_RETRY_MAX_ATTEMPTS: "${PUMP_RETRY_MAX_ATTEMPTS:-3}"
       PUMP_RETRY_BACKOFF_BASE_S: "${PUMP_RETRY_BACKOFF_BASE_S:-1.0}"
       PUMP_RETRY_BACKOFF_MAX_S: "${PUMP_RETRY_BACKOFF_MAX_S:-30.0}"

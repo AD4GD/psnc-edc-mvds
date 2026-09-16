@@ -193,8 +193,8 @@ source "$SECRETS_FILE"
 set +a
 
 
-# Seeds in the vault under secret/consumer-callback-api-key. The value must equal
-# EDC_API_KEY on consumer-backend (= CONNECTOR_API_KEY).
+# The connector reads this when delivering the transfer callback, so it must equal
+# EDC_API_KEY on consumer-backend.
 seed_callback_api_key() {
   local key="consumer-callback-api-key"
   local value="${CONNECTOR_API_KEY:-}"

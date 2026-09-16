@@ -671,9 +671,8 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             }
         }
 
-        // Priority 3: Fallback. Unknown or octet-stream content is binary, not
-        // JSON - defaulting to .json stamps a wrong extension on the file
-        // (W0: binary payload was saved as .json).
+        // Unknown or octet-stream content is binary, not JSON - a .json default
+        // stamps a wrong extension on the file.
         console.log('[Download] Using .bin for unknown/octet-stream content');
         return '.bin';
     }

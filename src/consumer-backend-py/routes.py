@@ -1,8 +1,4 @@
-"""HTTP surface: the transfer callback, the status endpoint and the download redirect.
-
-The only layer that knows about `Request`, status codes and `HTTPException`.
-Everything below it (pump, storage, naming) is framework-free.
-"""
+"""The only layer that knows about `Request`, status codes and `HTTPException`."""
 import logging
 from typing import List, Optional
 
@@ -49,8 +45,8 @@ def _extract_requester_hint(
         if value:
             return value
 
-    # Priority 2: requester from callback uri embedded in transfer payload
-    # (some connector setups may not forward original query params to request)
+    # Priority 2: callback uri in the payload - some connector setups do not
+    # forward the original query params on the request
     if transfer_process:
         for callback in transfer_process.payload.callback_addresses:
             if not callback.uri:
@@ -81,12 +77,10 @@ def _filter_proxy_query_params(request: Request) -> List[tuple]:
 @router.post("/edr-endpoint/{proxy_path:path}")
 @router.post("/edr-endpoint")
 async def edr_endpoint(request: Request, proxy_path: str = ""):
-    """Accept a transfer callback and return immediately; the pump runs in the background.
+    """Queue a transfer and answer at once; the pump runs in the background.
 
-    The response is `accepted` (the job was created and queued) or `duplicate`
-    (a job for this transferProcessId already exists - EDC retries callbacks, so
-    a repeated call must not start a second transfer). The connector only reads
-    the status code, so the body change from `success` to `accepted` is safe.
+    EDC retries callbacks, so a repeat answers `duplicate` rather than starting a
+    second transfer.
     """
     proxy_query_params = _filter_proxy_query_params(request)
 
@@ -136,11 +130,10 @@ async def edr_endpoint(request: Request, proxy_path: str = ""):
 
 @router.get("/transfers/{transfer_process_id}/download")
 async def download_transferred_object(transfer_process_id: str):
-    """302 to a presigned GET for the stored object.
+    """302 to a presigned GET; bytes never pass through this service.
 
-    Bytes never pass through `consumer-backend` - it only signs and redirects,
-    so the browser gets Range/resume and its own download indicator for free.
-    The redirect is not cached because the signature expires.
+    Redirecting gives the browser range requests and its own download indicator.
+    Not cached, because the signature expires.
     """
     task = await registry.get_by_transfer_process_id(transfer_process_id)
     if task is None:
@@ -156,9 +149,8 @@ async def download_transferred_object(transfer_process_id: str):
     try:
         url = presign_get(task.object_key)
     except ConfigurationError as exc:
-        # A deployment problem, not a client one: the pump could only have
-        # stored this object with a working endpoint, so reaching here means the
-        # configuration changed under a running process.
+        # The pump could only have stored this object with a working endpoint, so
+        # reaching here means the configuration changed under a running process.
         logger.error("Cannot sign a download URL: %s", exc)
         raise HTTPException(status_code=500, detail="S3 endpoint is not configured")
     return RedirectResponse(url, status_code=302, headers={"Cache-Control": "no-store"})
@@ -166,12 +158,7 @@ async def download_transferred_object(transfer_process_id: str):
 
 @router.get("/transfers/{transfer_process_id}")
 async def get_transfer_status(transfer_process_id: str):
-    """State and progress of one pump job - the only source of truth for the UI.
-
-    Polled roughly once per second; the client stops on COMPLETED or FAILED.
-    Unknown id -> 404. Missing/wrong key -> 401, without revealing whether the id
-    is known.
-    """
+    """State and progress of one pump job; polled until COMPLETED or FAILED."""
     task = await registry.get_by_transfer_process_id(transfer_process_id)
     if task is None:
         raise HTTPException(

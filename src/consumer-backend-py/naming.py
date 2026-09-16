@@ -1,8 +1,4 @@
-"""Pure naming rules: path segments, content type, extension, object key.
-
-No framework and no I/O - every function here is a deterministic mapping, which
-is what makes the object-key layout testable without a stack.
-"""
+"""Pure naming rules: path segments, content type, extension, object key."""
 import datetime
 import mimetypes
 import posixpath
@@ -35,11 +31,10 @@ def resolve_requester_folder(s3_config: dict, requester_hint: str = None) -> str
 
 
 def detect_content_type(headers, first_bytes: bytes) -> str:
-    """Content type from the provider header, then magic detection on the head.
+    """Content type from the provider header, else magic detection on `first_bytes`.
 
-    Magic detection runs on the first ~8 KiB (`PEEK_BYTES`) that were peeked
-    from the stream and are re-attached to it, never on the whole file - that
-    is what keeps the pass-through from buffering.
+    Detection sees only the peeked head, never the whole file - that is what keeps
+    the pass-through from buffering.
     """
     content_type_header = headers.get("content-type")
     content_type = content_type_header if (content_type_header and content_type_header != "application/octet-stream") else None
@@ -48,9 +43,8 @@ def detect_content_type(headers, first_bytes: bytes) -> str:
         kind = filetype.guess(first_bytes)
         content_type = kind.mime if kind else None
 
-    # Fallback to octet-stream, never to JSON. `application/octet-stream` means
-    # "bytes of unknown type": an explicit octet-stream header (or a stream that
-    # magic detection cannot name) is a binary payload. octet-stream maps to .bin.
+    # Never fall back to JSON: unnameable bytes are a binary payload, and a wrong
+    # .json extension follows the object all the way to the user.
     if not content_type:
         content_type = "application/octet-stream"
 
@@ -89,10 +83,7 @@ def build_object_key(
         fallback=s3_config.get("default_folder") or "default",
     )
     timestamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
-    # Domain-segmented key: {participant}/transfers/{transferProcessId}/{asset}-{ts}{ext}.
-    # transferProcessId scopes the object to one tenant+transfer namespace, keeps the
-    # key collision-free, ties it to the registry identity, and leaves
-    # {participant}/assets/{...} free for a future asset-file upload. The presigned
-    # download URL is therefore confined to exactly this key.
+    # {participant}/transfers/{transferProcessId}/{asset}-{ts}{ext} - the id keeps the
+    # key collision-free and leaves {participant}/assets/... free for other uploads.
     filename = f"{asset_id}-{timestamp}{ext}"
     return posixpath.join(participant_folder, "transfers", transfer_process_id, filename)

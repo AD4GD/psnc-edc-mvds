@@ -1,7 +1,7 @@
-"""Background pump workers and the app lifespan that owns them.
+"""Background pump workers and the lifespan that owns them.
 
-The HTTP callback only enqueues; these workers run the transfers. Past
-PUMP_MAX_CONCURRENCY tasks wait in the queue - queued, not rejected.
+The callback only enqueues; work past PUMP_MAX_CONCURRENCY waits rather than
+being rejected.
 """
 import asyncio
 import logging

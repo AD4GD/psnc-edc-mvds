@@ -1,8 +1,7 @@
 """In-memory registry of pump jobs.
 
-A pure data structure: it knows what a transfer job looks like and how to find
-one, never how to run it. Running lives in `pump.run_task`, which keeps the
-dependency one-way (pump -> registry) instead of circular.
+Pure data: running a job lives in `pump.run_task`, so the dependency stays
+one-way instead of circular.
 """
 import asyncio
 import datetime
@@ -25,11 +24,7 @@ class TaskState(str, Enum):
 
 @dataclass
 class TransferTask:
-    """One pump job in the in-memory registry.
-
-    Single replica assumed - the in-memory registry dies with the process, so at
-    scale this becomes Redis or a table. Keyed (tenant, transferProcessId).
-    """
+    """One pump job. Single replica assumed - the registry dies with the process."""
 
     tenant: str
     transfer_process_id: str
@@ -83,12 +78,10 @@ class TransferTask:
 
 
 class TransferRegistry:
-    """In-memory registry of pump jobs, keyed `(tenant, transferProcessId)`.
+    """Pump jobs keyed `(tenant, transferProcessId)`.
 
-    The tenant dimension exists from day one so multi-tenancy later is not a
-    breaking change; today it is the participant folder and dedup runs within it.
-    `transferProcessId` is globally unique, so the status route looks it up by id
-    alone.
+    The tenant is the participant folder and dedup runs within it;
+    `transferProcessId` is globally unique, so lookups by id alone are safe.
     """
 
     def __init__(self):

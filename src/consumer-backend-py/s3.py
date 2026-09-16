@@ -1,8 +1,6 @@
 """Storage configuration, client construction and object-level operations.
 
-Framework-free on purpose: nothing here knows about FastAPI, so the same
-functions serve the HTTP routes and the background pump. Configuration problems
-surface as `ConfigurationError`; the route layer is what turns one into a 500.
+Framework-free, so the same functions serve the routes and the background pump.
 """
 import logging
 import os
@@ -103,14 +101,10 @@ def ensure_bucket_exists(client, bucket_name: str) -> None:
 
 
 def presign_get(object_key: str) -> str:
-    """Presigned GET for one object, signed against the storage endpoint.
+    """Presigned GET for exactly `object_key`; signing does no network I/O.
 
-    The host in the signature comes from the same `S3_ENDPOINT_URL` the backend
-    uploads through - which must therefore be the browser-reachable URL (e.g.
-    http://storage.localhost via traefik, or the public storage host in a real
-    deployment), not an internal container name. Signing is pure computation
-    (no network I/O); the signature covers exactly `object_key`, so it cannot be
-    widened to a tenant or bucket prefix.
+    The signature carries the host from `S3_ENDPOINT_URL`, so that must be the
+    browser-reachable address, never an internal container name.
     """
     s3_config = get_s3_config()
     if not s3_config["endpoint_url"]:
@@ -126,12 +120,8 @@ def presign_get(object_key: str) -> str:
 def delete_object_best_effort(s3_client, bucket: str, object_key: Optional[str]) -> None:
     """Remove the object a failed attempt may have left behind.
 
-    A hard error mid-upload already makes s3transfer abort the in-flight
-    multipart, so there is nothing at `object_key` - the delete is a no-op.
-    A silent truncation (clean EOF, no exception) instead *completes* the
-    multipart and leaves a truncated object, and that is exactly what must not
-    survive to the next attempt. Delete is idempotent, so calling it on every
-    failure is safe and covers both cases.
+    After a hard error s3transfer already aborted the multipart and this is a
+    no-op; after a silent truncation it removes a completed but truncated object.
     """
     if not object_key:
         return

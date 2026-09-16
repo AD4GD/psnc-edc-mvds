@@ -24,12 +24,9 @@ EOF_SENTINEL = object()
 class StreamingBody:
     """Synchronous, non-seekable file-like adapter over an async byte queue.
 
-    Bridges the async httpx reader to boto3's `upload_fileobj`, which runs in a
-    thread. It deliberately offers only `read`/`readable` (no `seek`/`tell`), so
-    s3transfer picks `UploadNonSeekableInputManager` and streams bounded parts
-    instead of buffering the whole object. `read(n)` blocks until `n` bytes are
-    available or the stream ends, and propagates a reader-side failure as an
-    exception - which makes s3transfer abort an in-flight multipart upload.
+    Offering no `seek`/`tell` is deliberate: s3transfer then streams bounded parts
+    instead of buffering the object. A reader-side failure surfaces from `read`
+    as an exception, which is what makes s3transfer abort the multipart.
     """
 
     def __init__(self, queue: asyncio.Queue, loop: asyncio.AbstractEventLoop):
@@ -75,10 +72,9 @@ class StreamingBody:
 
 
 async def queue_put(queue: asyncio.Queue, item, abort_check) -> None:
-    """Put one item, pausing the reader when the queue is full (backpressure).
+    """Put one item, pausing the reader while the queue is full (backpressure).
 
-    `abort_check()` returning True means the upload already failed, so nobody
-    will drain the queue - stop instead of waiting for a consumer that is gone.
+    `abort_check()` guards against waiting forever on an upload that already died.
     """
     while True:
         if abort_check():
@@ -100,13 +96,10 @@ def upload_to_storage(
     asset_id: Optional[str] = None,
     progress=None,
 ) -> None:
-    """Run in a worker thread: streams `body` into RustFS via managed upload.
+    """Run in a worker thread: streams `body` into storage via managed upload.
 
-    `upload_fileobj` with a non-seekable body uses s3transfer's
-    `UploadNonSeekableInputManager`: bounded 8 MiB parts, and on any failure -
-    including a provider-side error surfaced through `body.read()` - it aborts
-    the in-flight multipart upload, so RustFS does not keep orphaned parts.
-    `progress` (the registry's byte counter) receives per-read deltas.
+    On any failure, including one surfaced through `body.read()`, s3transfer aborts
+    the in-flight multipart, so no orphaned parts are left behind.
     """
     log_phase(
         "upload_start",

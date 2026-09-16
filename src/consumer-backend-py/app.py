@@ -1,10 +1,4 @@
-"""consumer-backend: assembly only.
-
-Everything this module does is wire the pieces together - configuration lives in
-`config.py`, the HTTP surface in `routes.py`, the transfer machinery in
-`pump.py`. Keeping the entrypoint this thin is what lets the rest be imported
-and tested without starting a server.
-"""
+"""Assembly only, so the rest can be imported and tested without a server."""
 import logging
 import os
 
@@ -19,9 +13,8 @@ from worker import lifespan
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# The generated /openapi.json and /docs are disabled: the single source of truth
-# for this API is the frozen contract at src/consumer-backend-py/openapi.yaml
-# (P3). Two auto-generated contracts would drift and mislead the client repo.
+# Generated /openapi.json and /docs are off: openapi.yaml is the single source of
+# truth, and a second generated contract would drift from it.
 app = FastAPI(
     lifespan=lifespan,
     openapi_url=None,
@@ -29,11 +22,8 @@ app = FastAPI(
     redoc_url=None,
 )
 
-# CORS handled by the app (see CORS_ALLOWED_ORIGINS in config.py). The
-# middleware answers browser preflights itself, so an OPTIONS request never
-# reaches a route and does not need X-Api-Key. Explicit origin list - no
-# wildcard, unlike the connector's shared CORS, because these routes carry a
-# secret-bearing key.
+# The middleware answers preflights itself, so an OPTIONS request never reaches a
+# route and needs no X-Api-Key. No wildcard: these routes carry a secret.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ALLOWED_ORIGINS,

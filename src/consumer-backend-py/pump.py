@@ -1,9 +1,7 @@
 """The transfer pump: fetch from the provider, stream into storage, retry.
 
-Framework-free. Everything here runs inside a background worker long after the
-HTTP callback was answered, so failures are domain exceptions (`errors.py`), not
-`HTTPException` - a status code raised here would never reach a client and would
-only be stringified into the task's `error.message`.
+Runs in a background worker, so failures are domain exceptions rather than
+`HTTPException` - a status code raised here would never reach a client.
 """
 import asyncio
 import hashlib
@@ -57,12 +55,7 @@ def build_provider_url(
     proxy_path: str,
     proxy_query_params: List[tuple],
 ) -> tuple:
-    """Provider EDR URL for one pump: base endpoint + proxied path/query.
-
-    The same URL is used by every fetch attempt and by the S6 verification
-    re-fetch, so it is built once and passed down rather than recomputed per
-    attempt.
-    """
+    """Provider EDR URL: base endpoint plus proxied path and query."""
     properties = transfer_process.payload.data_address.properties
     endpoint = properties.endpoint
     auth_type = properties.auth_type
@@ -84,12 +77,8 @@ def build_provider_url(
 def is_retryable(exc: BaseException) -> bool:
     """Whether a pump failure is worth another attempt.
 
-    The whole point of S6 is to survive a broken provider leg, so transport
-    errors, timeouts, silent truncation and upload failures are retryable. Not
-    retried: a cancelled worker (shutdown), our own configuration errors, and
-    definitive 4xx from the provider (a bad token or a missing asset repeats on
-    every attempt, retrying just burns the budget). 429 (rate limit) is
-    retryable.
+    Transport errors, timeouts, truncation and upload failures are retried. A 4xx
+    from the provider is not: a bad token or a missing asset repeats every time.
     """
     if isinstance(exc, asyncio.CancelledError):
         return False
@@ -101,12 +90,9 @@ def is_retryable(exc: BaseException) -> bool:
 
 
 def retry_delay(attempt: int) -> float:
-    """Exponential backoff with jitter, capped.
+    """Exponential backoff for the 1-based `attempt` that just failed.
 
-    `attempt` is the attempt that just failed (1-based), so the first retry
-    waits ~`base`, the second ~`2*base`, and so on, capped at `max`. The ±25%
-    jitter keeps concurrent pumps (multi-tenant: several participants retrying
-    at once) from reconnecting in lockstep.
+    The jitter keeps concurrent pumps from reconnecting in lockstep.
     """
     delay = min(PUMP_RETRY_BACKOFF_MAX_S, PUMP_RETRY_BACKOFF_BASE_S * (2 ** (attempt - 1)))
     return delay * random.uniform(0.75, 1.25)
@@ -115,12 +101,9 @@ def retry_delay(attempt: int) -> float:
 async def await_uploader_shutdown(uploader, transfer_process_id: str) -> None:
     """Wait for a failed attempt's upload thread to finish aborting its multipart.
 
-    `upload_fileobj` runs in a worker thread and aborts the multipart from
-    there, so an exception raised on the fetch side reaches the pump *before*
-    the abort has run. Waiting here makes "the previous attempt left no
-    multipart behind" true at the moment the next attempt starts, and stops the
-    dying uploader's progress callbacks from landing on the retried attempt's
-    freshly reset byte counter.
+    The abort runs in that thread, so a fetch-side exception reaches the pump
+    first; without waiting, the next attempt starts while the previous one is
+    still aborting parts and still firing progress callbacks.
     """
     if uploader is None or uploader.done():
         return
@@ -146,14 +129,11 @@ async def pump_transfer_once(
     transfer_process_id: str,
     asset_id: str,
 ) -> PumpResult:
-    """One full fetch+upload pass, streaming, never buffering the payload.
+    """One fetch+upload pass over the single-shot stream, never buffering the payload.
 
-    One pass over the single-shot httpx stream: the first `PEEK_BYTES` are
-    collected for content-type detection and re-attached to the queue, the rest
-    is pipelined into `upload_fileobj` running in a worker thread. Total time
-    moves from fetch+upload to max(fetch, upload); RSS stops growing with the
-    file size. The payload is hashed while it streams, so the caller can compare
-    it against the verification re-fetch (S6).
+    The peeked head feeds content-type detection and is re-attached to the queue;
+    the rest is pipelined into the upload thread. Hashed while streaming, so the
+    caller can compare against the verification re-fetch.
     """
     # A fresh attempt starts a fresh byte counter: the status endpoint shows
     # progress for the attempt in flight, not a counter that keeps climbing
@@ -195,12 +175,8 @@ async def pump_transfer_once(
                 status_code = response.status_code
                 response_headers = response.headers
                 if status_code != 200:
-                    # A non-200 (bad/expired token 401/403, provider 5xx) must not
-                    # be streamed as if it were the payload: the error body is small,
-                    # so without this guard it would be uploaded as a "successful"
-                    # transfer and the task would report COMPLETED. Raising here lets
-                    # the retry wrapper decide - a 4xx is non-retryable (the token is
-                    # broken, not the connection), a 5xx is retried with backoff.
+                    # Without this the error body would be uploaded as if it were the
+                    # payload and the task would report COMPLETED.
                     raise httpx.HTTPStatusError(
                         f"provider fetch failed with {status_code}",
                         request=response.request,
@@ -220,9 +196,8 @@ async def pump_transfer_once(
                                 contentLength=response.headers.get("content-length"),
                             )
 
-                        # Peek the head for content-type detection and start the
-                        # upload once we have it; the peeked bytes stay in the queue
-                        # and are part of the stream the uploader reads.
+                        # Peeked bytes stay in the queue and remain part of the
+                        # stream the uploader reads.
                         if uploader is None:
                             first_bytes += chunk
                             if len(first_bytes) >= PEEK_BYTES:
@@ -245,16 +220,9 @@ async def pump_transfer_once(
                         await queue_put(queue, chunk, upload_failed)
                         total += len(chunk)
 
-                    # Truncation guard: when the provider sends Content-Length but
-                    # the stream ends early (a proxied upstream died and the proxy
-                    # closed cleanly), httpx sees a legitimate EOF - no exception.
-                    # Without this the truncated body would be completed as a valid
-                    # multipart upload instead of being aborted. Raises before EOF
-                    # is delivered, so the uploader wakes up on the error and
-                    # s3transfer aborts the in-flight multipart. Applies only when
-                    # the provider does send Content-Length; this stack's public API
-                    # does not (contentLength: null), which is what the S6
-                    # verification re-fetch is for.
+                    # A stream that ends early looks like a legitimate EOF to httpx.
+                    # Raising before EOF reaches the uploader is what makes s3transfer
+                    # abort instead of completing a truncated object.
                     expected = response_headers.get("content-length")
                     if expected is not None:
                         try:
@@ -275,8 +243,8 @@ async def pump_transfer_once(
                     except UploadAborted:
                         pass
 
-        # File smaller than the peek window: the whole stream is already in the
-        # queue, so detection and the upload start after the read finished.
+        # File smaller than the peek window: the whole stream is already queued,
+        # so detection and the upload start only after the read finished.
         if uploader is None:
             content_type = detect_content_type(response_headers, first_bytes)
             object_key = build_object_key(
@@ -316,21 +284,15 @@ async def pump_transfer_once(
 
         await uploader
     except BaseException:
-        # Every failure path leaves the uploader thread alive: s3transfer only
-        # learns about the break when `body.read()` raises, and the abort of the
-        # in-flight multipart happens inside that thread, after the `EOF_SENTINEL`
-        # above wakes it. Returning here without waiting would let the next attempt
-        # start - resetting the progress counter - while the previous one is
-        # still aborting parts and still firing `task.add_progress`. S6's AC
-        # wants that multipart gone before the retry, not merely scheduled.
+        # The uploader thread is still alive on every failure path, and its abort
+        # only runs once EOF_SENTINEL wakes it. Returning without waiting would
+        # overlap the next attempt with the previous one's abort and progress calls.
         await await_uploader_shutdown(uploader, transfer_process_id)
         raise
 
-    # Storage-side check, the cheap half of "the object is not truncated": the
-    # re-fetch below compares the two *provider* reads, which says nothing about
-    # what RustFS actually stored. A completed multipart whose object is shorter
-    # than the bytes we streamed means the storage side lost parts - free to
-    # detect (one HEAD), and worth detecting on an alpha-version store (S0/S5).
+    # The re-fetch below compares two provider reads and says nothing about what
+    # storage kept, so check the stored length too - one HEAD, and it catches a
+    # completed multipart that lost parts.
     stored = await loop.run_in_executor(
         None, lambda: s3_client.head_object(Bucket=bucket, Key=object_key)
     )
@@ -354,16 +316,11 @@ async def verify_payload(
     transfer_process_id: str,
     asset_id: str,
 ):
-    """Re-fetch the payload from the provider and hash it (S6).
+    """Re-fetch the payload and hash it, to catch a silent truncation.
 
-    The public API sends no Content-Length and W4a (a size probe) is deferred,
-    so the only way the backend can tell a complete file from a silently
-    truncated one is to read it again and compare. Returns `(bytes, sha256)`, or
-    None when the provider refuses the second read with 401/403 - a token-level
-    refusal after the upload pass already succeeded (e.g. a single-use or
-    expired EDR token) is not a truncation signal, and truncation never
-    manifests as 401 (the connector's public API answers 200 until the stream
-    ends), so in that edge case the upload is accepted without verification.
+    Returns `(bytes, sha256)`, or None when the provider refuses the second read
+    with 401/403 - a single-use or expired EDR token is not a truncation signal,
+    so the upload is then accepted unverified.
     """
     started = time.perf_counter()
     log_phase(
@@ -420,25 +377,12 @@ async def pump_transfer(
     proxy_query_params: List[tuple],
     requester_folder: str,
 ) -> None:
-    """Stream the provider payload through to storage, retrying on breakage (S6).
+    """Stream the provider payload through to storage, retrying on breakage.
 
-    The provider leg is the retryable part and it always restarts from byte
-    zero: the connector's public API neither forwards `Range` to the source nor
-    propagates a partial status - the response is always 200 from the first
-    byte (established by the L3a experiment). Do NOT "fix" this by adding a
-    Range header here. Each attempt is therefore a fresh fetch plus a fresh
-    multipart upload (restart-from-scratch, not resume): S1 deliberately
-    streams through a non-seekable `StreamingBody`, so there is nothing to
-    resume from, and the restart is what keeps a broken attempt from leaving an
-    orphaned multipart behind (the previous attempt's upload is aborted, or its
-    completed-but-truncated object deleted, before the next attempt starts).
-
-    After a "clean" upload the payload is re-fetched once and compared by byte
-    count + sha256 (PUMP_VERIFY_AFTER_UPLOAD) to catch a silent truncation -
-    a source killed mid-stream or a connector restart ends with a clean EOF and
-    no exception, and without Content-Length the truncated object would
-    otherwise be accepted as complete. A mismatch fails the attempt and the
-    whole pump is retried with backoff.
+    Every attempt restarts from byte zero: the connector's public API does not
+    forward `Range` to the source and always answers 200 from the first byte, so
+    do not add a Range header here. The previous attempt's upload is aborted, or
+    its truncated object deleted, before the next one starts.
     """
     endpoint, auth_code = build_provider_url(transfer_process, proxy_path, proxy_query_params)
     logger.info("Fetching asset from provider: %s", endpoint)
@@ -494,11 +438,7 @@ async def pump_transfer(
 
 
 async def run_task(task: TransferTask) -> None:
-    """Drive one registry task through the pump, recording its outcome.
-
-    Lives here rather than on `TransferTask` so the registry stays a pure data
-    structure and the dependency runs one way (pump -> registry).
-    """
+    """Drive one registry task through the pump, recording its outcome."""
     task.state = TaskState.RUNNING
     task.touch()
     try:

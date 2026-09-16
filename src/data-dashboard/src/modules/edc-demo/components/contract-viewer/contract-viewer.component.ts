@@ -251,9 +251,8 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
               "transfer.process.started"
             ],
             "uri": this.getCallbackUrl(backendUrl!, proxyDataAddressOptions),
-            // S2 (DEM-699): the callback route is authed; EDC forwards the header
-            // named by authKey, resolving the value from the consumer connector's
-            // vault under authCodeId.
+            // EDC forwards the header named by authKey, resolving its value from
+            // the consumer connector's vault under authCodeId.
             "authKey": "X-Api-Key",
             "authCodeId": "consumer-callback-api-key"
           }
@@ -430,7 +429,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       }
     }
 
-    // Priority 3: Fallback. Unknown or octet-stream content is binary
+    // Unknown or octet-stream content is binary, not JSON.
     console.log('[Download] Using .bin for unknown/octet-stream content');
     return '.bin';
   }
