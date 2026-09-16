@@ -307,7 +307,6 @@ export function RequestVcPage() {
                 onChange={(e) => setIncludeMembership(e.target.checked)}
               />
               <span>MembershipCredential</span>
-              <span className="badge badge-requested">required for participation</span>
               {hasIssuedMembership && <span className="badge badge-onboarded">already issued</span>}
               <span className="text-muted" style={{ fontSize: "12px" }}>
                 Built from your organization profile

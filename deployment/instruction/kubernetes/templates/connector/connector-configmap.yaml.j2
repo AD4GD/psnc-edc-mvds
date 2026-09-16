@@ -7,7 +7,6 @@ metadata:
     component: connector
 data:
   # Control plane specific config
-  EDC_IAM_ISSUER_ID: "{{ participant_id }}"
   WEB_HTTP_PORT: "8080"
   WEB_HTTP_PATH: /api
   WEB_HTTP_MANAGEMENT_PORT: "8081"
@@ -25,12 +24,18 @@ data:
   EDC_IAM_DID_WEB_USE_HTTPS: "{{ 'true' if public_scheme == 'https' else 'false' }}"
   EDC_IAM_STS_PRIVATEKEY_ALIAS: "key-1"
   EDC_IAM_STS_PUBLICKEY_ID: "{{ participant_id }}#key-1"
-  EDC_DSP_CALLBACK_ADDRESS: "{{ public_scheme }}://{{ connector_host }}/api/dsp"
+  # %s is substituted with the participant context id; 0.17.0 routes DSP per context.
+  EDC_DSP_CALLBACK_ADDRESS: "{{ public_scheme }}://{{ connector_host }}/api/dsp/%s"
   EDC_PARTICIPANT_ID: "{{ participant_id }}"
+  # Local context id of this runtime, not a DID; it is what %s above expands to.
+  EDC_PARTICIPANT_CONTEXT_ID: "{{ participant_context_id }}"
   EDC_MANAGEMENT_CONTEXT_ENABLED: "true"
   EDC_IAM_STS_OAUTH_CLIENT_ID: "{{ participant_id }}"
   EDC_IAM_STS_OAUTH_TOKEN_URL: "{{ public_scheme }}://{{ identity_hub_host }}/api/sts/token"
   EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: "{{ sts_client_secret }}"
+  EDC_IAM_OAUTH2_JWKS_URL: "{{ public_scheme }}://{{ keycloak_host }}/realms/Organizations/protocol/openid-connect/certs"
+  EDC_IAM_OAUTH2_ISSUER: "{{ public_scheme }}://{{ keycloak_host }}/realms/Organizations"
+  EDC_DATASPACE_PROFILES: "{{ dataspace_profile }}"
 
   # control plane AUTH (tokenbased, delegated, composite, none)
   WEB_HTTP_AUTH_TYPE: "{{ 'composite' if is_auth else 'none' }}"
@@ -81,9 +86,16 @@ data:
   EDC_CATALOG_PROXY_DSP_COUNTERPARTY_ADDRESS: "{{ federated_catalog_address }}/api/catalog"
   EDC_CATALOG_PROXY_DSP_COUNTERPARTY_ID: "federated-catalog"
   EDC_CATALOG_PROXY_DSP_PROTOCOL: "dataspace-protocol-http"
-  EDC_CATALOG_PROXY_HTTP_TARGET_URL: "{{ federated_catalog_address }}/api/catalog/v3/catalogs/request"
+  EDC_CATALOG_PROXY_HTTP_TARGET_URL: "{{ federated_catalog_address }}/api/catalog/v4/catalogs/request"
   EDC_CATALOG_PROXY_HTTP_APIKEY_HEADER: "x-api-key"
   EDC_CATALOG_PROXY_HTTP_APIKEY: "{{ catalog_api_key }}"
 
   # trusted issuers (JSON array of DIDs)
-  EDC_TRUSTED_ISSUERS: '{{ ["did:web:data-space-hub-ceads-data-space.apps.bst2.paas.psnc.pl"] | to_json }}'
+  EDC_TRUSTED_ISSUERS: '{{ [issuer_did] | to_json }}'
+
+  # DCP presentation scopes. Only MembershipCredential is requested by default, so the purpose and
+  # location constraints would never see a DataProcessorCredential and would fail closed.
+  # The alias must stay a single word: env keys map _ to . , so DATAPROCESSOR is one config level.
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: "dataprocessor"
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: "default"
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: "org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read"

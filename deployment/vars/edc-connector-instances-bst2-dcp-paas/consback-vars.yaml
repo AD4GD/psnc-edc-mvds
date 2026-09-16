@@ -5,9 +5,5 @@ consback_configmap__05_defaults:
   S3_DEFAULT_FOLDER: "anonymous"
   CORS_ALLOWED_ORIGINS: "{{ consumer_dashboard_address }},{{ provider_dashboard_address }}"
 
-# TODO do wrzucenia do inventory
-consback_secret__05_defaults:
-  S3_ACCESS_KEY: "change-me-rustfs-access-key"
-  S3_SECRET_KEY: "change-me-rustfs-secret-key"
-  # EDC_API_KEY is the same as connector's
-  EDC_API_KEY: "change-me-consumer-backend-api-key"
+# S3_ACCESS_KEY / S3_SECRET_KEY are not set here - the consumer-backend deployment
+# reads them straight from the storage secret (see storage-vars.yaml).

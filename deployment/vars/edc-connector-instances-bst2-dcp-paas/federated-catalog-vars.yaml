@@ -3,19 +3,25 @@ federatedcatalog_configmap__05_defaults:
   EDC_IAM_ISSUER_ID: did:web:federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:piotr
   WEB_HTTP_PORT: 8290
   WEB_HTTP_PATH: /api
-  WEB_HTTP_MANAGEMENT_PORT: 8291
-  WEB_HTTP_MANAGEMENT_PATH: /api/management
+  # In 0.17.0 the Federated Catalog REST API is served under the MANAGEMENT context
+  # (it was a dedicated 'catalog' context in 0.14.0). We keep the external URL that
+  # clients and the connectors' catalog proxy already use (:8294/api/catalog) by
+  # pointing management at it. There is no separate catalog context any more.
+  WEB_HTTP_MANAGEMENT_PORT: 8294
+  WEB_HTTP_MANAGEMENT_PATH: /api/catalog
   WEB_HTTP_PROTOCOL_PORT: 8292
   WEB_HTTP_PROTOCOL_PATH: /api/dsp
   WEB_HTTP_CONTROL_PORT: 8293
   WEB_HTTP_CONTROL_PATH: /api/control
-  WEB_HTTP_CATALOG_PORT: 8294
-  WEB_HTTP_CATALOG_PATH: /api/catalog
   WEB_HTTP_VERSION_PORT: 8295
   WEB_HTTP_VERSION_PATH: /api/version
   WEB_HTTP_TARGETS_PORT: 8296
   WEB_HTTP_TARGETS_PATH: /api/targets
   EDC_IAM_DID_WEB_USE_HTTPS: true
+
+  EDC_JSONLD_HTTP_ENABLED: true
+  EDC_JSONLD_HTTPS_ENABLED: true
+
   EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
   EDC_IAM_STS_PUBLICKEY_ID: did:web:federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:piotr#key-1
   EDC_DSP_CALLBACK_ADDRESS: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl/api/dsp
@@ -29,17 +35,19 @@ federatedcatalog_configmap__05_defaults:
   EDC_IAM_STS_OAUTH_TOKEN_URL: https://federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl/api/sts/token
 
   # CONTROL plane AUTH (tokenbased, delegated, composite, none)
+  # Delegated auth points at the data-space Keycloak: no federated-catalog Keycloak
+  # is deployed here (no parameters pack, no route).
   WEB_HTTP_AUTH_TYPE: composite
   WEB_HTTP_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
-  WEB_HTTP_AUTH_DAC_KEY_URL: https://federated-catalog-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
+  WEB_HTTP_AUTH_DAC_KEY_URL: https://data-space-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
   WEB_HTTP_AUTH_DAC_AUDIENCE: account
 
-  WEB_HTTP_CATALOG_AUTH_TYPE: composite
-  WEB_HTTP_CATALOG_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
-  WEB_HTTP_CATALOG_AUTH_DAC_KEY_URL: https://federated-catalog-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
-  WEB_HTTP_CATALOG_AUTH_DAC_AUDIENCE: account
-  # for some reason is required for _CATALOG context
+  # FC REST API auth - bound to the management context, where the API now lives
+  WEB_HTTP_MANAGEMENT_AUTH_TYPE: composite
+  WEB_HTTP_MANAGEMENT_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
+  WEB_HTTP_MANAGEMENT_AUTH_AUDIENCE: federated-catalog
   WEB_HTTP_MANAGEMENT_AUTH_DAC_AUDIENCE: account
+  WEB_HTTP_MANAGEMENT_AUTH_DAC_KEY_URL: https://data-space-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
 
   # dataplane specific config
   EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS: did:web:federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:piotr#key-1
@@ -63,3 +71,9 @@ federatedcatalog_configmap__05_defaults:
 
   # trusted issuers (JSON array of DIDs)
   EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-dcp-data-space.apps.bst2.paas.psnc.pl'] | to_json }}"
+
+  # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
+  # and a token that does not authorize it is refused with 403 by the holder.
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read

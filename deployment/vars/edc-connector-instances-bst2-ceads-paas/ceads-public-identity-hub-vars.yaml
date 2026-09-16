@@ -13,14 +13,16 @@ ceadspublicidentityhub_configmap__05_defaults:
   WEB_HTTP_STS_PATH: /api/sts
   EDC_IAM_DID_WEB_USE_HTTPS: true
   EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
-  EDC_IAM_STS_PUBLICKEY_ID: did:web:ceads-public-identity-hub-ceads-data-space.apps.bst2.paas.psnc.pl:ceads-public#key-1
+  EDC_IAM_STS_PUBLICKEY_ID: did:web:ceads-public-identity-hub-ceads-data-space.apps.bst2.paas.psnc.pl#key-1
+  EDC_ENCRYPTION_AES_KEY_ALIAS: ih-aes-key
   EDC_IH_IAM_PUBLICKEY_PATH: /certs/ceads_public_public.pem
-  EDC_IH_IAM_ID: did:web:ceads-public-identity-hub-ceads-data-space.apps.bst2.paas.psnc.pl:ceads-public
+  EDC_IH_IAM_ID: did:web:ceads-public-identity-hub-ceads-data-space.apps.bst2.paas.psnc.pl
   EDC_MVD_CREDENTIALS_PATH: app
 
   # persistence
   EDC_SQL_SCHEMA_AUTOCREATE: true
   EDC_VAULT_HASHICORP_URL: https://ceads-public-keyvault-ceads-data-space.apps.bst2.paas.psnc.pl
   EDC_VAULT_HASHICORP_TOKEN_TTL: 0
+  EDC_VAULT_HASHICORP_API_SECRET_PATH: /v1/secret
   # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.
   JAVA_TOOL_OPTIONS: -Dedc.vault.hashicorp.token.scheduled-renew-enabled=false

@@ -7,7 +7,7 @@ Current EDC version: **0.17.0**
 
 ## Project
 The following project structure is heavily influenced by the EDC initiative project's structure:
-- `/core` - reused packages by launchers
+- `/dist/bom` - BOM modules grouping the control plane dependencies
 - `/extensions` - custom functionality
 - `/gradle` - required for the build
 - `/launchers` - build targets
@@ -16,14 +16,18 @@ The following project structure is heavily influenced by the EDC initiative proj
 Connector is composed of the standard EDC packages for the connector (control plane, data plane, etc.), custom extensions, and PSNC-specific libraries. Authentication between connectors follows the **DCP (Dataspace Credential Protocol)** standard, backed by an Identity Hub acting as a digital wallet.
 
 ## Launchers
-There are two launchers:
+There is a single launcher, **`virtual`**, bundling the control plane, the data plane, the custom extensions and the PSNC libraries. The name refers to the runtime it is built on, not to a deployment mode: the control plane is multi-tenant underneath, and a single-tenant connector is just the case of one participant context. Both modes run the same build.
 
-- **`dcp`** — standard single-tenant connector; each deployment serves exactly one dataspace participant. Includes both the control plane and the data plane. Uses DCP for inter-connector authentication.
+- **single-tenant** — the participant is described in the connector's configuration file. The classic single-participant modules (`dsp-single`, Management API v3) serve the requests, and `participant-context-config-seed` writes that file's configuration into the participant context store at boot, so no participant has to be registered at runtime.
 
-- **`dcp-virtual`** — multi-tenant virtual connector; a single deployment serves multiple dataspace participants via isolated participant contexts. Participant-specific configuration (DID, STS credentials, keys) is registered at runtime through the Management API v5 rather than being baked into the configuration file. Includes the data plane and virtual-connector-specific modules (`dsp-virtual`, task executors, per-context SQL stores, CEL policy engine). Requires EDC 0.17.0+.
+- **virtual (multi-tenant)** — one deployment serves multiple participants. Each participant context is created at runtime through the Management API v5 (`/api/management/v5beta/participants/<participant-context-id>/…`), carrying its own DID, STS credentials and keys, and becomes a segment of the DSP path (`/api/dsp/<participant-context-id>`).
+
+Which mode a deployment runs is a configuration decision, not a build one — see [Connector mode](../../deployment/instruction/kubernetes/README.md#connector-mode-single-tenant-or-virtual) in the deployment instructions.
 
 ## Build
-`./gradlew <launcher>` (e.g. `launchers:dcp:build` or `launchers:dcp-virtual:build`)
+`./gradlew launchers:virtual:build`
+
+Add `-Ppersistence=true` for the SQL and Vault stores that real deployments use; the images set it through `ORG_GRADLE_PROJECT_persistence=true`.
 
 ## APIs
 - `/api` - used for utility functions (health check, ...)

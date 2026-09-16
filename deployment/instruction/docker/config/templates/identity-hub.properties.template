@@ -18,7 +18,7 @@ edc.iam.did.web.use.https=true
 edc.iam.sts.privatekey.alias=key-1
 edc.iam.sts.publickey.id=__IDENTITY_HUB_STS_PUBLIC_KEY_ID__
 edc.ih.iam.publickey.path=/certs/consumer_public.pem
-edc.ih.iam.id=__PARTICIPANT_ID__
+edc.encryption.aes.key.alias=__IDENTITY_HUB_AES_KEY_ALIAS__
 edc.ih.api.superuser.key=__IDENTITY_HUB_SUPERUSER_KEY__
 edc.mvd.credentials.path=app
 

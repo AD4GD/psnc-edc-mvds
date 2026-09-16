@@ -36,8 +36,7 @@ federatedcatalog_configmap__05_defaults:
 
   # CONTROL plane AUTH (tokenbased, delegated, composite, none)
   # Delegated auth points at the data-space Keycloak: no federated-catalog Keycloak
-  # is deployed here (no parameters pack, no route). Production carries a dangling
-  # reference to one, which fails closed once the FC REST API actually needs it.
+  # is deployed here (no parameters pack, no route).
   WEB_HTTP_AUTH_TYPE: composite
   WEB_HTTP_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
   WEB_HTTP_AUTH_DAC_KEY_URL: https://data-space-keycloak-sage-staging-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
@@ -73,8 +72,8 @@ federatedcatalog_configmap__05_defaults:
   # trusted issuers (JSON array of DIDs)
   EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl'] | to_json }}"
 
-  # DCP presentation scopes. Must match the connectors: a provider asks the crawler for the same
-  # credential types it asks any consumer for, and the crawler's token has to permit them.
+  # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
+  # and a token that does not authorize it is refused with 403 by the holder.
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
