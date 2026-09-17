@@ -53,10 +53,16 @@ services:
       KC_HOSTNAME_STRICT: 'false'
       KC_HOSTNAME_STRICT_BACKCHANNEL: 'false'
       KC_HTTP_ENABLED: 'true'
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: edc
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: edc
+      # KEYCLOAK_ADMIN: admin
+      # KEYCLOAK_ADMIN_PASSWORD: edc
       KEYCLOAK_FRONTEND_URL: http://consumer-keycloak:8080
       KC_CACHE: local
+      KC_REALM_PROFILE: "participant"
+      KC_REALM_DISPLAY_NAME: "Local Consumer Connector"
+      DASHBOARD_DOMAIN: "http://localhost:28080"
+  
     depends_on:
       consumer-keycloak-postgres:
         condition: service_healthy

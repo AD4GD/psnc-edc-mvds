@@ -199,10 +199,31 @@ services:
       KC_HOSTNAME_STRICT: 'false'
       KC_HOSTNAME_STRICT_BACKCHANNEL: 'false'
       KC_HTTP_ENABLED: 'true'
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: edc
-      KEYCLOAK_FRONTEND_URL: http://data-space-keycloak:8080
+      KC_PROXY_HEADERS: xforwarded
       KC_CACHE: local
+      # Bootstrap admin (used by entrypoint bootstrap + idp-filler)
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: edc
+      KC_REALM_PROFILE: "dataspace"
+      KC_REALM_DISPLAY_NAME: "Local Data Space (DSH + Onboarding Portal)"
+      # DSH clients in the shared realm (data-space-users SPA + data-space-hub backend)
+      DATA_SPACE_PORTAL_DOMAIN: "http://localhost:38081"
+      # must match KEYCLOAK_CLIENT_SECRET in docker/data-space-hub/config/config.properties
+      DSH_CLIENT_SECRET: UUGmMMMpzr6fnfWmkpdXSUt1iWAEWCNy
+      KC_DEV_MASTER_SSL_REQUIRED: none
+      # Onboarding Portal realm (shared with DSH for SSO)
+      NEXT_PUBLIC_KEYCLOAK_REALM: Onboarding
+      NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${OBP_FRONTEND_CLIENT_ID:-frontend}
+      NEXT_PUBLIC_FRONTEND_DOMAIN: ${OBP_FRONTEND_DOMAIN:-http://localhost:3700}
+      KEYCLOAK_IDP_NAME: ${KEYCLOAK_IDP_NAME:-oidc}
+      KEYCLOAK_ADMIN_USERNAME: admin
+      KEYCLOAK_ADMIN_PASSWORD: edc
+      # CORS for browser-based ObP frontend talking to Keycloak directly
+      KC_HTTP_CORS: 'true'
+      KC_HTTP_CORS_ORIGINS: ${OBP_FRONTEND_DOMAIN:-http://localhost:3700}
+      KC_HTTP_CORS_METHODS: POST,GET,PUT,DELETE,OPTIONS
+      KC_HTTP_CORS_HEADERS: Authorization,Content-Type
+      KC_HTTP_CORS_ALLOW_CREDENTIALS: 'true'
     depends_on:
       data-space-keycloak-postgres:
         condition: service_healthy

@@ -12,7 +12,6 @@ src/**/bin/
 /bin/secrets/*.env
 compose/.generated/
 
-
 # local checkouts of external repos (must never be committed as gitlinks)
 /iSHARESatellite/
 /ishare-onboarding-portal/
