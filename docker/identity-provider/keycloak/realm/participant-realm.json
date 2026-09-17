@@ -1,0 +1,108 @@
+{
+  "realm": "Organizations",
+  "displayName": "${KC_REALM_DISPLAY_NAME}",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "roles": {
+    "client": {
+      "federated-catalog": [
+        {
+          "name": "access-catalog",
+          "description": "Grants access to the federated catalog API",
+          "clientRole": true
+        }
+      ]
+    }
+  },
+  "groups": [
+    {
+      "name": "federated-catalog",
+      "path": "/federated-catalog",
+      "clientRoles": {
+        "federated-catalog": [
+          "access-catalog"
+        ]
+      }
+    }
+  ],
+  "defaultGroups": [
+    "/federated-catalog"
+  ],
+  "clients": [
+    {
+      "clientId": "data-space-users",
+      "name": "data-space-users",
+      "description": "Public SPA client for the participant data dashboard",
+      "rootUrl": "${DASHBOARD_DOMAIN}",
+      "baseUrl": "${DASHBOARD_DOMAIN}",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "redirectUris": [
+        "${DASHBOARD_DOMAIN}/*"
+      ],
+      "webOrigins": [
+        "${DASHBOARD_DOMAIN}"
+      ],
+      "bearerOnly": false,
+      "consentRequired": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "publicClient": true,
+      "frontchannelLogout": true,
+      "protocol": "openid-connect",
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "logout.confirmation.enabled": "false",
+        "frontchannel.logout.session.required": "true",
+        "backchannel.logout.session.required": "true",
+        "post.logout.redirect.uris": "${DASHBOARD_DOMAIN}/*",
+        "use.refresh.tokens": "true",
+        "display.on.consent.screen": "false"
+      },
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "participant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "introspection.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "user.attribute": "participant_id",
+            "id.token.claim": "true",
+            "lightweight.claim": "false",
+            "access.token.claim": "true",
+            "claim.name": "participant_id",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "federated-catalog",
+      "name": "federated-catalog",
+      "description": "Confidential client protecting the federated catalog API",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${FC_CLIENT_SECRET}",
+      "redirectUris": [],
+      "webOrigins": [],
+      "bearerOnly": false,
+      "consentRequired": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": true
+    }
+  ]
+}

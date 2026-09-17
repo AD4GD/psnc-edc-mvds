@@ -2,11 +2,17 @@
 """
 configure_dataspace.py
 
-Configures the Data Space Keycloak.
-Roles:
-1. Act as the Trust Anchor / Central Identity Broker (DAPS + DataSpace).
-2. Federated Catalog resides here.
-3. Connectors exchange "External Node" tokens for "Internal Data Space" tokens.
+Configures the shared Data Space Keycloak.
+
+The Keycloak instance hosts a single shared "Onboarding" realm used by:
+1. The Data Space Hub services (data-space-users client, federated-catalog, ...).
+2. The iSHARE Onboarding Portal (frontend + onboarding-backend clients, eHerkenning broker).
+
+The realm itself is imported at Keycloak startup from the realm-export baked
+into the identity-provider image (onboarding-realm.json). This script only
+adds runtime clients / users on top of the imported realm.
+
+Note: the legacy DAPS realm and the sovity DAT mapper have been removed.
 """
 
 import os
@@ -18,14 +24,11 @@ import keycloak_utils as ku
 KC_BASE = ku.env("KC_BASE", "http://dsh.keycloak.localhost")
 KC_USER = ku.env("KC_USER", "admin")
 KC_PASS = ku.env("KC_PASS", "edc")
-REALM = ku.env("REALM_NAME", "Organizations") # Data Space Realm
-DAPS_REALM = "DAPS"
+REALM = ku.env("REALM_NAME", "Organizations") # Shared Data Space / Onboarding Portal realm
 
 RS_URL = ku.env("WEB_HTTP_RS_URI", "http://registration-service-backend:8182")
 RS_USER = ku.env("RS_USERNAME", "rs-admin")
 RS_PASS = ku.env("RS_PASSWORD", "edc")
-
-# --- Registration Service Logic ---
 
 # --- Main ---
 
@@ -38,8 +41,12 @@ def main():
     ku.ensure_realm(kc, "master")
 
     # --- Data Space Realm Configuration ---
+    # The Organizations realm is imported at Keycloak startup from the
+    # realm-export baked into the identity-provider image. ensure_realm only
+    # tweaks sslRequired when the realm already exists; it does NOT recreate
+    # it (so the imported broker/clients/flows are preserved).
     print("=== Configuring Data Space Realm ===")
-    ku.ensure_realm(kc, REALM, base_file="organizations_realm.json")
+    ku.ensure_realm(kc, REALM)
     
     # 2. Clients
     # C. Data Space UI Client
