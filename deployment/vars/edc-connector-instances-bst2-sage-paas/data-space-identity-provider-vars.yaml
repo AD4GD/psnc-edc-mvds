@@ -6,10 +6,31 @@ identityproviderdataspace_configmap__05_defaults:
   KC_DB_SCHEMA: "public"
   KC_HOSTNAME: "{{ data_space_keycloak_hostname }}"
   KC_HOSTNAME_STRICT: "false"
+  KC_HOSTNAME_STRICT_BACKCHANNEL: "false"
   KC_HTTP_ENABLED: "true"
   KC_PROXY_ADDRESS_FORWARDING: "true"
   KC_PROXY_HEADERS: "xforwarded"
+  KC_CACHE: "local"
 
-identityproviderdataspace_secret__05_defaults:
-  KEYCLOAK_ADMIN: "{{ dataspace_random_keycloak_user }}"
-  KEYCLOAK_ADMIN_PASSWORD: "{{ dataspace_random_keycloak_pass }}"
+  # Bootstrap admin (used by entrypoint bootstrap + idp-filler)
+  KC_BOOTSTRAP_ADMIN_USERNAME: "admin"
+  # >>> PRIVATE INVENTORY: KEYCLOAK_ADMIN (admin username)
+  # KEYCLOAK_ADMIN: "admin"
+  KC_DEV_MASTER_SSL_REQUIRED: "none"
+
+  # Realm import (shared Onboarding realm for DSH + Onboarding Portal)
+  KC_REALM_PROFILE: "dataspace"
+  KC_REALM_DISPLAY_NAME: "SAGE Data Space (DSH + Onboarding Portal)"
+  NEXT_PUBLIC_KEYCLOAK_REALM: "Onboarding"
+  NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: "frontend"
+  NEXT_PUBLIC_FRONTEND_DOMAIN: "{{ onboarding_portal_frontend_address }}"
+  KEYCLOAK_IDP_NAME: "oidc"
+  # DSH clients in the shared realm (data-space-users SPA + data-space-hub backend)
+  DATA_SPACE_PORTAL_DOMAIN: "{{ data_space_portal_address }}"
+
+  # CORS for browser-based ObP frontend talking to Keycloak directly
+  KC_HTTP_CORS: "true"
+  KC_HTTP_CORS_ORIGINS: "{{ onboarding_portal_frontend_address }}"
+  KC_HTTP_CORS_METHODS: "POST,GET,PUT,DELETE,OPTIONS"
+  KC_HTTP_CORS_HEADERS: "Authorization,Content-Type"
+  KC_HTTP_CORS_ALLOW_CREDENTIALS: "true"

@@ -77,3 +77,33 @@ federatedcatalog_configmap__05_defaults:
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
+  # iSHARE
+  WEB_HTTP_CAPABILITIES_PORT: 8297
+  WEB_HTTP_CAPABILITIES_PATH: /capabilities
+  ISHARE_PR_URL: https://pr-middleware.62.3.175.232.nip.io
+  ISHARE_CLIENT_ID: EU.EORI.PL77000077
+  ISHARE_PR_ISS: EU.EORI.PL77000077
+  ISHARE_PR_AUD: did:ishare:EU.NL.NTRPL-12345678
+  ISHARE_VAULT_KEY_SECRET: ishare-private-key
+  ISHARE_VAULT_CERT_SECRET: ishare-certificate-chain
+  ISHARE_AUTO_INIT: true
+  ISHARE_CAPABILITIES_TEMPLATE: capabilities-template-fc.json
+  ISHARE_CAPABILITIES_TOKEN_VALIDITY: 30
+
+  # target node directory: server-side /parties filters (sent as query params to the PR)
+  ISHARE_NODES_DATASPACE_ID: EU.DS.GND.SAGE
+  ISHARE_NODES_PARTY_ROLE: ServiceProvider
+  ISHARE_NODES_PARTY_TAGS: connector
+  ISHARE_NODES_ADHERENCE_ACTIVE_ONLY: true
+  # Defaults (uncomment to override):
+  # ISHARE_NODES_REFRESH_SECONDS: 60
+  # ISHARE_NODES_DSP_FEATURE_IDS: connector-dsp,dsp
+  # Fallback only (used when a party publishes no participant_did claim): capability feature ids ->
+  # DID document; the resolved DID becomes the crawl target id (DCP token audience):
+  # ISHARE_NODES_DID_FEATURE_IDS: identity-hub-did
+  # ISHARE_NODES_ADHERENCE_ACTIVE_ONLY: true
+  # ISHARE_NODES_MAX_PAGES: 50
+  # Requires app-mw v4.23-rc+; older builds capped a page at 10 and the crawl set at max.pages*10.
+  # ISHARE_NODES_PAGE_SIZE: 100
+  # ISHARE_NODES_PROTOCOLS: dataspace-protocol-http
+  # ISHARE_NODES_CAPABILITY_TIMEOUT_SECONDS: 10

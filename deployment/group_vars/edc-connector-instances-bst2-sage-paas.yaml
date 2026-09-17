@@ -238,6 +238,10 @@ dataspaceportal_logo_resource: "{{ playbook_dir }}/resources/sage-logo.png"
 dataspaceportal_favicon_resource: "{{ playbook_dir }}/resources/sage-favicon.png"
 data_space_keycloak_address: "https://data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl"
 data_space_keycloak_hostname: "data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl"
+# Public URL of the Onboarding Portal frontend (runs on the VM, alongside PR).
+# Consumed by the merged identity-provider entrypoint to set the `frontend`
+# client redirectUris/webOrigins and the CORS origins for the shared Keycloak.
+onboarding_portal_frontend_address: "https://onboarding-portal.62.3.175.232.nip.io"
 
 # CONFIG OBJECTS
 sagepublicdashboard_app_config_obj:
@@ -266,7 +270,7 @@ dataspaceportal_app_config_obj:
   apiBaseUrl: "https://data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl/api"
   isProduction: true
   keycloakUrl: "https://data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl"
-  keycloakRealm: "dataspace"
+  keycloakRealm: "Onboarding"
   keycloakClientId: "data-space-users"
 
 # ROUTES
@@ -319,6 +323,12 @@ routes:
     path: "/api/public"
     service: "{{ application }}-sagepublicconnector"
     target_port: public
+
+  - name: sage-public-connector-capabilities
+    host: "{{ sage_public_connector_address | regex_replace('^https?://', '') }}"
+    path: "/capabilities"
+    service: "{{ application }}-sagepublicconnector"
+    target_port: capabilities
 
   # sage-public dashboard
   - name: sage-public-dashboard
@@ -436,6 +446,12 @@ routes:
     service: "{{ application }}-edwinconnector"
     target_port: public
 
+  - name: edwin-connector-capabilities
+    host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
+    path: "/capabilities"
+    service: "{{ application }}-edwinconnector"
+    target_port: capabilities
+
   # edwin dashboard
   - name: edwin-dashboard
     host: "{{ edwin_dashboard_address | regex_replace('^https?://', '') }}"
@@ -534,6 +550,12 @@ routes:
     path: "/api/public"
     service: "{{ application }}-federatedcatalog"
     target_port: public
+
+  - name: federated-catalog-capabilities
+    host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
+    path: "/capabilities"
+    service: "{{ application }}-federatedcatalog"
+    target_port: capabilities
 
   # federated catalog identity hub
   - name: federated-catalog-identity-hub-api
