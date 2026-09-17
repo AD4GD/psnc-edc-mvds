@@ -1,6 +1,8 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 
+const navClass = ({ isActive }: { isActive: boolean }) => (isActive ? "nav-link active" : "nav-link");
+
 export function Layout() {
   const { authenticated, user, login, logout } = useAuth();
 
@@ -8,27 +10,36 @@ export function Layout() {
     <div className="app-layout">
       <aside className="sidebar">
         <div className="sidebar-header">
-          <img
-            src="/logo.png"
-            alt="Logo"
-            style={{ height: 32, marginBottom: 8, display: "block" }}
-            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-          />
-          <h2>Data Space</h2>
-          <span className="sidebar-subtitle">Portal</span>
+          <NavLink to="/" className="brand">
+            <img
+              className="brand-mark"
+              src="/logo.png"
+              alt="SAGE"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = "none";
+              }}
+            />
+            <span className="brand-text">
+              <span className="brand-name">SAGE</span>
+              <span className="brand-sub">Data Space Portal</span>
+            </span>
+          </NavLink>
         </div>
 
         <nav className="sidebar-nav">
-          <NavLink to="/" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")} end>
+          <NavLink to="/" className={navClass} end>
+            <span className="material-icons">home</span>
             Home
           </NavLink>
 
           {!authenticated && (
             <>
-              <NavLink to="/register" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
+              <NavLink to="/register" className={navClass}>
+                <span className="material-icons">how_to_reg</span>
                 Register
               </NavLink>
               <button className="nav-link nav-btn" onClick={login}>
+                <span className="material-icons">login</span>
                 Login
               </button>
             </>
@@ -39,13 +50,16 @@ export function Layout() {
               {!user?.is_admin && (
                 <>
                   <div className="nav-section">Participant</div>
-                  <NavLink to="/dashboard" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
+                  <NavLink to="/dashboard" className={navClass}>
+                    <span className="material-icons">dashboard</span>
                     Overview
                   </NavLink>
-                  <NavLink to="/connectors" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
+                  <NavLink to="/connectors" className={navClass}>
+                    <span className="material-icons">hub</span>
                     Connectors
                   </NavLink>
-                  <NavLink to="/request-vc" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
+                  <NavLink to="/request-vc" className={navClass}>
+                    <span className="material-icons">badge</span>
                     Verifiable Credentials
                   </NavLink>
                 </>
@@ -53,26 +67,21 @@ export function Layout() {
 
               {user?.is_admin && (
                 <>
-                  <NavLink to="/dashboard" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
+                  <NavLink to="/dashboard" className={navClass}>
+                    <span className="material-icons">dashboard</span>
                     Dashboard
                   </NavLink>
                   <div className="nav-section">Admin</div>
-                  <NavLink
-                    to="/admin/registrations"
-                    className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}
-                  >
+                  <NavLink to="/admin/registrations" className={navClass}>
+                    <span className="material-icons">assignment_turned_in</span>
                     Registrations
                   </NavLink>
-                  <NavLink
-                    to="/admin/participants"
-                    className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}
-                  >
+                  <NavLink to="/admin/participants" className={navClass}>
+                    <span className="material-icons">groups</span>
                     Participants
                   </NavLink>
-                  <NavLink
-                    to="/admin/federated-catalog"
-                    className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}
-                  >
+                  <NavLink to="/admin/federated-catalog" className={navClass}>
+                    <span className="material-icons">travel_explore</span>
                     Federated Catalog
                   </NavLink>
                 </>
@@ -81,21 +90,20 @@ export function Layout() {
           )}
         </nav>
 
-        <div className="sidebar-footer">
-          {authenticated && (
+        {authenticated && (
+          <div className="sidebar-footer">
             <div className="user-info">
               <span className="user-email">{user?.email}</span>
               {user?.is_external && (
-                <span className="badge badge-external" style={{ marginBottom: 8 }}>
-                  Participants Registry User
-                </span>
+                <span className="badge badge-external">Participants Registry User</span>
               )}
               <button className="nav-link nav-btn logout-btn" onClick={logout}>
+                <span className="material-icons">exit_to_app</span>
                 Logout
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </aside>
 
       <main className="main-content">
