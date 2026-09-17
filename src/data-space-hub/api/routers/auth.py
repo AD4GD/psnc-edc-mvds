@@ -37,12 +37,19 @@ async def get_me(token: str = Depends(get_bearer_token)):
         # Look up participant by Keycloak sub (keycloak_id column)
         participant = None
         participant_id = None
+        # A logged-in non-admin with no local participant record is treated as an
+        # external user. Currently the only external origin is the Participants
+        # Registry, so we default to that instead of inspecting the token.
+        is_external = False
         if user_id:
             try:
                 p = await async_postgres_service.get_participant_by_keycloak_id(user_id)
                 if p:
                     participant = p.to_dict()
                     participant_id = str(p.id)
+                    is_external = bool(p.is_external)
+                elif not is_admin:
+                    is_external = True
             except Exception:
                 logger.warning(f"Could not load participant for keycloak_id {user_id}")
 
@@ -52,6 +59,7 @@ async def get_me(token: str = Depends(get_bearer_token)):
             "name": name,
             "preferred_username": preferred_username,
             "is_admin": is_admin,
+            "is_external": is_external,
             "roles": realm_roles,
             "participant_id": participant_id,
             "participant": participant,

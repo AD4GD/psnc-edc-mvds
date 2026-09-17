@@ -6,7 +6,7 @@ from uuid import UUID
 from api.core.logging_config import setup_logging
 from api.models.dto.responses import SimpleMessageResponse
 from api.services.app import vc_saver_service
-from api.services.helper import get_current_participant, require_dsh_api_key
+from api.services.helper import get_current_or_external_participant, get_current_participant, require_dsh_api_key
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from api.models.dto.requests import InsertVcRequest, IssueVcRequest, ListIhCredentialsRequest, PushVcRequest
 from api.services.app.vc_generator_service import (
@@ -51,7 +51,7 @@ async def issue_vc(body: Annotated[InsertVcRequest, Body()]):
     status_code=status.HTTP_200_OK,
     summary="Issue VCs for one of the participant's connectors",
 )
-async def request_vc(body: Annotated[IssueVcRequest, Body()], participant=Depends(get_current_participant)):
+async def request_vc(body: Annotated[IssueVcRequest, Body()], participant=Depends(get_current_or_external_participant)):
     """Issues the requested VC types for the given registered connector and
     records them. MembershipCredential claims come from the participant's
     profile; DataProcessorCredential claims are declared by the user in the
@@ -133,7 +133,7 @@ async def list_identity_hub_credentials(body: Annotated[ListIhCredentialsRequest
     status_code=status.HTTP_200_OK,
     summary="List issued VCs for the authenticated participant",
 )
-async def get_my_vcs(participant=Depends(get_current_participant)):
+async def get_my_vcs(participant=Depends(get_current_or_external_participant)):
     """Returns all issued VCs recorded for the authenticated participant."""
     credentials = await async_postgres_service.list_issued_credentials(participant_id=str(participant.id))
     return [c.to_dict() for c in credentials]

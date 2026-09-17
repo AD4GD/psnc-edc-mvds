@@ -60,6 +60,30 @@ async def get_current_participant(token: str = Depends(get_bearer_token)):
     return participant
 
 
+
+async def get_current_or_external_participant(token: str = Depends(get_bearer_token)):
+    """Like get_current_participant, but auto-provisions an external participant.
+
+    Used only by the VC endpoints: a Participants Registry user has no local
+    onboarding, and VC issuance/listing are keyed by participant_id.
+    """
+    from api.services.app.participant_service import participant_service  # local import to avoid circular import
+
+    try:
+        keycloak_service.introspect_token(token)
+    except Exception:
+        raise UnauthorizedException(message="Invalid or expired token", action="access protected resource")
+
+    participant = await participant_service.get_or_create_external_participant(token)
+    if not participant:
+        raise RecordNotFoundException(
+            message="No participant linked to this account. Contact admin.",
+            record_type="participant",
+            status_code=403,
+        )
+    return participant
+
+
 async def require_admin_token(token: str = Depends(get_bearer_token)):
     """Dependency to require Keycloak admin role (raises 403 on insufficient privileges)."""
     try:

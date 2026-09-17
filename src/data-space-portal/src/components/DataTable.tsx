@@ -17,6 +17,8 @@ interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   title?: string;
   headerExtra?: React.ReactNode;
+  /** When set, rows are paginated client-side with this many rows per page. */
+  pageSize?: number;
 }
 
 export function DataTable<T>({
@@ -30,7 +32,19 @@ export function DataTable<T>({
   onRowClick,
   title,
   headerExtra,
+  pageSize,
 }: DataTableProps<T>) {
+  const [page, setPage] = React.useState(0);
+  const totalPages = pageSize ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1;
+
+  // Keep the current page in range when the row set shrinks (e.g. after refresh).
+  React.useEffect(() => {
+    if (page > totalPages - 1) setPage(totalPages - 1);
+  }, [page, totalPages]);
+
+  const visibleRows =
+    pageSize ? rows.slice(page * pageSize, page * pageSize + pageSize) : rows;
+
   return (
     <div className="page">
       <div className="page-header">
@@ -62,7 +76,7 @@ export function DataTable<T>({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
+              {visibleRows.map((row) => (
                 <tr
                   key={keyFn(row)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -80,6 +94,28 @@ export function DataTable<T>({
               ))}
             </tbody>
           </table>
+
+          {pageSize && totalPages > 1 && (
+            <div className="table-pagination">
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                disabled={page === 0}
+              >
+                ← Prev
+              </button>
+              <span className="table-pagination-info">
+                Page {page + 1} of {totalPages}
+              </span>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                disabled={page >= totalPages - 1}
+              >
+                Next →
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

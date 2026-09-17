@@ -9,6 +9,7 @@ interface UserInfo {
   name: string;
   preferred_username: string;
   is_admin: boolean;
+  is_external: boolean;
   roles: string[];
   participant_id: string | null;
   participant: Participant | null;

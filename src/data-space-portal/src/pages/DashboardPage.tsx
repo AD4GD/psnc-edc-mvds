@@ -60,7 +60,18 @@ export function DashboardPage() {
 
   return (
     <div className="page">
-      <h1>{p?.full_name ?? user.name ?? user.preferred_username}</h1>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <h1 style={{ margin: 0 }}>{p?.full_name ?? user.name ?? user.preferred_username}</h1>
+        {user.is_external && (
+          <span className="badge badge-external">Participants Registry User</span>
+        )}
+      </div>
+      {user.is_external && (
+        <p className="subtitle">
+          You're signed in from the Participants Registry. Your organization isn't onboarded as a
+          Data Space participant, so profile details may be limited.
+        </p>
+      )}
 
       {showOffboardConfirm && (
         <div className="modal-overlay">

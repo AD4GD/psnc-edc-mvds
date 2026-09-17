@@ -2,7 +2,7 @@ from typing import Any, Dict, List, TypedDict
 from uuid import uuid4
 
 from api.core.database import Base
-from sqlalchemy import TIMESTAMP, Column, ForeignKey, String, text, JSON
+from sqlalchemy import TIMESTAMP, Boolean, Column, ForeignKey, String, text, JSON, false
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
@@ -15,6 +15,7 @@ class ParticipantDict(TypedDict):
     data_space_components: Dict[str, Any]
     email: str
     keycloak_id: str
+    is_external: bool
     location_id: str
     location: Dict[str, Any]
     connectors: List[Dict[str, Any]]
@@ -32,6 +33,9 @@ class Participant(Base):
     data_space_components = Column(JSON, nullable=True)
     email = Column(String(255), nullable=False)
     keycloak_id = Column(String(255), nullable=True, unique=True, index=True)  # Keycloak 'sub' (user UUID)
+    # True for users authenticated via an external identity provider (e.g. Participants Registry)
+    # who have no full onboarding in this dataspace. Auto-provisioned on first use.
+    is_external = Column(Boolean, nullable=True, server_default=false())
     location_id = Column(UUID(as_uuid=True), ForeignKey("location.id"), nullable=True)
     location = relationship("Location", lazy="subquery")
     connectors = relationship("Connector", back_populates="participant", lazy="subquery", cascade="all, delete-orphan")
@@ -48,7 +52,8 @@ class Participant(Base):
             "data_space_components": self.data_space_components or {},
             "email": f"{self.email}",
             "keycloak_id": f"{self.keycloak_id}" if self.keycloak_id else None,
-            "location_id": f"{self.location_id}",
+            "is_external": bool(self.is_external),
+            "location_id": f"{self.location_id}" if self.location_id else None,
             "location": self.location.to_dict() if self.location else None,
             "connectors": [c.to_dict() for c in self.connectors],
             "created_at": f"{self.created_at}",
