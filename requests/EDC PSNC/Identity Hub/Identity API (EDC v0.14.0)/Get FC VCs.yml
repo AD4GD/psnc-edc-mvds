@@ -9,6 +9,11 @@ http:
   headers:
     - name: x-api-key
       value: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=
+  auth:
+    type: apikey
+    key: x-api-key
+    value: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=
+    placement: header
 
 settings:
   encodeUrl: false
