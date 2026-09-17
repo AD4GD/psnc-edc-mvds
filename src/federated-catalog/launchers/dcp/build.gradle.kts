@@ -28,14 +28,22 @@ dependencies {
     implementation(libs.psnc.dcp.impl)
     implementation(libs.psnc.auth.composite)
 
+    implementation(libs.psnc.ishare.core)
+    implementation(libs.psnc.ishare.pr)
+    implementation(libs.psnc.ishare.capabilities)
+    // target nodes come from the iShare Participant Registry in both persistence modes, so no
+    // stored directory (catalog-node-resolver / target-node-directory-sql) is on the runtime
+    implementation(libs.psnc.ishare.nodes)
+
     // Secrets management API (SecretService is provided by connector-core/vault from the base BOM)
     runtimeOnly(libs.edc.api.secrets)
 
     if (project.properties.getOrDefault("persistence", "false") == "true") {
-        runtimeOnly(libs.edc.bom.fc.sql)
+        runtimeOnly(libs.edc.bom.fc.sql) {
+            // the BOM ships target-node-directory-sql, a second TargetNodeDirectory provider
+            exclude(group = "org.eclipse.edc", module = "target-node-directory-sql")
+        }
         runtimeOnly(libs.edc.vault.hashicorp)
-    } else {
-        runtimeOnly(project(":extensions:catalog-node-resolver"))
     }
 }
 

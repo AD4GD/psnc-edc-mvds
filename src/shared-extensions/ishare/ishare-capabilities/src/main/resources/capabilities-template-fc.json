@@ -1,0 +1,32 @@
+{
+  "party_id": "{{PARTY_ID}}",
+  "participant_did": "{{PARTICIPANT_DID}}",
+  "supported_versions": [
+    {
+      "version": "v2.0.1",
+      "supported_features": [
+        {
+          "public": [
+            {
+              "feature": "Catalog",
+              "description": "Federated Catalog query endpoint — retrieve the aggregated catalog",
+              "id": "catalog",
+              "url": "{{BASE_URL}}/api/catalog/v1alpha/catalog/query"
+            },
+            {
+              "feature": "Identity-Hub-DID",
+              "description": "DID document of the federated catalog's Identity Hub",
+              "id": "identity-hub-did",
+              "url": "{{IDENTITYHUB_URL}}{{DID_DOCUMENT_PATH}}"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ishare_roles": [
+    {
+      "role": "ServiceProvider"
+    }
+  ]
+}

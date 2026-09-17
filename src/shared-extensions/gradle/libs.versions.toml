@@ -4,6 +4,12 @@ format.version = "1.1"
 [versions]
 edc = "0.17.0"
 rsApi = "3.1.0"
+nimbusJoseJwt = "9.37.3"
+jackson = "2.15.3"
+okhttp = "4.12.0"
+junit = "5.10.2"
+assertj = "3.25.3"
+mockito = "5.11.0"
 
 [libraries]
 edc-build-plugin = { module = "org.eclipse.edc.edc-build:org.eclipse.edc.edc-build.gradle.plugin", version.ref = "edc" }
@@ -14,6 +20,9 @@ edc-auth-delegated = { module = "org.eclipse.edc:auth-delegated", version.ref = 
 edc-core-token = { module = "org.eclipse.edc:token-core", version.ref = "edc" }
 edc-auth-tokenbased = { module = "org.eclipse.edc:auth-tokenbased", version.ref = "edc" }
 edc-auth-configuration = { module = "org.eclipse.edc:auth-configuration", version.ref = "edc" }
+edc-keys-spi = { module = "org.eclipse.edc:keys-spi", version.ref = "edc" }
+edc-keys-lib = { module = "org.eclipse.edc:keys-lib", version.ref = "edc" }
+edc-token-spi = { module = "org.eclipse.edc:token-spi", version.ref = "edc" }
 
 # dcp-impl
 edc-dcp-core = { module = "org.eclipse.edc:decentralized-claims-core", version.ref = "edc" }
@@ -23,3 +32,22 @@ edc-spi-catalog = { module = "org.eclipse.edc:catalog-spi", version.ref = "edc" 
 edc-spi-identity-did = { module = "org.eclipse.edc:identity-did-spi", version.ref = "edc" }
 edc-lib-jws2020 = { module = "org.eclipse.edc:jws2020-lib", version.ref = "edc" }
 edc-lib-transform = { module = "org.eclipse.edc:transform-lib", version.ref = "edc" }
+edc-spi = { module = "org.eclipse.edc:core-spi", version.ref = "edc" }
+edc-http = { module = "org.eclipse.edc:http", version.ref = "edc" }
+edc-spi-web = { module = "org.eclipse.edc:web-spi", version.ref = "edc" }
+edc-jwt-spi = { module = "org.eclipse.edc:jwt-spi", version.ref = "edc" }
+nimbus-jose-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbusJoseJwt" }
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+
+# ishare-target-node-directory
+edc-fc-spi-crawler = { module = "org.eclipse.edc:crawler-spi", version.ref = "edc" }
+
+# ishare-dataspace-guard
+edc-spi-contract = { module = "org.eclipse.edc:contract-spi", version.ref = "edc" }
+edc-spi-policy-engine = { module = "org.eclipse.edc:policy-engine-spi", version.ref = "edc" }
+edc-spi-participant = { module = "org.eclipse.edc:participant-spi", version.ref = "edc" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }

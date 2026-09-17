@@ -43,6 +43,12 @@ dependencies {
     runtimeOnly(project(":extensions:psnc-policy-engine"))
     implementation(project(":extensions:catalog-proxy"))
 
+    // iShare participant registry integration
+    implementation(libs.psnc.ishare.core)
+    implementation(libs.psnc.ishare.pr)
+    implementation(libs.psnc.ishare.capabilities)
+    implementation(libs.psnc.ishare.guard)
+
     // legacy data plane part
     implementation(project(":extensions:data-plane-public-api-v2"))
 

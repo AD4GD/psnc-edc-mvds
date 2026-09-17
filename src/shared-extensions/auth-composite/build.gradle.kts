@@ -13,6 +13,22 @@ dependencies {
     implementation(libs.edc.auth.tokenbased)
     implementation(libs.edc.auth.delegated)
     implementation(libs.edc.core.token)
+
+    // JWKS key selection for the delegated auth type (see SignatureJwksPublicKeyResolver)
+    implementation(libs.edc.keys.spi)
+    implementation(libs.edc.token.spi)
+    implementation(libs.nimbus.jose.jwt)
+
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.assertj.core)
+    testImplementation(libs.mockito.core)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.edc.core.token)
+    testImplementation(libs.edc.keys.lib)
+}
+
+tasks.withType<Test> {
+    useJUnitPlatform()
 }
 
 group = "com.psnc.mvds"

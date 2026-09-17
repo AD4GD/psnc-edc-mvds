@@ -1,0 +1,471 @@
+# iShare Extensions
+
+EDC extensions for iShare integration, split into three modules under this `ishare/` banner:
+
+| Module | Artifact | Responsibility |
+|--------|----------|----------------|
+| `ishare-core` | `com.psnc.mvds:ishare-core` | JWT signing foundation (key + `x5c` cert chain from Vault), M2M token acquisition/caching, PR client. Provides `IShareTokenService` and `IShareParticipantRegistryClient`. |
+| `ishare-participant-registry` | `com.psnc.mvds:ishare-participant-registry` | REST API `/api/ishare/*` (token, parties, trusted_list, dataspaces, frameworks). Depends on core. |
+| `ishare-capabilities` | `com.psnc.mvds:ishare-capabilities` | iSHARE Satellite `/capabilities` endpoint (signed `capabilities_token`) on its own web context. Depends on core. |
+| `ishare-target-node-directory` | `com.psnc.mvds:ishare-target-node-directory` | Federated-catalog `TargetNodeDirectory` backed by the PR: crawl targets resolved from `/parties` + each party's `/capabilities` (DSP feature URL) instead of a stored list. Each target's id is the party's dataspace DID (did:web, from the `participant_did` capabilities claim), not its EORI, so the DCP token audience matches the target connector. Depends on core. |
+| `ishare-dataspace-guard` | `com.psnc.mvds:ishare-dataspace-guard` | Connector-side dataspace membership check on incoming DSP requests (DEM-634): policy-engine post-validators on catalog/negotiation/transfer verify the caller's verified DID against the PR-derived member set (party ids + DIDs read from the capabilities `participant_did` claim). `audit`/`enforce` modes. Depends on core. |
+
+A runtime pulls in `ishare-core` plus whichever of the other two it needs (all extensions
+auto-register via SPI). Together they provide:
+- OAuth2 M2M token management with cache and validity checks
+- Access to PR endpoints: `/parties`, `/trusted_list`, `/dataspaces`, `/frameworks`
+- iSHARE `/capabilities` endpoint returning a signed `capabilities_token` (iSHARE Satellite role)
+- REST API for integration testing and operational use
+- JWT client assertion signing with certificate chain (`x5c` header), aligned with iShare requirements
+
+Build & publish all modules: `./gradlew build publishToMavenLocal`
+
+## Documentation
+
+| Document | Purpose |
+|----------|---------|
+| [OPENAPI_USAGE.md](OPENAPI_USAGE.md) | OpenAPI import (Postman/Insomnia), API client generation |
+| [key-tools/README.md](../../../bin/key-tools/README.md) | Key/CSR generation and Vault upload scripts |
+
+## Dependencies
+
+- EDC v0.14.0
+- Nimbus JOSE JWT 9.37.3
+- OkHttp 4.12.0
+- Jackson 2.15.3
+- Swagger Annotations 2.2.20 (OpenAPI 3.0)
+
+## Certificate and Registration Flow (Extension Context)
+
+This extension assumes the key and certificate are prepared outside of the connector runtime.
+
+1. Generate private key and CSR using scripts from `bin/key-tools`.
+2. Submit CSR to an iShare-compatible CA.
+3. Register participant in PR with the issued certificate chain (`.pem`) and wait for PR admin approval.
+4. Store private key and certificate chain in Hashicorp Vault.
+5. Configure this extension with Vault secret names.
+
+Important:
+- iShare PR requires CA-signed certificates. Self-signed certificates are rejected.
+- CSR `organizationIdentifier` (OID `2.5.4.97`) must follow: `NTR<2-letter-country-code>-<Organization-name>`.
+- `ishare.pr.aud` must be the official DID/EORI of the PR operator (used as `aud`), not inferred from URL.
+
+Reference links:
+- iSHARE eSEALs CSR Guide: https://github.com/iSHAREScheme/eSEALsGuide/blob/main/CSR.md
+- iShare test CA enrollment: https://ca7.isharetest.net:8442/ejbca/ra/enrollmakenewrequest.xhtml
+
+## Configuration
+
+Private key and certificate chain are stored in Hashicorp Vault (using the same Vault instance already configured for EDC via `edc.vault.hashicorp.*`). 
+
+```properties
+# --- ishare-core (identity + token) ---
+ishare.pr.url=https://pr.example.com
+
+# This participant's iSHARE identifier as registered in the PR.
+# Used as party_id / iss / sub in the capabilities token, and as the default iss/aud fallback below.
+ishare.client.id=EU.EORI.PL7770002062
+
+# iss/sub and aud for the PR token client assertion (they may differ).
+# If only one is set, the other mirrors it; if neither is set, both fall back to ishare.client.id.
+ishare.pr.iss=EU.EORI.PL7770002062
+ishare.pr.aud=did:ishare:EU.NL.NTRPL-12345678
+
+# Vault secret names (stored as: vault kv put secret/<name> content=@file.pem)
+ishare.vault.key.secret=ishare-private-key
+ishare.vault.cert.secret=ishare-certificate-chain
+
+ishare.auto.init=true
+
+# --- ishare-capabilities (/capabilities endpoint) ---
+# Own web context, configured like every other EDC context:
+web.http.capabilities.port=8087
+web.http.capabilities.path=/capabilities
+# Which bundled template to expose (connector vs FC):
+ishare.capabilities.template=capabilities-template-connector.json
+# Optional external template override (bundled template used if unset/unreadable)
+# ishare.capabilities.file=/app/capabilities-template.json
+# Validity of the generated capabilities token in seconds (default 30)
+ishare.capabilities.token.validity=30
+
+# --- ishare-target-node-directory (federated catalog only) ---
+# No 'registrarSatelliteID' server filter is sent: that ledger field is only sparsely populated, so
+# filtering on it silently shrank the target set (same field that made the PR UI's "My Participants"
+# tab return a single row). Which satellite registered a party is not a crawl criterion.
+# Crawl targets are resolved from the PR on every refresh: GET /parties (paginated) ->
+# filter (adherence Active, dataspace agreement, not self, capability_url present) ->
+# GET each party's /capabilities -> decode capabilities_token -> take the DSP feature URL AND
+# read the party's dataspace DID (did:web) from the 'participant_did' claim (legacy fallback: the
+# 'identity-hub-did' DID-document feature).
+# The DID becomes the TargetNode id: the crawler uses it as the DSP counter-party id, which DCP puts
+# in the self-issued token 'aud'; the target connector validates that against its own
+# EDC_PARTICIPANT_ID (a did:web), so using the iSHARE party_id (EORI) there makes every catalog
+# request fail with 401. A party whose DID cannot be resolved is skipped (no DCP handshake possible).
+# On PR failure the last successfully resolved list is kept. insert/remove via the
+# /api/targets management API are no-ops (the PR is the single source of truth).
+# Only parties holding an agreement for this dataspace id (client-side filter, empty = all):
+ishare.nodes.dataspace.id=EU.DS.GND.SAGE
+# Minimum age in seconds before re-fetching from the PR (default 60):
+ishare.nodes.refresh.seconds=60
+# Capability feature ids treated as DSP endpoint (default connector-dsp,dsp):
+ishare.nodes.dsp.feature.ids=connector-dsp,dsp
+# Capability feature ids pointing at a party's DID document; its 'id' becomes the crawl target id
+# (the DCP token audience). Default identity-hub-did:
+ishare.nodes.did.feature.ids=identity-hub-did
+# Only parties with adherence.status == Active (default true):
+ishare.nodes.adherence.active.only=true
+# Safety cap on /parties pages per refresh (default 50). Together with the page size this bounds the
+# crawl target set at max.pages * page.size parties; a fetch cut short by it logs a warning:
+ishare.nodes.max.pages=50
+# Parties per /parties page, sent as 'page_size' (default 100 = the PR's per-page cap).
+# Requires app-mw v4.23-rc or newer; older builds read only page_size and capped a page at 10:
+ishare.nodes.page.size=100
+# Protocols advertised on resolved target nodes (default dataspace-protocol-http):
+ishare.nodes.protocols=dataspace-protocol-http
+# Timeout in seconds for fetching party capability documents (default 10):
+ishare.nodes.capability.timeout.seconds=10
+
+# --- ishare-dataspace-guard (connector only, DEM-634) ---
+# Every incoming DSP interaction (catalog, contract negotiation, transfer) is checked against the
+# PR-derived member set: parties (adherence Active + dataspace agreement) count as members by their
+# party_id AND by their dataspace DID, read from capability_url -> /capabilities ->
+# 'participant_did' claim (legacy fallback: the 'identity-hub-did' DID-document feature).
+# The set refreshes on a background schedule;
+# a PR outage keeps the last known set. The checked identity is ParticipantAgent.getIdentity()
+# (the DCP-verified did:web of the caller).
+# Mode: 'audit' logs would-be denials but allows them; 'enforce' rejects non-members (default audit):
+ishare.guard.mode=audit
+# Only parties with an agreement for this dataspace count as members (empty = any registered party):
+ishare.guard.dataspace.id=EU.DS.GND.SAGE
+# Static allowlist (comma-separated DIDs/EORIs) — bridge while PR registrations are incomplete:
+ishare.guard.allowed.ids=did:web:fc-ih%3A7103:piotr
+# Defaults:
+# ishare.guard.enabled=true
+# ishare.guard.refresh.seconds=300
+# ishare.guard.did.feature.ids=identity-hub-did
+# ishare.guard.adherence.active.only=true
+# ishare.guard.http.timeout.seconds=10
+# ishare.guard.max.pages=50
+# ishare.guard.page.size=100
+
+# Base URLs of external services in the capabilities feature URLs (separate hosts).
+# If unset, each defaults to the request base URL (single-gateway/localhost).
+# ishare.capabilities.url.dashboard=https://dashboard.example.com
+# ishare.capabilities.url.keycloak=https://keycloak.example.com
+# ishare.capabilities.url.identityhub=https://identity-hub.example.com
+```
+
+Claim mapping:
+- **PR token client assertion**: `iss` = `sub` = `ishare.pr.iss`, `aud` = `ishare.pr.aud`, OAuth2 `client_id` = `ishare.pr.iss`
+- **Capabilities token**: `iss` = `sub` = `party_id` = `ishare.client.id`; no `aud` (public-only)
+
+There is **no** `ishare.capabilities.hostname` and **no** `ishare.party.id`: the participant identity is the single `ishare.client.id`, and feature URLs are built from the incoming request's host.
+
+## REST API
+
+After starting the stack with docker compose, the API is exposed on the host using these ports:
+
+```text
+Consumer connector:   http://localhost:8080/api/ishare/*
+Provider connector:   http://localhost:8190/api/ishare/*
+Federated catalog:    http://localhost:8290/api/ishare/*
+```
+
+The examples below use the consumer connector.
+
+Main endpoints:
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/ishare/token` | GET | Get token (or refresh if expired) |
+| `/api/ishare/token/status` | GET | Check token status |
+| `/api/ishare/parties` | GET | List participants |
+| `/api/ishare/parties/{partyId}` | GET | Get participant details |
+| `/api/ishare/trusted_list` | GET | Get trusted certificates |
+| `/api/ishare/dataspaces` | GET | List dataspaces |
+| `/api/ishare/dataspaces/{dataspaceId}` | GET | Get dataspace details |
+| `/api/ishare/frameworks` | GET | List frameworks |
+| `/api/ishare/frameworks/{frameworkId}` | GET | Get framework details |
+| `web.http.capabilities.path` | GET | Get signed iSHARE `capabilities_token` (own context/port) |
+
+### Capabilities endpoint
+
+Implements the iSHARE Satellite [`/capabilities`](https://dev.ishare.eu/version-2.0.1/ishare-satellite-role/capabilities) role.
+Returns `{ "capabilities_token": "<signed JWT>" }`. The JWT is signed with the participant's
+private key and full certificate chain (`x5c`, `alg=RS256`, `typ=JWT`) — the same signing
+infrastructure used for client assertions.
+
+It runs on its **own web context**, configured exactly like the other EDC contexts:
+
+```properties
+web.http.capabilities.port=8087
+web.http.capabilities.path=/api/capabilities
+```
+
+The `capabilities_info` payload (features, ids, descriptions, roles, versions) is the
+dataspace-authority-defined format and is read from a template. Because the extension is shared by
+both the connector and the federated catalog — which advertise different features — two templates
+are bundled and selected via `ishare.capabilities.template`:
+
+| Runtime | `ishare.capabilities.template` | Public features |
+|---------|--------------------------------|-----------------|
+| Connector | `capabilities-template-connector.json` (default) | Dashboard, Connector-DSP, DSP, Identity-Hub, OIDC, capabilities, ... |
+| Federated Catalog | `capabilities-template-fc.json` | Catalog query only (`{{BASE_URL}}/api/catalog/v1alpha/catalog/query`) |
+
+Override either with a fully custom external file via `ishare.capabilities.file` (takes precedence
+over the bundled template). Placeholders substituted at runtime:
+
+- `{{BASE_URL}}` ← the connector's own public base URL (`scheme://host[:port]`) resolved per request
+  from `X-Forwarded-Proto`/`X-Forwarded-Host` (reverse-proxy) or the request's own scheme/host
+- `{{DASHBOARD_URL}}` / `{{KEYCLOAK_URL}}` / `{{IDENTITYHUB_URL}}` ← `ishare.capabilities.url.dashboard`
+  / `.keycloak` / `.identityhub` — for services on **separate hosts**; each falls back to `{{BASE_URL}}`
+  when not configured (so single-gateway / localhost deployments need no extra config)
+- `{{PARTY_ID}}` ← `ishare.client.id` (the participant's iSHARE identity)
+- `{{PARTICIPANT_DID}}` ← `edc.participant.id` (the participant's dataspace DID, a did:web). Rendered
+  into the top-level `participant_did` claim (next to `party_id`) and used by catalog crawlers / the
+  dataspace guard as the party's DCP identity (the DSP token audience). It is published as an explicit
+  claim — rather than relying on the `identity-hub-did` DID-document URL — because it needs no extra
+  fetch and no did:web→URL derivation.
+- `{{DID_DOCUMENT_PATH}}` ← derived from `{{PARTICIPANT_DID}}` per the did:web spec
+  (`did:web:host:seg` → `/seg/did.json`; host-only → `/.well-known/did.json`). Combined as
+  `{{IDENTITYHUB_URL}}{{DID_DOCUMENT_PATH}}` it gives the **resolvable** DID document URL of the
+  `identity-hub-did` feature — path-qualified DIDs (all participant hubs here) publish under
+  `/<seg>/did.json`, not `/.well-known/did.json` (only the host-only Data Space Hub uses `.well-known`).
+  This keeps the `identity-hub-did` feature URL usable by any consumer, and as the crawler/guard's
+  legacy DID-resolution fallback.
+
+Current behaviour is **public-only**: the `Authorization` header is ignored, no `aud` claim is set,
+and any `private`/restricted features are stripped from the response.
+
+> Feature URLs are built from the request host, so they follow whatever public FQDN the caller used
+> (typically a single gateway that routes to the connector's paths). The template assumes one public
+> base host fronting all feature paths.
+
+Docker port mappings: consumer `8087`, provider `8197`, federated catalog `8297`.
+
+```bash
+# consumer connector
+curl -s http://localhost:8087/api/capabilities | jq -r .capabilities_token
+# provider connector
+curl -s http://localhost:8197/api/capabilities | jq -r .capabilities_token
+# federated catalog (path configured as /capabilities)
+curl -s http://localhost:8297/capabilities | jq -r .capabilities_token
+```
+
+OpenAPI:
+- Full specification: [openapi.yaml](openapi.yaml)
+- Usage guide: [OPENAPI_USAGE.md](OPENAPI_USAGE.md)
+- EDC runtime endpoint (if enabled on consumer connector): `http://localhost:8080/api/openapi`
+
+## Build and Test
+
+1. Build shared extensions:
+
+```bash
+cd src/shared-extensions
+./gradlew clean build publishToMavenLocal
+```
+
+2. Build connector or federated catalog:
+
+```bash
+cd src/edc-connector
+./gradlew clean build
+
+# or
+
+cd src/federated-catalog
+./gradlew clean build
+```
+
+3. Run with config:
+
+```bash
+java -Dedc.fs.config=config.properties -jar launchers/dcp/build/libs/connector.jar
+```
+
+4. Quick API checks:
+
+```bash
+curl -X GET http://localhost:8080/api/ishare/token/status
+curl -X GET http://localhost:8080/api/ishare/token
+curl -X GET http://localhost:8080/api/ishare/parties
+```
+
+## Setup and Testing (End-to-End)
+
+### Architecture Flow
+
+```text
+EDC Connector (CT/FC)
+   -> IShareParticipantRegistryExtension
+       -> IShareTokenService (loads key+cert from Vault, creates JWT with x5c, caches token)
+       -> IShareParticipantRegistryClient (calls PR endpoints)
+       -> IShareParticipantRegistryApiExtension (exposes /api/ishare/*)
+   -> POST /connect/token to PR with signed JWT client assertion
+
+iShare Participant Registry (PR)
+   -> validates x5c and JWT claims
+   -> returns access_token
+```
+
+### Pre-Setup Checklist
+
+- Key pair and CSR generated via `bin/key-tools`
+- CSR submitted to CA and CA-signed certificate chain received
+- Participant registered in PR (admin approval completed)
+- Private key and certificate chain stored in Hashicorp Vault
+- Connector/federated-catalog configuration updated with iShare properties
+
+### Store Secrets in Vault
+
+```bash
+export VAULT_ADDR=http://localhost:8200
+export VAULT_TOKEN=<vault-token>
+
+vault kv put secret/ishare-private-key content=@ishare-private-key.pem
+vault kv put secret/ishare-certificate-chain content=@ishare-cert-chain.pem
+
+vault kv get -field=content secret/ishare-private-key | head -3
+vault kv get -field=content secret/ishare-certificate-chain | head -3
+```
+
+If you run multiple runtime profiles (provider/consumer/federated-catalog), store both secrets in each Vault instance used by those runtimes.
+
+### Docker Runtime
+
+Option A (recommended):
+
+```bash
+cd /Users/matt/dev/psnc-edc-mvds/docker
+make build
+make up
+make logs container=edc-connector
+```
+
+Option B (direct compose):
+
+```bash
+cd /Users/matt/dev/psnc-edc-mvds/docker
+docker-compose -f compose/base.yaml -f compose/consumer.yaml -f compose/local.yaml up -d
+docker ps
+docker logs edc-connector
+docker logs federated-catalog
+```
+
+### Verify Extension Initialization
+
+```bash
+docker logs edc-connector | grep -i "ishare"
+```
+
+Expected messages include successful initialization of:
+- `IShareParticipantRegistryExtension`
+- `IShareParticipantRegistryApiExtension`
+
+### API Verification
+
+Token flow:
+
+```bash
+curl -X GET http://localhost:8080/api/ishare/token
+curl -X GET http://localhost:8080/api/ishare/token/status
+curl -X GET "http://localhost:8080/api/ishare/token?refresh=true"
+```
+
+Resource endpoints:
+
+```bash
+curl -X GET http://localhost:8080/api/ishare/parties
+curl -X GET http://localhost:8080/api/ishare/trusted_list
+curl -X GET http://localhost:8080/api/ishare/dataspaces
+curl -X GET http://localhost:8080/api/ishare/frameworks
+```
+
+### Troubleshooting
+
+**How `/connect/token` answers** (measured against the PCSS PR middleware) — the status code tells you which half of the identity is wrong:
+
+| Response | Meaning |
+|----------|---------|
+| `HTTP 202` + `invalid client id` | `ishare.pr.iss` is not in the PR's client registry at all. |
+| `HTTP 401` + `unauthorized` | The id is known, but no certificate registered on that party matches the presented `x5c` — including the common case of a party registered with **no certificate attached**. |
+| `HTTP 200` | Accepted. |
+
+Registering the party is therefore not enough: the PR matches the `x5c` against a certificate stored on the party. Inspect what it holds with `GET $ISHARE_PR_URL/parties/<party_id>` (needs a token) and look at the `certificates` array.
+
+A quick way to prove the Vault material is loadable without touching the PR: call this connector's own public `/capabilities`. It is signed with the very same key and chain, so a valid response means the key parses, the chain loads and `ishare.client.id` propagates — leaving the PR registration as the only remaining suspect.
+
+- `401` or `403` from token endpoint:
+   - verify `ishare.client.id` matches PR registration
+   - verify `ishare.pr.aud` is the official PR DID/EORI (and `ishare.pr.iss` your own registered id)
+   - verify participant registration is approved in PR **and has the certificate attached**
+   - verify Vault secrets exist and contain valid PEM values
+
+- Token works, but the party is invisible to other participants:
+   - the party's `TermsOfUse` / `AccessionAgreement` must name the dataspace id. With an empty `dataspace_id` the token is issued, but every member query filtered by dataspace skips the party: the federated catalog will not crawl it and guards in `enforce` mode reject it.
+
+- `400 Request Header Or Cookie Too Large` on PR calls:
+   - access tokens issued by a PR using an eIDAS eSeal certificate carry a 4-certificate `x5c` and reach ~11 KB, above nginx's default 8 KB header buffer. The PR's own reverse proxy needs `large_client_header_buffers 4 64k`. Nothing to change on the connector side.
+
+- Token fetch hangs or times out:
+   - verify `ishare.pr.url` reachability from container
+   - check connector logs for network and SSL errors
+
+- Signature verification errors:
+   - private key and certificate chain do not match
+   - certificate chain order is incorrect (end-entity first)
+
+Useful log commands:
+
+```bash
+docker logs -f edc-connector | grep -i "ishare\|token\|jwt"
+docker logs edc-connector | grep -i "error\|exception" | grep -i "ishare"
+```
+
+### Production Checklist
+
+- CA-signed certificate chain in use (not self-signed)
+- Private key stored only in Vault and excluded from Git
+- `ishare.auto.init` set according to environment policy
+- Monitoring for token acquisition failures enabled
+- Certificate rotation process documented and tested
+
+## Architecture
+
+Core components:
+
+1. `IShareTokenService`
+   - Manages OAuth2 M2M tokens
+   - Caches tokens with 60-second safety buffer
+   - Creates iShare-compliant JWT client assertions
+
+2. `IShareParticipantRegistryClient`
+   - Calls PR API endpoints
+   - Reuses current valid token automatically
+   - Parses JSON responses
+
+3. `IShareParticipantRegistryExtension`
+   - Initializes services
+   - Validates configuration
+   - Registers providers for other extensions
+
+4. `IShareParticipantRegistryApiExtension`
+   - Registers REST controller
+   - Integrates with EDC WebService
+
+## Security Notes
+
+- Private key is stored in Hashicorp Vault (PKCS#8 PEM secret).
+- JWT client assertion is generated on demand (30-second validity).
+- Access token is cached in memory only.
+- Keep sensitive configuration in secure secret management.
+
+## References
+
+- [iShare M2M Access Token](https://dev.ishare.eu/all-roles-common-endpoints/access-token-m2m)
+- [iShare Participant Registry](https://dev.ishare.eu/participant-registry-role/getting-started)
+- [iShare Parties API](https://dev.ishare.eu/participant-registry-role/parties)
+- [iShare Trusted List](https://dev.ishare.eu/participant-registry-role/trusted-list)
+- [iShare Dataspaces](https://dev.ishare.eu/participant-registry-role/dataspaces)
+- [iShare Frameworks](https://dev.ishare.eu/participant-registry-role/frameworks)
