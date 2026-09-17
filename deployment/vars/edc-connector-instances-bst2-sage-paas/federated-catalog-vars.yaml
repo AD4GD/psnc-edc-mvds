@@ -105,5 +105,5 @@ federatedcatalog_configmap__05_defaults:
   # ISHARE_NODES_MAX_PAGES: 50
   # Requires app-mw v4.23-rc+; older builds capped a page at 10 and the crawl set at max.pages*10.
   # ISHARE_NODES_PAGE_SIZE: 100
-  # ISHARE_NODES_PROTOCOLS: dataspace-protocol-http
+  # ISHARE_NODES_PROTOCOLS: dataspace-protocol-http:2025-1
   # ISHARE_NODES_CAPABILITY_TIMEOUT_SECONDS: 10

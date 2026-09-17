@@ -59,7 +59,7 @@ public class IShareTargetNodeDirectoryExtension implements ServiceExtension {
     @Setting(description = "Parties requested per /parties page (sent as 'page_size'). The PR caps a page at 100 rows.", defaultValue = "100")
     public static final String ISHARE_NODES_PAGE_SIZE = "ishare.nodes.page.size";
 
-    @Setting(description = "Comma-separated protocols advertised on the resolved target nodes", defaultValue = "dataspace-protocol-http")
+    @Setting(description = "Comma-separated protocols advertised on the resolved target nodes. EDC 0.17.0 registers a dispatcher only for the versioned DSP 2025 id, so the unversioned 'dataspace-protocol-http' resolves no dispatcher and the crawl fails", defaultValue = "dataspace-protocol-http:2025-1")
     public static final String ISHARE_NODES_PROTOCOLS = "ishare.nodes.protocols";
 
     @Setting(description = "Connect/read timeout in seconds for fetching party capability documents", defaultValue = "10")
@@ -106,7 +106,7 @@ public class IShareTargetNodeDirectoryExtension implements ServiceExtension {
                 .map(id -> id.trim().toLowerCase(Locale.ROOT))
                 .filter(id -> !id.isBlank())
                 .collect(Collectors.toSet());
-        var protocols = Arrays.stream(context.getSetting(ISHARE_NODES_PROTOCOLS, "dataspace-protocol-http").split(","))
+        var protocols = Arrays.stream(context.getSetting(ISHARE_NODES_PROTOCOLS, "dataspace-protocol-http:2025-1").split(","))
                 .map(String::trim)
                 .filter(p -> !p.isBlank())
                 .toList();

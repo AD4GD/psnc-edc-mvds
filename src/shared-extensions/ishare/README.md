@@ -120,8 +120,8 @@ ishare.nodes.max.pages=50
 # Parties per /parties page, sent as 'page_size' (default 100 = the PR's per-page cap).
 # Requires app-mw v4.23-rc or newer; older builds read only page_size and capped a page at 10:
 ishare.nodes.page.size=100
-# Protocols advertised on resolved target nodes (default dataspace-protocol-http):
-ishare.nodes.protocols=dataspace-protocol-http
+# Protocols advertised on resolved target nodes (default dataspace-protocol-http:2025-1):
+ishare.nodes.protocols=dataspace-protocol-http:2025-1
 # Timeout in seconds for fetching party capability documents (default 10):
 ishare.nodes.capability.timeout.seconds=10
 

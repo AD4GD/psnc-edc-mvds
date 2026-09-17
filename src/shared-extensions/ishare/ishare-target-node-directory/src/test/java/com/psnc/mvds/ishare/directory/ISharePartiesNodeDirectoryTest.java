@@ -35,7 +35,7 @@ class ISharePartiesNodeDirectoryTest {
 
 private ISharePartiesNodeDirectory directory(long refreshSeconds) {
     return new ISharePartiesNodeDirectory(partiesFetcher, resolver, didResolver, DSP_IDS, monitor,
-            OWN_ID, refreshSeconds, List.of("dataspace-protocol-http"));
+            OWN_ID, refreshSeconds, List.of("dataspace-protocol-http:2025-1"));
 }
 
 private static IShareParty party(String id, String name, String capabilityUrl, String adherence, String dataspaceId) {
@@ -70,7 +70,7 @@ void resolvesEligiblePartiesToTargetNodes() {
     assertThat(node.id()).isEqualTo("did:web:one-ih:provider");
     assertThat(node.name()).isEqualTo("Provider One");
     assertThat(node.targetUrl()).isEqualTo("https://one.example.com/api/dsp");
-    assertThat(node.supportedProtocols()).containsExactly("dataspace-protocol-http");
+    assertThat(node.supportedProtocols()).containsExactly("dataspace-protocol-http:2025-1");
     // self (OWN_ID) and PL4 (blank capability URL) are skipped before the resolver;
     // PL1, PL2, PL3 all reach the resolver.
     verify(resolver, times(3)).resolveFeatureUrl(anyString(), anySet());
@@ -148,7 +148,7 @@ void doesNotClientSideFilterAdherenceOrDataspace() {
     @Test
     void insertAndRemoveAreNoOps() {
         var directory = directory(60);
-        directory.insert(new TargetNode("n", "id", "url", List.of("dataspace-protocol-http")));
+        directory.insert(new TargetNode("n", "id", "url", List.of("dataspace-protocol-http:2025-1")));
 
         assertThat(directory.remove("id")).isNull();
     }
