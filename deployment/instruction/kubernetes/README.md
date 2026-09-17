@@ -227,6 +227,9 @@ Most important fields in [vars/shared_vars.yaml](vars/shared_vars.yaml):
 - `public_scheme`: public address scheme (http or https).
 - `hosts` section: host addresses for Ingress.
 - `is_auth`: enables/disables token-based auth for connector APIs (defaults to enabled).
+- `image_tag`: tag for connector, dashboard, keycloak, identity-hub, consumer-backend (default `latest`).
+  (participant registry, capabilities, dataspace guard) is published under `sage-latest`. The
+  extensions stay dormant unless enabled, so this is safe to keep even without iSHARE.
 
 ### Virtual connector mode - optional, skip unless you need it
 
@@ -304,6 +307,70 @@ Database service names (default):
 - connector DB: <application>-connector-db
 - keycloak DB: <application>-keycloak-db
 - identity-hub DB: <application>-identity-hub-db
+
+### iSHARE integration (optional)
+
+Only needed when joining an **iSHARE-based dataspace** (e.g. SAGE). It adds authenticated
+Participant Registry (PR) access, an iSHARE Satellite `/capabilities` endpoint (port 8087, exposed
+via its own Route at `https://{{ connector_host }}/capabilities`), and a **dataspace guard** that
+checks every incoming DSP request (catalog, contract negotiation, transfer) against the PR-derived
+member set.
+
+Prerequisites:
+
+1. A CA-signed certificate (iSHARE rejects self-signed) and a participant registration approved in the PR.
+2. `image_tag: sage-latest` (the image that bundles the extensions).
+3. Private key + certificate chain stored in Vault (KV v2 at `secret/`). Use the helper in
+   [`bin/key-tools`](../../../bin/key-tools/README.md) — it parses a combined PEM (key + cert chain)
+   and writes both secrets (`ishare-private-key`, `ishare-certificate-chain`). Point it at Vault via
+   a port-forward to the Vault pod:
+
+   ```bash
+   kubectl -n <namespace> port-forward svc/<application>-vault-<connector_id>-ih 8200:8200 &
+   export VAULT_ADDR="http://127.0.0.1:8200"
+   export VAULT_TOKEN="<root-or-service-token>"   # from the Vault init output
+
+   cd ../../../bin/key-tools && pip install -r requirements.txt
+   python upload_private_key_to_vault.py \
+     --combined-file ./pcss-public-connector-combined.pem \
+     --mount-point secret
+   ```
+
+   See [bin/key-tools/README.md](../../../bin/key-tools/README.md) for the full workflow, including
+   obtaining the certificate and converting a `.p12` into the combined PEM.
+
+Identifiers — these must line up with the PR registration, or `/connect/token` rejects the connector before any API call happens:
+
+- `ishare_client_id` and `ishare_pr_iss` — **the same value**: the party's EORI Number exactly as the leaf certificate carries it (subject `serialNumber`, e.g. `EU.EORI.NN0000000000`), not the iSHARE 2.1 DID form.
+- `ishare_pr_aud` — the PR's own party id. Read it, don't guess:
+
+  ```bash
+  curl -s $ISHARE_PR_URL/capabilities | jq -r .capabilities_token \
+    | cut -d. -f2 | base64 -d 2>/dev/null | jq -r .capabilities_info.party_id
+  ```
+
+- The private key must be **PKCS#8** (`-----BEGIN PRIVATE KEY-----`). Convert a PKCS#1 key with
+  `openssl pkcs8 -topk8 -nocrypt -in key.pem -out key.pkcs8.pem`.
+
+Ask the dataspace operator to confirm two things in your PR registration: that **your certificate is attached to the party** (a registered party without a certificate still fails), and that its `TermsOfUse` / `AccessionAgreement` names the dataspace — otherwise the connector authenticates but stays invisible to catalog crawlers and guards.
+
+For failure signatures and how to read them, see [iSHARE extensions — Troubleshooting](../../../src/shared-extensions/ishare/README.md#troubleshooting). 
+
+`vars/shared_vars.yaml` settings (rendered into the connector ConfigMap):
+
+| Variable | Meaning |
+|----------|---------|
+| `ishare_auto_init` | Fetch a PR token at startup. `false` keeps the extension dormant. |
+| `ishare_pr_url` | Base URL of the Participant Registry. |
+| `ishare_client_id` | This participant's iSHARE id as registered in the PR (see above). |
+| `ishare_pr_iss` / `ishare_pr_aud` | `iss`/`sub` and `aud` of the PR client assertion. |
+| `ishare_vault_key_secret` / `ishare_vault_cert_secret` | Vault secret names for the key and cert chain. |
+| `ishare_guard_enabled` | Turn the incoming-DSP membership guard on/off. |
+| `ishare_guard_mode` | `audit` = log would-be denials but allow; `enforce` = reject non-members. |
+| `ishare_guard_dataspace_id` | Only parties with an agreement for this dataspace count as members (empty = any registered party). |
+| `ishare_guard_allowed_ids` | Comma-separated DIDs/EORIs always treated as members — bridge while PR registrations are incomplete. |
+
+Rollout: start with `ishare_guard_mode: audit`, confirm the logs list the expected members and that your own identity would pass, then switch to `enforce`.
 
 ## Secrets
 
@@ -421,3 +488,21 @@ Fill `issuer_did`, `federated_catalog_address`, `data_space_hub_address` in `var
 - If a participant does not need internal S3-compatible storage for transfers, disable `storage`.
 - Keep section ownership strict. Do not move services between sections just because two images happen to talk to each other.
 
+### FAQ & debugging
+
+**The dashboard shows "Insufficient permissions" although the user has every role.** Check the connector log for:
+
+```
+[Delegated API Authentication] JWKSet contained 2 matching keys (desired keyId: '<kid>'), where only 1 is expected. Will abort!
+```
+
+This is not an authorization problem — token validation never gets far enough to look at audiences or roles. The realm publishes two JWK entries under one `kid`, which happens when the same key pair is imported into both the `rsa` (`use=sig`) and `rsa-enc` (`use=enc`) key providers: Keycloak derives the `kid` of an imported key from the public key itself, so both entries collide. Verify from anywhere:
+
+```bash
+curl -s https://<keycloak>/realms/<realm>/protocol/openid-connect/certs \
+  | jq '[.keys[] | {kid, use, alg}]'   # every kid must be unique
+```
+
+Connectors built from this repo tolerate the collision (they pick the signature key and log it once — see `src/shared-extensions/auth-composite/README.md`), but the JWK Set still violates RFC 7517 §4.5 and will break other consumers. Fix it in Keycloak by giving the encryption provider its own key pair (`rsa-enc-generated`); the signing provider keeps its certificate, so anything that depends on that certificate — including iSHARE `x5c` client assertions — is unaffected.
+
+**No `--log-level=DEBUG` for the connector.** The runtime reads the log level from a program argument only (`ExtensionLoader.loadMonitor`), and the image entrypoint is `java $JVM_ARGS -jar /app/app.jar`, which has no slot for one. `JVM_ARGS` will not do: it is placed before `-jar` and the JVM rejects it. Raising the level therefore needs an entrypoint change.

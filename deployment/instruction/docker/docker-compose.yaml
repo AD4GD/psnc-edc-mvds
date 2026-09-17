@@ -141,6 +141,16 @@ services:
       - "traefik.http.routers.connector-public.priority=100"
       - "traefik.http.services.connector-public.loadbalancer.server.port=11001"
 
+      # iSHARE Satellite /capabilities endpoint (own web context on 8087). Public so other parties'
+      # federated-catalog crawlers and dataspace guards can resolve this connector's participant_did.
+      - "traefik.http.routers.connector-capabilities.rule=Host(`${CONNECTOR_HOST}`) && PathPrefix(`/capabilities`)"
+      - "traefik.http.routers.connector-capabilities.entrypoints=websecure"
+      - "traefik.http.routers.connector-capabilities.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.connector-capabilities.service=connector-capabilities"
+      - "traefik.http.routers.connector-capabilities.middlewares=cors"
+      - "traefik.http.routers.connector-capabilities.priority=100"
+      - "traefik.http.services.connector-capabilities.loadbalancer.server.port=8087"
+
       - "traefik.http.routers.connector-fallback.rule=Host(`${CONNECTOR_HOST}`)"
       - "traefik.http.routers.connector-fallback.entrypoints=websecure"
       - "traefik.http.routers.connector-fallback.tls.certresolver=letsencrypt"

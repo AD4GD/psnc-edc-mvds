@@ -96,3 +96,31 @@ data:
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: "dataprocessor"
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: "default"
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: "org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read"
+
+  # --- iSHARE integration (participant registry + capabilities + dataspace guard) ---
+  # Active only in the connector image that bundles the iSHARE extensions (sage-latest).
+  # With ishare_auto_init=false and ishare_guard_enabled=false the extensions stay dormant (no PR calls).
+  # See README "iSHARE integration" for prerequisites (CA cert, PR registration, Vault secrets).
+  ISHARE_AUTO_INIT: "{{ ishare_auto_init | default(false) | string | lower }}"
+  ISHARE_PR_URL: "{{ ishare_pr_url | default('') }}"
+  ISHARE_CLIENT_ID: "{{ ishare_client_id | default('') }}"
+  ISHARE_PR_ISS: "{{ ishare_pr_iss | default('') }}"
+  ISHARE_PR_AUD: "{{ ishare_pr_aud | default('') }}"
+  ISHARE_VAULT_KEY_SECRET: "{{ ishare_vault_key_secret | default('ishare-private-key') }}"
+  ISHARE_VAULT_CERT_SECRET: "{{ ishare_vault_cert_secret | default('ishare-certificate-chain') }}"
+
+  # iSHARE Satellite /capabilities endpoint (own web context, public-only signed token)
+  WEB_HTTP_CAPABILITIES_PORT: "8087"
+  WEB_HTTP_CAPABILITIES_PATH: /capabilities
+  ISHARE_CAPABILITIES_TEMPLATE: capabilities-template-connector.json
+  ISHARE_CAPABILITIES_TOKEN_VALIDITY: "30"
+  # Separate-host overrides (optional; each defaults to public_scheme + respective host):
+  ISHARE_CAPABILITIES_URL_DASHBOARD: "{{ ishare_capabilities_url_dashboard | default(public_scheme ~ '://' ~ dashboard_host) }}"
+  ISHARE_CAPABILITIES_URL_KEYCLOAK: "{{ ishare_capabilities_url_keycloak | default(public_scheme ~ '://' ~ keycloak_host) }}"
+  ISHARE_CAPABILITIES_URL_IDENTITYHUB: "{{ ishare_capabilities_url_identityhub | default(public_scheme ~ '://' ~ identity_hub_host) }}"
+
+  # Dataspace guard: membership check on incoming DSP requests (catalog, negotiation, transfer)
+  ISHARE_GUARD_ENABLED: "{{ ishare_guard_enabled | default(false) | string | lower }}"
+  ISHARE_GUARD_MODE: "{{ ishare_guard_mode | default('audit') }}"
+  ISHARE_GUARD_DATASPACE_ID: "{{ ishare_guard_dataspace_id | default('') }}"
+  ISHARE_GUARD_ALLOWED_IDS: "{{ ishare_guard_allowed_ids | default('') }}"

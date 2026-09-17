@@ -55,6 +55,9 @@ spec:
             - name: public
               containerPort: 11001
               protocol: "TCP"
+            - name: capabilities
+              containerPort: 8087
+              protocol: "TCP"
           envFrom:
             - configMapRef:
                 name: "{{ application }}-connector"

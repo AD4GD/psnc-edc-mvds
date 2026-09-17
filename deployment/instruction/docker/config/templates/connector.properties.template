@@ -97,3 +97,31 @@ edc.trusted.issuers=["__ISSUER_DID__"]
 edc.iam.dcp.scopes.dataprocessor.id=dataprocessor
 edc.iam.dcp.scopes.dataprocessor.type=default
 edc.iam.dcp.scopes.dataprocessor.value=org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
+
+# --- iSHARE integration (participant registry + capabilities + dataspace guard) ---
+# Active only in the connector image that bundles the iSHARE extensions (IMAGE_TAG=sage-latest).
+# With ishare.auto.init=false and ishare.guard.enabled=false the extensions stay dormant (no PR calls).
+# See README "iSHARE integration" for the prerequisites (CA cert, PR registration, Vault secrets).
+ishare.auto.init=__ISHARE_AUTO_INIT__
+ishare.pr.url=__ISHARE_PR_URL__
+ishare.client.id=__ISHARE_CLIENT_ID__
+ishare.pr.iss=__ISHARE_PR_ISS__
+ishare.pr.aud=__ISHARE_PR_AUD__
+ishare.vault.key.secret=__ISHARE_VAULT_KEY_SECRET__
+ishare.vault.cert.secret=__ISHARE_VAULT_CERT_SECRET__
+
+# iSHARE Satellite /capabilities endpoint (own web context, public-only signed token)
+web.http.capabilities.port=8087
+web.http.capabilities.path=/capabilities
+ishare.capabilities.template=capabilities-template-connector.json
+ishare.capabilities.token.validity=30
+# Separate-host overrides (optional; each defaults to the request base URL if unset):
+ishare.capabilities.url.dashboard=__CAPABILITIES_URL_DASHBOARD__
+ishare.capabilities.url.keycloak=__CAPABILITIES_URL_KEYCLOAK__
+ishare.capabilities.url.identityhub=__CAPABILITIES_URL_IDENTITYHUB__
+
+# Dataspace guard: membership check on incoming DSP requests (catalog, negotiation, transfer)
+ishare.guard.enabled=__ISHARE_GUARD_ENABLED__
+ishare.guard.mode=__ISHARE_GUARD_MODE__
+ishare.guard.dataspace.id=__ISHARE_GUARD_DATASPACE_ID__
+ishare.guard.allowed.ids=__ISHARE_GUARD_ALLOWED_IDS__
