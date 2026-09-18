@@ -11,7 +11,7 @@
               "feature": "Catalog",
               "description": "Federated Catalog query endpoint — retrieve the aggregated catalog",
               "id": "catalog",
-              "url": "{{BASE_URL}}/api/catalog/v1alpha/catalog/query"
+              "url": "{{BASE_URL}}/api/catalog/v4/catalogs/request"
             },
             {
               "feature": "Identity-Hub-DID",

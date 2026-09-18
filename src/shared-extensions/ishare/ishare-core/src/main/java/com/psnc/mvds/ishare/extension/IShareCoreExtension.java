@@ -2,6 +2,8 @@ package com.psnc.mvds.ishare.extension;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.psnc.mvds.ishare.client.IShareParticipantRegistryClient;
+import com.psnc.mvds.ishare.service.IShareContextIdentity;
+import com.psnc.mvds.ishare.service.IShareIdentityRegistry;
 import com.psnc.mvds.ishare.service.IShareTokenService;
 import okhttp3.OkHttpClient;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
@@ -9,10 +11,10 @@ import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.runtime.metamodel.annotation.Provider;
 import org.eclipse.edc.runtime.metamodel.annotation.Setting;
 import org.eclipse.edc.spi.monitor.Monitor;
-import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.security.Vault;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import org.eclipse.edc.spi.system.configuration.Config;
 
 import java.util.concurrent.TimeUnit;
 
@@ -20,8 +22,10 @@ import java.util.concurrent.TimeUnit;
  * Core iShare extension: builds the JWT signing / token-acquisition foundation and the Participant
  * Registry client, and provides them to the other iShare modules (REST API, capabilities).
  *
- * <p>This module owns the shared identity/signing configuration and the {@link IShareTokenService}
- * (whose {@code signClaims} is reused by the capabilities endpoint).
+ * <p>Identities are per participant context. The flat {@code ishare.*} settings define the default
+ * context's identity; {@code ishare.contexts.<contextId>.*} adds one per virtual tenant. See
+ * {@link IShareIdentityRegistry} for why a tenant cannot share the default party's identity, and
+ * the module README for the configuration shape.
  */
 @Extension(value = IShareCoreExtension.NAME)
 public class IShareCoreExtension implements ServiceExtension {
@@ -49,12 +53,32 @@ public class IShareCoreExtension implements ServiceExtension {
     @Setting(description = "Enable auto-initialization of iShare client on startup", defaultValue = "false")
     public static final String ISHARE_AUTO_INIT = "ishare.auto.init";
 
+    /**
+     * Root of the per-context identities. Each child node is a participant context id and carries
+     * the same leaf keys as the flat settings: {@code client.id}, {@code vault.key.secret},
+     * {@code vault.cert.secret}, optionally {@code pr.iss}, {@code pr.aud} and
+     * {@code participant.did}.
+     */
+    @Setting(description = "Root of per-participant-context iSHARE identities: ishare.contexts.<contextId>.{client.id,vault.key.secret,vault.cert.secret,pr.iss,pr.aud,participant.did}")
+    public static final String ISHARE_CONTEXTS = "ishare.contexts";
+
+    private static final String EDC_PARTICIPANT_ID = "edc.participant.id";
+    private static final String EDC_PARTICIPANT_CONTEXT_ID = "edc.participant.context.id";
+
+    private static final String KEY_CLIENT_ID = "client.id";
+    private static final String KEY_VAULT_KEY_SECRET = "vault.key.secret";
+    private static final String KEY_VAULT_CERT_SECRET = "vault.cert.secret";
+    private static final String KEY_PR_ISS = "pr.iss";
+    private static final String KEY_PR_AUD = "pr.aud";
+    private static final String KEY_PARTICIPANT_DID = "participant.did";
+
     @Inject
     private Monitor monitor;
 
     @Inject
     private Vault vault;
 
+    private IShareIdentityRegistry identityRegistry;
     private IShareTokenService tokenService;
     private IShareParticipantRegistryClient prClient;
 
@@ -67,14 +91,12 @@ public class IShareCoreExtension implements ServiceExtension {
     public void initialize(ServiceExtensionContext context) {
         monitor.info("Initializing iShare Core Extension");
 
-        // Get configuration
         String prUrl = context.getSetting(ISHARE_PR_URL, null);
         String clientId = context.getSetting(ISHARE_CLIENT_ID, null);
         String vaultKeySecret = context.getSetting(ISHARE_VAULT_KEY_SECRET, null);
         String vaultCertSecret = context.getSetting(ISHARE_VAULT_CERT_SECRET, null);
         boolean autoInit = Boolean.parseBoolean(context.getSetting(ISHARE_AUTO_INIT, "false"));
 
-        // Validate configuration
         if (prUrl == null || clientId == null || vaultKeySecret == null || vaultCertSecret == null) {
             monitor.warning("iShare Core is not configured. Extension will not be initialized.");
             monitor.warning("Required settings: " + ISHARE_PR_URL + ", " + ISHARE_CLIENT_ID + ", " +
@@ -82,66 +104,137 @@ public class IShareCoreExtension implements ServiceExtension {
             return;
         }
 
-        // Resolve iss/aud for the PR token client assertion.
-        // Rule: if only one of pr.aud/pr.iss is set, the other mirrors it;
-        // if neither is set, both fall back to the participant's client id.
-        String prIss = context.getSetting(ISHARE_PR_ISS, null);
-        String prAud = context.getSetting(ISHARE_PR_AUD, null);
-        if ((prIss == null || prIss.isBlank()) && (prAud == null || prAud.isBlank())) {
-            prIss = clientId;
-            prAud = clientId;
-        } else if (prIss == null || prIss.isBlank()) {
-            prIss = prAud;
-        } else if (prAud == null || prAud.isBlank()) {
-            prAud = prIss;
-        }
-
-        // Create HTTP client with reasonable timeouts
         OkHttpClient httpClient = new OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
                 .writeTimeout(30, TimeUnit.SECONDS)
                 .build();
-
         ObjectMapper objectMapper = new ObjectMapper();
 
-        // Initialize token service — reads keys from Hashicorp Vault at runtime
-        tokenService = new IShareTokenService(
-                prUrl,
-                clientId,
-                prIss,
-                prAud,
-                vaultKeySecret,
-                vaultCertSecret,
-                vault,
-                monitor,
-                httpClient,
-                objectMapper
-        );
+        // Runtimes that host a single participant (the federated catalog, for one) configure no
+        // context id; they get the default identity and nothing else.
+        String defaultContextId = context.getSetting(EDC_PARTICIPANT_CONTEXT_ID, null);
+        String defaultDid = context.getSetting(EDC_PARTICIPANT_ID, null);
+        if (defaultDid == null || defaultDid.isBlank()) {
+            monitor.warning(EDC_PARTICIPANT_ID + " is not set — capabilities documents will advertise no "
+                    + "participant DID and catalog crawlers cannot resolve this party's DSP audience");
+        }
 
-        // Initialize PR client
-        prClient = new IShareParticipantRegistryClient(
-                prUrl,
-                tokenService,
-                monitor,
-                httpClient,
-                objectMapper
-        );
+        identityRegistry = new IShareIdentityRegistry(defaultContextId);
 
-        monitor.info("iShare Core Extension initialized successfully");
+        var defaultIdentity = new IShareContextIdentity(defaultContextId, clientId, defaultDid);
+        tokenService = buildTokenService(prUrl, clientId,
+                context.getSetting(ISHARE_PR_ISS, null), context.getSetting(ISHARE_PR_AUD, null),
+                vaultKeySecret, vaultCertSecret, vault, httpClient, objectMapper);
+        prClient = new IShareParticipantRegistryClient(prUrl, tokenService, monitor, httpClient, objectMapper);
+        identityRegistry.registerDefault(defaultIdentity, tokenService, prClient);
 
-        // Auto-initialize if configured. Non-fatal: a failure here only means the PR is not yet
-        // reachable / the vault secrets are not seeded — it does NOT stop the runtime from booting.
+        registerContextIdentities(context, prUrl, defaultDid, defaultContextId, vault, httpClient, objectMapper);
+
+        monitor.info("iShare Core Extension initialized successfully (default party '%s', context '%s'; addressable contexts: %s)"
+                .formatted(clientId, defaultContextId == null ? "<unset>" : defaultContextId,
+                        identityRegistry.contexts()));
+
+        // Non-fatal: a failure here only means the PR is not yet reachable / the vault secrets are
+        // not seeded — it does NOT stop the runtime from booting.
         if (autoInit) {
-            monitor.info("Auto-initialization enabled, testing token acquisition...");
-            Result<String> tokenResult = tokenService.getAccessToken();
-            if (tokenResult.succeeded()) {
-                monitor.info("Successfully acquired access token from Participant Registry");
-            } else {
-                monitor.warning("Auto-init token acquisition failed (non-fatal, runtime continues): "
-                        + tokenResult.getFailureDetail());
+            verifyTokenAcquisition(defaultContextId, tokenService);
+            for (var ctx : identityRegistry.contexts()) {
+                if (!ctx.equals(defaultContextId)) {
+                    verifyTokenAcquisition(ctx, identityRegistry.tokenService(ctx));
+                }
             }
         }
+    }
+
+    /**
+     * Read {@code ishare.contexts.<contextId>.*}. A context that names a different party without
+     * its own key/cert is skipped rather than signed with the default party's certificate: the PR
+     * validates client_id against the certificate's serialNumber, so that combination is rejected
+     * in a way that is hard to trace back to configuration.
+     */
+    private void registerContextIdentities(ServiceExtensionContext context, String prUrl, String defaultDid,
+                                           String defaultContextId, Vault vault, OkHttpClient httpClient,
+                                           ObjectMapper objectMapper) {
+        Config contexts = context.getConfig(ISHARE_CONTEXTS);
+        contexts.partition().forEach(contextConfig -> {
+            String contextId = contextConfig.currentNode();
+            if (contextId == null || contextId.isBlank() || contextId.equals(defaultContextId)) {
+                return;
+            }
+
+            String contextClientId = contextConfig.getString(KEY_CLIENT_ID, null);
+            if (contextClientId == null || contextClientId.isBlank()) {
+                monitor.warning("iShare context '%s' has no %s — skipping, it will inherit the default party identity"
+                        .formatted(contextId, KEY_CLIENT_ID));
+                return;
+            }
+
+            String keySecret = contextConfig.getString(KEY_VAULT_KEY_SECRET, null);
+            String certSecret = contextConfig.getString(KEY_VAULT_CERT_SECRET, null);
+            if (keySecret == null || keySecret.isBlank() || certSecret == null || certSecret.isBlank()) {
+                monitor.severe(("iShare context '%s' declares party '%s' but no %s / %s of its own — skipping. "
+                        + "The PR validates client_id against the certificate serialNumber, so signing this party's "
+                        + "assertions with the default certificate would be rejected.")
+                        .formatted(contextId, contextClientId, KEY_VAULT_KEY_SECRET, KEY_VAULT_CERT_SECRET));
+                return;
+            }
+
+            String did = contextConfig.getString(KEY_PARTICIPANT_DID, null);
+            if (did == null || did.isBlank()) {
+                did = IShareContextIdentity.deriveDid(defaultDid, contextId);
+                if (did == null) {
+                    monitor.warning(("iShare context '%s': cannot derive a did:web from %s ('%s') — set %s explicitly, "
+                            + "otherwise its capabilities document advertises no participant DID")
+                            .formatted(contextId, EDC_PARTICIPANT_ID, defaultDid, KEY_PARTICIPANT_DID));
+                }
+            }
+
+            var contextTokenService = buildTokenService(prUrl, contextClientId,
+                    contextConfig.getString(KEY_PR_ISS, null), contextConfig.getString(KEY_PR_AUD, null),
+                    keySecret, certSecret, vault, httpClient, objectMapper);
+            identityRegistry.register(
+                    new IShareContextIdentity(contextId, contextClientId, did),
+                    contextTokenService,
+                    new IShareParticipantRegistryClient(prUrl, contextTokenService, monitor, httpClient, objectMapper));
+            monitor.info("iShare identity registered for participant context '%s' (party '%s', did '%s')"
+                    .formatted(contextId, contextClientId, did == null ? "<unresolved>" : did));
+        });
+    }
+
+    private IShareTokenService buildTokenService(String prUrl, String clientId, String prIss, String prAud,
+                                                 String keySecret, String certSecret, Vault vault,
+                                                 OkHttpClient httpClient, ObjectMapper objectMapper) {
+        // If only one of pr.iss/pr.aud is set the other mirrors it; if neither is set both fall
+        // back to the party's client id.
+        if (isBlank(prIss) && isBlank(prAud)) {
+            prIss = clientId;
+            prAud = clientId;
+        } else if (isBlank(prIss)) {
+            prIss = prAud;
+        } else if (isBlank(prAud)) {
+            prAud = prIss;
+        }
+        return new IShareTokenService(prUrl, clientId, prIss, prAud, keySecret, certSecret,
+                vault, monitor, httpClient, objectMapper);
+    }
+
+    private void verifyTokenAcquisition(String contextId, IShareTokenService service) {
+        if (service == null) {
+            return;
+        }
+        var label = contextId == null ? "default context" : "context '" + contextId + "'";
+        var result = service.getAccessToken();
+        if (result.succeeded()) {
+            monitor.info("Acquired a Participant Registry access token for " + label);
+        } else {
+            monitor.warning("Auto-init token acquisition failed for %s (non-fatal, runtime continues): %s"
+                    .formatted(label, result.getFailureDetail()));
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     @Provider
@@ -152,5 +245,10 @@ public class IShareCoreExtension implements ServiceExtension {
     @Provider
     public IShareParticipantRegistryClient participantRegistryClient() {
         return prClient;
+    }
+
+    @Provider
+    public IShareIdentityRegistry identityRegistry() {
+        return identityRegistry;
     }
 }

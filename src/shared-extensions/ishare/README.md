@@ -1,6 +1,6 @@
 # iShare Extensions
 
-EDC extensions for iShare integration, split into three modules under this `ishare/` banner:
+EDC extensions for iShare integration, split into five modules under this `ishare/` banner:
 
 | Module | Artifact | Responsibility |
 |--------|----------|----------------|
@@ -10,7 +10,7 @@ EDC extensions for iShare integration, split into three modules under this `isha
 | `ishare-target-node-directory` | `com.psnc.mvds:ishare-target-node-directory` | Federated-catalog `TargetNodeDirectory` backed by the PR: crawl targets resolved from `/parties` + each party's `/capabilities` (DSP feature URL) instead of a stored list. Each target's id is the party's dataspace DID (did:web, from the `participant_did` capabilities claim), not its EORI, so the DCP token audience matches the target connector. Depends on core. |
 | `ishare-dataspace-guard` | `com.psnc.mvds:ishare-dataspace-guard` | Connector-side dataspace membership check on incoming DSP requests (DEM-634): policy-engine post-validators on catalog/negotiation/transfer verify the caller's verified DID against the PR-derived member set (party ids + DIDs read from the capabilities `participant_did` claim). `audit`/`enforce` modes. Depends on core. |
 
-A runtime pulls in `ishare-core` plus whichever of the other two it needs (all extensions
+A runtime pulls in `ishare-core` plus whichever of the others it needs (all extensions
 auto-register via SPI). Together they provide:
 - OAuth2 M2M token management with cache and validity checks
 - Access to PR endpoints: `/parties`, `/trusted_list`, `/dataspaces`, `/frameworks`
@@ -29,7 +29,7 @@ Build & publish all modules: `./gradlew build publishToMavenLocal`
 
 ## Dependencies
 
-- EDC v0.14.0
+- EDC v0.17.0
 - Nimbus JOSE JWT 9.37.3
 - OkHttp 4.12.0
 - Jackson 2.15.3
@@ -76,6 +76,31 @@ ishare.vault.key.secret=ishare-private-key
 ishare.vault.cert.secret=ishare-certificate-chain
 
 ishare.auto.init=true
+
+# --- per-participant-context identities (virtual connector) ---
+# The settings above are the DEFAULT identity. A single-tenant runtime needs nothing else: the
+# default serves every context, and the federated catalog (which sets no
+# edc.participant.context.id at all) is unaffected.
+#
+# A virtual connector hosts several participant contexts and each is its own iSHARE party, so each
+# needs its own block. The key is the EDC participant context id:
+# ishare.contexts.edwin.client.id=EU.EORI.PL0000000002
+# ishare.contexts.edwin.vault.key.secret=ishare-private-key-edwin
+# ishare.contexts.edwin.vault.cert.secret=ishare-certificate-chain-edwin
+# # optional, mirror the flat rules; default to the context's own client.id
+# ishare.contexts.edwin.pr.iss=EU.EORI.PL0000000002
+# ishare.contexts.edwin.pr.aud=did:ishare:EU.NL.NTRPL-12345678
+# # optional: derived from edc.participant.id by keeping its host and using the context id as the
+# # path (did:web:<ih-host>:edwin), which is how the identity hub serves tenants
+# ishare.contexts.edwin.participant.did=did:web:ih.example.com:edwin
+#
+# A context that names a party without its own vault.key.secret / vault.cert.secret is SKIPPED, not
+# signed with the default certificate: the PR validates client_id against the certificate's
+# serialNumber, so the mismatch surfaces as an opaque token rejection.
+#
+# Each context is served at /capabilities/<contextId> — that URL is what the party registers as its
+# capability_url in the PR. An unknown context is a 404 rather than the default party's document.
+# Context ids must not contain dots (they are EDC config path segments).
 
 # --- ishare-capabilities (/capabilities endpoint) ---
 # Own web context, configured like every other EDC context:
@@ -202,6 +227,17 @@ web.http.capabilities.port=8087
 web.http.capabilities.path=/api/capabilities
 ```
 
+Two routes, because a virtual connector has one party per participant context:
+
+| Route | Serves |
+|-------|--------|
+| `<path>` | the default context — the flat `ishare.*` identity |
+| `<path>/{contextId}` | that context's own identity (party id, DID and signing certificate) |
+
+Each party registers its own route as its `capability_url` in the PR. A context with no configured
+identity is a 404: answering with the default party's document would have peers cache the wrong
+DID for it.
+
 The `capabilities_info` payload (features, ids, descriptions, roles, versions) is the
 dataspace-authority-defined format and is read from a template. Because the extension is shared by
 both the connector and the federated catalog — which advertise different features — two templates
@@ -210,7 +246,7 @@ are bundled and selected via `ishare.capabilities.template`:
 | Runtime | `ishare.capabilities.template` | Public features |
 |---------|--------------------------------|-----------------|
 | Connector | `capabilities-template-connector.json` (default) | Dashboard, Connector-DSP, DSP, Identity-Hub, OIDC, capabilities, ... |
-| Federated Catalog | `capabilities-template-fc.json` | Catalog query only (`{{BASE_URL}}/api/catalog/v1alpha/catalog/query`) |
+| Federated Catalog | `capabilities-template-fc.json` | Catalog query only (`{{BASE_URL}}/api/catalog/v4/catalogs/request`) |
 
 Override either with a fully custom external file via `ishare.capabilities.file` (takes precedence
 over the bundled template). Placeholders substituted at runtime:

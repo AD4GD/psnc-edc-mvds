@@ -2,7 +2,7 @@ package com.psnc.mvds.ishare.extension;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.psnc.mvds.ishare.service.IShareCapabilitiesService;
-import com.psnc.mvds.ishare.service.IShareTokenService;
+import com.psnc.mvds.ishare.service.IShareIdentityRegistry;
 import org.eclipse.edc.runtime.metamodel.annotation.Configuration;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
@@ -16,10 +16,13 @@ import org.eclipse.edc.web.spi.configuration.PortMapping;
 import org.eclipse.edc.web.spi.configuration.PortMappingRegistry;
 
 /**
- * Builds the iSHARE capabilities service (reusing {@link IShareTokenService} from ishare-core for
- * signing) and registers the {@code /capabilities} REST controller on its own web context,
- * configurable via {@code web.http.capabilities.port} and {@code web.http.capabilities.path} — the
- * same mechanism used by the other EDC API contexts (management, protocol, catalog, ...).
+ * Builds the iSHARE capabilities service and registers the {@code /capabilities} REST controller on
+ * its own web context, configurable via {@code web.http.capabilities.port} and
+ * {@code web.http.capabilities.path} — the same mechanism used by the other EDC API contexts
+ * (management, protocol, catalog, ...).
+ *
+ * <p>Identities come from {@link IShareIdentityRegistry} in ishare-core and are resolved per
+ * request, so a virtual connector serves one document per participant context.
  */
 @Extension(value = IShareCapabilitiesApiExtension.NAME)
 public class IShareCapabilitiesApiExtension implements ServiceExtension {
@@ -27,9 +30,6 @@ public class IShareCapabilitiesApiExtension implements ServiceExtension {
     public static final String NAME = "iShare Capabilities API Extension";
 
     public static final String CONTEXT_ALIAS = "capabilities";
-
-    /** Core EDC setting holding this runtime's DSP participant id (a did:web); published as {{PARTICIPANT_DID}}. */
-    private static final String EDC_PARTICIPANT_ID = "edc.participant.id";
 
     @Setting(description = "Optional path to an external capabilities template JSON file. Falls back to the bundled template if unset or unreadable.")
     public static final String ISHARE_CAPABILITIES_FILE = "ishare.capabilities.file";
@@ -60,7 +60,7 @@ public class IShareCapabilitiesApiExtension implements ServiceExtension {
 
     // Provided by ishare-core; may be absent when iShare is not configured for this runtime.
     @Inject(required = false)
-    private IShareTokenService tokenService;
+    private IShareIdentityRegistry identityRegistry;
 
     @Configuration
     private CapabilitiesApiConfiguration apiConfiguration;
@@ -72,21 +72,12 @@ public class IShareCapabilitiesApiExtension implements ServiceExtension {
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-        if (tokenService == null) {
-            monitor.warning("iShare token service not available (core not configured), " +
+        if (identityRegistry == null || identityRegistry.isEmpty()) {
+            monitor.warning("No iShare identity available (core not configured), " +
                     "/capabilities endpoint not registered");
             return;
         }
 
-        // party_id is the participant's single iSHARE identity (same as the M2M token client_id).
-        String partyId = tokenService.getClientId();
-        // participant DID (did:web) = the DCP identity this runtime presents on DSP; consumers use it
-        // as the crawl-target audience / expected caller identity. Read from the core EDC setting.
-        String participantDid = context.getSetting(EDC_PARTICIPANT_ID, null);
-        if (participantDid == null || participantDid.isBlank()) {
-            monitor.warning("edc.participant.id is not set — the capabilities 'identity-hub-did' feature "
-                    + "will be empty and catalog crawlers cannot resolve this party's DSP audience");
-        }
         String templateFile = context.getSetting(ISHARE_CAPABILITIES_FILE, null);
         String templateResource = context.getSetting(ISHARE_CAPABILITIES_TEMPLATE, "capabilities-template-connector.json");
         long tokenValidity = Long.parseLong(context.getSetting(ISHARE_CAPABILITIES_TOKEN_VALIDITY, "30"));
@@ -97,21 +88,19 @@ public class IShareCapabilitiesApiExtension implements ServiceExtension {
         var capabilitiesService = new IShareCapabilitiesService(
                 templateFile,
                 templateResource,
-                partyId,
-                participantDid,
                 tokenValidity,
                 dashboardUrl,
                 keycloakUrl,
                 identityHubUrl,
-                tokenService,
                 monitor,
                 new ObjectMapper()
         );
 
         portMappingRegistry.register(new PortMapping(CONTEXT_ALIAS, apiConfiguration.port(), apiConfiguration.path()));
-        webService.registerResource(CONTEXT_ALIAS, new IShareCapabilitiesApiController(capabilitiesService));
-        monitor.info("iShare Capabilities API registered at " + apiConfiguration.path()
-                + " (port " + apiConfiguration.port() + ")");
+        webService.registerResource(CONTEXT_ALIAS,
+                new IShareCapabilitiesApiController(capabilitiesService, identityRegistry));
+        monitor.info("iShare Capabilities API registered at %s (port %d) for context(s) %s"
+                .formatted(apiConfiguration.path(), apiConfiguration.port(), identityRegistry.contexts()));
     }
 
     @Settings
