@@ -7,6 +7,7 @@ kubeconfig_path: "~/.kube/config"
 # Images
 image_registry: "docker.io/psncedcmvds"
 # Per-variant tags: main-latest (or latest), ceads-latest, sage-latest.
+# sage-latest is the default for this fork: the only build with the iSHARE extensions.
 # Every build is also published as "<variant>-<short-commit-sha>" - use it to pin a build.
 image_tag: "sage-latest"
 image_pull_policy: "IfNotPresent"

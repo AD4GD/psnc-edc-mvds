@@ -96,3 +96,29 @@
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
+
+  # iSHARE
+  WEB_HTTP_CAPABILITIES_PORT: 8087
+  WEB_HTTP_CAPABILITIES_PATH: /capabilities
+  ISHARE_PR_URL: https://pr-middleware.62.3.175.232.nip.io
+  ISHARE_CLIENT_ID: EU.EORI.PL7770002062
+  ISHARE_PR_ISS: EU.EORI.PL7770002062
+  ISHARE_PR_AUD: did:ishare:EU.NL.NTRPL-12345678
+  ISHARE_VAULT_KEY_SECRET: ishare-private-key
+  ISHARE_VAULT_CERT_SECRET: ishare-certificate-chain
+  ISHARE_AUTO_INIT: true
+  ISHARE_CAPABILITIES_TEMPLATE: capabilities-template-connector.json
+  ISHARE_CAPABILITIES_TOKEN_VALIDITY: 30
+  # Feature-URL hosts (SAGE has separate hosts per service), from group_vars:
+  ISHARE_CAPABILITIES_URL_DASHBOARD: "{{ sage_public_dashboard_address }}"
+  # sage-public is the virtual connector: it has no Keycloak of its own and delegates
+  # auth to the shared data-space Keycloak (realm Organizations).
+  ISHARE_CAPABILITIES_URL_KEYCLOAK: "{{ data_space_keycloak_address }}"
+  ISHARE_CAPABILITIES_URL_IDENTITYHUB: "{{ sage_public_identity_hub_address }}"
+
+  # iSHARE dataspace guard (DEM-634): membership check on incoming DSP requests.
+  # Staging shares production's party ids and PR, so only the allow-listed DIDs differ:
+  # each entry must equal that runtime's EDC_PARTICIPANT_ID, which carries the staging host.
+  ISHARE_GUARD_MODE: enforce
+  ISHARE_GUARD_DATASPACE_ID: EU.DS.GND.SAGE
+  ISHARE_GUARD_ALLOWED_IDS: "did:web:sage-public-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl:anonymous,did:web:edwin-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl:edwin,did:web:federated-catalog-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl:authority"

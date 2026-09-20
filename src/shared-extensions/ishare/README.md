@@ -101,6 +101,26 @@ ishare.auto.init=true
 # Each context is served at /capabilities/<contextId> — that URL is what the party registers as its
 # capability_url in the PR. An unknown context is a 404 rather than the default party's document.
 # Context ids must not contain dots (they are EDC config path segments).
+#
+# Tenants onboarded at RUNTIME cannot use the settings above, which are read at boot. Their identity
+# comes from the participant context's own configuration (ParticipantContextConfig), which the data
+# space hub writes through the management API when the tenant registers:
+#   PUT {management}/v5beta/participants/<contextId>/config
+#   entries:        ishare.client.id          (the party's EORI, as registered in the PR)
+#   privateEntries: ishare.vault.key.secret, ishare.vault.cert.secret
+# Only the party's own values are written. ishare.pr.url and ishare.pr.aud describe the dataspace's
+# registry - the same for every party - and stay in the connector's configuration; a context without
+# its own aud uses the connector's. The DID is read from edc.participant.id, which the hub writes
+# into the same block, so there is no second copy to drift.
+#
+# The hub derives the vault names as ishare-key-<contextId> / ishare-cert-<contextId> and writes the
+# CA-issued key and certificate there itself: iSHARE certificates are issued to a legal entity and
+# cannot be generated on the tenant's behalf, so the participant uploads them in the data space
+# portal (a PKCS#12 bundle or a PEM pair) when registering or when rotating an expiring one. The hub
+# checks the pair before it stores anything - RSA, unexpired, key matching the leaf certificate - and
+# takes ishare.client.id from the certificate's subject serialNumber, the copy the PR verifies.
+#
+# Resolution order per context: boot settings -> participant context configuration -> default.
 
 # --- ishare-capabilities (/capabilities endpoint) ---
 # Own web context, configured like every other EDC context:

@@ -26,6 +26,9 @@
       - name: catalogproxy
         containerPort: 8086
         protocol: TCP
+      - name: capabilities
+        containerPort: 8087
+        protocol: TCP
       - name: public
         containerPort: 11001
         protocol: TCP
@@ -44,6 +47,8 @@
         port: 8085
       - name: catalogproxy
         port: 8086
+      - name: capabilities
+        port: 8087
       - name: public
         port: 11001
 
@@ -122,6 +127,9 @@
       - name: catalogproxy
         containerPort: 8086
         protocol: TCP
+      - name: capabilities
+        containerPort: 8087
+        protocol: TCP
       - name: public
         containerPort: 11001
         protocol: TCP
@@ -196,6 +204,9 @@
         protocol: TCP
       - name: targets
         containerPort: 8296
+        protocol: TCP
+      - name: capabilities
+        containerPort: 8297
         protocol: TCP
       - name: public
         containerPort: 13001

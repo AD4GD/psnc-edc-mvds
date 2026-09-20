@@ -14,15 +14,22 @@ admin credentials):
   8. optionally register the connector in the Federated Catalog (URL auto-built)
   9. persist a connector row (is_virtual) so it appears in the portal
 
+A participant that is an iSHARE party of its own supplies its party id and its CA-issued
+key and certificate, either here or later through `set_ishare_identity`; the material goes
+into the virtual connector's vault and the party id into the participant context config.
+
 On any failure after step 3, best-effort rollback runs in reverse order.
 
 Offboard removes everything the registration created, freeing the login for reuse.
 """
 from uuid import uuid4
 
+from api.core.ishare_material import IShareMaterial, IShareMaterialError
+from api.core.ishare_material import describe as describe_certificate
+from api.core.ishare_material import parse as parse_ishare_material
 from api.core.logging_config import setup_logging
 from api.core.settings import VirtualConnectorSettings as VCS
-from api.models.dto.requests import InsertVcRequest
+from api.models.dto.requests import InsertVcRequest, IShareIdentityRequest
 from api.services.clients import (
     EmailService,
     async_postgres_service,
@@ -63,6 +70,65 @@ def _assert_valid_login(login: str) -> None:
         )
 
 
+def _validate_ishare(ishare: IShareIdentityRequest | None) -> IShareMaterial | None:
+    """Parse and check the material before anything is provisioned - a certificate that
+    does not match the party id fails at the registry with an opaque invalid_client."""
+    if ishare is None:
+        return None
+    try:
+        return parse_ishare_material(
+            client_id=ishare.client_id,
+            certificate_chain_pem=ishare.certificate_chain_pem,
+            private_key_pem=ishare.private_key_pem,
+            private_key_password=ishare.private_key_password,
+            pkcs12_base64=ishare.pkcs12_base64,
+            pkcs12_password=ishare.pkcs12_password,
+        )
+    except IShareMaterialError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+
+
+def _ishare_info(material: IShareMaterial) -> dict:
+    """What the portal shows right after an upload, when everything is already in hand."""
+    return {
+        "client_id": material.client_id,
+        "certificate_subject": material.subject,
+        "certificate_expires_at": material.not_after.isoformat(),
+    }
+
+
+async def _read_ishare_info(connector) -> dict | None:
+    """The identity as the connector and the vault actually hold it - nothing about it is
+    stored here, so it cannot go stale behind an out-of-band rotation.
+
+    The certificate is the cheap read (vault token only) and answers everything, since the
+    party id is its subject serialNumber; the participant context config is consulted only
+    for a certificate that carries none. Best-effort: the card is not worth a 502.
+    """
+    if not connector.connector_ctx_id:
+        return None
+    try:
+        chain = await virtual_connector_service.read_ishare_certificate(connector.connector_ctx_id)
+        if not chain:
+            return None
+        certificate = describe_certificate(chain)
+        client_id = certificate.party_id
+        if client_id is None:
+            token = await virtual_connector_service.get_management_token()
+            entries = await virtual_connector_service.get_config_entries(token, connector.connector_ctx_id)
+            client_id = entries.get("ishare.client.id")
+        if not client_id:
+            return None
+        return {
+            "client_id": client_id,
+            "certificate_subject": certificate.subject,
+            "certificate_expires_at": certificate.not_after.isoformat(),
+        }
+    except Exception as exc:  # pylint: disable=W0718
+        logger.warning(f"Could not read the iSHARE identity of '{connector.connector_ctx_id}': {exc}")
+        return None
+
+
 class VirtualRegistrationService:
     async def get_registration(self, participant) -> dict:
         connector = await async_postgres_service.get_virtual_connector(participant.id)
@@ -85,10 +151,13 @@ class VirtualRegistrationService:
             "dsp_endpoint": _dsp_endpoint(connector.participant_context_id),
             "password_temporary": password_temporary,
             "dashboard_url": VCS.dashboard_url,
+            "ishare": await _read_ishare_info(connector),
         }
 
-    async def register(self, participant, login: str, visible_in_catalog: bool = False) -> dict:
+    async def register(self, participant, login: str, visible_in_catalog: bool = False,
+                       ishare: IShareIdentityRequest | None = None) -> dict:
         _assert_valid_login(login)
+        material = _validate_ishare(ishare)
 
         did = f"{VCS.did_prefix}{login}"
         sts_secret_alias = f"{login}-sts-secret"
@@ -115,7 +184,13 @@ class VirtualRegistrationService:
             await virtual_connector_service.provision_keys(did)
             created["keys"] = did
 
-            await virtual_connector_service.set_config(token, ctx_id, did, sts_secret_alias)
+            if material:
+                await virtual_connector_service.provision_ishare_material(
+                    ctx_id, material.private_key_pem, material.certificate_chain_pem)
+                created["ishare"] = ctx_id
+
+            await virtual_connector_service.set_config(
+                token, ctx_id, did, sts_secret_alias, material.client_id if material else None)
 
             # 5: identity hub participant context
             await virtual_connector_service.create_ih_participant_context(login, did, sts_secret_alias)
@@ -178,6 +253,7 @@ class VirtualRegistrationService:
             "credentials_emailed": credentials_emailed,
             "credentials_emailed_to": participant.email if credentials_emailed else None,
             "dashboard_url": VCS.dashboard_url,
+            "ishare": _ishare_info(material) if material else None,
         }
 
     def _email_credentials(self, participant, login: str, password: str, did: str) -> bool:
@@ -232,6 +308,9 @@ class VirtualRegistrationService:
 
         # Per-participant key pair in the virtual dataspace vault
         await virtual_connector_service.delete_keys(did)
+        if connector.connector_ctx_id:
+            # Unconditional: an upload that failed halfway can leave material the row never recorded.
+            await virtual_connector_service.delete_ishare_material(connector.connector_ctx_id)
 
         # Connector participant context
         if connector.connector_ctx_id:
@@ -249,6 +328,60 @@ class VirtualRegistrationService:
 
         await async_postgres_service.delete_connector(connector.id)
         return {"message": "Offboarded from the virtual connector. You can register again."}
+
+    async def set_ishare_identity(self, participant, ishare: IShareIdentityRequest) -> dict:
+        """Give the participant's managed context its own iSHARE identity, or replace the one
+        it has (certificate rotation). The key goes from the request into the vault, nowhere else."""
+        connector = await self._require_registration(participant)
+        material = _validate_ishare(ishare)
+
+        token = await virtual_connector_service.get_management_token()
+        had_identity = await virtual_connector_service.read_ishare_certificate(connector.connector_ctx_id) is not None
+        await virtual_connector_service.provision_ishare_material(
+            connector.connector_ctx_id, material.private_key_pem, material.certificate_chain_pem)
+        try:
+            await virtual_connector_service.set_config(
+                token, connector.connector_ctx_id, connector.did, connector.sts_secret_alias,
+                material.client_id)
+        except Exception:
+            # A first upload that never reached the config leaves nothing behind; a replacement
+            # stays, because it has already overwritten the material the config points at.
+            if not had_identity:
+                await virtual_connector_service.delete_ishare_material(connector.connector_ctx_id)
+            raise
+
+        logger.info(
+            f"iSHARE identity set for virtual connector context '{connector.connector_ctx_id}' "
+            f"(party '{material.client_id}', certificate valid until {material.not_after:%Y-%m-%d})")
+        return {
+            "message": "iSHARE identity stored. Participant Registry calls use it from now on.",
+            "ishare": _ishare_info(material),
+        }
+
+    async def remove_ishare_identity(self, participant) -> dict:
+        """Drop the identity; the context falls back to the virtual connector's own party."""
+        connector = await self._require_registration(participant)
+        if await virtual_connector_service.read_ishare_certificate(connector.connector_ctx_id) is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                                detail="This connector has no iSHARE identity of its own.")
+
+        # Config first: the connector stops using the material before it disappears.
+        token = await virtual_connector_service.get_management_token()
+        await virtual_connector_service.set_config(
+            token, connector.connector_ctx_id, connector.did, connector.sts_secret_alias, None)
+        await virtual_connector_service.delete_ishare_material(connector.connector_ctx_id)
+        return {"message": "iSHARE identity removed. The connector acts as the host party again."}
+
+    async def _require_registration(self, participant):
+        connector = await async_postgres_service.get_virtual_connector(participant.id)
+        if not connector:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                                detail="You are not registered in the virtual connector.")
+        if not connector.connector_ctx_id:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                                detail="This registration predates participant-context configuration; "
+                                       "offboard and register again to use an iSHARE identity.")
+        return connector
 
     async def _assert_unique(self, login: str, did: str) -> None:
         if await async_postgres_service.get_connector_by_did(did):
@@ -275,6 +408,8 @@ class VirtualRegistrationService:
                 logger.warning(f"Rollback: failed to delete Keycloak user {created['kc_user']}: {exc}")
         if created.get("ih_ctx"):
             await virtual_connector_service.delete_ih_participant_context(created["ih_ctx"])
+        if created.get("ishare"):
+            await virtual_connector_service.delete_ishare_material(created["ishare"])
         if created.get("keys"):
             await virtual_connector_service.delete_keys(created["keys"])
         if created.get("connector_ctx"):

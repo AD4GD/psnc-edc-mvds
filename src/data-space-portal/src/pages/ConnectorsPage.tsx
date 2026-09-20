@@ -1,9 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
 import { Navigate } from "react-router-dom";
-import { useApi, type Connector, type ConnectorInput, type VirtualConnectorInfo } from "../api/apiClient";
+import {
+  useApi,
+  type Connector,
+  type ConnectorInput,
+  type IShareIdentityInput,
+  type VirtualConnectorInfo,
+} from "../api/apiClient";
 import { deriveParticipantContextId, isCompleteDidWeb } from "../api/did";
 import { useAuth } from "../auth/AuthContext";
 import { DataTable } from "../components/DataTable";
+import { IShareIdentityForm } from "../components/IShareIdentityForm";
 
 const emptyForm: ConnectorInput = {
   name: "",
@@ -43,6 +50,23 @@ function VcPasswordHint({ info }: { info: VirtualConnectorInfo }) {
   return <span className="text-muted" style={{ fontSize: "12px" }}>{body}</span>;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Renewing an iSHARE certificate takes a CA, so the warning starts well before expiry. */
+const CERT_EXPIRY_WARNING_DAYS = 30;
+
+function CertificateValidity({ expiresAt }: { expiresAt?: string | null }) {
+  if (!expiresAt) return null;
+  const expires = new Date(expiresAt);
+  // eslint-disable-next-line react-hooks/purity -- a day-granularity badge; re-reading the clock on re-render is the point
+  const days = Math.floor((expires.getTime() - Date.now()) / DAY_MS);
+  const date = expires.toLocaleDateString();
+  if (days < 0) return <span className="badge badge-rejected">certificate expired {date}</span>;
+  if (days <= CERT_EXPIRY_WARNING_DAYS) {
+    return <span className="badge badge-requested">certificate expires {date}</span>;
+  }
+  return <span className="text-muted" style={{ fontSize: "12px" }}>valid until {date}</span>;
+}
+
 export function ConnectorsPage() {
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,6 +93,15 @@ export function ConnectorsPage() {
   const [vcNoticeError, setVcNoticeError] = useState(false);
   const [vcOffboarding, setVcOffboarding] = useState(false);
   const [confirmOffboard, setConfirmOffboard] = useState(false);
+  // iSHARE identity: optional at registration, and settable/rotatable afterwards.
+  const [vcWantsIshare, setVcWantsIshare] = useState(false);
+  // null while the form is incomplete - it doubles as the submit guard.
+  const [vcIshare, setVcIshare] = useState<IShareIdentityInput | null>(null);
+  const [showIshare, setShowIshare] = useState(false);
+  const [ishareInput, setIshareInput] = useState<IShareIdentityInput | null>(null);
+  const [ishareSaving, setIshareSaving] = useState(false);
+  const [ishareError, setIshareError] = useState("");
+  const [confirmRemoveIshare, setConfirmRemoveIshare] = useState(false);
   const api = useApi();
   const { user } = useAuth();
 
@@ -180,6 +213,8 @@ export function ConnectorsPage() {
   const openVcReg = () => {
     setVcLogin(slugifyCompany(user?.participant?.name ?? ""));
     setVcVisible(false);
+    setVcWantsIshare(false);
+    setVcIshare(null);
     setVcError("");
     setShowVcReg(true);
   };
@@ -191,7 +226,11 @@ export function ConnectorsPage() {
     setVcSaving(true);
     setVcError("");
     try {
-      const res = await api.registerVirtualConnector(login, vcVisible);
+      const res = await api.registerVirtualConnector(
+        login,
+        vcVisible,
+        (vcWantsIshare && vcIshare) || undefined,
+      );
       setShowVcReg(false);
       if (res.credentials_emailed) {
         setVcNoticeError(false);
@@ -223,6 +262,42 @@ export function ConnectorsPage() {
       setActionError(err.message || "Offboard failed");
     } finally {
       setVcOffboarding(false);
+    }
+  };
+
+  const openIshare = () => {
+    setIshareInput(null);
+    setIshareError("");
+    setShowIshare(true);
+  };
+
+  const handleIshareSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ishareInput) return;
+    setIshareSaving(true);
+    setIshareError("");
+    try {
+      await api.setIshareIdentity(ishareInput);
+      setShowIshare(false);
+      await fetchVcInfo();
+    } catch (err: any) {
+      setIshareError(err.message || "Could not store the iSHARE identity");
+    } finally {
+      setIshareSaving(false);
+    }
+  };
+
+  const handleIshareRemove = async () => {
+    setIshareSaving(true);
+    setActionError("");
+    try {
+      await api.removeIshareIdentity();
+      setConfirmRemoveIshare(false);
+      await fetchVcInfo();
+    } catch (err: any) {
+      setActionError(err.message || "Could not remove the iSHARE identity");
+    } finally {
+      setIshareSaving(false);
     }
   };
 
@@ -397,6 +472,31 @@ export function ConnectorsPage() {
 
               <span className="text-muted">DSP endpoint</span>
               <code style={{ wordBreak: "break-all" }}>{vcInfo.dsp_endpoint}</code>
+
+              <span className="text-muted">iSHARE identity</span>
+              <span style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                {vcInfo.ishare ? (
+                  <>
+                    <code>{vcInfo.ishare.client_id}</code>
+                    <CertificateValidity expiresAt={vcInfo.ishare.certificate_expires_at} />
+                    <button className="btn btn-secondary btn-sm" onClick={openIshare}>
+                      Replace certificate
+                    </button>
+                    <button className="btn btn-secondary btn-sm" onClick={() => setConfirmRemoveIshare(true)}>
+                      Remove
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-muted" style={{ fontSize: "12px" }}>
+                      Not set - the connector acts as the data space's own iSHARE party.
+                    </span>
+                    <button className="btn btn-secondary btn-sm" onClick={openIshare}>
+                      Set up
+                    </button>
+                  </>
+                )}
+              </span>
             </div>
             {vcNotice && (
               <div className={vcNoticeError ? "error-banner" : "success-banner"} style={{ marginBottom: "12px" }}>
@@ -606,9 +706,27 @@ export function ConnectorsPage() {
                   The DSP URL is constructed automatically - no need to enter one.
                 </small>
               </div>
+              <div className="form-field">
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={vcWantsIshare}
+                    onChange={(e) => setVcWantsIshare(e.target.checked)}
+                  />
+                  I am a party in the iSHARE Participant Registry
+                </label>
+                <small className="text-muted" style={{ fontSize: "12px" }}>
+                  Only if your organisation has its own EORI and certificate. You can add them later.
+                </small>
+              </div>
+              {vcWantsIshare && <IShareIdentityForm onChange={setVcIshare} />}
               {vcError && <div className="error-banner">{vcError}</div>}
               <div className="modal-actions">
-                <button type="submit" className="btn btn-primary" disabled={vcSaving || !vcLogin.trim()}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={vcSaving || !vcLogin.trim() || (vcWantsIshare && !vcIshare)}
+                >
                   {vcSaving ? "Registering..." : "Register"}
                 </button>
                 <button
@@ -626,6 +744,65 @@ export function ConnectorsPage() {
                 </small>
               )}
             </form>
+          </div>
+        </div>
+      )}
+
+      {showIshare && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <h3>{vcInfo?.ishare ? "Replace the iSHARE certificate" : "Set up your iSHARE identity"}</h3>
+            <p className="text-muted" style={{ fontSize: "0.85em" }}>
+              Your managed connector signs Participant Registry calls as your own party. The key and
+              certificate are stored in the connector's vault, which only it can read.
+            </p>
+            <form onSubmit={handleIshareSave} className="form">
+              <IShareIdentityForm onChange={setIshareInput} />
+              {ishareError && <div className="error-banner">{ishareError}</div>}
+              <div className="modal-actions">
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={ishareSaving || !ishareInput}
+                >
+                  {ishareSaving ? "Saving..." : "Save"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowIshare(false)}
+                  disabled={ishareSaving}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {confirmRemoveIshare && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <h3>Remove the iSHARE identity</h3>
+            <p>
+              Your key and certificate are deleted from the connector's vault and
+              <strong> {vcInfo?.ishare?.client_id}</strong> stops being used. The connector falls back
+              to the data space's own iSHARE party, so other parties no longer see you as the caller.
+            </p>
+            {actionError && <div className="error-banner">{actionError}</div>}
+            <div className="modal-actions">
+              <button className="btn btn-danger" onClick={handleIshareRemove} disabled={ishareSaving}>
+                {ishareSaving ? "Removing..." : "Remove"}
+              </button>
+              <button
+                className="btn btn-secondary"
+                onClick={() => setConfirmRemoveIshare(false)}
+                disabled={ishareSaving}
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}

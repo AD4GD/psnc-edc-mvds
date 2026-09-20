@@ -87,6 +87,20 @@ class ParticipantResponse(BaseModel):
 
         raise ValueError("data_space_components must be dict or string")
 
+class IShareIdentityInfo(BaseModel):
+    """The iSHARE party a managed connector acts as. The key and certificate stay in the
+    virtual connector's vault, so only what identifies them is returned."""
+    client_id: str
+    certificate_subject: Optional[str] = None
+    certificate_expires_at: Optional[str] = None
+
+
+class IShareIdentityResponse(BaseModel):
+    """Result of storing or replacing a managed connector's iSHARE identity."""
+    message: str
+    ishare: Optional[IShareIdentityInfo] = None
+
+
 class VirtualConnectorRegistrationResponse(BaseModel):
     """Result of self-registering into the dataspace virtual connector.
     The connector password is emailed to the participant, never returned/stored."""
@@ -101,6 +115,8 @@ class VirtualConnectorRegistrationResponse(BaseModel):
     credentials_emailed: bool
     credentials_emailed_to: Optional[str] = None
     dashboard_url: Optional[str] = None
+    # None when the connector inherits the virtual connector's own iSHARE party.
+    ishare: Optional[IShareIdentityInfo] = None
 
 
 class VirtualConnectorInfoResponse(BaseModel):
@@ -116,6 +132,7 @@ class VirtualConnectorInfoResponse(BaseModel):
     # None when Keycloak could not be asked - distinct from False.
     password_temporary: Optional[bool] = None
     dashboard_url: Optional[str] = None
+    ishare: Optional[IShareIdentityInfo] = None
 
 
 class FcTargetConnectorRef(BaseModel):

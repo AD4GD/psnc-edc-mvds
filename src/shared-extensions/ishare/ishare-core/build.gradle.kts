@@ -7,6 +7,8 @@ dependencies {
     implementation(libs.edc.boot)
     api(libs.edc.spi)
     implementation(libs.edc.jwt.spi)
+    // per-participant-context configuration written at onboarding (ParticipantContextConfig)
+    api(libs.edc.spi.participant.context.config)
     // Nimbus is exposed on the public API (IShareTokenService.signClaims(JWTClaimsSet)),
     // so downstream modules (capabilities) compile against it.
     api(libs.nimbus.jose.jwt)

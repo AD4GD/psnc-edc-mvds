@@ -37,12 +37,12 @@ participants. Both are supported; see
 ### Version
 
 This deployment targets **EDC v0.17.0** and dataspace protocol **2025-1**. Images are
-published as `psncedcmvds/*:<tag>`; `latest`,`v0.10.0-dcp` is the EDC 0.17.0 build this instruction uses.
+published as `psncedcmvds/*:<tag>`. This fork's default is `sage-latest` - the SAGE build, and the only one that bundles the iSHARE extensions.
 
 | Tag | EDC version | Notes |
 | --- | --- | --- |
 | `latest`, `main-latest` | v0.17.0 | same as `v0.10.0-dcp` |
-| `sage-latest` | v0.17.0 | same as `v0.10.0-dcp` with custom modifications for the SAGE project |
+| `sage-latest` | v0.17.0 | **default for this fork** - `v0.10.0-dcp` plus the SAGE iSHARE extensions |
 | `ceads-latest` | v0.17.0 | same as `v0.10.0-dcp` with custom modifications for the CEADS project |
 | `v0.10.0-dcp` | v0.17.0 | adds virtual connector support |
 | `v0.9.2-dcp` | v0.14.0 | previous major version |
@@ -63,7 +63,8 @@ Using the updated instruction do the following steps:
    config templates, and it refuses to run against the 0.14.0 ones.
 2. `make init` - creates `.env` and `.env.secrets` if they are missing (an existing `.env` is
    left alone, so your hosts, passwords and Vault secrets are kept)
-3. Set `IMAGE_TAG` in `.env` to `main-latest` (or `ceads-latest`/`sage-latest`).
+3. Set `IMAGE_TAG` in `.env` to `sage-latest`. Without it the connector has no iSHARE
+   extensions, so it boots but drops out of the dataspace's PR-based discovery.
 4. `make migrate-edc-v0.14.0-to-v0.17.0 DRY_RUN=true` to preview, then the same without
    `DRY_RUN` to apply
 

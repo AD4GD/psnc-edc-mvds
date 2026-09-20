@@ -5,7 +5,9 @@ import com.psnc.mvds.ishare.client.IShareParticipantRegistryClient;
 import com.psnc.mvds.ishare.service.IShareContextIdentity;
 import com.psnc.mvds.ishare.service.IShareIdentityRegistry;
 import com.psnc.mvds.ishare.service.IShareTokenService;
+import com.psnc.mvds.ishare.service.IShareTokenServiceFactory;
 import okhttp3.OkHttpClient;
+import org.eclipse.edc.participantcontext.spi.config.ParticipantContextConfig;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.runtime.metamodel.annotation.Provider;
@@ -78,7 +80,13 @@ public class IShareCoreExtension implements ServiceExtension {
     @Inject
     private Vault vault;
 
+    // Present on runtimes that carry the participant-context config store; it is what lets a tenant
+    // onboarded after boot get its own iSHARE identity without a restart.
+    @Inject(required = false)
+    private ParticipantContextConfig participantContextConfig;
+
     private IShareIdentityRegistry identityRegistry;
+    private IShareTokenServiceFactory tokenServiceFactory;
     private IShareTokenService tokenService;
     private IShareParticipantRegistryClient prClient;
 
@@ -120,18 +128,26 @@ public class IShareCoreExtension implements ServiceExtension {
                     + "participant DID and catalog crawlers cannot resolve this party's DSP audience");
         }
 
-        identityRegistry = new IShareIdentityRegistry(defaultContextId);
+        identityRegistry = new IShareIdentityRegistry(defaultContextId, monitor);
+        tokenServiceFactory = new IShareTokenServiceFactory(prUrl, vault, monitor, httpClient, objectMapper);
 
         var defaultIdentity = new IShareContextIdentity(defaultContextId, clientId, defaultDid);
-        tokenService = buildTokenService(prUrl, clientId,
+        tokenService = tokenServiceFactory.create(clientId,
                 context.getSetting(ISHARE_PR_ISS, null), context.getSetting(ISHARE_PR_AUD, null),
-                vaultKeySecret, vaultCertSecret, vault, httpClient, objectMapper);
+                vaultKeySecret, vaultCertSecret);
         prClient = new IShareParticipantRegistryClient(prUrl, tokenService, monitor, httpClient, objectMapper);
         identityRegistry.registerDefault(defaultIdentity, tokenService, prClient);
 
-        registerContextIdentities(context, prUrl, defaultDid, defaultContextId, vault, httpClient, objectMapper);
+        registerContextIdentities(context, defaultDid, defaultContextId);
 
-        monitor.info("iShare Core Extension initialized successfully (default party '%s', context '%s'; addressable contexts: %s)"
+        if (participantContextConfig != null) {
+            identityRegistry.enableRuntimeLookup(participantContextConfig, tokenServiceFactory);
+        } else {
+            monitor.info("No ParticipantContextConfig on this runtime — iShare identities come from configuration "
+                    + "only, so a tenant onboarded after boot inherits the default party");
+        }
+
+        monitor.info("iShare Core Extension initialized successfully (default party '%s', context '%s'; contexts fixed at boot: %s)"
                 .formatted(clientId, defaultContextId == null ? "<unset>" : defaultContextId,
                         identityRegistry.contexts()));
 
@@ -153,9 +169,8 @@ public class IShareCoreExtension implements ServiceExtension {
      * validates client_id against the certificate's serialNumber, so that combination is rejected
      * in a way that is hard to trace back to configuration.
      */
-    private void registerContextIdentities(ServiceExtensionContext context, String prUrl, String defaultDid,
-                                           String defaultContextId, Vault vault, OkHttpClient httpClient,
-                                           ObjectMapper objectMapper) {
+    private void registerContextIdentities(ServiceExtensionContext context, String defaultDid,
+                                           String defaultContextId) {
         Config contexts = context.getConfig(ISHARE_CONTEXTS);
         contexts.partition().forEach(contextConfig -> {
             String contextId = contextConfig.currentNode();
@@ -190,34 +205,20 @@ public class IShareCoreExtension implements ServiceExtension {
                 }
             }
 
-            var contextTokenService = buildTokenService(prUrl, contextClientId,
+            var contextTokenService = tokenServiceFactory.create(contextClientId,
                     contextConfig.getString(KEY_PR_ISS, null), contextConfig.getString(KEY_PR_AUD, null),
-                    keySecret, certSecret, vault, httpClient, objectMapper);
+                    keySecret, certSecret);
             identityRegistry.register(
                     new IShareContextIdentity(contextId, contextClientId, did),
                     contextTokenService,
-                    new IShareParticipantRegistryClient(prUrl, contextTokenService, monitor, httpClient, objectMapper));
+                    new IShareParticipantRegistryClient(tokenServiceFactory.participantRegistryUrl(),
+                            contextTokenService, monitor, tokenServiceFactory.httpClient(),
+                            tokenServiceFactory.objectMapper()));
             monitor.info("iShare identity registered for participant context '%s' (party '%s', did '%s')"
                     .formatted(contextId, contextClientId, did == null ? "<unresolved>" : did));
         });
     }
 
-    private IShareTokenService buildTokenService(String prUrl, String clientId, String prIss, String prAud,
-                                                 String keySecret, String certSecret, Vault vault,
-                                                 OkHttpClient httpClient, ObjectMapper objectMapper) {
-        // If only one of pr.iss/pr.aud is set the other mirrors it; if neither is set both fall
-        // back to the party's client id.
-        if (isBlank(prIss) && isBlank(prAud)) {
-            prIss = clientId;
-            prAud = clientId;
-        } else if (isBlank(prIss)) {
-            prIss = prAud;
-        } else if (isBlank(prAud)) {
-            prAud = prIss;
-        }
-        return new IShareTokenService(prUrl, clientId, prIss, prAud, keySecret, certSecret,
-                vault, monitor, httpClient, objectMapper);
-    }
 
     private void verifyTokenAcquisition(String contextId, IShareTokenService service) {
         if (service == null) {

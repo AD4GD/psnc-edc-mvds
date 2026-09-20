@@ -25,12 +25,12 @@ connector and host several participants on it, for instance to share it with oth
 ### Version
 
 This deployment targets **EDC v0.17.0** and dataspace protocol **2025-1**. Images are
-published as `psncedcmvds/*:<tag>`; `v0.10.0-dcp` is the EDC 0.17.0 build this instruction uses.
+published as `psncedcmvds/*:<tag>`. This fork's default is `sage-latest` - the SAGE build, and the only one that bundles the iSHARE extensions.
 
 | Tag | EDC version | Notes |
 | --- | --- | --- |
 | `latest`, `main-latest` | v0.17.0 | same as `v0.10.0-dcp` |
-| `sage-latest` | v0.17.0 | same as `v0.10.0-dcp` with custom modifications for the SAGE project |
+| `sage-latest` | v0.17.0 | **default for this fork** - `v0.10.0-dcp` plus the SAGE iSHARE extensions |
 | `ceads-latest` | v0.17.0 | same as `v0.10.0-dcp` with custom modifications for the CEADS project |
 | `v0.10.0-dcp` | v0.17.0 | adds virtual connector support |
 | `v0.9.2-dcp` | v0.14.0 | previous major version |

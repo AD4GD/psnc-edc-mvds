@@ -5,10 +5,12 @@ from api.core.logging_config import setup_logging
 from api.models.dto.requests import (
     ConnectorCreateRequest,
     ConnectorUpdateRequest,
+    IShareIdentityRequest,
     ParticipantUpdateRequest,
     VirtualConnectorRegistrationRequest,
 )
 from api.models.dto.responses import (
+    IShareIdentityResponse,
     ParticipantResponse,
     SimpleMessageResponse,
     VirtualConnectorInfoResponse,
@@ -139,7 +141,38 @@ async def register_virtual_connector(
     Identity Hub, issues VCs, and creates a dedicated Keycloak user. The chosen
     `login` becomes the participant context id and the last segment of the DID.
     Fails if the participant is already registered (offboard first)."""
-    return await virtual_registration_service.register(participant, body.login, body.visible_in_catalog)
+    return await virtual_registration_service.register(
+        participant, body.login, body.visible_in_catalog, body.ishare
+    )
+
+
+@router.put(
+    "/me/virtual-connector-registration/ishare-identity",
+    status_code=status.HTTP_200_OK,
+    response_model=IShareIdentityResponse,
+    summary="Set or replace the managed connector's iSHARE identity",
+)
+async def set_ishare_identity(
+    body: Annotated[IShareIdentityRequest, Body()],
+    participant=Depends(get_current_participant),
+):
+    """Stores the participant's iSHARE party id and its CA-issued key and certificate.
+    The material is written into the virtual connector's vault and referenced from the
+    participant context config; the key is never stored by the hub or returned. Use the
+    same call to rotate an expiring certificate."""
+    return await virtual_registration_service.set_ishare_identity(participant, body)
+
+
+@router.delete(
+    "/me/virtual-connector-registration/ishare-identity",
+    status_code=status.HTTP_200_OK,
+    response_model=SimpleMessageResponse,
+    summary="Remove the managed connector's iSHARE identity",
+)
+async def remove_ishare_identity(participant=Depends(get_current_participant)):
+    """Deletes the key and certificate from the vault and drops the party id from the
+    participant context config; the context falls back to the host party."""
+    return await virtual_registration_service.remove_ishare_identity(participant)
 
 
 @router.delete(
