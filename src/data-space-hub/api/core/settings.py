@@ -117,8 +117,8 @@ class FederatedCatalogSettings(BaseSettings):
     identity_hub_api_key: str = Field(..., alias="FEDERATED_CATALOG_IDENTITY_HUB_API_KEY")
     sts_public_key_pem: str = Field(..., alias="FEDERATED_CATALOG_STS_PUBLIC_KEY_PEM")
     targets_url: str = Field(..., alias="FEDERATED_CATALOG_TARGETS_URL")
-    # False when the catalog discovers its targets itself (iSHARE Participant Registry);
-    # such a catalog has no targets API and answers 405 to every push.
+    # False when the catalog discovers its targets itself (iSHARE Participant Registry): its
+    # directory is read-only, so the hub stops pushing but can still list what it resolves.
     push_targets: bool = Field(True, alias="FEDERATED_CATALOG_PUSH_TARGETS")
 
     # used for VCs issuance on startup

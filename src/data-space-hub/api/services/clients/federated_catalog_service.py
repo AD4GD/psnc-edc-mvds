@@ -53,8 +53,6 @@ class FederatedCatalogService:
 
     async def list_target_nodes(self) -> list:
         """All target nodes the crawler visits: `[{id, name, url, supportedProtocols}]`."""
-        if not FederatedCatalogSettings.push_targets:
-            return []
         url = f"{FederatedCatalogSettings.targets_url}/v1/targets"
         headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}
 
