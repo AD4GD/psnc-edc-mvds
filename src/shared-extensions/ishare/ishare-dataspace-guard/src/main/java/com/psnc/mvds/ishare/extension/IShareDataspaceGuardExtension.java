@@ -60,7 +60,7 @@ public class IShareDataspaceGuardExtension implements ServiceExtension {
     @Setting(description = "Fallback only: capability feature ids pointing at a party's DID document, used when the party publishes no participant_did claim", defaultValue = "identity-hub-did")
     public static final String GUARD_DID_FEATURE_IDS = "ishare.guard.did.feature.ids";
 
-    @Setting(description = "Comma-separated identities (did:web/EORI) always treated as members — bridge while PR registrations are incomplete", defaultValue = "")
+    @Setting(description = "Comma-separated identities always treated as members, compared exactly with the caller's ParticipantAgent identity (with DCP its did:web, so an EORI never matches) — bridge while PR registrations are incomplete", defaultValue = "")
     public static final String GUARD_ALLOWED_IDS = "ishare.guard.allowed.ids";
 
     @Setting(description = "Connect/read timeout in seconds for capability/DID document fetches", defaultValue = "10")

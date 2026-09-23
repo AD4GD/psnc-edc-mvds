@@ -193,35 +193,9 @@ export function IShareIdentityForm({
           </>
         )}
         <small className="text-muted" style={{ fontSize: "12px" }}>
-          {draft.mode === "pem" && (
-            <>
-              The chain file starts with <code>-----BEGIN CERTIFICATE-----</code>, the key file with{" "}
-              <code>-----BEGIN PRIVATE KEY-----</code>.{" "}
-            </>
-          )}
-          The private key is forwarded to the virtual connector's vault and is never stored by the
-          portal. Your iSHARE party id is read from the certificate.
+          The private key is forwarded to the virtual connector's vault. Your iSHARE party id is read from the certificate.
         </small>
       </div>
-
-      <details>
-        <summary className="text-muted" style={{ fontSize: "12px", cursor: "pointer" }}>
-          My certificate has no party id in it
-        </summary>
-        <div className="form-field" style={{ marginTop: "8px" }}>
-          <label>iSHARE party id (EORI)</label>
-          <input
-            value={draft.clientId}
-            onChange={(e) => patch({ clientId: e.target.value })}
-            placeholder="e.g. EU.EORI.PL0000000002"
-            maxLength={128}
-          />
-          <small className="text-muted" style={{ fontSize: "12px" }}>
-            Normally left empty. Filled in, it is checked against the certificate's subject
-            serialNumber - the same comparison the Participant Registry makes.
-          </small>
-        </div>
-      </details>
     </>
   );
 }

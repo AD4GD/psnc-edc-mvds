@@ -143,9 +143,13 @@ public class ISharePartiesNodeDirectory implements TargetNodeDirectory {
             candidates.forEach(party -> futures.put(party, executor.submit(() -> resolveNode(party))));
             futures.forEach((party, future) -> {
                 try {
-                    future.get().ifPresent(node -> nodes.putIfAbsent(party.partyId(), node));
+                    future.get().ifPresent(node -> {
+                        if (nodes.putIfAbsent(party.partyId(), node) != null) {
+                            monitor.info("Skipping party '%s': listed more than once by the PR".formatted(party.partyId()));
+                        }
+                    });
                 } catch (Exception e) {
-                    monitor.debug("Resolving crawl target for party '%s' failed: %s".formatted(party.partyId(), e.getMessage()));
+                    monitor.warning("Resolving crawl target for party '%s' failed: %s".formatted(party.partyId(), e.getMessage()));
                 }
             });
         } finally {
@@ -166,6 +170,10 @@ public class ISharePartiesNodeDirectory implements TargetNodeDirectory {
     private Optional<TargetNode> resolveNode(IShareParty party) {
         var dspUrl = capabilitiesResolver.resolveFeatureUrl(party.capabilityUrl(), dspFeatureIds);
         if (dspUrl.isEmpty()) {
+            var reason = capabilitiesResolver.fetchCapabilitiesInfo(party.capabilityUrl()).isEmpty()
+                    ? "unreachable or not a capabilities document"
+                    : "publish no public feature with id in " + dspFeatureIds;
+            monitor.info("Skipping party '%s': capabilities at '%s' %s".formatted(party.partyId(), party.capabilityUrl(), reason));
             return Optional.empty();
         }
         var did = didResolver.resolveDid(party.capabilityUrl());

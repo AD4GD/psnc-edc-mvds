@@ -185,7 +185,8 @@ ishare.nodes.capability.timeout.seconds=10
 ishare.guard.mode=audit
 # Only parties with an agreement for this dataspace count as members (empty = any registered party):
 ishare.guard.dataspace.id=EU.DS.GND.SAGE
-# Static allowlist (comma-separated DIDs/EORIs) — bridge while PR registrations are incomplete:
+# Static allowlist - bridge while PR registrations are incomplete. Comma-separated caller DIDs,
+# compared exactly with the identity above, so an EORI never matches:
 ishare.guard.allowed.ids=did:web:fc-ih%3A7103:piotr
 # Defaults:
 # ishare.guard.enabled=true
