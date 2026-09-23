@@ -106,8 +106,11 @@ ishare.auto.init=true
 # comes from the participant context's own configuration (ParticipantContextConfig), which the data
 # space hub writes through the management API when the tenant registers:
 #   PUT {management}/v5beta/participants/<contextId>/config
-#   entries:        ishare.client.id          (the party's EORI, as registered in the PR)
-#   privateEntries: ishare.vault.key.secret, ishare.vault.cert.secret
+#   entries: ishare.client.id (the party's EORI as registered in the PR), plus
+#            ishare.vault.key.secret / ishare.vault.cert.secret
+# All three are public entries: they name vault secrets rather than holding them, and the
+# connector encrypts privateEntries with AES - a runtime with no AES key alias rejects a
+# non-empty privateEntries with 500 "Unsupported encryption algorithm: aes".
 # Only the party's own values are written. ishare.pr.url and ishare.pr.aud describe the dataspace's
 # registry - the same for every party - and stay in the connector's configuration; a context without
 # its own aud uses the connector's. The DID is read from edc.participant.id, which the hub writes

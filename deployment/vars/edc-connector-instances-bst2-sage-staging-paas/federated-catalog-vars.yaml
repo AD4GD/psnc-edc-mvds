@@ -81,7 +81,7 @@ federatedcatalog_configmap__05_defaults:
   # iSHARE
   WEB_HTTP_CAPABILITIES_PORT: 8297
   WEB_HTTP_CAPABILITIES_PATH: /capabilities
-  ISHARE_PR_URL: https://pr-middleware.62.3.175.232.nip.io
+  ISHARE_PR_URL: https://pr-middleware.gdds.eu
   ISHARE_CLIENT_ID: EU.EORI.PL77000077
   ISHARE_PR_ISS: EU.EORI.PL77000077
   ISHARE_PR_AUD: did:ishare:EU.NL.NTRPL-12345678

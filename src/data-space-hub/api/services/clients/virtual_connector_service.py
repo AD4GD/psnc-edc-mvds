@@ -105,29 +105,32 @@ class VirtualConnectorService:
             "edc.transfer.proxy.token.verifier.publickey.alias": public_key_alias(did),
             "edc.transfer.proxy.token.signer.privatekey.alias": private_key_alias(did),
         }
-        private_entries: dict[str, str] = {}
-
         if ishare_client_id:
             # Only what belongs to this party: its iSHARE id and where its key and certificate
             # live. The registry endpoint and its aud are the dataspace's, so they stay in the
             # connector's own configuration, and the DID is already in edc.participant.id above.
             # Without a key and certificate under these aliases the connector ignores the block:
             # the PR checks client_id against the certificate serialNumber.
+            #
+            # These are public entries on purpose. They hold vault NAMES, not secrets - the same
+            # names the single-tenant connectors carry in plain ConfigMaps - and the connector
+            # encrypts privateEntries with AES, so a runtime without an AES key alias answers any
+            # non-empty privateEntries with 500 "Unsupported encryption algorithm: aes".
             entries["ishare.client.id"] = ishare_client_id
-            private_entries["ishare.vault.key.secret"] = ishare_key_alias(ctx_id)
-            private_entries["ishare.vault.cert.secret"] = ishare_cert_alias(ctx_id)
+            entries["ishare.vault.key.secret"] = ishare_key_alias(ctx_id)
+            entries["ishare.vault.cert.secret"] = ishare_cert_alias(ctx_id)
 
         body = {
             "@context": MGMT_CONTEXT,
             "@type": "ParticipantContextConfig",
             "entries": entries,
-            "privateEntries": private_entries,
+            "privateEntries": {},
         }
         await self._send(token, "PUT", url, body, "set_config")
 
     async def get_config_entries(self, token: str, ctx_id: str) -> dict:
-        """Public entries of the participant context config, the connector's own record of
-        what it runs with. `privateEntries` are returned too but hold only vault names."""
+        """Public entries of the participant context config - the connector's own record of
+        what it runs with, and where the iSHARE party id and vault names live."""
         url = f"{VCS.management_url.rstrip('/')}/v5beta/participants/{ctx_id}/config"
         data = await self._send(token, "GET", url, None, "get_config", ok_codes=(200, 404))
         entries = data.get("entries") if isinstance(data, dict) else None

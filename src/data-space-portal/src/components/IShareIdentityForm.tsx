@@ -84,7 +84,7 @@ function FilePicker({
         {label}
       </button>
       <span className="text-muted" style={{ fontSize: "12px", wordBreak: "break-all" }}>
-        {fileName || "no file chosen"}
+        {fileName || "no file chosen yet"}
       </span>
       <input
         ref={input}
@@ -161,8 +161,11 @@ export function IShareIdentityForm({
           </>
         ) : (
           <>
+            <small className="text-muted" style={{ fontSize: "12px", display: "block", marginBottom: "8px" }}>
+              Two files, both PEM: the certificate chain and the private key it was issued for.
+            </small>
             <FilePicker
-              label="Choose certificate chain"
+              label="Certificate chain (.pem)"
               accept=".pem,.crt,.cer,.chain"
               fileName={draft.certificateFileName}
               onFile={async (file) =>
@@ -171,7 +174,7 @@ export function IShareIdentityForm({
             />
             <div style={{ marginTop: "8px" }}>
               <FilePicker
-                label="Choose private key"
+                label="Private key (.pem)"
                 accept=".pem,.key"
                 fileName={draft.privateKeyFileName}
                 onFile={async (file) =>
@@ -190,6 +193,12 @@ export function IShareIdentityForm({
           </>
         )}
         <small className="text-muted" style={{ fontSize: "12px" }}>
+          {draft.mode === "pem" && (
+            <>
+              The chain file starts with <code>-----BEGIN CERTIFICATE-----</code>, the key file with{" "}
+              <code>-----BEGIN PRIVATE KEY-----</code>.{" "}
+            </>
+          )}
           The private key is forwarded to the virtual connector's vault and is never stored by the
           portal. Your iSHARE party id is read from the certificate.
         </small>
