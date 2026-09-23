@@ -49,8 +49,9 @@ class ParticipantResponse(BaseModel):
     full_name: str
     VAT_number: str
     email: str
-    location_id: str
-    location: LocationResponse
+    # None for participants auto-provisioned from an external login (e.g. iSHARE).
+    location_id: Optional[str] = None
+    location: Optional[LocationResponse] = None
 
     created_at: Optional[datetime] = Field(...)
     updated_at: Optional[datetime] = Field(...)
