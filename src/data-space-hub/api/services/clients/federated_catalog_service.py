@@ -16,6 +16,9 @@ class FederatedCatalogService:
         The FC keys target nodes by the DID (node id doubles as the DSP
         counterPartyId), so there is exactly one entry per DID.
         """
+        if not FederatedCatalogSettings.push_targets:
+            logger.info(f"Not pushing '{did}' to the Federated Catalog: it discovers targets itself")
+            return {}
         url = f"{FederatedCatalogSettings.targets_url}/v1/targets"
         headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}
         body = {
@@ -37,6 +40,8 @@ class FederatedCatalogService:
         literal %3A, which the FC's servlet container would percent-decode out of a path
         param. Returns False when the node was already gone (404).
         """
+        if not FederatedCatalogSettings.push_targets:
+            return False
         url = f"{FederatedCatalogSettings.targets_url}/v1/targets/delete"
         headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}
 
@@ -48,6 +53,8 @@ class FederatedCatalogService:
 
     async def list_target_nodes(self) -> list:
         """All target nodes the crawler visits: `[{id, name, url, supportedProtocols}]`."""
+        if not FederatedCatalogSettings.push_targets:
+            return []
         url = f"{FederatedCatalogSettings.targets_url}/v1/targets"
         headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}
 

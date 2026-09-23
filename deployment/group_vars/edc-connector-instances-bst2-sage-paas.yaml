@@ -241,7 +241,7 @@ data_space_keycloak_hostname: "data-space-keycloak-sage-data-space.apps.bst2.paa
 # Public URL of the Onboarding Portal frontend (runs on the VM, alongside PR).
 # Consumed by the merged identity-provider entrypoint to set the `frontend`
 # client redirectUris/webOrigins and the CORS origins for the shared Keycloak.
-onboarding_portal_frontend_address: "https://onboarding-portal.62.3.175.232.nip.io"
+onboarding_portal_frontend_address: "https://onboarding-portal.gdds.eu"
 
 # CONFIG OBJECTS
 sagepublicdashboard_app_config_obj:

@@ -289,7 +289,6 @@ export function RequestVcPage() {
               >
                 <div className="connector-name">
                   🔌 {c.name}
-                  {c.visible_in_catalog && <span className="badge badge-onboarded">in catalog</span>}
                 </div>
                 <div className="connector-meta"><code>{c.did}</code></div>
                 <div className="connector-meta">Context ID: {c.participant_context_id}</div>
