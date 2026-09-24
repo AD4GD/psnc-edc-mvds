@@ -4,8 +4,10 @@
 # Dataspace Verification Script
 #
 # Verifies that a dataspace initialized by init-identity-hub is healthy:
-#   - Checks that Verifiable Credentials are stored in each Identity Hub
+#   - Checks that the participant context exists and Verifiable Credentials are stored in it
 #   - Checks that the DID document is published with valid (non-localhost) service endpoints
+#     and carries the signing key held in Vault
+#   - Checks what other participants call: the DSP endpoint and the iSHARE /capabilities token
 #
 # Uses the same config directory as init-identity-hub.
 #
@@ -122,6 +124,36 @@ http_status() {
     printf '%s' "${code:-000}"
 }
 
+urlencode() {
+    jq -rn --arg s "$1" '$s|@uri'
+}
+
+vault_read() {
+    local vault_addr="$1" vault_token="$2" alias="$3" response
+    response=$(curl -sk -w "\n%{http_code}" --max-time 10 \
+        "${vault_addr%/}/v1/secret/data/$(urlencode "$(urlencode "$alias")")" \
+        -H "X-Vault-Token: ${vault_token}" 2>/dev/null) || return 1
+    [ "$(echo "$response" | tail -1)" = "200" ] || return 1
+    echo "$response" | sed '$d' | jq -r '.data.data.content // empty'
+}
+
+# x and y of a P-256 public key PEM as base64url, the form a DID document's publicKeyJwk carries.
+jwk_xy_of() {
+    local der
+    der=$(printf '%s\n' "$1" | openssl pkey -pubin -outform DER 2>/dev/null | base64 | tr -d '\n')
+    printf '%s' "$der" | base64 -d | tail -c 64 | head -c 32 | base64 | tr '+/' '-_' | tr -d '=\n'
+    printf ' '
+    printf '%s' "$der" | base64 -d | tail -c 32 | base64 | tr '+/' '-_' | tr -d '=\n'
+}
+
+# Payload of a JWT, decoded.
+jwt_payload() {
+    local p
+    p=$(printf '%s' "$1" | cut -d. -f2 | tr '_-' '/+')
+    while [ $(( ${#p} % 4 )) -ne 0 ]; do p="${p}="; done
+    printf '%s' "$p" | base64 -d 2>/dev/null
+}
+
 # ---------------------------------------------------------------------------
 # Global settings
 # ---------------------------------------------------------------------------
@@ -197,6 +229,20 @@ verify_participant() {
     fi
     ih_identity_url=$(jq -r '.identity_hub.identity_api_url' "$config_file")
     ih_api_key=$(jq -r '.identity_hub.api_key' "$config_file")
+
+    # ----- Check 0: the participant context exists -----
+    # Checked on its own: for an unknown context the credentials query below answers 200 [].
+
+    local pc_status
+    pc_status=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 \
+        "${ih_identity_url}/v1alpha/participants/${participant_context_id}" \
+        -H "x-api-key: ${ih_api_key}" 2>/dev/null) || true
+    case "$pc_status" in
+        200) ok "${name}: participant context '${participant_context_id}' exists in the Identity Hub" ;;
+        404) fail_check "${name}: participant context '${participant_context_id}' does not exist in the Identity Hub - run 'make init-identity-hub'" ;;
+        401|403) fail_check "${name}: the Identity Hub refused the super-user API key (HTTP ${pc_status})" ;;
+        *) fail_check "${name}: reading participant context '${participant_context_id}' answered HTTP ${pc_status:-000}" ;;
+    esac
 
 
     # ----- Check 1: Verifiable Credentials in Identity Hub -----
@@ -317,6 +363,77 @@ verify_participant() {
             else
                 log "  ProtocolEndpoint:  ${dsp_svc}"
             fi
+
+            # Counterparties verify STS tokens with the published key, so it must be the pair in Vault.
+            local vault_addr vault_token private_alias public_alias vault_public published_xy private_status
+            vault_addr=$(jq -r '.identity_hub.vault_address // empty' "$config_file")
+            vault_token=$(jq -r '.identity_hub.vault_token // empty' "$config_file")
+            private_alias=$(jq -r '.identity_hub.signing_key_alias // "key-1"' "$config_file")
+            public_alias=$(jq -r '.identity_hub.signing_public_key_alias // "key1-public"' "$config_file")
+            published_xy=$(echo "$participant_did_doc" | jq -r --arg kid "${did}#key-1" \
+                '[.verificationMethod[]? | select(.id == $kid) | .publicKeyJwk] | first // empty | "\(.x) \(.y)"' 2>/dev/null || true)
+            if [ -z "$published_xy" ]; then
+                fail_check "${name}: DID document has no '${did}#key-1' verification method"
+            elif [ -z "$vault_token" ]; then
+                warn "${name}: no Vault token in the config - signing key not compared (run 'make init-vault' or 'make sync-vault')"
+            else
+                private_status=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 \
+                    "${vault_addr%/}/v1/secret/metadata/$(urlencode "$(urlencode "$private_alias")")" \
+                    -H "X-Vault-Token: ${vault_token}" 2>/dev/null) || true
+                vault_public=$(vault_read "$vault_addr" "$vault_token" "$public_alias" || true)
+                if [ "$private_status" != "200" ]; then
+                    fail_check "${name}: Vault has no '${private_alias}' - the Identity Hub cannot sign STS tokens; run 'make init-identity-hub'"
+                elif [ -z "$vault_public" ]; then
+                    fail_check "${name}: Vault has no '${public_alias}' - transfers fail with \"No public key could be resolved for key-ID '${public_alias}'\"; run 'make init-identity-hub'"
+                elif [ "$(jwk_xy_of "$vault_public")" = "$published_xy" ]; then
+                    ok "${name}: the DID document publishes the signing key held in Vault ('${private_alias}' / '${public_alias}')"
+                else
+                    fail_check "${name}: the DID document publishes a different '#key-1' than Vault's '${public_alias}' - run 'make init-identity-hub RECREATE=true'"
+                fi
+            fi
+        fi
+    fi
+
+    # ----- Check 3: what other participants call -----
+
+    local dsp_url capabilities_url
+    dsp_url=$(jq -r '.connector.dsp_url // empty' "$config_file")
+    capabilities_url=$(jq -r '.connector.capabilities_url // empty' "$config_file")
+
+    if [ -n "$dsp_url" ]; then
+        local version_url="${dsp_url%/}/${participant_context_id}/.well-known/dspace-version"
+        local version_status
+        version_status=$(http_status "$version_url")
+        if [ "$version_status" = "200" ]; then
+            ok "${name}: DSP endpoint answers (${version_url})"
+        else
+            fail_check "${name}: ${version_url} answered HTTP ${version_status} - the participant context does not resolve on the connector"
+        fi
+    fi
+
+    if [ -n "$capabilities_url" ]; then
+        local caps token payload caps_did caps_party caps_dsp
+        caps=$(curl -sk --max-time 15 "$capabilities_url" 2>/dev/null) || true
+        token=$(echo "$caps" | jq -r '.capabilities_token // empty' 2>/dev/null || true)
+        if [ -z "$token" ]; then
+            fail_check "${name}: ${capabilities_url} returned no capabilities_token - catalogs and guards of other parties cannot resolve this connector. Check the iSHARE settings and 'make upload-ishare-identity'"
+        else
+            payload=$(jwt_payload "$token")
+            caps_did=$(echo "$payload" | jq -r '.capabilities_info.participant_did // empty' 2>/dev/null || true)
+            caps_party=$(echo "$payload" | jq -r '.capabilities_info.party_id // empty' 2>/dev/null || true)
+            caps_dsp=$(echo "$payload" | jq -r '[.capabilities_info.supported_versions[]?.supported_features[]?.public[]?
+                | select(.id == "connector-dsp" or .id == "dsp") | .url] | first // empty' 2>/dev/null || true)
+            if [ "$caps_did" = "$did" ]; then
+                ok "${name}: ${capabilities_url} advertises participant_did ${caps_did} (party ${caps_party:-?})"
+            else
+                fail_check "${name}: ${capabilities_url} advertises participant_did '${caps_did}', expected '${did}' - crawlers would address the wrong DID"
+            fi
+            if [ -n "$caps_dsp" ]; then
+                ok "${name}: ${capabilities_url} advertises the DSP endpoint ${caps_dsp}"
+            else
+                fail_check "${name}: ${capabilities_url} publishes no 'connector-dsp' feature - the federated catalog skips this party"
+            fi
+            log "  capability_url to register in the Participant Registry: ${capabilities_url}"
         fi
     fi
 

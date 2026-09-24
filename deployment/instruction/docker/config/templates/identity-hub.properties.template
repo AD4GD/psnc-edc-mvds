@@ -21,6 +21,10 @@ edc.ih.iam.publickey.path=/certs/consumer_public.pem
 edc.encryption.aes.key.alias=__IDENTITY_HUB_AES_KEY_ALIAS__
 edc.ih.api.superuser.key=__IDENTITY_HUB_SUPERUSER_KEY__
 edc.mvd.credentials.path=app
+# Without these every inbound presentation query fails (remote @context), and counterparties
+# answer DSP with 401 "Unauthorized".
+edc.jsonld.http.enabled=true
+edc.jsonld.https.enabled=true
 
 edc.sql.schema.autocreate=true
 edc.datasource.default.url=jdbc:postgresql://identity-hub-db:5432/__IDENTITY_HUB_DB_NAME__

@@ -36,6 +36,9 @@ data:
   EDC_IAM_OAUTH2_JWKS_URL: "{{ public_scheme }}://{{ keycloak_host }}/realms/Organizations/protocol/openid-connect/certs"
   EDC_IAM_OAUTH2_ISSUER: "{{ public_scheme }}://{{ keycloak_host }}/realms/Organizations"
   EDC_DATASPACE_PROFILES: "{{ dataspace_profile }}"
+  # Remote JSON-LD contexts (DCP presentation messages) cannot be fetched without these.
+  EDC_JSONLD_HTTP_ENABLED: "true"
+  EDC_JSONLD_HTTPS_ENABLED: "true"
 
   # control plane AUTH (tokenbased, delegated, composite, none)
   WEB_HTTP_AUTH_TYPE: "{{ 'composite' if is_auth else 'none' }}"
@@ -52,7 +55,9 @@ data:
   
   # Dataplane specific config
   EDC_DATAPLANE_API_PUBLIC_BASEURL: "{{ public_scheme }}://{{ connector_host }}/api/public"
-  EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS: "{{ participant_id }}#key-1"
+  # Vault names of the pair make init-identity-hub generates; the data plane signs and verifies
+  # transfer (EDR) tokens with them.
+  EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS: key1-public
   EDC_TRANSFER_PROXY_TOKEN_SIGNER_PRIVATEKEY_ALIAS: key-1
   EDC_DPF_SELECTOR_URL: "{{ public_scheme }}://{{ connector_host }}/api/control/v1/dataplanes"
   WEB_HTTP_PUBLIC_PORT: "11001"

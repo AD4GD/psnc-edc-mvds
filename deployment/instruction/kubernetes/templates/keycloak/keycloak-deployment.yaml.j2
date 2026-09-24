@@ -42,7 +42,7 @@ spec:
                 name: "{{ application }}-keycloak"
                 optional: true
             - secretRef:
-                name: "keycloak-secret"
+                name: "{{ application }}-keycloak-secret"
                 optional: true
           volumeMounts:
             - name: tmp

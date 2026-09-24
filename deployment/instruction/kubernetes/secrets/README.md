@@ -60,8 +60,9 @@ PostgreSQL credentials for the Keycloak database.
 Keycloak configuration including admin credentials and database connection.
 
 **Key environment variables:**
-- `KEYCLOAK_ADMIN` - Admin username
-- `KEYCLOAK_ADMIN_PASSWORD` - Admin password
+- `KC_BOOTSTRAP_ADMIN_USERNAME` - Admin username (created on Keycloak's first start only)
+- `KC_BOOTSTRAP_ADMIN_PASSWORD` - Admin password
+- `FC_CLIENT_SECRET` - secret of the `federated-catalog` client in the imported realm
 - `KC_DB_URL` - JDBC connection string to keycloak DB
 - `KC_DB_USERNAME` - Database username
 - `KC_DB_PASSWORD` - Database password
@@ -73,6 +74,10 @@ Keycloak configuration including admin credentials and database connection.
 - `DB_URL` - "{{ keycloak_db_service }}"
 - `DB_USERNAME` - "keycloak"
 - `DB_PASSWORD` - "change-me-keycloak-db-password"
+- `DASHBOARD_USER` / `DASHBOARD_PASSWORD` - the dashboard sign-in `make configure-keycloak`
+  creates; it can manage the connector, so give it a strong password
+- `CATALOG_CLIENT_SECRET` / `CONNECTOR_CLIENT_SECRET` - secrets of the `federated-catalog` and
+  connector clients
 
 ### identity-hub-db.yaml (Optional)
 PostgreSQL credentials for the Identity Hub database.

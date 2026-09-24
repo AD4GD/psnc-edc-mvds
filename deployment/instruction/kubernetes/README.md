@@ -3,29 +3,61 @@
 ## Intro
 ### Onboarding options
 
-| Option | You deploy | Onboarding |
-| --- | --- | --- |
-| **PSNC managed virtual connector** | nothing | register on the Connectors page of the Data Space Portal [Onboard to dataspace as a participant](#onboard-to-dataspace-as-a-participant) |
-| **Your own connector** (single-tenant) | this guide, single-tenant mode | run the bootstrap steps below |
-| **Your own virtual connector** | this guide, virtual mode | run the bootstrap steps below & provision each tenant |
+| Option | You deploy | Onboarding | Your `capability_url` in the Participant Registry |
+| --- | --- | --- | --- |
+| **PSNC managed virtual connector** | nothing | register on the Connectors page of the Data Space Portal, see [Onboard to dataspace as a participant](#onboard-to-dataspace-as-a-participant) | `https://sage-public-connector-sage-data-space.apps.bst2.paas.psnc.pl/capabilities/<your-login>` |
+| **Your own connector** (single-tenant) | this guide, single-tenant mode | run the bootstrap steps below | `https://<connector_host>/capabilities` |
+| **Your own virtual connector** | this guide, virtual mode | run the bootstrap steps below & provision each tenant | `https://<connector_host>/capabilities/<tenant-login>` per tenant |
+
+SAGE is an iSHARE-based dataspace: every participant is a party in the iSHARE Participant
+Registry (PR), and other participants find and admit you through that registration. The
+federated catalog lists the parties registered for the dataspace and reads each party's
+`capability_url`; the `/capabilities` document behind it tells them your DID and your DSP
+endpoint. A party without a working `capability_url` stays invisible to the catalog, and the
+dataspace guards of other connectors reject its requests.
+
+#### Using the PSNC managed virtual connector
 
 Using our managed virtual connector means there is nothing to deploy and nothing in the rest
-of this guide applies to you: you register in the Portal, the data space hub creates your
-participant context, keys and dashboard user on our infrastructure, and the sign-in
-credentials are emailed to the address on your Portal account. Your DID is issued under our
-Identity Hub (`did:web:<psnc-identity-hub>:<your-login>`) and its signing key lives in our
-Vault. You can offboard from the Portal, which frees your login for re-registration.
+of this guide applies to you, except this one setting: **the `capability_url` of your party in
+the Participant Registry must point at your participant on our connector**:
+
+```
+https://sage-public-connector-sage-data-space.apps.bst2.paas.psnc.pl/capabilities/<your-login>
+```
+
+`<your-login>` is the participant name you choose when you click "Register now" in the Portal.
+Set it in your PR registration before you onboard (you know the login you are going to pick),
+or update it right after onboarding. The bare `/capabilities`, without your login, answers for
+another participant and does not work for you.
+
+You register in the Portal, the data space hub creates your participant context, keys and
+dashboard user on our infrastructure, and the sign-in credentials are emailed to the address
+on your Portal account. Your DID is issued under our Identity Hub
+(`did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:<your-login>`) and
+its signing key lives in our Vault. You can offboard from the Portal, which frees your login
+for re-registration.
+
+#### Running your own connector
 
 Follow this guide instead when you would rather run the connector yourself to keep the
 data plane, keys and logs in your own infrastructure, or to reach data sources only your
 network can access. You can deploy it single-tenant for yourself, or deploy your own virtual
-connector and host several participants on it, for instance to share it with other participants. Both are supported; see
+connector and host several participants on it, for instance to share it with other
+participants. Both are supported; see
 [Virtual connector mode](#virtual-connector-mode---optional-skip-unless-you-need-it).
+
+Your `capability_url` is then served by your own connector: `https://<connector_host>/capabilities`
+for a single-tenant connector, `https://<connector_host>/capabilities/<tenant-login>` for each
+tenant of your own virtual connector. `make verify-identity-hub` prints the exact value and
+checks that it answers.
 
 ### Version
 
 This deployment targets **EDC v0.17.0** and dataspace protocol **2025-1**. Images are
-published as `psncedcmvds/*:<tag>`. This fork's default is `sage-latest` - the SAGE build, and the only one that bundles the iSHARE extensions.
+published as `psncedcmvds/*:<tag>`. This fork's default is `sage-latest` - the SAGE build, and
+the only one that bundles the iSHARE extensions. Every build is also published as
+`sage-<short-commit-sha>`; use that to pin one.
 
 | Tag | EDC version | Notes |
 | --- | --- | --- |
@@ -39,45 +71,62 @@ published as `psncedcmvds/*:<tag>`. This fork's default is `sage-latest` - the S
 
 #### Upgrading an existing EDC 0.14.0 deployment (wipes connector, identity hub databases)
 
-If you already have an EDC v0.14.0 connector deployed.
+If you already have an EDC v0.14.0 connector deployed, using the updated instruction do the
+following steps:
 
-Using the updated instruction do the following steps:
 1. `make init` - initializes the repository for `env` files
 2. Fill in settings in [vars/shared_vars.yaml](vars/shared_vars.yaml).
-3. Fill secret values in [vars/secrets.yaml](vars/secrets.yaml) (grouped by service).
-4. `make deploy-env` - renderes `.env` files from `vars/` catalog to allow automatic scripts run later
-5. `make migrate-edc-v0.14.0-to-v0.17.0` (`make migrate-edc-v0.14.0-to-v0.17.0 DRY_RUN=true` for preview)
-6. Request and push a new set of VCs from the Data Space Portal
+3. Set `image_tag: "sage-latest"` in [vars/shared_vars.yaml](vars/shared_vars.yaml) - a file
+   carried over from 0.14.0 still names the old tag. Without `sage-latest` the connector has no
+   iSHARE extensions, so it boots but drops out of the dataspace's PR-based discovery.
+4. Fill secret values in [vars/secrets.yaml](vars/secrets.yaml) (grouped by service).
+5. `make deploy-env` - renders `.env` files from `vars/` to allow automatic scripts run later
+6. `make migrate-edc-v0.14.0-to-v0.17.0` (`make migrate-edc-v0.14.0-to-v0.17.0 DRY_RUN=true` for preview)
+7. Request and push a new set of VCs from the Data Space Portal
 
 It makes the adjustments for you: adds the settings 0.17.0 introduced to
 `vars/shared_vars.yaml`, re-renders the env files, replaces the databases, redeploys the
 stack onto the new images, and re-runs the Vault unseal and Identity Hub bootstrap.
 
-Two important notes:
+Important notes:
 
 - **The result is a single-tenant connector.** The migration does not configure the
   deployment as a virtual one; that is a separate decision, see
   [Virtual connector mode](#virtual-connector-mode---optional-skip-unless-you-need-it).
-- **There is no database migration path for connector entities.** There is no database migration path. Due to schema incompatibilities between EDC versions, the connector and Identity Hub PVCs have to be deleted and the stack redeployed, which removes all added assets, policies and other connector entities. The script asks for typed confirmation before it does this. Vault and Keycloak will not be deleted, so signing keys, DIDs and users are preserved.
-- **Your Verifiable Credentials are wiped with the Identity Hub database.** The participant context and DID are recreated, but the credentials issued to them are not. Until you request them again through the Data Space Portal (see [Onboard to dataspace as a participant](#onboard-to-dataspace-as-a-participant)), every DSP exchange fails verification and `make verify-identity-hub` reports "No credentials found in Identity Hub". This is expected immediately after migrating.
+- **There is no database migration path for connector entities.** Due to schema
+  incompatibilities between EDC versions, the connector and Identity Hub PVCs have to be
+  deleted and the stack redeployed, which removes all added assets, policies and other
+  connector entities. The script asks for typed confirmation before it does this. Vault and
+  Keycloak will not be deleted, so signing keys, DIDs and users are preserved.
+- **Your Verifiable Credentials are wiped with the Identity Hub database.** The participant
+  context and DID are recreated, but the credentials issued to them are not. Until you request
+  them again through the Data Space Portal (see
+  [Onboard to dataspace as a participant](#onboard-to-dataspace-as-a-participant)), every DSP
+  exchange fails verification and `make verify-identity-hub` reports "No credentials found in
+  Identity Hub". This is expected immediately after migrating.
+- **Deployments bootstrapped by an earlier version of this guide publish a shared signing
+  key.** Earlier versions created the Identity Hub participant context with a public key
+  checked into this repository, whose private half is not yours. `make init-identity-hub` now
+  generates a key pair of your own and detects the old key; replace it with
+  `make init-identity-hub RECREATE=true` (it drops the stored VCs - request them again in the
+  Portal). See [Signing keys](#signing-keys).
+- **Earlier versions also created the dashboard user `test` with the password `edc`**, which
+  can manage your connector. Set `dashboard_password` in `vars/secrets.yaml` and re-run
+  `make deploy-env configure-keycloak`: it resets that user's password.
 
 If you haven't already deployed an EDC connector, follow the instructions below.
 
 ## Requirements
 
-- Access to an Openshift x Kubernetes cluster (kubeconfig locally).
-- Plain Kubernetes (without OpenShift Routes) is not supported by this version yet. Plain Kubernetes support will be added later.
-- Ansible + `kubernetes.core` collection.
-- Package with secrets in YAML format (separate, private repository).
-
-### Platform and tools
-
-- OpenShift cluster access and a working kubeconfig.
+- Access to an OpenShift cluster and a working kubeconfig. Plain Kubernetes (without OpenShift
+  Routes) is not supported by this version yet.
 - Permissions to create namespace/project resources.
-- `Ansible` and `kubernetes.core` collection.
-- `make`, `openssl`, `python3` (for optional bootstrap scripts).
+- `Ansible` and the `kubernetes.core` collection.
+- `make`, `openssl`, `curl`, `jq` (bootstrap scripts), `python3` with `venv` (Keycloak bootstrap).
+- An iSHARE certificate for your party (`.p12`, see [iSHARE integration](#ishare-integration))
+  and a party registration in the Participant Registry.
 
-Install collection if needed:
+Install the collection if needed:
 
 ```bash
 ansible-galaxy collection install kubernetes.core
@@ -96,12 +145,8 @@ At deployment level, resources are controlled in `vars/shared_vars.yaml` by:
 - `connector_resources`, `dashboard_resources`, `keycloak_resources`, `identity_hub_resources`, `storage_resources`, `consumer_backend_resources`, `vault_resources`
 - `connector_db_storage_size`, `keycloak_db_storage_size`, `identity_hub_db_storage_size`, `vault_pvc_storage_size`, `storage_pvc_size`
 
-Collection installation (if needed):
-
-```bash
-ansible-galaxy collection install kubernetes.core
-```
-
+The full profile creates 18 OpenShift Routes (21 with `enable_storage`); check your project's
+route quota.
 
 ## Prepare namespace and Docker pull secret
 
@@ -128,60 +173,70 @@ To prevent `ImagePullError` you need to create ImagePullSecret and connect it to
 4. Generate new token & copy it
 5. Go to CLI and type:
 ```bash
-kubectl create secret docker-registry dockerhub-creds --docker-server=https://index.docker.io/v1/ --docker-username=<dockerhub-user> --docker-password=<dockerhub-token> --docker-email=<email>`
+kubectl -n "$NS" create secret docker-registry dockerhub-creds --docker-server=https://index.docker.io/v1/ --docker-username=<dockerhub-user> --docker-password=<dockerhub-token> --docker-email=<email>
 ```
 6. Then type
 ```bash
-oc secrets link default dockerhub-creds --for=pull
+oc -n "$NS" secrets link default dockerhub-creds --for=pull
 ```
 
-
-If the secret already exists, replace command with:
+If the secret already exists, delete it first and then create it again:
 
 ```bash
-kubectl delete secret dockerhub-creds
+kubectl -n "$NS" delete secret dockerhub-creds
 ```
-
-and then paste previous command to create secret
-
-OpenShift equivalent command can use `oc` instead of `kubectl`.
 
 Verify secret:
 
 ```bash
-kubectl get secret dockerhub-creds
+kubectl -n "$NS" get secret dockerhub-creds
 ```
 
 ## Typical flow
+
 1. `make init` - initializes the repository for `env` files
-2. Fill in settings in [vars/shared_vars.yaml](vars/shared_vars.yaml).
+2. Fill in settings in [vars/shared_vars.yaml](vars/shared_vars.yaml): `k8s_namespace`,
+   `connector_id`, the `hosts` section and your iSHARE party (`ishare_client_id`,
+   `ishare_pr_iss`). The dataspace values are already set for SAGE, see
+   [Provided by the dataspace](#provided-by-the-dataspace).
 3. Decide which optional sections are needed for the participant.
-4. Fill secret values in [vars/secrets.yaml](vars/secrets.yaml) (grouped by service).
-5. `make deploy-env` - renderes `.env` files from `vars/` catalog to allow automatic scripts run later
-6. `make deploy-vault` - step to create vault for the first time. You can skip 6 and 7 if vault is already up & running 
-7. `make init-vault` - initializes vault, creates tokens and saves it to local secret file.
+4. Fill secret values in [vars/secrets.yaml](vars/secrets.yaml) (grouped by service) - every
+   `change-me-*` value, including the dashboard sign-in (`keycloak.dashboard_user` /
+   `dashboard_password`), which can manage your connector. See [Secrets](#secrets).
+5. `make deploy-env` - renders `.env` files from `vars/` to allow automatic scripts run later
+6. `make deploy-vault` - creates Vault for the first time. You can skip 6 and 7 if Vault is already up & running
+7. `make init-vault` - initializes Vault, creates tokens and saves them to a local secret file.
    Run once. Vault seals itself on every pod restart; use `make unseal-vault` after that
    (it unseals only, without re-issuing the service token). See [Vault seal](#vault-seal).
-8. `make deploy` - creates all of the containers \
-... Usually it takes several minutes to fully launch services
-9. `make sync-vault` - synchronizes vault tokens with the repository variables. Needs to be executed after all services that use key-vault are up.
-10. `make configure-keycloak` - configures keycloak
-11. `make init-identity-hub` - configures identity-hub (participant context only; Verifiable
-    Credentials are requested through the Data Space Portal)
-12. `make verify-identity-hub`
-13. Virtual connector only: `make register-virtual-participant LOGIN=<name>` per tenant.
+8. `make upload-ishare-identity P12=./your-party.p12` - validates your iSHARE certificate and
+   stores it in Vault (run it with `DRY_RUN=true` first). See [iSHARE integration](#ishare-integration).
+9. `make deploy` - creates all of the containers. Usually it takes several minutes to fully launch services
+10. `make sync-vault` - only when Vault was initialized after `make deploy`: it issues a new
+    service token, patches it into the connector and Identity Hub secrets and restarts both.
+    `make deploy` itself renders the token from `secrets/vault.secrets`.
+11. `make configure-keycloak` - configures Keycloak
+12. `make init-identity-hub` - generates your signing key pair in Vault and creates the Identity
+    Hub participant context (see [Signing keys](#signing-keys)). Verifiable Credentials are
+    requested through the Data Space Portal.
+13. Request your Verifiable Credentials in the Data Space Portal, see
+    [Onboard to dataspace as a participant](#onboard-to-dataspace-as-a-participant).
+14. `make verify-identity-hub` - checks the participant context, VCs, DID document, signing key,
+    DSP endpoint and `/capabilities`, and prints your `capability_url`.
+15. Set that `capability_url` on your party in the Participant Registry, see
+    [Participant Registry registration](#participant-registry-registration).
+16. Virtual connector only: `make register-virtual-participant LOGIN=<name>` per tenant.
     See [Adding tenants](#adding-tenants).
 
 
 ## How It Works
 
 - `deploy.yaml` triggers subsequent playbooks.
-- `deploy-env.yaml` renders `.env` and `.env.secrets` from `vars/shared_vars.yaml` and `vars/secrets.yaml` for the scripts under `scripts/`.
+- `deploy-env.yaml` renders `.env` and `secrets/vault.secrets` from `vars/shared_vars.yaml` and `vars/secrets.yaml` for the scripts under `scripts/`.
 - `deploy-secrets.yaml` loads all YAML files from `secrets/` and renders Jinja variables from `vars/shared_vars.yaml` and `vars/secrets.yaml`.
-- `deploy-databases.yaml` starts the stateful section components: connector DB, optional Keycloak DB, optional Identity Hub DB, and optional Vault.
+- `deploy-databases.yaml` starts the stateful section components: connector DB, optional Keycloak DB, optional Identity Hub DB.
+- `deploy-vault.yaml` deploys Vault and its route; it also runs on its own to initialize Vault for the first time.
 - `deploy-stateless-services.yaml` starts connector, dashboard, and optional application services.
 - `deploy-routes.yaml` creates routes for proper proxy to specific services.
-- `deploy-vault.yaml` allows to run a key-vault only to initialize it for the first time
 
 
 ## Configuration
@@ -208,28 +263,51 @@ Set proper values of `enable_identity_provider`, `enable_identity_hub`, `enable_
 
 Do not enable only one service from an optional section. The sections are grouped by responsibility, not by image count.
 
-### Provided by a dataspace
+### Provided by the dataspace
 
-Important placeholders to replace with real Data Space values:
+[vars/shared_vars.yaml](vars/shared_vars.yaml) already carries the SAGE production values:
 
-- `ISSUER_DID`
-- `FEDERATED_CATALOG_ADDRESS`
-- `DATASPACE_HUB_URL`
-- `CATALOG_API_KEY`
+| Variable | SAGE value |
+| --- | --- |
+| `issuer_did` | `did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl` - must equal the Data Space Hub's issuer DID, or every credential is rejected |
+| `federated_catalog_address` | `https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl` |
+| `data_space_hub_address` | `https://data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl` |
+| `ishare_pr_url` | `https://pr-middleware.gdds.eu` |
+| `ishare_pr_aud` | `did:ishare:EU.NL.NTRPL-12345678` |
+| `ishare_guard_dataspace_id` | `EU.DS.GND.SAGE` |
+| `catalog_api_key` | ask the dataspace operator - the dashboard's catalog browser needs it |
 
 Most important fields in [vars/shared_vars.yaml](vars/shared_vars.yaml):
 
 - `k8s_namespace`: namespace for services.
+- `application`: prefix of every Kubernetes object this guide creates, Secrets included. Two
+  deployments can share a namespace only with different values.
 - `connector_id`: connector instance identifier (set once per new connector deployment).
 - `participant_id`: automatically generated. Can be overwritten explicitly.
 - `participant_context_id`: derived from `connector_id`. Must equal the last `:` segment of
   `participant_id`.
 - `public_scheme`: public address scheme (http or https).
-- `hosts` section: host addresses for Ingress.
+- `hosts` section: host addresses for the Routes. The Identity Hub host is part of your DID,
+  so it must stay stable.
 - `is_auth`: enables/disables token-based auth for connector APIs (defaults to enabled).
-- `image_tag`: tag for connector, dashboard, keycloak, identity-hub, consumer-backend (default `latest`).
-  (participant registry, capabilities, dataspace guard) is published under `sage-latest`. The
-  extensions stay dormant unless enabled, so this is safe to keep even without iSHARE.
+- `image_tag`: tag for connector, dashboard, keycloak, identity-hub, consumer-backend (default
+  `sage-latest`, the only build carrying the iSHARE extensions).
+
+### Signing keys
+
+`make init-identity-hub` generates a P-256 key pair for your participant and stores it in your
+Vault:
+
+| Vault name | content | used by |
+| --- | --- | --- |
+| `key-1` | private key | the Identity Hub signs your STS tokens with it; the connector's data plane signs transfer (EDR) tokens |
+| `key1-public` | public key | the data plane verifies transfer tokens; `EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS` names it |
+
+The public key is published in your DID document as `<your-did>#key-1`; other participants
+verify your tokens against it. Re-runs keep an existing pair - the DID document already carries
+it. The key never leaves your Vault; do not copy a pair between deployments. If `key1-public`
+is missing, transfers fail with `No public key could be resolved for key-ID 'key1-public'`;
+re-running `make init-identity-hub` derives it from `key-1`.
 
 ### Virtual connector mode - optional, skip unless you need it
 
@@ -238,9 +316,9 @@ The default is **single-tenant**: one connector, one participant. Leave
 
 A **virtual** connector hosts several participants on one deployment - your own
 sub-organizations, or others you agree to host. Each tenant gets its own DID
-(`did:web:<identity_hub_host>:<login>`) and DSP path (`/api/dsp/<login>`), and tenants are
-added at runtime, one command each. It needs your own Keycloak, because every tenant needs a
-user there to sign in to the dashboard.
+(`did:web:<identity_hub_host>:<login>`), DSP path (`/api/dsp/<login>`) and capabilities
+(`/capabilities/<login>`), and tenants are added at runtime, one command each. It needs your
+own Keycloak, because every tenant needs a user there to sign in to the dashboard.
 
 To use it, change these in `vars/shared_vars.yaml` - everything else stays as it is:
 
@@ -255,25 +333,33 @@ To use it, change these in `vars/shared_vars.yaml` - everything else stays as it
 | `enable_identity_provider` | `true` - required |
 
 The seed context is a placeholder the connector boots with; real tenants are added later and
-do not use it.
+do not use it. Never make a tenant's login the seed context: at every boot the connector
+rewrites the seed context's stored configuration from its global settings, which would replace
+the tenant's own keys and STS client. The bare `/capabilities` answers for the seed context;
+tenants register `/capabilities/<login>`.
+
+In SAGE, [iSHARE integration](#ishare-integration) is required for a virtual connector too:
+the runtime needs an iSHARE identity of its own whether or not any tenant has one. The
+dataspace guard refreshes the member set from the Participant Registry for the whole
+connector, and `/capabilities` answers for it, so both sign as the runtime's party. Tenants
+that are iSHARE parties add their own identity on top, see [Adding tenants](#adding-tenants).
 
 #### Adding tenants
 
-Virtual mode uses two Keycloak user attributes, and `make configure-keycloak` adds a protocol
-mapper for each on the `data-space-users` client when `is_virtual_connector: true`:
+The connector's management API accepts Keycloak bearer tokens only (no API key) and reads three
+claims from them: `participant_context_id` (the tenant), `role` (`provisioner` administers the
+connector, `participant` is an ordinary tenant) and `scope` (`management-api:read`,
+`management-api:write`). With `is_virtual_connector: true`, `make configure-keycloak` sets all of
+that up in realm `Organizations`:
 
-| attribute | purpose |
+| what | why |
 | --- | --- |
-| `participant_context_id` | which tenant a user belongs to |
-| `edc_role` | `provisioner` marks the account that administers the connector, as opposed to an ordinary tenant |
+| user profile attributes `participant_context_id`, `edc_role` | Keycloak 26 silently drops undeclared attributes |
+| mappers on `data-space-users`: `participant_context_id`, `edc_role` and `edc_role` → `role` | the dashboard reads `edc_role`, the connector reads `role` |
+| default client scopes `management-api:read`, `management-api:write` on `data-space-users` | the connector refuses `v5beta` calls without them |
+| the dashboard sign-in (`keycloak.dashboard_user`) as **provisioner** of the seed context | it administers the connector; `make register-virtual-participant` signs in with it |
 
-Setting an attribute on a user is not enough on its own - without the mapper the claim never
-reaches the token and the dashboard cannot read it. Run `make configure-keycloak` before
-adding tenants.
-
-You also need one **provisioner** account in realm `Organizations`: a user carrying
-`edc_role=provisioner` plus a `participant_context_id`. Create it in the Keycloak admin
-console (Users → Add user → Attributes) - nothing in this instruction creates it for you.
+Run `make configure-keycloak` before adding tenants.
 
 Then one command per tenant:
 
@@ -290,6 +376,19 @@ context and its config, the matching Identity Hub context (which generates the S
 secret), and the tenant's Keycloak user carrying the `participant_context_id` attribute. It
 prints a temporary password to hand over out of band; Keycloak forces a change on first
 login.
+
+A tenant that is a party in the iSHARE Participant Registry brings its own CA-issued
+certificate. Pass it at registration, or re-run later to add or replace it:
+
+```bash
+make register-virtual-participant LOGIN=alice P12=./alice.p12
+```
+
+The bundle is validated as in [iSHARE integration](#ishare-integration), stored as
+`ishare-key-<login>` / `ishare-cert-<login>`, and the party id read from it goes into the
+tenant's participant context config. The command then prints the tenant's `capability_url`,
+`https://<connector_host>/capabilities/<login>` - what the party registers in the PR. A
+re-run without `P12` keeps an identity stored earlier; `REMOVE=true` deletes it with the rest.
 
 Re-running is safe - existing contexts and users are left alone. To free a login:
 
@@ -308,59 +407,59 @@ Database service names (default):
 - keycloak DB: <application>-keycloak-db
 - identity-hub DB: <application>-identity-hub-db
 
-### iSHARE integration (optional)
+### iSHARE integration
 
-Only needed when joining an **iSHARE-based dataspace** (e.g. SAGE). It adds authenticated
-Participant Registry (PR) access, an iSHARE Satellite `/capabilities` endpoint (port 8087, exposed
-via its own Route at `https://{{ connector_host }}/capabilities`), and a **dataspace guard** that
-checks every incoming DSP request (catalog, contract negotiation, transfer) against the PR-derived
-member set.
+Required in SAGE. It adds authenticated Participant Registry (PR) access, an iSHARE Satellite
+`/capabilities` endpoint (port 8087, exposed via its own Route at
+`https://{{ connector_host }}/capabilities`), and a **dataspace guard** that checks every
+incoming DSP request (catalog, contract negotiation, transfer) against the PR-derived member
+set.
 
 Prerequisites:
 
-1. A CA-signed certificate (iSHARE rejects self-signed) and a participant registration approved in the PR.
+1. A CA-signed certificate (iSHARE rejects self-signed) and a party registration approved in
+   the PR, see [Participant Registry registration](#participant-registry-registration).
 2. `image_tag: sage-latest` (the image that bundles the extensions).
-3. Private key + certificate chain stored in Vault (KV v2 at `secret/`). Use the helper in
-   [`bin/key-tools`](../../../bin/key-tools/README.md) — it parses a combined PEM (key + cert chain)
-   and writes both secrets (`ishare-private-key`, `ishare-certificate-chain`). Point it at Vault via
-   a port-forward to the Vault pod:
+3. The private key and certificate chain stored in Vault. The CA issues them as a `.p12` bundle
+   with a password: the iSHARE test CA through
+   [EJBCA enrollment](https://ca7.isharetest.net:8442/ejbca/ra/enrollmakenewrequest.xhtml),
+   production through an eIDAS certificate service provider. After `make init-vault`, with
+   `make deploy-env` run since the last change to `vars/shared_vars.yaml`:
 
    ```bash
-   kubectl -n <namespace> port-forward svc/<application>-vault-<connector_id>-ih 8200:8200 &
-   export VAULT_ADDR="http://127.0.0.1:8200"
-   export VAULT_TOKEN="<root-or-service-token>"   # from the Vault init output
-
-   cd ../../../bin/key-tools && pip install -r requirements.txt
-   python upload_private_key_to_vault.py \
-     --combined-file ./pcss-public-connector-combined.pem \
-     --mount-point secret
+   make upload-ishare-identity P12=./acme.p12 DRY_RUN=true
+   make upload-ishare-identity P12=./acme.p12
    ```
 
-   See [bin/key-tools/README.md](../../../bin/key-tools/README.md) for the full workflow, including
-   obtaining the certificate and converting a `.p12` into the combined PEM.
+   The first command only validates, the second stores the key under `ishare_vault_key_secret`
+   and the chain under `ishare_vault_cert_secret`, through the Vault route. The bundle password
+   is prompted for, or read from `ISHARE_P12_PASSWORD`. A key and chain as separate PEM files
+   work too: `KEY_PEM=key.pem CERT_PEM=chain.pem` instead of `P12=`.
+
+   Nothing is stored unless the pair would pass the registry: an RSA key of at least 2048 bits
+   belonging to the leaf certificate, and a certificate that is currently valid. A PKCS#1 key is
+   re-encoded as the PKCS#8 the connector requires, and the chain is stored leaf-first. The
+   command prints the party id read from the certificate - the value for `ishare_client_id`.
+   Upload the certificate of the party this connector is registered as: a bundle of another
+   party makes the PR answer every token request with `invalid_client`.
 
 Identifiers — these must line up with the PR registration, or `/connect/token` rejects the connector before any API call happens:
 
 - `ishare_client_id` and `ishare_pr_iss` — **the same value**: the party's EORI Number exactly as the leaf certificate carries it (subject `serialNumber`, e.g. `EU.EORI.NN0000000000`), not the iSHARE 2.1 DID form.
-- `ishare_pr_aud` — the PR's own party id. Read it, don't guess:
+- `ishare_pr_aud` — the PR's own party id (set for SAGE). For another PR, read it, don't guess:
 
   ```bash
   curl -s $ISHARE_PR_URL/capabilities | jq -r .capabilities_token \
     | cut -d. -f2 | base64 -d 2>/dev/null | jq -r .capabilities_info.party_id
   ```
 
-- The private key must be **PKCS#8** (`-----BEGIN PRIVATE KEY-----`). Convert a PKCS#1 key with
-  `openssl pkcs8 -topk8 -nocrypt -in key.pem -out key.pkcs8.pem`.
-
-Ask the dataspace operator to confirm two things in your PR registration: that **your certificate is attached to the party** (a registered party without a certificate still fails), and that its `TermsOfUse` / `AccessionAgreement` names the dataspace — otherwise the connector authenticates but stays invisible to catalog crawlers and guards.
-
-For failure signatures and how to read them, see [iSHARE extensions — Troubleshooting](../../../src/shared-extensions/ishare/README.md#troubleshooting). 
+For failure signatures and how to read them, see [iSHARE extensions — Troubleshooting](../../../src/shared-extensions/ishare/README.md#troubleshooting).
 
 `vars/shared_vars.yaml` settings (rendered into the connector ConfigMap):
 
 | Variable | Meaning |
 |----------|---------|
-| `ishare_auto_init` | Fetch a PR token at startup. `false` keeps the extension dormant. |
+| `ishare_auto_init` | Fetch a PR token at startup, so a misconfiguration shows in the boot log. |
 | `ishare_pr_url` | Base URL of the Participant Registry. |
 | `ishare_client_id` | This participant's iSHARE id as registered in the PR (see above). |
 | `ishare_pr_iss` / `ishare_pr_aud` | `iss`/`sub` and `aud` of the PR client assertion. |
@@ -368,13 +467,65 @@ For failure signatures and how to read them, see [iSHARE extensions — Troubles
 | `ishare_guard_enabled` | Turn the incoming-DSP membership guard on/off. |
 | `ishare_guard_mode` | `audit` = log would-be denials but allow; `enforce` = reject non-members. |
 | `ishare_guard_dataspace_id` | Only parties with an agreement for this dataspace count as members (empty = any registered party). |
-| `ishare_guard_allowed_ids` | Comma-separated DIDs/EORIs always treated as members — bridge while PR registrations are incomplete. |
+| `ishare_guard_allowed_ids` | Comma-separated DIDs always treated as members — bridge while PR registrations are incomplete. Each entry must equal the calling connector's `edc.participant.id` character for character: the guard compares the caller's DCP identity, which is always its DID, so an EORI never matches, and neither does a DID carrying another environment's host. |
 
-Rollout: start with `ishare_guard_mode: audit`, confirm the logs list the expected members and that your own identity would pass, then switch to `enforce`.
+Rollout: start with `ishare_guard_mode: audit`, confirm the logs list the expected members and
+that your own identity would pass, then switch to `enforce`. Before enforcing, add the SAGE
+federated catalog to `ishare_guard_allowed_ids`, so it keeps crawling your offers:
+`did:web:federated-catalog-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:authority`.
+
+The connector log shows at boot:
+
+```
+iShare Core Extension initialized successfully (default party '<your EORI>', context '<participant_context_id>'; ...)
+Successfully fetched new token, valid for ... seconds
+```
+
+A `Token request failed with status 400: {"error":"invalid_client"...}` instead means the PR
+does not accept your party: see [FAQ & debugging](#faq--debugging).
+
+#### Participant Registry registration
+
+Ask the dataspace operator to register your party, or check your existing registration, with:
+
+| Field | Value | Why |
+| --- | --- | --- |
+| party id | your EORI, as in the certificate's subject `serialNumber` | the PR checks `client_id` against the certificate |
+| certificate | attached to the party | a party without a certificate fails authentication |
+| `capability_url` | see the [onboarding options](#onboarding-options) | catalogs and guards read your DID and DSP endpoint there |
+| role | `ServiceProvider` | the federated catalog only lists service providers |
+| tags | `connector` | the federated catalog only lists parties tagged `connector` |
+| agreement (`TermsOfUse` / `AccessionAgreement`) | names the dataspace `EU.DS.GND.SAGE` | catalogs and guards count only members of the dataspace |
+| adherence | active | inactive parties are skipped |
+
+The `capability_url` must be reachable from the internet and answer with a signed
+`capabilities_token` whose `participant_did` is your DID and which publishes a `connector-dsp`
+feature; `make verify-identity-hub` checks both. The federated catalog logs every party it
+skips with the reason (`capabilities ... unreachable`, `publish no public feature with id in
+[connector-dsp, dsp]`, `no did:web available`).
+
+#### Virtual connector: the runtime's identity and the tenants'
+
+A virtual connector holds two kinds of iSHARE identity:
+
+| identity | Vault names | signs | set up with |
+| --- | --- | --- | --- |
+| the runtime's own | `ishare_vault_key_secret`, `ishare_vault_cert_secret` | calls made for the whole connector: the guard's member refresh and the default `/capabilities` | `make upload-ishare-identity`, above |
+| one per tenant | `ishare-key-<login>`, `ishare-cert-<login>` | calls made as that tenant, and its capabilities at `/capabilities/<login>` | `make register-virtual-participant ... P12=`, see [Adding tenants](#adding-tenants) |
+
+Neither stands in for the other: the registry checks `client_id` against the certificate's
+subject `serialNumber`, so every call is signed by the party it claims to be. A tenant without
+an identity of its own acts as the runtime's party for its PR calls, but has no
+`/capabilities/<login>` (it answers 404) and so cannot be registered in the PR: in SAGE, give
+every tenant its own certificate.
 
 ## Secrets
 
-See [secrets/README.md](secrets/README.md) for detailed examples and templates.
+See [secrets/README.md](secrets/README.md) for detailed examples and templates. Secret values
+are maintained centrally in [vars/secrets.yaml](vars/secrets.yaml) and referenced from secret
+manifests with `{{ secrets.<service>.<key> }}`. Services that share components must carry
+matching credentials (for example the database user in both the database and the connector
+secret); if they diverge, the section deploys but does not work.
 
 ### Normal secrets
 Use this random generator for all password-like values:
@@ -393,18 +544,39 @@ IH_USER="super-user";  IH_SECRET="$(openssl rand -base64 24 | tr -d '\r\n')"; pr
 After deployment, you can check the status of resources:
 
 ```bash
-kubectl -n <namespace> get deploy,svc,ingress
+kubectl -n <namespace> get deploy,sts,svc,route
 ```
 
+Then:
+
+```bash
+make verify-identity-hub
+```
+
+It checks, for your participant: the Identity Hub participant context, the stored Verifiable
+Credentials, the DID document and its service endpoints, that the DID document publishes the
+signing key held in Vault, that the DSP endpoint answers, and that `/capabilities` returns a
+token advertising your DID and DSP endpoint. It ends by printing the `capability_url` to
+register in the Participant Registry.
 
 ### API paths
 
 - Management API: `<public_scheme>://<connector_host>/api/management/v3/…`, or
-  `…/api/management/v5beta/participants/<participant-context-id>/…` in virtual mode.
+  `…/api/management/v5beta/participants/<participant-context-id>/…` in virtual mode. It accepts
+  Keycloak bearer tokens only - an `x-api-key` is answered with `{"error":"Missing Authorization
+  header"}`. For scripts, sign in as the dashboard user:
+
+  ```bash
+  curl -s -X POST https://<keycloak_host>/realms/Organizations/protocol/openid-connect/token \
+    -d grant_type=password -d client_id=data-space-users \
+    --data-urlencode username=<dashboard_user> --data-urlencode password=<dashboard_password> | jq -r .access_token
+  ```
 - DSP: `<public_scheme>://<connector_host>/api/dsp/<participant-context-id>/2025-1`,
   protocol string `dataspace-protocol-http:2025-1`.
-  `GET <dsp>/.well-known/dspace-version` needs no auth and is the quickest check that the
-  participant context resolves.
+  `GET <public_scheme>://<connector_host>/api/dsp/<participant-context-id>/.well-known/dspace-version`
+  needs no auth and is the quickest check that the participant context resolves.
+- Capabilities: `<public_scheme>://<connector_host>/capabilities` (and
+  `…/capabilities/<login>` per tenant in virtual mode).
 - Federated catalog: since EDC 0.17.0 its REST API is served on the *management* context at
   `<federated_catalog_address>/api/catalog`, and queries go to
   `<federated_catalog_address>/api/catalog/v4/catalogs/request`.
@@ -420,7 +592,15 @@ Use Data Space Portal to register yourself as a participant to a dataspace. It c
 4. [If you deployed a connector] Request for Verifiable Credentials - fill necessary information and:
     - You can pass api_key to your identity hub so that portal injects VCs automatically straight to your identity hub
     - You can omit that and copy curl command, paste it into console, change API_KEY by yourself (identity hub's super-user key) and run the command
+
+    Then set the `capability_url` of your party in the Participant Registry to your own
+    connector's `/capabilities`, see [Participant Registry registration](#participant-registry-registration).
 5. [If you decided to use PSNC managed connector] Register in the dataspace's virtual connector - click 'Register now' in the Connectors page, and provide your participant name which will be used as login
+    - If your organisation is a party in the iSHARE Participant Registry, tick "I am a party in the iSHARE Participant Registry" and upload your `.p12` (or certificate chain and private key as PEM), at registration or later from the Connectors page. The party id is read from the certificate, and the key is stored in the managed connector's vault
+    - Set the `capability_url` of your party in the Participant Registry to
+      `https://sage-public-connector-sage-data-space.apps.bst2.paas.psnc.pl/capabilities/<your-login>`,
+      with the login from the step above - before registering or right after. Without it the
+      federated catalog does not list your offers and other connectors' guards reject you.
 6. Check your offers in Federated Catalog browser
 
 ## Notes
@@ -429,11 +609,11 @@ Use Data Space Portal to register yourself as a participant to a dataspace. It c
 - Databases and storage are deployed as StatefulSets because they own persistent data; a standalone PVC is just storage allocation and not a workload controller.
 - Vault deployment covers Kubernetes resources only. Vault initialization, unseal, and secret bootstrap still require an explicit operational step after deployment.
 - Storage and consumer-backend services are created when `enable_storage=true`.
-- Images come from Docker Hub: `psncedcmvds/connector`, `psncedcmvds/data-dashboard`, `psncedcmvds/consumer-backend`, `psncedcmvds/identity-hub`.
+- Images come from Docker Hub: `psncedcmvds/connector`, `psncedcmvds/data-dashboard`, `psncedcmvds/consumer-backend`, `psncedcmvds/identity-hub`, `psncedcmvds/identity-provider`.
 - Templates in `templates/*.yaml` are rendered by Ansible (they contain Jinja `{% if %}` blocks).
 
 Critical note:
-Those instructions were run for a full-deployment. If you want to launch only some of the services, you have to disable/enable desired ones and then provide proper hosts/addresses/secrets for services that are not deployed by your organization but you want to use. 
+Those instructions were run for a full-deployment. If you want to launch only some of the services, you have to disable/enable desired ones and then provide proper hosts/addresses/secrets for services that are not deployed by your organization but you want to use.
 
 Operational note:
 `make deploy` only creates the Vault pod and its persistent storage. Initialization, unseal and
@@ -442,7 +622,8 @@ secret seeding are separate, explicit steps - see [Vault seal](#vault-seal).
 ### Vault seal
 
 `make init-vault` initializes Vault, unseals it, writes the policy and service token, and
-patches that token into the `connector-secret` / `identity-hub-secret` Kubernetes secrets.
+patches that token into the `<application>-connector-secret` / `<application>-identity-hub-secret`
+Kubernetes secrets.
 Run it once, after `make deploy-vault`.
 
 The unseal key and root token are written to `secrets/vault.secrets` on **your workstation**
@@ -471,15 +652,8 @@ recovered. `make unseal-vault` then prompts for `vault_key_threshold` of them, o
 `VAULT_UNSEAL_KEYS` in `.env`: that puts every share back on one machine and undoes the split.
 Changing the threshold on an existing Vault needs `vault operator rekey`, not a re-init.
 
-Secret values should be maintained centrally in [vars/secrets.yaml](vars/secrets.yaml) and referenced from secret manifests with `{{ secrets.<service>.<key> }}`.
-
-Secret values should be maintained centrally in [vars/secrets.yaml](vars/secrets.yaml) and referenced from secret manifests with `{{ secrets.<service>.<key> }}`.
-
-Critical note:
-Different services must contain matching credentials as they share components or use each others. If they diverge, the section deploys but does not work.
-
-Data Space note:
-Fill `issuer_did`, `federated_catalog_address`, `data_space_hub_address` in `vars/shared_vars.yaml`.
+Back up `secrets/vault.secrets`: without the unseal key the Vault - and with it your signing
+keys and iSHARE certificate - cannot be opened again.
 
 ## Practical Rules
 
@@ -489,6 +663,32 @@ Fill `issuer_did`, `federated_catalog_address`, `data_space_hub_address` in `var
 - Keep section ownership strict. Do not move services between sections just because two images happen to talk to each other.
 
 ### FAQ & debugging
+
+**`Token request failed with status 400: {"error":"invalid_client","error_description":"invalid client"}` in the connector log.**
+The Participant Registry does not accept your party's client assertion: the certificate in
+Vault does not belong to `ishare_client_id` (for example a bundle of another party), or the
+party is not registered, or not with that certificate. Check what the certificate carries:
+`make upload-ishare-identity P12=... DRY_RUN=true` prints its party id, which must equal
+`ishare_client_id` and `ishare_pr_iss`. Upload the right bundle, or ask the operator to attach
+that certificate to your party.
+
+**`No public key could be resolved for key-ID 'key1-public'` on a transfer.** The data plane
+verifies transfer tokens with the Vault secret `key1-public`. Re-run `make init-identity-hub`:
+it derives the public key from `key-1` and stores it. See [Signing keys](#signing-keys).
+
+**Contract negotiation fails with DSP `401` and reason `"Unauthorized"` (no trailing period),
+while the federated catalog lists your offers.** A token arrived and failed verification. The
+usual causes: the requester's Identity Hub cannot answer presentation queries (the
+`EDC_JSONLD_HTTPS_ENABLED` setting, rendered by this guide), missing Verifiable Credentials
+(`make verify-identity-hub`), or a DID document publishing a key the Identity Hub does not hold
+(`make init-identity-hub RECREATE=true`). The reason `"Unauthorized."` (with a period) means no
+token was presented at all. A crawled catalog proves little: answering a catalog request only
+verifies the caller, it never queries your own Identity Hub.
+
+**Your offers do not show up in the federated catalog.** Check the
+[Participant Registry registration](#participant-registry-registration) (role, tag, dataspace
+agreement, `capability_url`) and run `make verify-identity-hub`. The federated catalog refreshes
+its target list every minute and logs each party it skips, with the reason.
 
 **The dashboard shows "Insufficient permissions" although the user has every role.** Check the connector log for:
 

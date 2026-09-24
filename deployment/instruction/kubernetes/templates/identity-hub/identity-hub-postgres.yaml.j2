@@ -49,17 +49,17 @@ spec:
             - name: POSTGRESQL_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: "identity-hub-db-secret"
+                  name: "{{ application }}-identity-hub-db-secret"
                   key: POSTGRES_USER
             - name: POSTGRESQL_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: "identity-hub-db-secret"
+                  name: "{{ application }}-identity-hub-db-secret"
                   key: POSTGRES_PASSWORD
             - name: POSTGRESQL_DATABASE
               valueFrom:
                 secretKeyRef:
-                  name: "identity-hub-db-secret"
+                  name: "{{ application }}-identity-hub-db-secret"
                   key: POSTGRES_DB
           volumeMounts:
             - name: data

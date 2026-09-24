@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: help init check-env deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub register-virtual-participant migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
+.PHONY: help init check-env deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
 
 ANSIBLE_PLAYBOOK ?= ansible-playbook
 ANSIBLE_ARGS ?=
@@ -15,6 +15,11 @@ LOGIN ?=
 REMOVE ?= false
 CONFIRM ?=
 DRY_RUN ?= false
+RECREATE ?= false
+P12 ?=
+KEY_PEM ?=
+CERT_PEM ?=
+PARTY_ID ?=
 
 PROJECT_ROOT := $(abspath ../../..)
 PYTHON_VENV ?= $(PROJECT_ROOT)/venv
@@ -105,9 +110,10 @@ configure-keycloak: configure-participant ensure-connector ## Run full Keycloak 
 render-dataspace-config: check-env ## Render dataspace JSON config based on generated env files
 	bash $(CONFIGURE_SCRIPTS_DIR)/render-dataspace-config.sh ./$(ENV_FILE) $(DATASPACE_CONFIG_DIR)
 
-init-identity-hub: render-dataspace-config ## Initialize dataspace objects in IH and connector
+init-identity-hub: render-dataspace-config ## Generate the signing key pair in Vault and create the IH participant context (RECREATE=true replaces a context publishing another key)
 	@args="--config $(DATASPACE_CONFIG_DIR)"; \
 	if [ -n "$(PARTICIPANT)" ]; then args="$$args --participant $(PARTICIPANT)"; fi; \
+	if [ "$(RECREATE)" = "true" ] || [ "$(RECREATE)" = "1" ]; then args="$$args --recreate"; fi; \
 	bash $(CONFIGURE_SCRIPTS_DIR)/init-identity-hub.sh $$args
 
 verify-identity-hub: render-dataspace-config ## Verify dataspace state using the same generated config
@@ -116,14 +122,27 @@ verify-identity-hub: render-dataspace-config ## Verify dataspace state using the
 	if [ "$(VERIFY_VERBOSE)" = "true" ] || [ "$(VERIFY_VERBOSE)" = "1" ]; then args="$$args --verbose"; fi; \
 	bash $(CONFIGURE_SCRIPTS_DIR)/verify-identity-hub.sh $$args
 
-register-virtual-participant: check-env ## Provision one tenant on a virtual connector (LOGIN=<name>, REMOVE=true to undo)
+register-virtual-participant: check-env ## Provision one tenant on a virtual connector (LOGIN=<name>, REMOVE=true to undo; P12=<file> or KEY_PEM= CERT_PEM= for its own iSHARE identity)
 	@if [ -z "$(LOGIN)" ]; then \
 		echo "Set LOGIN=<name>, e.g. make register-virtual-participant LOGIN=alice"; \
 		exit 1; \
 	fi
 	@args="--login $(LOGIN) --env ./$(ENV_FILE)"; \
 	if [ "$(REMOVE)" = "true" ] || [ "$(REMOVE)" = "1" ]; then args="$$args --remove"; fi; \
+	if [ -n "$(P12)" ]; then args="$$args --ishare-p12 $(P12)"; fi; \
+	if [ -n "$(KEY_PEM)" ]; then args="$$args --ishare-key $(KEY_PEM)"; fi; \
+	if [ -n "$(CERT_PEM)" ]; then args="$$args --ishare-cert $(CERT_PEM)"; fi; \
+	if [ -n "$(PARTY_ID)" ]; then args="$$args --ishare-client-id $(PARTY_ID)"; fi; \
 	VAULT_SECRETS_FILE=$(VAULT_SECRETS_FILE) bash $(CONFIGURE_SCRIPTS_DIR)/register-virtual-participant.sh $$args
+
+upload-ishare-identity: check-env ## Validate this runtime's iSHARE key + certificate chain and store them in Vault (P12=<file>, or KEY_PEM=<pem> CERT_PEM=<pem>; DRY_RUN=true only validates)
+	@args="--env ./$(ENV_FILE)"; \
+	if [ -n "$(P12)" ]; then args="$$args --p12 $(P12)"; fi; \
+	if [ -n "$(KEY_PEM)" ]; then args="$$args --key $(KEY_PEM)"; fi; \
+	if [ -n "$(CERT_PEM)" ]; then args="$$args --cert $(CERT_PEM)"; fi; \
+	if [ -n "$(PARTY_ID)" ]; then args="$$args --client-id $(PARTY_ID)"; fi; \
+	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
+	VAULT_SECRETS_FILE=$(VAULT_SECRETS_FILE) bash $(CONFIGURE_SCRIPTS_DIR)/upload-ishare-identity.sh $$args
 
 migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0 (DESTRUCTIVE; DRY_RUN=true to preview)
 	@args=""; \

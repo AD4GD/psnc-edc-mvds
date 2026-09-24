@@ -27,6 +27,10 @@ data:
   EDC_ENCRYPTION_AES_KEY_ALIAS: "{{ identity_hub_aes_key_alias }}"
   EDC_IH_IAM_PUBLICKEY_PATH: "/certs/consumer_public.pem"
   EDC_MVD_CREDENTIALS_PATH: app
+  # Without these every inbound presentation query fails (remote @context), and counterparties
+  # answer DSP with 401 "Unauthorized".
+  EDC_JSONLD_HTTP_ENABLED: "true"
+  EDC_JSONLD_HTTPS_ENABLED: "true"
 
   # Persistence
   EDC_SQL_SCHEMA_AUTOCREATE: "true"

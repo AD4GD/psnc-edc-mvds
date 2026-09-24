@@ -208,13 +208,19 @@ services:
       KC_DB_USERNAME: ${KEYCLOAK_DB_USER}
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
       KC_HOSTNAME: https://${KEYCLOAK_HOST}
-      KC_HOSTNAME_ADMIN: https://${KEYCLOAK_HOST}
-      KC_PROXY: edge
+      KC_HOSTNAME_STRICT: 'false'
+      KC_PROXY_HEADERS: xforwarded
       KC_HTTP_ENABLED: 'true'
-      KC_HEALTH_ENABLED: 'true'
-      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USER}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # Keycloak 26 creates the admin from these on first start only. KC_PROXY is gone in 26, and
+      # with KC_HEALTH_ENABLED plus KC_HOSTNAME_ADMIN the optimized image exits with code 2.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       KC_CACHE: local
+      # Realm imported on first start: the connector-side Organizations realm.
+      KC_REALM_PROFILE: participant
+      KC_REALM_DISPLAY_NAME: ${CONNECTOR_ID}
+      DASHBOARD_DOMAIN: ${PUBLIC_SCHEME}://${DASHBOARD_HOST}
+      FC_CLIENT_SECRET: ${CATALOG_CLIENT_SECRET}
     depends_on:
       keycloak-db:
         condition: service_healthy

@@ -450,6 +450,7 @@ curl -X GET http://localhost:8080/api/ishare/frameworks
 |----------|---------|
 | `HTTP 202` + `invalid client id` | `ishare.pr.iss` is not in the PR's client registry at all. |
 | `HTTP 401` + `unauthorized` | The id is known, but no certificate registered on that party matches the presented `x5c` — including the common case of a party registered with **no certificate attached**. |
+| `HTTP 400` + `{"error":"invalid_client"}` | `pr-middleware.gdds.eu`'s answer to both cases above: typically a key and certificate in Vault that belong to another party than `ishare.pr.iss`, or a party not registered with that certificate. |
 | `HTTP 200` | Accepted. |
 
 Registering the party is therefore not enough: the PR matches the `x5c` against a certificate stored on the party. Inspect what it holds with `GET $ISHARE_PR_URL/parties/<party_id>` (needs a token) and look at the `certificates` array.

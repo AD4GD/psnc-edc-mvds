@@ -7,6 +7,28 @@
     - vars/secrets.yaml
 
   tasks:
+    # The identity API and Keycloak are public routes, so a value from the template is a known password.
+    - name: Refuse template secrets
+      vars:
+        checked_sections: >-
+          {{ ['connector_db', 'connector']
+             + (['keycloak_db', 'keycloak'] if enable_identity_provider | bool else [])
+             + (['identity_hub_db', 'identity_hub'] if enable_identity_hub | bool else [])
+             + (['storage', 'consumer_backend'] if enable_storage | bool else []) }}
+        leftovers: >-
+          {%- set out = [] -%}
+          {%- for section in checked_sections -%}{%- for key, value in secrets[section] | dictsort -%}
+          {%- if value is string and 'change-me' in value -%}{%- set _ = out.append(section ~ '.' ~ key) -%}{%- endif -%}
+          {%- endfor -%}{%- endfor -%}
+          {%- if secrets.identity_hub.ih_api_superuser_key == 'c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=' -%}
+          {%- set _ = out.append('identity_hub.ih_api_superuser_key') -%}{%- endif -%}
+          {{ out | join(', ') }}
+      ansible.builtin.assert:
+        that:
+          - leftovers | length == 0
+        fail_msg: "vars/secrets.yaml still holds template values: {{ leftovers }}. Replace them - see README \"Secrets\"."
+        quiet: true
+
     - name: Render .env for scripts
       ansible.builtin.template:
         src: templates/env/dotenv.j2

@@ -216,14 +216,14 @@ upsert_env "$VAULT_SECRETS_FILE" "VAULT_SERVICE_TOKEN" "$VAULT_SERVICE_TOKEN"
 
 patch_payload="$(jq -cn --arg token "$VAULT_SERVICE_TOKEN" '{stringData: {EDC_VAULT_HASHICORP_TOKEN: $token}}')"
 
-if kubectl -n "$NAMESPACE" get secret connector-secret >/dev/null 2>&1; then
-  kubectl -n "$NAMESPACE" patch secret connector-secret --type merge -p "$patch_payload" >/dev/null
-  echo "Patched connector-secret with generated Vault token"
+if kubectl -n "$NAMESPACE" get secret "${APPLICATION_NAME}-connector-secret" >/dev/null 2>&1; then
+  kubectl -n "$NAMESPACE" patch secret "${APPLICATION_NAME}-connector-secret" --type merge -p "$patch_payload" >/dev/null
+  echo "Patched ${APPLICATION_NAME}-connector-secret with generated Vault token"
 fi
 
-if kubectl -n "$NAMESPACE" get secret identity-hub-secret >/dev/null 2>&1; then
-  kubectl -n "$NAMESPACE" patch secret identity-hub-secret --type merge -p "$patch_payload" >/dev/null
-  echo "Patched identity-hub-secret with generated Vault token"
+if kubectl -n "$NAMESPACE" get secret "${APPLICATION_NAME}-identity-hub-secret" >/dev/null 2>&1; then
+  kubectl -n "$NAMESPACE" patch secret "${APPLICATION_NAME}-identity-hub-secret" --type merge -p "$patch_payload" >/dev/null
+  echo "Patched ${APPLICATION_NAME}-identity-hub-secret with generated Vault token"
 fi
 
 if kubectl -n "$NAMESPACE" get deploy "${APPLICATION_NAME}-connector" >/dev/null 2>&1; then

@@ -8,6 +8,8 @@
 #   2. the connector participant context and its config (management API v5beta)
 #   3. the matching Identity Hub participant context
 #   4. the tenant's Keycloak user, carrying the participant_context_id attribute
+#   5. optionally the tenant's own iSHARE identity: its key and certificate chain in
+#      Vault (via upload-ishare-identity.sh) and its party id in the context config
 #
 # Running a virtual connector means running your own Keycloak: every tenant needs
 # a user there, and only its admin can create one. The deployment's Keycloak
@@ -20,6 +22,7 @@
 #   ./register-virtual-participant.sh --login alice
 #   ./register-virtual-participant.sh --login alice --env ./.env
 #   ./register-virtual-participant.sh --login alice --remove
+#   ./register-virtual-participant.sh --login alice --ishare-p12 alice.p12
 #
 # Reads the generated .env used by the other configure scripts, plus
 # secrets/vault.secrets for VAULT_SERVICE_TOKEN.
@@ -41,14 +44,25 @@ LOGIN=""
 ENV_FILE="./.env"
 VAULT_SECRETS_FILE="${VAULT_SECRETS_FILE:-./secrets/vault.secrets}"
 REMOVE=false
+# Not ISHARE_*: those names belong to the runtime's own identity in the env file.
+TENANT_ISHARE_P12=""
+TENANT_ISHARE_KEY=""
+TENANT_ISHARE_CERT=""
+TENANT_ISHARE_CLIENT_ID=""
 
 usage() {
-    echo "Usage: $0 --login <name> [--env <file>] [--remove]"
+    echo "Usage: $0 --login <name> [--env <file>] [--remove] [iSHARE options]"
     echo ""
     echo "Options:"
     echo "  --login <name>      Tenant login; becomes the participant context id (required)"
     echo "  --env <file>        Generated env file (default: ./.env)"
     echo "  --remove            Remove everything this script creates for <name>"
+    echo ""
+    echo "The tenant's own iSHARE identity (optional; kept on re-runs that omit it):"
+    echo "  --ishare-p12 <file>        PKCS#12 bundle; password from ISHARE_P12_PASSWORD or a prompt"
+    echo "  --ishare-key <pem>         private key, together with --ishare-cert"
+    echo "  --ishare-cert <pem>        certificate chain"
+    echo "  --ishare-client-id <eori>  only for a certificate without a subject serialNumber"
     exit 1
 }
 
@@ -60,6 +74,14 @@ while [[ $# -gt 0 ]]; do
             ENV_FILE="$2"; shift 2 ;;
         --remove)
             REMOVE=true; shift ;;
+        --ishare-p12)
+            TENANT_ISHARE_P12="$2"; shift 2 ;;
+        --ishare-key)
+            TENANT_ISHARE_KEY="$2"; shift 2 ;;
+        --ishare-cert)
+            TENANT_ISHARE_CERT="$2"; shift 2 ;;
+        --ishare-client-id)
+            TENANT_ISHARE_CLIENT_ID="$2"; shift 2 ;;
         -h|--help)
             usage ;;
         *)
@@ -86,6 +108,21 @@ ok()   { echo "[register-virtual-participant] $(date +%H:%M:%S) OK: $*"; }
 warn() { echo "[register-virtual-participant] $(date +%H:%M:%S) WARNING: $*"; }
 fail() { echo "[register-virtual-participant] $(date +%H:%M:%S) FAIL: $*" >&2; exit 1; }
 
+# Expands ${VAR} references the way the shell does when it sources the file, without
+# evaluating anything else.
+expand_refs() {
+    local rest="$1" out="" name
+    local re='^([^$]*)\$\{([A-Za-z_][A-Za-z0-9_]*)\}(.*)$'
+    while [[ "$rest" =~ $re ]]; do
+        name="${BASH_REMATCH[2]}"
+        out+="${BASH_REMATCH[1]}${!name:-}"
+        rest="${BASH_REMATCH[3]}"
+    done
+    printf '%s' "${out}${rest}"
+}
+
+# The docker .env references earlier keys (${VAR}) and carries trailing "# comments", so both
+# are resolved as the shell would; single-quoted values stay literal.
 load_dotenv_file() {
     local file="$1" line key value
     while IFS= read -r line || [[ -n "$line" ]]; do
@@ -97,6 +134,10 @@ load_dotenv_file() {
         value="${line#*=}"
         key="$(echo "$key" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
         value="$(echo "$value" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+        if [[ "${value:0:1}" != "'" ]]; then
+            [[ "${value:0:1}" == '"' ]] || value="${value%%[[:space:]]#*}"
+            value="$(expand_refs "$value")"
+        fi
         export "$key=$value"
     done < "$file"
 }
@@ -168,8 +209,12 @@ VAULT_ADDRESS="$(env_value VAULT_ADDRESS)"
 VAULT_SECRET_MOUNT="$(env_value VAULT_SECRET_MOUNT)"
 VAULT_SECRET_MOUNT="${VAULT_SECRET_MOUNT:-secret}"
 VAULT_SERVICE_TOKEN="$(env_value VAULT_SERVICE_TOKEN)"
-CONNECTOR_API_KEY="$(env_value CONNECTOR_API_KEY)"
 IDENTITY_HUB_SUPERUSER_KEY="$(env_value IDENTITY_HUB_SUPERUSER_KEY)"
+# The management API takes Keycloak bearer tokens only; the provisioner signs in as the dashboard user.
+PROVISIONER_USER="$(env_value DASHBOARD_USER_NAME)"
+PROVISIONER_PASS="$(env_value DASHBOARD_USER_PASS)"
+USER_CLIENT_ID="$(env_value USER_CLIENT_ID)"
+USER_CLIENT_ID="${USER_CLIENT_ID:-data-space-users}"
 DATASPACE_PROFILE="$(env_value DATASPACE_PROFILE)"
 DATASPACE_PROFILE="${DATASPACE_PROFILE:-http-dsp-profile-2025-1}"
 IS_VIRTUAL_CONNECTOR="$(env_value IS_VIRTUAL_CONNECTOR)"
@@ -195,8 +240,41 @@ STS_SECRET_ALIAS="${LOGIN}-sts-secret"
 # Vault rejects the long DID-derived name, so key aliases use the login instead.
 PUBLIC_KEY_ALIAS="${LOGIN}#key-1"
 PRIVATE_KEY_ALIAS="${LOGIN}#key-1-private"
+# The same vault names the data space hub gives portal-registered tenants.
+TENANT_ISHARE_KEY_ALIAS="ishare-key-${LOGIN}"
+TENANT_ISHARE_CERT_ALIAS="ishare-cert-${LOGIN}"
+TENANT_ISHARE_PARTY_ID=""
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 MGMT_CONTEXT='["https://w3id.org/edc/connector/management/v2"]'
+
+# ---------------------------------------------------------------------------
+# Management API token
+# ---------------------------------------------------------------------------
+
+# A provisioner token: the connector reads role=provisioner and the management-api:read /
+# management-api:write scopes from it, which make configure-keycloak sets up in virtual mode.
+management_token() {
+    local response status token
+    response=$(curl -sk -w "\n%{http_code}" \
+        -X POST "${KEYCLOAK_ADDRESS%/}/realms/${REALM_NAME}/protocol/openid-connect/token" \
+        -H "Content-Type: application/x-www-form-urlencoded" \
+        --data-urlencode "grant_type=password" \
+        --data-urlencode "client_id=${USER_CLIENT_ID}" \
+        --data-urlencode "username=${PROVISIONER_USER}" \
+        --data-urlencode "password=${PROVISIONER_PASS}")
+    status=$(http_status "$response")
+    [ "$status" = "200" ] || fail "Provisioner sign-in as '${PROVISIONER_USER}' failed: HTTP ${status} - $(http_body "$response")"
+    token=$(http_body "$response" | jq -r '.access_token // empty')
+    [ -n "$token" ] || fail "Keycloak returned no access token for '${PROVISIONER_USER}'"
+    local claims
+    claims=$(printf '%s' "$token" | cut -d. -f2 | tr '_-' '/+' | awk '{ while (length($0) % 4) $0 = $0 "="; print }' | base64 -d 2>/dev/null)
+    if [ "$(echo "$claims" | jq -r '.role // empty')" != "provisioner" ] \
+        || ! echo "$claims" | jq -e '(.scope // "") | split(" ") | index("management-api:write")' >/dev/null; then
+        fail "The token of '${PROVISIONER_USER}' carries no role=provisioner or no management-api:write scope - run 'make configure-keycloak' with is_virtual_connector: true"
+    fi
+    printf '%s' "$token"
+}
 
 # ---------------------------------------------------------------------------
 # Preflight
@@ -214,6 +292,13 @@ phase_preflight() {
         fail "--login '${LOGIN}' is not usable as a DID segment, vault key name and URL path segment"
     fi
 
+    if [ -n "$TENANT_ISHARE_P12" ] && [ -n "$TENANT_ISHARE_KEY$TENANT_ISHARE_CERT" ]; then
+        fail "Give --ishare-p12 or --ishare-key with --ishare-cert, not both"
+    fi
+    if [ -n "$TENANT_ISHARE_KEY$TENANT_ISHARE_CERT" ] && { [ -z "$TENANT_ISHARE_KEY" ] || [ -z "$TENANT_ISHARE_CERT" ]; }; then
+        fail "--ishare-key and --ishare-cert go together"
+    fi
+
     if [ "$IS_VIRTUAL_CONNECTOR" != "true" ]; then
         warn "IS_VIRTUAL_CONNECTOR is '${IS_VIRTUAL_CONNECTOR:-unset}' - this script provisions tenants on a virtual connector"
     fi
@@ -224,18 +309,18 @@ phase_preflight() {
     [ -n "$IDENTITY_HUB_SUPERUSER_KEY" ] || fail "IDENTITY_HUB_SUPERUSER_KEY is not set in ${ENV_FILE}"
     [ -n "$VAULT_SERVICE_TOKEN" ]        || fail "VAULT_SERVICE_TOKEN is not set - run 'make init-vault' (or 'make sync-vault') first"
 
-    if [ -z "$CONNECTOR_API_KEY" ]; then
-        warn "CONNECTOR_API_KEY is empty - management calls will fail unless is_auth is false"
-    fi
-
     # A tenant without a Keycloak user cannot sign in to the dashboard at all, so
     # a virtual connector needs its own Keycloak - hence enable_identity_provider.
     if [ -z "$KEYCLOAK_ADDRESS" ] || [ -z "$KEYCLOAK_ADMIN_USER" ] || [ -z "$KEYCLOAK_ADMIN_PASSWORD" ]; then
         fail "Keycloak admin credentials missing from ${ENV_FILE}. Running a virtual connector requires your own Keycloak (enable_identity_provider: true) - each tenant needs a user there to sign in to the dashboard."
     fi
+    [ -n "$PROVISIONER_USER" ] && [ -n "$PROVISIONER_PASS" ] \
+        || fail "DASHBOARD_USER_NAME / DASHBOARD_USER_PASS missing from ${ENV_FILE} - the provisioner signs in with them"
 
     wait_for_url "connector management API" "${CONNECTOR_MGMT_URL%/}/"
     wait_for_url "Identity Hub" "${IDENTITY_HUB_ADDRESS%/}/api/check/health"
+
+    MGMT_TOKEN=$(management_token)
 
     ok "Preflight passed for '${LOGIN}' (${DID})"
 }
@@ -297,6 +382,52 @@ phase_provision_keys() {
 }
 
 # ---------------------------------------------------------------------------
+# iSHARE: the tenant's own identity (optional)
+# ---------------------------------------------------------------------------
+
+# The config PUT replaces the whole config, so a re-run without iSHARE options carries an
+# identity stored earlier over instead of silently dropping it.
+keep_existing_ishare_identity() {
+    local response entries
+    response=$(curl -sk -w "\n%{http_code}" \
+        "${CONNECTOR_MGMT_URL}/v5beta/participants/${LOGIN}/config" \
+        -H "Authorization: Bearer ${MGMT_TOKEN}")
+    [ "$(http_status "$response")" = "200" ] || return 0
+    # Entries arrive as a JSON-LD @json literal, bare or wrapped in @value.
+    entries=$(http_body "$response" | jq -c '(.entries["@value"] // .entries // {})')
+    TENANT_ISHARE_PARTY_ID=$(echo "$entries" | jq -r '.["ishare.client.id"] // empty')
+    [ -n "$TENANT_ISHARE_PARTY_ID" ] || return 0
+    TENANT_ISHARE_KEY_ALIAS=$(echo "$entries" | jq -r --arg d "$TENANT_ISHARE_KEY_ALIAS" '.["ishare.vault.key.secret"] // $d')
+    TENANT_ISHARE_CERT_ALIAS=$(echo "$entries" | jq -r --arg d "$TENANT_ISHARE_CERT_ALIAS" '.["ishare.vault.cert.secret"] // $d')
+    log "Keeping the existing iSHARE identity of '${LOGIN}' (party ${TENANT_ISHARE_PARTY_ID})"
+}
+
+phase_provision_ishare() {
+    if [ -z "$TENANT_ISHARE_P12$TENANT_ISHARE_KEY" ]; then
+        keep_existing_ishare_identity
+        return 0
+    fi
+    log "=== Storing the tenant's iSHARE identity ==="
+
+    local party_file args
+    party_file=$(mktemp)
+    args=(--env "$ENV_FILE" --key-alias "$TENANT_ISHARE_KEY_ALIAS" --cert-alias "$TENANT_ISHARE_CERT_ALIAS" --party-id-out "$party_file")
+    if [ -n "$TENANT_ISHARE_P12" ]; then
+        args+=(--p12 "$TENANT_ISHARE_P12")
+    else
+        args+=(--key "$TENANT_ISHARE_KEY" --cert "$TENANT_ISHARE_CERT")
+    fi
+    [ -z "$TENANT_ISHARE_CLIENT_ID" ] || args+=(--client-id "$TENANT_ISHARE_CLIENT_ID")
+
+    if ! VAULT_SECRETS_FILE="$VAULT_SECRETS_FILE" bash "${SCRIPT_DIR}/upload-ishare-identity.sh" "${args[@]}"; then
+        rm -f "$party_file"
+        fail "The iSHARE identity for '${LOGIN}' was not stored - nothing else was changed"
+    fi
+    TENANT_ISHARE_PARTY_ID=$(cat "$party_file")
+    rm -f "$party_file"
+}
+
+# ---------------------------------------------------------------------------
 # Connector: participant context + config
 # ---------------------------------------------------------------------------
 
@@ -321,7 +452,7 @@ phase_connector_context() {
     response=$(curl -sk -w "\n%{http_code}" \
         -X POST "${CONNECTOR_MGMT_URL}/v5beta/participants" \
         -H "Content-Type: application/json" \
-        -H "x-api-key: ${CONNECTOR_API_KEY}" \
+        -H "Authorization: Bearer ${MGMT_TOKEN}" \
         -d "$body")
     status=$(http_status "$response")
 
@@ -340,10 +471,13 @@ phase_connector_context() {
         --arg sts_secret_alias "$STS_SECRET_ALIAS" \
         --arg public_key_alias "$PUBLIC_KEY_ALIAS" \
         --arg private_key_alias "$PRIVATE_KEY_ALIAS" \
+        --arg ishare_client_id "$TENANT_ISHARE_PARTY_ID" \
+        --arg ishare_key_alias "$TENANT_ISHARE_KEY_ALIAS" \
+        --arg ishare_cert_alias "$TENANT_ISHARE_CERT_ALIAS" \
         '{
             "@context": $context,
             "@type": "ParticipantContextConfig",
-            "entries": {
+            "entries": ({
                 "edc.dataspace.profiles": $profile,
                 "edc.participant.id": $did,
                 "edc.iam.sts.oauth.token.url": $sts_token_url,
@@ -351,14 +485,21 @@ phase_connector_context() {
                 "edc.iam.sts.oauth.client.secret.alias": $sts_secret_alias,
                 "edc.transfer.proxy.token.verifier.publickey.alias": $public_key_alias,
                 "edc.transfer.proxy.token.signer.privatekey.alias": $private_key_alias
-            },
+            }
+            # Public entries on purpose: they are vault names, not secrets, and privateEntries
+            # need an AES key alias that a runtime without one answers with a 500.
+            + (if $ishare_client_id == "" then {} else {
+                "ishare.client.id": $ishare_client_id,
+                "ishare.vault.key.secret": $ishare_key_alias,
+                "ishare.vault.cert.secret": $ishare_cert_alias
+            } end)),
             "privateEntries": {}
         }')
 
     response=$(curl -sk -w "\n%{http_code}" \
         -X PUT "${CONNECTOR_MGMT_URL}/v5beta/participants/${LOGIN}/config" \
         -H "Content-Type: application/json" \
-        -H "x-api-key: ${CONNECTOR_API_KEY}" \
+        -H "Authorization: Bearer ${MGMT_TOKEN}" \
         -d "$body")
     status=$(http_status "$response")
 
@@ -480,7 +621,7 @@ phase_keycloak_user() {
             lastName: "virtual-connector",
             enabled: true,
             emailVerified: true,
-            attributes: { participant_context_id: [$login] },
+            attributes: { participant_context_id: [$login], edc_role: ["participant"] },
             requiredActions: ["UPDATE_PASSWORD"]
         }')
 
@@ -551,9 +692,16 @@ phase_remove() {
     done
     ok "Deleted vault key pair for '${LOGIN}'"
 
+    for alias in "$TENANT_ISHARE_KEY_ALIAS" "$TENANT_ISHARE_CERT_ALIAS"; do
+        curl -sk -o /dev/null -X DELETE \
+            "$(vault_url "$alias" metadata)" \
+            -H "X-Vault-Token: ${VAULT_SERVICE_TOKEN}" || warn "Failed to delete vault secret '${alias}'"
+    done
+    ok "Deleted any iSHARE identity stored for '${LOGIN}'"
+
     curl -sk -o /dev/null -X DELETE \
         "${CONNECTOR_MGMT_URL}/v5beta/participants/${LOGIN}" \
-        -H "x-api-key: ${CONNECTOR_API_KEY}" || warn "Failed to delete connector participant context"
+        -H "Authorization: Bearer ${MGMT_TOKEN}" || warn "Failed to delete connector participant context"
     ok "Deleted connector participant context '${LOGIN}'"
 
     log "'${LOGIN}' removed; the login is free to reuse"
@@ -573,6 +721,11 @@ summary() {
     echo "  DSP endpoint           : ${CONNECTOR_DSP_URL%/}/${LOGIN}/2025-1"
     echo "  STS secret alias       : ${STS_SECRET_ALIAS}"
     echo "  vault key aliases      : ${PUBLIC_KEY_ALIAS} , ${PRIVATE_KEY_ALIAS}"
+    if [ -n "$TENANT_ISHARE_PARTY_ID" ]; then
+        echo "  iSHARE party           : ${TENANT_ISHARE_PARTY_ID}"
+        echo "  capability_url         : ${PUBLIC_SCHEME}://${CONNECTOR_HOST}/capabilities/${LOGIN}"
+        echo "                           register this for the party in the Participant Registry"
+    fi
     if [ -n "$DASHBOARD_HOST" ]; then
         echo "  dashboard              : ${PUBLIC_SCHEME}://${DASHBOARD_HOST}"
     fi
@@ -608,6 +761,7 @@ main() {
     fi
 
     phase_provision_keys
+    phase_provision_ishare
     phase_connector_context
     phase_identity_hub_context
     phase_keycloak_user

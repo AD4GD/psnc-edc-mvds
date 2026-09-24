@@ -7,10 +7,15 @@
 # in the correct order. Designed to be shared with partners and used in
 # production deployments - all service addresses and DIDs are parameterized.
 #
+# Per participant it generates the signing key pair in Vault (private "key-1", public
+# "key1-public", kept on re-runs) and creates the Identity Hub participant context that
+# publishes it.
+#
 # Usage:
 #   ./init-identity-hub --config <config-dir>
 #   ./init-identity-hub --config <config-dir> --participant consumer
 #   ./init-identity-hub --config ./.generated/dataspace-config
+#   ./init-identity-hub --config ./.generated/dataspace-config --recreate
 #
 # Config directory must contain:
 #   dataspace.json      - global settings (data-space-hub URL, timeouts)
@@ -30,6 +35,7 @@ set -euo pipefail
 
 CONFIG_DIR=""
 SINGLE_PARTICIPANT=""
+RECREATE=false
 BOOTSTRAP_KEYS_FILE="$(mktemp -t ih-bootstrap-keys.XXXXXX)"
 
 cleanup() {
@@ -38,11 +44,13 @@ cleanup() {
 trap cleanup EXIT
 
 usage() {
-    echo "Usage: $0 --config <config-dir> [--participant <name>]"
+    echo "Usage: $0 --config <config-dir> [--participant <name>] [--recreate]"
     echo ""
     echo "Options:"
     echo "  --config <dir>          Path to config directory (required)"
     echo "  --participant <name>    Only bootstrap a single participant (matches filename without .json)"
+    echo "  --recreate              Delete and recreate a participant context whose published key does not"
+    echo "                          match the signing key in Vault (its stored VCs are deleted with it)"
     echo ""
     echo "Config directory structure:"
     echo "  dataspace.json          Global settings"
@@ -56,6 +64,8 @@ while [[ $# -gt 0 ]]; do
             CONFIG_DIR="$2"; shift 2 ;;
         --participant)
             SINGLE_PARTICIPANT="$2"; shift 2 ;;
+        --recreate)
+            RECREATE=true; shift ;;
         -h|--help)
             usage ;;
         *)
@@ -171,12 +181,109 @@ wait_for_vault_unsealed() {
     done
 }
 
-read_pem() {
-    local pem_file="$1"
-    if [ ! -f "$pem_file" ]; then
-        fail "PEM file not found: $pem_file"
+urlencode() {
+    jq -rn --arg s "$1" '$s|@uri'
+}
+
+# Vault url-decodes the HTTP path once and EDC stores a key under the encoded alias,
+# so the segment is encoded twice to land on that logical name.
+vault_secret_url() {
+    local vault_addr="$1" alias="$2" api="$3"
+    echo "${vault_addr%/}/v1/secret/${api}/$(urlencode "$(urlencode "$alias")")"
+}
+
+vault_read() {
+    local vault_addr="$1" vault_token="$2" alias="$3" response
+    response=$(curl -sk -w "\n%{http_code}" "$(vault_secret_url "$vault_addr" "$alias" data)" \
+        -H "X-Vault-Token: ${vault_token}")
+    [ "$(echo "$response" | tail -1)" = "200" ] || return 1
+    echo "$response" | sed '$d' | jq -r '.data.data.content // empty'
+}
+
+vault_write() {
+    local vault_addr="$1" vault_token="$2" alias="$3" value="$4" status
+    # Piped rather than passed as an argument, so a private key never shows up in the process list.
+    status=$(jq -n --arg v "$value" '{data: {content: $v}}' \
+        | curl -sk -o /dev/null -w "%{http_code}" -X POST "$(vault_secret_url "$vault_addr" "$alias" data)" \
+            -H "X-Vault-Token: ${vault_token}" -H "Content-Type: application/json" --data-binary @-)
+    [ "$status" = "200" ] || [ "$status" = "204" ]
+}
+
+public_pem_of() {
+    printf '%s\n' "$1" | openssl pkey -pubout 2>/dev/null
+}
+
+# x and y of a P-256 public key PEM as base64url, the form a DID document's publicKeyJwk carries.
+jwk_xy_of() {
+    local der
+    der=$(printf '%s\n' "$1" | openssl pkey -pubin -outform DER 2>/dev/null | base64 | tr -d '\n')
+    printf '%s' "$der" | base64 -d | tail -c 64 | head -c 32 | base64 | tr '+/' '-_' | tr -d '=\n'
+    printf ' '
+    printf '%s' "$der" | base64 -d | tail -c 32 | base64 | tr '+/' '-_' | tr -d '=\n'
+}
+
+# Sets SIGNING_PUBLIC_PEM. The Identity Hub signs STS tokens with the private half and publishes
+# the public half in the DID document; the connector's data plane signs and verifies transfer
+# tokens with the same pair. An existing pair is kept: the DID document already carries it.
+provision_signing_key() {
+    local config_file="$1" name="$2"
+    local vault_addr vault_token private_alias public_alias existing_private existing_public derived
+    vault_addr=$(jq -r '.identity_hub.vault_address // empty' "$config_file")
+    vault_token=$(jq -r '.identity_hub.vault_token // empty' "$config_file")
+    private_alias=$(jq -r '.identity_hub.signing_key_alias // "key-1"' "$config_file")
+    public_alias=$(jq -r '.identity_hub.signing_public_key_alias // "key1-public"' "$config_file")
+
+    [ -n "$vault_addr" ] || fail "${name}: identity_hub.vault_address is not set"
+    [ -n "$vault_token" ] || fail "${name}: no Vault service token - run 'make init-vault' (or 'make sync-vault') first"
+
+    existing_private=$(vault_read "$vault_addr" "$vault_token" "$private_alias" || true)
+    existing_public=$(vault_read "$vault_addr" "$vault_token" "$public_alias" || true)
+
+    if [ -n "$existing_private" ]; then
+        derived=$(public_pem_of "$existing_private")
+        [ -n "$derived" ] || fail "${name}: Vault secret '${private_alias}' is not a readable private key"
+        if [ -z "$existing_public" ]; then
+            vault_write "$vault_addr" "$vault_token" "$public_alias" "$derived" \
+                || fail "${name}: could not store '${public_alias}' in Vault"
+            ok "Stored '${public_alias}', derived from the existing '${private_alias}'"
+        elif [ "$(printf '%s\n' "$existing_public" | openssl pkey -pubin 2>/dev/null)" != "$derived" ]; then
+            fail "${name}: Vault holds '${private_alias}' and '${public_alias}' that are not one key pair - delete '${public_alias}' and re-run, it is derived again"
+        else
+            ok "Signing key pair '${private_alias}' / '${public_alias}' already in Vault, reusing it"
+        fi
+        SIGNING_PUBLIC_PEM="$derived"
+        return 0
     fi
-    cat "$pem_file"
+
+    if [ -n "$existing_public" ]; then
+        fail "${name}: Vault holds '${public_alias}' without its private key '${private_alias}' - restore the private key, or delete '${public_alias}' to generate a new pair"
+    fi
+
+    local private_pem public_pem
+    private_pem=$(openssl ecparam -name prime256v1 -genkey -noout 2>/dev/null)
+    public_pem=$(public_pem_of "$private_pem")
+    [ -n "$private_pem" ] && [ -n "$public_pem" ] || fail "${name}: could not generate a signing key pair"
+
+    vault_write "$vault_addr" "$vault_token" "$private_alias" "$private_pem" \
+        || fail "${name}: could not store '${private_alias}' in Vault"
+    if ! vault_write "$vault_addr" "$vault_token" "$public_alias" "$public_pem"; then
+        curl -sk -o /dev/null -X DELETE "$(vault_secret_url "$vault_addr" "$private_alias" metadata)" \
+            -H "X-Vault-Token: ${vault_token}" || true
+        fail "${name}: could not store '${public_alias}' in Vault; '${private_alias}' was removed again"
+    fi
+    ok "Generated a signing key pair and stored it as '${private_alias}' / '${public_alias}'"
+    SIGNING_PUBLIC_PEM="$public_pem"
+}
+
+# The key the Identity Hub publishes for the participant, as "x y" of its JWK, or empty.
+published_key_xy() {
+    local ih_identity_url="$1" api_key="$2" participant_context_id="$3" did="$4"
+    curl -sk --max-time 10 -X POST \
+        "${ih_identity_url}/v1alpha/participants/${participant_context_id}/dids/query" \
+        -H "x-api-key: ${api_key}" -H "Content-Type: application/json" -d '{}' 2>/dev/null \
+        | jq -r --arg did "$did" --arg kid "${did}#key-1" '
+            [.[]? | select(.id == $did) | .verificationMethod[]? | select(.id == $kid) | .publicKeyJwk]
+            | first // empty | "\(.x) \(.y)"' 2>/dev/null || true
 }
 
 # Derive the Identity Hub participantContextId from a did:web when the config
@@ -303,11 +410,10 @@ phase_bootstrap_identity_hubs() {
                 if [ "$status" = "created" ]; then
                     local api_key
                     api_key=$(echo "$response_body" | jq -r '.apiKey // empty')
-                    log "API key for ${base_url}: ${api_key}"
                     if [ -n "$api_key" ]; then
                         printf "%s|%s\n" "$base_url" "$api_key" >> "$BOOTSTRAP_KEYS_FILE"
                     fi
-                    ok "Super-user created at ${base_url} (API key: ${api_key})"
+                    ok "Super-user created at ${base_url}"
                 elif [ "$status" = "already_exists" ]; then
                     ok "Super-user already exists at ${base_url}"
                 else
@@ -344,8 +450,7 @@ process_participant() {
 
     # Read participant config
     local did participant_context_id ih_base_url ih_identity_url ih_credentials_url ih_api_key
-    local connector_mgmt_url connector_dsp_url
-    local public_key_pem_path
+    local connector_mgmt_url connector_dsp_url signing_key_alias
 
     did=$(jq -r '.did' "$config_file")
     ih_base_url=$(jq -r '.identity_hub.base_url // empty' "$config_file")
@@ -354,7 +459,7 @@ process_participant() {
     ih_api_key=$(jq -r '.identity_hub.api_key' "$config_file")
     connector_mgmt_url=$(jq -r '.connector.management_api_url' "$config_file")
     connector_dsp_url=$(jq -r '.connector.dsp_url' "$config_file")
-    public_key_pem_path=$(jq -r '.identity_hub.public_key_pem_path' "$config_file")
+    signing_key_alias=$(jq -r '.identity_hub.signing_key_alias // "key-1"' "$config_file")
     participant_context_id=$(resolve_participant_context_id "$config_file" "$did")
 
     # If bootstrap generated a fresh API key in this run, prefer it over static config.
@@ -381,21 +486,13 @@ process_participant() {
     require_addressable_host "${name} management_api_url" "$connector_mgmt_url"
     require_addressable_host "${name} dsp_url" "$connector_dsp_url"
 
-    # Resolve relative PEM paths against config dir
-    if [[ "$public_key_pem_path" != /* ]]; then
-        public_key_pem_path="${CONFIG_DIR}/${public_key_pem_path}"
-    fi
-
     # Wait for connector management API (any HTTP response means it is up)
     wait_for_url "${name} connector" "${connector_mgmt_url%/}/" || true
 
+    provision_signing_key "$config_file" "$name"
+
     # Create participant context in Identity Hub
     log "Creating participant context for ${name} (${did})..."
-
-    local pem_value
-    pem_value=$(read_pem "$public_key_pem_path")
-    local pem_escaped
-    pem_escaped=$(printf '%s' "$pem_value" | awk 'BEGIN{first=1} {sub(/\r$/, ""); if (!first) printf "\\n"; printf "%s", $0; first=0}')
 
     local credential_service_endpoint="${ih_credentials_url}/v1/participants/${participant_context_id}"
 
@@ -405,7 +502,8 @@ process_participant() {
         --arg participant_context_id "$participant_context_id" \
         --arg cred_endpoint "$credential_service_endpoint" \
         --arg dsp_url "$connector_dsp_url" \
-        --arg pem "$pem_escaped" \
+        --arg pem "$SIGNING_PUBLIC_PEM" \
+        --arg private_key_alias "$signing_key_alias" \
         --arg secret_alias "$sts_client_secret_alias" \
         '{
             "roles": [],
@@ -427,7 +525,7 @@ process_participant() {
             "keys": [
                 {
                     "keyId": ($did + "#key-1"),
-                    "privateKeyAlias": "key-1",
+                    "privateKeyAlias": $private_key_alias,
                     "publicKeyPem": $pem
                 }
             ],
@@ -453,6 +551,43 @@ process_participant() {
         fail "Failed to create participant ${name}: HTTP ${status_code} - ${response_body}"
     fi
 
+    # A context created before its key pair existed in Vault (or with a key shipped in an earlier
+    # version of this script) publishes a key nobody holds: every STS token fails verification.
+    local published expected
+    expected=$(jwk_xy_of "$SIGNING_PUBLIC_PEM")
+    published=$(published_key_xy "$ih_identity_url" "$ih_api_key" "$participant_context_id" "$did")
+    if [ "$published" = "$expected" ]; then
+        ok "The DID document of ${name} publishes the signing key held in Vault"
+        return 0
+    fi
+    if [ -z "$published" ]; then
+        fail "${name}: could not read '${did}#key-1' from the Identity Hub's DID document"
+    fi
+    if [ "$RECREATE" != true ]; then
+        fail "${name}: the DID document publishes a different '#key-1' than the signing key in Vault. Recreate the participant context with 'make init-identity-hub RECREATE=true' - it drops the stored Verifiable Credentials, request them again in the Data Space Portal afterwards"
+    fi
+
+    log "Recreating participant context ${name} with the signing key held in Vault..."
+    status_code=$(curl -sk -o /dev/null -w "%{http_code}" -X DELETE \
+        "${ih_identity_url}/v1alpha/participants/${participant_context_id}" \
+        -H "x-api-key: ${ih_api_key}")
+    case "$status_code" in
+        200|204) ;;
+        *) fail "${name}: deleting the participant context answered HTTP ${status_code}" ;;
+    esac
+    response=$(curl -sk -w "\n%{http_code}" \
+        -X POST "${ih_identity_url}/v1alpha/participants" \
+        -H "Content-Type: application/json" \
+        -H "x-api-key: ${ih_api_key}" \
+        -d "$body")
+    status_code=$(echo "$response" | tail -1)
+    case "$status_code" in
+        200|201) ;;
+        *) fail "${name}: recreating the participant context answered HTTP ${status_code} - $(echo "$response" | sed '$d')" ;;
+    esac
+    published=$(published_key_xy "$ih_identity_url" "$ih_api_key" "$participant_context_id" "$did")
+    [ "$published" = "$expected" ] || fail "${name}: the recreated context still does not publish the signing key held in Vault"
+    ok "Recreated participant ${name}; request its Verifiable Credentials again in the Data Space Portal"
 }
 
 phase_create_participants() {

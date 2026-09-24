@@ -44,12 +44,17 @@ KEYCLOAK_ADMIN_PASSWORD={{ secrets.keycloak.admin_password | to_json }}
 KEYCLOAK_ADMIN_USER={{ secrets.keycloak.admin | to_json }}
 REALM_NAME={{ 'Organizations' | to_json }}
 USER_CLIENT_ID={{ 'data-space-users' | to_json }}
-DASHBOARD_USER_NAME={{ 'test' | to_json }}
-DASHBOARD_USER_PASS={{ 'edc' | to_json }}
-CATALOG_CLIENT_SECRET={{ 'catalog-secret' | to_json }}
+DASHBOARD_USER_NAME={{ secrets.keycloak.dashboard_user | to_json }}
+DASHBOARD_USER_PASS={{ secrets.keycloak.dashboard_password | to_json }}
+CATALOG_CLIENT_SECRET={{ secrets.keycloak.catalog_client_secret | to_json }}
 FC_GROUP={{ 'federated-catalog' | to_json }}
 CONNECTOR_ROLE={{ 'access-connector' | to_json }}
-CONNECTOR_CLIENT_SECRET={{ 'connector-secret' | to_json }}
+CONNECTOR_CLIENT_SECRET={{ secrets.keycloak.connector_client_secret | to_json }}
+
+# iSHARE identity - read by upload-ishare-identity.sh
+ISHARE_CLIENT_ID={{ ishare_client_id | default('') | to_json }}
+ISHARE_VAULT_KEY_SECRET={{ ishare_vault_key_secret | default('ishare-private-key') | to_json }}
+ISHARE_VAULT_CERT_SECRET={{ ishare_vault_cert_secret | default('ishare-certificate-chain') | to_json }}
 
 DATASPACE_MAX_WAIT_SECONDS={{ 120 }}
 DATASPACE_POLL_INTERVAL_SECONDS={{ 3 }}

@@ -144,6 +144,7 @@ jq -n \
   --arg aes_key_alias "$IDENTITY_HUB_AES_KEY_ALIAS" \
   --arg connector_mgmt_url "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/api/management" \
   --arg connector_dsp_url "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/api/dsp" \
+  --arg connector_capabilities_url "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/capabilities" \
   '{
     did: $did,
     participant_context_id: $participant_context_id,
@@ -156,17 +157,17 @@ jq -n \
       vault_address: $vault_addr,
       vault_token: $vault_token,
       aes_key_alias: $aes_key_alias,
-      public_key_pem_path: "certs/consumer_public.pem"
+      signing_key_alias: "key-1",
+      signing_public_key_alias: "key1-public"
     },
     connector: {
       management_api_url: $connector_mgmt_url,
-      dsp_url: $connector_dsp_url
+      dsp_url: $connector_dsp_url,
+      capabilities_url: $connector_capabilities_url
     }
   }' > "$OUT_DIR/participants/participant.json"
 
-if [[ -f "./scripts/configure/config/certs/consumer_public.pem" ]]; then
-  mkdir -p "$OUT_DIR/certs"
-  cp "./scripts/configure/config/certs/consumer_public.pem" "$OUT_DIR/certs/consumer_public.pem"
-fi
+# Left over from renders that shipped a shared public key.
+rm -rf "$OUT_DIR/certs"
 
 echo "[INFO] Rendered dataspace config to: $OUT_DIR"
