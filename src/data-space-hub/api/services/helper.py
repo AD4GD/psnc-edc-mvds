@@ -64,8 +64,9 @@ async def get_current_participant(token: str = Depends(get_bearer_token)):
 async def get_current_or_external_participant(token: str = Depends(get_bearer_token)):
     """Like get_current_participant, but auto-provisions an external participant.
 
-    Used only by the VC endpoints: a Participants Registry user has no local
-    onboarding, and VC issuance/listing are keyed by participant_id.
+    Used by the VC issuance/listing and self-service connector endpoints: a
+    Participants Registry user has no local onboarding, and these are keyed by
+    participant_id.
     """
     from api.services.app.participant_service import participant_service  # local import to avoid circular import
 
