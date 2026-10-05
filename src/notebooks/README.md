@@ -105,7 +105,8 @@ The v0.14.0 versions of these notebooks fail against v0.17.0 for these reasons:
   the destination is derived from `transferType`, and `connectorId`, `assetId` and
   `dataDestination` are no longer sent for a consumer pull.
 - **Assets.** Private properties are `privateProperties`; the `private_properties`
-  of older examples is dropped without an error.
+  of older examples is dropped without an error. A key may not appear in both
+  `properties` and `privateProperties` (HTTP 400 "duplicated keys").
 - **Catalog responses** may be compacted (`dcat:dataset`) or fully expanded
   (`http://www.w3.org/ns/dcat#dataset`) depending on the endpoint, so field access
   goes through `jsonld_get()` / `jsonld_value()`.
