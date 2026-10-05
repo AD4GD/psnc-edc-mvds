@@ -16,8 +16,9 @@
   EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
   EDC_IAM_STS_PUBLICKEY_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:anonymous#key-1
   EDC_DSP_CALLBACK_ADDRESS: https://sage-public-connector-sage-data-space.apps.bst2.paas.psnc.pl/api/dsp/%s
-  EDC_PARTICIPANT_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:anonymous
-  EDC_PARTICIPANT_CONTEXT_ID: anonymous
+  EDC_PARTICIPANT_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:sage-virtual-participant-1
+  EDC_PARTICIPANT_CONTEXT_ID: sage-virtual-participant-1
+  EDC_PARTICIPANT_CONFIG_SEED_ENABLED: "false"
   EDC_MANAGEMENT_CONTEXT_ENABLED: true
   EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: anonymous-sts-secret
   EDC_IAM_STS_OAUTH_CLIENT_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:anonymous
@@ -26,7 +27,7 @@
   EDC_IAM_OAUTH2_ISSUER: https://data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl/realms/Organizations
 
   # virtual (multi-tenant) mode: participant contexts are created at runtime by
-  # the data-space-hub. 'anonymous' above is only the default/seed context, and
+  # the data-space-hub. 'sage-virtual-participant-1' above is the default context, and
   # EDC_DSP_CALLBACK_ADDRESS carries the /%s per-context routing placeholder.
   EDC_DATASPACE_ENABLE_PROFILES_ALL: true
   EDC_DATASPACE_PROFILES: http-dsp-profile-2025-1
