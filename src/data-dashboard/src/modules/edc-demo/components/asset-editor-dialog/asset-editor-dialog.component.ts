@@ -6,6 +6,7 @@ import { MatTabChangeEvent } from '@angular/material/tabs';
 import { getMediaTypes } from 'src/modules/management-api-client';
 import { OAuth2AssetProps } from '../../models/oauth2-asset-props';
 import { MANAGEMENT_API_CONTEXT } from 'src/modules/management-api-client/variables';
+import { withDcatContext } from './dcat-metadata-context';
 
 export interface AssetEditorDialogData {
   asset?: any;
@@ -159,7 +160,7 @@ export class AssetEditorDialog implements OnInit {
       "contenttype": this.contenttype,
       "proxyPath": this.isProxyPath.toString(),
       "proxyQueryParams": this.isProxyQueryParams.toString(),
-      "metadata": this.metadataEntries,
+      "metadata": withDcatContext(this.metadataEntries),
     };
 
     if (this.isDisplayBaseUrl) {
