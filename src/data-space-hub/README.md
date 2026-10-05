@@ -60,8 +60,10 @@ A managed participant context can act as its own iSHARE party instead of inherit
 virtual connector's. iSHARE certificates are issued to a legal entity, so the participant
 supplies the material through the portal - a PKCS#12 bundle, or a PEM chain plus key. The
 party id is not asked for: it is the certificate's subject `serialNumber`, which is the copy
-the registry verifies anyway. A `client_id` in the request is treated as a check, not input,
-and is only needed for a certificate that carries no `serialNumber`.
+the registry verifies anyway, or the `organizationIdentifier` that eIDAS-style certificates
+carry instead. A `client_id` in the request is checked against the `serialNumber`, overrides
+the `organizationIdentifier` (the registry may spell the id differently), and is required for
+a certificate that carries neither.
 
 | route | effect |
 |---|---|

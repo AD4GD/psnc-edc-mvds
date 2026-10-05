@@ -57,7 +57,9 @@ def parse(
     """Validate the material and return it normalised, with the party id resolved.
 
     `client_id` is optional: the party id is the leaf certificate's subject serialNumber,
-    which is what the registry compares against anyway. Passing one turns it into a check.
+    which is what the registry compares against anyway, or the organizationIdentifier that
+    eIDAS-style certificates carry instead. Passing one turns it into a check against the
+    serialNumber, and overrides the organizationIdentifier.
     """
     if pkcs12_base64:
         key, chain = _load_pkcs12(pkcs12_base64, pkcs12_password)
@@ -77,7 +79,9 @@ def parse(
     leaf, ordered = _order_leaf_first(chain, key)
     _assert_currently_valid(leaf)
     serial_attribute = _subject_serial_number(leaf)
-    resolved_client_id = _resolve_client_id(client_id, serial_attribute)
+    resolved_client_id = _resolve_client_id(
+        client_id, serial_attribute, _subject_attribute(leaf, NameOID.ORGANIZATION_IDENTIFIER)
+    )
 
     return IShareMaterial(
         client_id=resolved_client_id,
@@ -119,14 +123,21 @@ def describe(certificate_chain_pem: str) -> CertificateInfo:
     )
 
 
-def _resolve_client_id(declared: str | None, from_certificate: str | None) -> str:
-    """The party id, preferring the certificate: it is the copy the registry verifies."""
+def _resolve_client_id(
+    declared: str | None, from_certificate: str | None, organization_identifier: str | None = None
+) -> str:
+    """The party id, preferring the certificate's serialNumber: it is the copy the registry verifies.
+
+    Without one the organizationIdentifier is used, but a declared id beats it: the registry
+    may spell the party id differently from the certificate.
+    """
     if from_certificate is None:
-        if declared:
-            return declared
+        resolved = declared or organization_identifier
+        if resolved:
+            return resolved
         raise IShareMaterialError(
-            "The certificate carries no subject serialNumber, so the iSHARE party id cannot be read "
-            "from it - enter the party id as registered in the Participant Registry."
+            "The certificate carries no subject serialNumber or organizationIdentifier, so the iSHARE "
+            "party id cannot be read from it - enter the party id as registered in the Participant Registry."
         )
     if declared and declared != from_certificate:
         raise IShareMaterialError(
@@ -204,5 +215,9 @@ def _assert_currently_valid(cert: x509.Certificate) -> None:
 def _subject_serial_number(cert: x509.Certificate) -> str | None:
     """The party id iSHARE carries in the subject DN. Absent in some test certificates,
     in which case the registry has the final word and the upload is let through."""
-    values = cert.subject.get_attributes_for_oid(NameOID.SERIAL_NUMBER)
+    return _subject_attribute(cert, NameOID.SERIAL_NUMBER)
+
+
+def _subject_attribute(cert: x509.Certificate, oid) -> str | None:
+    values = cert.subject.get_attributes_for_oid(oid)
     return str(values[0].value).strip() if values else None

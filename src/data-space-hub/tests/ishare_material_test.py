@@ -18,10 +18,12 @@ def _key(bits=2048):
     return rsa.generate_private_key(public_exponent=65537, key_size=bits)
 
 
-def _cert(key, *, party=PARTY, issuer_key=None, cn="Acme", not_before=None, not_after=None, serial=True):
+def _cert(key, *, party=PARTY, issuer_key=None, cn="Acme", not_before=None, not_after=None, serial=True, org_id=None):
     attrs = [x509.NameAttribute(NameOID.COMMON_NAME, cn)]
     if serial:
         attrs.append(x509.NameAttribute(NameOID.SERIAL_NUMBER, party))
+    if org_id:
+        attrs.append(x509.NameAttribute(NameOID.ORGANIZATION_IDENTIFIER, org_id))
     subject = x509.Name(attrs)
     issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test CA")])
     now = datetime.now(timezone.utc)
@@ -148,6 +150,39 @@ class TestIShareMaterial:
                 certificate_chain_pem=_pem(_cert(key, serial=False)),
                 private_key_pem=_key_pem(key),
             )
+
+    def test_organization_identifier_is_the_party_id_when_there_is_no_serial_number(self):
+        """eIDAS-style certificates identify the organisation this way instead."""
+        key = _key()
+        material = parse(
+            certificate_chain_pem=_pem(_cert(key, serial=False, org_id="EORIES123412340")),
+            private_key_pem=_key_pem(key),
+        )
+        assert material.serial_number_attribute is None
+        assert material.client_id == "EORIES123412340"
+
+    def test_declared_party_id_beats_organization_identifier(self):
+        """The registry may spell the id differently from the certificate."""
+        key = _key()
+        material = parse(
+            client_id="EU.EORI.ES123412340",
+            certificate_chain_pem=_pem(_cert(key, serial=False, org_id="EORIES123412340")),
+            private_key_pem=_key_pem(key),
+        )
+        assert material.client_id == "EU.EORI.ES123412340"
+
+    def test_serial_number_beats_organization_identifier(self):
+        key = _key()
+        material = parse(
+            certificate_chain_pem=_pem(_cert(key, org_id="EORIES123412340")),
+            private_key_pem=_key_pem(key),
+        )
+        assert material.client_id == PARTY
+
+    def test_describe_leaves_the_party_id_to_the_stored_config_when_only_organization_identifier_exists(self):
+        """The registered id lives in the participant context config; the certificate's spelling must not shadow it."""
+        key = _key()
+        assert describe(_pem(_cert(key, serial=False, org_id="EORIES123412340"))).party_id is None
 
     def test_key_must_belong_to_the_certificate(self):
         with pytest.raises(IShareMaterialError, match="same issuance"):

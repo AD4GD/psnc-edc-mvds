@@ -36,8 +36,8 @@ function emptyDraft(clientId: string): Draft {
 }
 
 function toInput(draft: Draft): IShareIdentityInput | null {
-  // The party id is optional here: the hub reads it from the certificate's subject
-  // serialNumber, and only checks it against this field when it is filled in.
+  // The hub reads the party id from the certificate's subject serialNumber and checks this
+  // field against it; for a certificate without one, this field is the party id.
   const clientId = draft.clientId.trim() || undefined;
   if (draft.mode === "pkcs12") {
     if (!draft.pkcs12Base64) return null;
@@ -193,7 +193,21 @@ export function IShareIdentityForm({
           </>
         )}
         <small className="text-muted" style={{ fontSize: "12px" }}>
-          The private key is forwarded to the virtual connector's vault. Your iSHARE party id is read from the certificate.
+          The private key is forwarded to the virtual connector's vault.
+        </small>
+      </div>
+
+      <div className="form-field">
+        <label>iSHARE party ID</label>
+        <input
+          value={draft.clientId}
+          onChange={(e) => patch({ clientId: e.target.value })}
+          placeholder="read from the certificate"
+        />
+        <small className="text-muted" style={{ fontSize: "12px" }}>
+          Read from the certificate's subject serialNumber, or its organizationIdentifier when it has none.
+          Enter it exactly as registered in the Participant Registry if the registry spells it differently,
+          or if the certificate carries neither.
         </small>
       </div>
     </>

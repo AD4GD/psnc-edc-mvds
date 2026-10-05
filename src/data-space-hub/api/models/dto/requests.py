@@ -64,8 +64,9 @@ class IShareIdentityRequest(BaseModel):
         None,
         max_length=128,
         description=(
-            "iSHARE party id (EORI). Read from the certificate's subject serialNumber when omitted; "
-            "supply it only to have the upload checked against it, or when the certificate has none."
+            "iSHARE party id (EORI). Read from the certificate's subject serialNumber, or its "
+            "organizationIdentifier, when omitted; supply it to have the upload checked against the "
+            "serialNumber, to override the organizationIdentifier, or when the certificate has neither."
         ),
     )
     certificate_chain_pem: Optional[str] = Field(
