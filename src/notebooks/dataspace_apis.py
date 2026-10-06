@@ -170,8 +170,6 @@ def _asset_body(asset_id, asset_name, content_type, base_url, additional_metadat
         "@type": "Asset",
         "@id": asset_id,
         "properties": properties,
-        # camelCase; the snake_case "private_properties" of older examples is dropped silently.
-        "privateProperties": {k: v for k, v in properties.items() if k != "metadata"},
         "dataAddress": data_address
         or {
             "type": "HttpData",
@@ -218,6 +216,8 @@ def create_policy(
     prohibitions: list = None,
     obligations: list = None,
 ):
+    # v5beta rejects empty rule lists, so only the non-empty ones are sent.
+    rules = {"permission": permissions, "prohibition": prohibitions, "obligation": obligations}
     return requests.post(
         headers=default_headers,
         data=json.dumps(
@@ -228,9 +228,7 @@ def create_policy(
                 "policy": {
                     "@context": ODRL_CONTEXT,
                     "@type": "Set",
-                    "permission": permissions or [],
-                    "prohibition": prohibitions or [],
-                    "obligation": obligations or [],
+                    **{key: value for key, value in rules.items() if value},
                 },
             }
         ),
