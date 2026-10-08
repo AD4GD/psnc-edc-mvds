@@ -1,0 +1,19 @@
+{
+  "did": "did:web:virtual.ih.localhost:psnc",
+  "participant_context_id": "psnc",
+  "sts_client_secret_alias": "psnc-sts-secret",
+  "identity_hub": {
+    "base_url": "http://virtual.ih.localhost",
+    "identity_api_url": "http://virtual.ih.localhost/api/identity",
+    "credentials_api_url": "http://virtual.ih.localhost/api/credentials",
+    "api_key": "c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=",
+    "vault_address": "http://virtual.vault.localhost",
+    "vault_token": "hvs.X2fIoWjNPSYQIBtSBWotHcVn",
+    "aes_key_alias": "ih-aes-key",
+    "private_key_alias": "psnc-key-1"
+  },
+  "connector": {
+    "management_api_url": "http://virtual.connector.localhost/api/management",
+    "dsp_url": "http://virtual.connector.localhost/api/dsp"
+  }
+}

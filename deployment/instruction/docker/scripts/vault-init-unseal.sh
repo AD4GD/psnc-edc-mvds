@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_FILE="${1:-$ROOT_DIR/docker-compose.yaml}"
 ENV_FILE="${2:-$ROOT_DIR/.env}"
-SECRETS_FILE="${3:-$ROOT_DIR/.env.secrets}"
+SECRETS_FILE="${3:-$ROOT_DIR/secrets/vault.env}"
 SECRETS_DIR="$ROOT_DIR/secrets"
 
 
@@ -14,7 +14,7 @@ if [[ ! -f "$ENV_FILE" ]]; then
 fi
 
 if [[ ! -f "$SECRETS_FILE" ]]; then
-  cp "$ROOT_DIR/.env.secrets.example" "$SECRETS_FILE"
+  cp "$ROOT_DIR/secrets/vault.env.example" "$SECRETS_FILE"
 fi
 
 mkdir -p "$SECRETS_DIR"
@@ -36,8 +36,10 @@ upsert_env() {
 
 cd "$ROOT_DIR"
 
+# values.env carries CONNECTOR_API_KEY, seeded below as the transfer callback key.
 set -a
 source "$ENV_FILE"
+[[ -f "$SECRETS_DIR/values.env" ]] && source "$SECRETS_DIR/values.env"
 source "$SECRETS_FILE"
 set +a
 
@@ -150,9 +152,23 @@ if [[ "$sealed" == "true" ]]; then
   unseal_vault
 fi
 
+# compose refuses to start the identity hub while key-vault still reports the
+# "unhealthy" it had while sealed, and the healthcheck only re-runs every 10s.
+wait_until_healthy() {
+  local container status
+  container="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps -q key-vault)"
+  for _ in $(seq 1 30); do
+    status="$(docker inspect -f '{{.State.Health.Status}}' "$container" 2>/dev/null || true)"
+    [[ "$status" == "healthy" ]] && return 0
+    sleep 2
+  done
+  echo "Warning: key-vault is unsealed but its healthcheck still reports '${status}'" >&2
+}
+
 # An unseal-only run stops here: policy and service token already exist, and minting a new
 # token would force a config re-render plus a connector/identity-hub restart.
 if [[ "$UNSEAL_ONLY" == "true" ]]; then
+  wait_until_healthy
   echo "Vault is unsealed."
   exit 0
 fi
@@ -217,6 +233,7 @@ seed_callback_api_key() {
 }
 
 seed_callback_api_key
+wait_until_healthy
 
 echo "Vault is initialized and unsealed. Service token updated in $SECRETS_FILE"
 

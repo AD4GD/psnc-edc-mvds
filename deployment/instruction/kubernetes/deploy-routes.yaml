@@ -1,9 +1,11 @@
 ---
-- name: Deploy routes
+- name: Publish the services
   hosts: local
   gather_facts: false
   vars_files:
     - vars/shared_vars.yaml
+  vars:
+    endpoints: "{{ lookup('template', 'templates/expose/endpoints.yaml.j2') | from_yaml }}"
 
   module_defaults:
     kubernetes.core.k8s:
@@ -12,40 +14,17 @@
       namespace: "{{ k8s_namespace }}"
 
   tasks:
-    # Required section: connector + dashboard
-    - name: Deploy connector routes
-      kubernetes.core.k8s:
-        definition: "{{ lookup('template', 'templates/connector/connector-routes.yaml.j2') | from_yaml }}"
+    - name: Check expose_with
+      ansible.builtin.assert:
+        that: expose_with in ['ingress', 'route']
+        fail_msg: "expose_with must be 'ingress' or 'route', got '{{ expose_with }}'"
 
-    - name: Deploy dashboard route
+    - name: Deploy ingresses
       kubernetes.core.k8s:
-        definition: "{{ lookup('template', 'templates/dashboard/dashboard-route.yaml.j2') | from_yaml }}"
+        definition: "{{ lookup('template', 'templates/expose/ingress.yaml.j2') | from_yaml }}"
+      when: expose_with == 'ingress'
 
-    # Optional section: identity-provider = keycloak + keycloak DB
-    - name: Deploy keycloak route
+    - name: Deploy OpenShift routes
       kubernetes.core.k8s:
-        definition: "{{ lookup('template', 'templates/keycloak/keycloak-route.yaml.j2') | from_yaml }}"
-      when: enable_identity_provider | bool
-
-    # Optional section: identity-hub = identity-hub + vault + identity-hub DB
-    - name: Deploy identity-hub routes
-      kubernetes.core.k8s:
-        definition: "{{ lookup('template', 'templates/identity-hub/identity-hub-routes.yaml.j2') | from_yaml }}"
-      when: enable_identity_hub | bool
-
-    # Optional section: key-vault
-    - name: Deploy key-vault route
-      kubernetes.core.k8s:
-        definition: "{{ lookup('template', 'templates/vault/vault-route.yaml.j2') | from_yaml }}"
-      when: enable_identity_hub | bool
-
-    # Optional section: storage = storage + consumer-backend
-    - name: Deploy storage routes
-      kubernetes.core.k8s:
-        definition: "{{ lookup('template', 'templates/storage/storage-routes.yaml.j2') | from_yaml }}"
-      when: enable_storage | bool
-
-    - name: Deploy consumer-backend route
-      kubernetes.core.k8s:
-        definition: "{{ lookup('template', 'templates/storage/consumer-backend-route.yaml.j2') | from_yaml }}"
-      when: enable_storage | bool
+        definition: "{{ lookup('template', 'templates/expose/routes.yaml.j2') | from_yaml }}"
+      when: expose_with == 'route'

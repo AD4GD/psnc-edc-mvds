@@ -112,7 +112,7 @@ class VirtualConnectorService:
     # ── Identity Hub participant context ──────────────────────────────
     async def create_ih_participant_context(self, login: str, did: str, sts_secret_alias: str) -> None:
         """Create the participant context in the virtual connector's Identity Hub
-        (mirrors deployment/scripts/init-dataspace). Uses the shared signing key
+        (mirrors deployment/scripts/init-identity-hub). Uses the shared signing key
         and the IH super-user key; the IH provisions the STS client secret under
         the given alias. `keyId` is a DID URL, `privateKeyAlias` a vault name."""
         url = f"{VCS.identity_hub_identity_url.rstrip('/')}/v1alpha/participants"

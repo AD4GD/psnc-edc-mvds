@@ -42,14 +42,12 @@ services:
   connector-db:
     image: ${POSTGRES_IMAGE}
     restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${CONNECTOR_DB_USER}
-      POSTGRES_PASSWORD: ${CONNECTOR_DB_PASSWORD}
-      POSTGRES_DB: ${CONNECTOR_DB_NAME}
+    env_file:
+      - ./.generated/secrets/connector-db.env
     volumes:
       - connector-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${CONNECTOR_DB_USER}"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -61,6 +59,13 @@ services:
     restart: unless-stopped
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
+      # Set by scripts/up.sh from the rendered files: a change recreates the container,
+      # which a changed bind-mounted file alone would not.
+      CONFIG_CHECKSUM: ${CONNECTOR_CONFIG_CHECKSUM:-}
+    # Credentials are not in the properties file; EDC merges the environment on
+    # top of it. Rendered from secrets/values.env.
+    env_file:
+      - ./.generated/secrets/connector.env
     volumes:
       - ./.generated/config/connector.properties:/app/configuration.properties:ro
     depends_on:
@@ -151,6 +156,8 @@ services:
   dashboard:
     image: ${IMAGE_REGISTRY}/data-dashboard:${IMAGE_TAG}
     restart: unless-stopped
+    environment:
+      CONFIG_CHECKSUM: ${DASHBOARD_CONFIG_CHECKSUM:-}
     volumes:
       - ./.generated/config/dashboard/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./.generated/config/dashboard/app.config.json:/usr/share/nginx/html/assets/config/app.config.json:ro
@@ -172,14 +179,12 @@ services:
     profiles: ["keycloak"]
     image: ${POSTGRES_IMAGE}
     restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${KEYCLOAK_DB_USER}
-      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
-      POSTGRES_DB: ${KEYCLOAK_DB_NAME}
+    env_file:
+      - ./.generated/secrets/keycloak-db.env
     volumes:
       - keycloak-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${KEYCLOAK_DB_USER}"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -190,20 +195,18 @@ services:
     profiles: ["keycloak"]
     image: ${IMAGE_REGISTRY}/identity-provider:${IMAGE_TAG}
     restart: unless-stopped
+    env_file:
+      - ./.generated/secrets/keycloak.env
     environment:
       KC_DB: postgres
       KC_DB_URL_HOST: keycloak-db
       KC_DB_URL_DATABASE: ${KEYCLOAK_DB_NAME}
       KC_DB_SCHEMA: public
-      KC_DB_USERNAME: ${KEYCLOAK_DB_USER}
-      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
       KC_HOSTNAME: https://${KEYCLOAK_HOST}
       KC_HOSTNAME_ADMIN: https://${KEYCLOAK_HOST}
       KC_PROXY: edge
       KC_HTTP_ENABLED: 'true'
       KC_HEALTH_ENABLED: 'true'
-      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USER}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       KC_CACHE: local
     depends_on:
       keycloak-db:
@@ -223,14 +226,12 @@ services:
     profiles: ["identity"]
     image: ${POSTGRES_IMAGE}
     restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${IDENTITY_HUB_DB_USER}
-      POSTGRES_PASSWORD: ${IDENTITY_HUB_DB_PASSWORD}
-      POSTGRES_DB: ${IDENTITY_HUB_DB_NAME}
+    env_file:
+      - ./.generated/secrets/identity-hub-db.env
     volumes:
       - identity-hub-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${IDENTITY_HUB_DB_USER}"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -285,6 +286,9 @@ services:
     restart: unless-stopped
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
+      CONFIG_CHECKSUM: ${IDENTITY_HUB_CONFIG_CHECKSUM:-}
+    env_file:
+      - ./.generated/secrets/identity-hub.env
     volumes:
       - ./.generated/config/identity-hub.properties:/app/configuration.properties:ro
     depends_on:
@@ -357,9 +361,9 @@ services:
     restart: unless-stopped
     environment:
       - HOSTNAME=storage
-      - RUSTFS_ACCESS_KEY=${STORAGE_ACCESS_KEY}
-      - RUSTFS_SECRET_KEY=${STORAGE_SECRET_KEY}
       - RUSTFS_CONSOLE_ENABLE=true
+    env_file:
+      - ./.generated/secrets/storage.env
     volumes:
       - storage-data:/data
     networks:
@@ -392,15 +396,13 @@ services:
     profiles: ["storage"]
     image: ${IMAGE_REGISTRY}/consumer-backend:${IMAGE_TAG}
     restart: unless-stopped
+    env_file:
+      - ./.generated/secrets/consumer-backend.env
     environment:
       S3_ENDPOINT_URL: ${PUBLIC_SCHEME}://${STORAGE_HOST}
-      S3_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
-      S3_SECRET_KEY: ${STORAGE_SECRET_KEY}
       S3_BUCKET: ${STORAGE_BUCKET}
       S3_DEFAULT_PREFIX: ${STORAGE_DEFAULT_PREFIX}
       S3_DEFAULT_FOLDER: ${STORAGE_DEFAULT_FOLDER}
-      # Key to auth every route, same as connector's
-      EDC_API_KEY: ${CONNECTOR_API_KEY}
       CORS_ALLOWED_ORIGINS: ${CONSUMER_BACKEND_CORS_ORIGINS}
       PUMP_RETRY_MAX_ATTEMPTS: ${PUMP_RETRY_MAX_ATTEMPTS:-3}
       PUMP_RETRY_BACKOFF_BASE_S: ${PUMP_RETRY_BACKOFF_BASE_S:-1.0}

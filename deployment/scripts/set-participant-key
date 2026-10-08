@@ -1,0 +1,229 @@
+#!/bin/bash
+
+#
+# Replaces a participant's signing key: stores the pair in the vault and rotates
+# the Identity Hub onto it, so the DID document follows. A vault write alone
+# breaks every signature silently. Reads the same config directory as
+# init-identity-hub.
+#
+# Usage:
+#   ./set-participant-key --config <config-dir> --key private.pem
+#   ./set-participant-key --config <config-dir>                     # generate a fresh pair
+#   ./set-participant-key --config <config-dir> --participant psnc
+#   ./set-participant-key --config <config-dir> --key private.pem --dry-run
+#   ./set-participant-key --config <config-dir> --revoke            # the old key leaked
+#
+# A rotated key stays in the DID document so counterparties can still verify what
+# it signed; --revoke removes it at once. Either way the hub deletes its private
+# half from the vault.
+#
+
+set -euo pipefail
+
+LOG_TAG=set-participant-key
+# shellcheck source=lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+
+CONFIG_DIR=""
+SINGLE_PARTICIPANT=""
+KEY_FILE=""
+ALIAS_OVERRIDE=""
+REVOKE=false
+DRY_RUN=false
+
+usage() {
+    echo "Usage: $0 --config <config-dir> [--key <file>] [--participant <name>] [--alias <name>] [--revoke] [--dry-run]"
+    echo ""
+    echo "Options:"
+    echo "  --config <dir>          Config directory, same as init-identity-hub (required)"
+    echo "  --key <file>            Private key PEM to upload; omit to generate a fresh P-256 pair"
+    echo "  --participant <name>    Which participant, when the directory holds several"
+    echo "  --alias <name>          Vault alias for the new private key (default: derived)"
+    echo "  --revoke                Remove the old key from the DID document too (use when it leaked)"
+    echo "  --dry-run               Report what would happen; change nothing"
+    exit 1
+}
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --config)      CONFIG_DIR="$2"; shift 2 ;;
+        --key)         KEY_FILE="$2"; shift 2 ;;
+        --participant) SINGLE_PARTICIPANT="$2"; shift 2 ;;
+        --alias)       ALIAS_OVERRIDE="$2"; shift 2 ;;
+        --revoke)      REVOKE=true; shift ;;
+        --dry-run)     DRY_RUN=true; shift ;;
+        -h|--help)     usage ;;
+        *)             echo "Unknown option: $1"; usage ;;
+    esac
+done
+
+[ -n "$CONFIG_DIR" ] || { echo "Error: --config is required"; usage; }
+[ -d "$CONFIG_DIR/participants" ] || { echo "Error: $CONFIG_DIR/participants not found"; exit 1; }
+if [ -n "$KEY_FILE" ] && [ ! -f "$KEY_FILE" ]; then
+    echo "Error: key file not found: $KEY_FILE"
+    exit 1
+fi
+if [ "$REVOKE" = true ]; then RETIRE=revoke; else RETIRE=rotate; fi
+
+resolve_config_file() {
+    if [ -n "$SINGLE_PARTICIPANT" ]; then
+        local f="$CONFIG_DIR/participants/${SINGLE_PARTICIPANT}.json"
+        [ -f "$f" ] || fail "Participant config not found: $f"
+        echo "$f"
+        return
+    fi
+    local files count
+    files=$(ls "$CONFIG_DIR"/participants/*.json 2>/dev/null || true)
+    count=$(echo "$files" | grep -c . || true)
+    if [ "$count" -ne 1 ]; then
+        fail "$CONFIG_DIR/participants holds ${count} files - pass --participant <name> to pick one"
+    fi
+    echo "$files"
+}
+
+CONFIG_FILE=$(resolve_config_file)
+NAME=$(basename "$CONFIG_FILE" .json)
+
+DID=$(jq -r '.did' "$CONFIG_FILE")
+PCID=$(participant_context_id_of "$CONFIG_FILE")
+IH_IDENTITY_URL=$(jq -r '.identity_hub.identity_api_url' "$CONFIG_FILE")
+IH_API_KEY=$(jq -r '.identity_hub.api_key' "$CONFIG_FILE")
+VAULT_ADDR=$(jq -r '.identity_hub.vault_address // empty' "$CONFIG_FILE")
+VAULT_TOKEN=$(jq -r '.identity_hub.vault_token // empty' "$CONFIG_FILE")
+
+[ -n "$VAULT_ADDR" ] && [ -n "$VAULT_TOKEN" ] \
+    || fail "${NAME}: identity_hub.vault_address and identity_hub.vault_token are required"
+
+STAMP=$(date +%Y%m%d%H%M%S)
+NEW_ALIAS="${ALIAS_OVERRIDE:-${PCID}-key-${STAMP}}"
+NEW_KEY_ID="${DID}#key-${STAMP}"
+
+log "=========================================="
+if [ "$DRY_RUN" = true ]; then
+    log "  Participant key replacement (DRY RUN — no changes)"
+else
+    log "  Participant key replacement"
+fi
+log "  Participant: ${NAME} (${DID})"
+log "  Identity Hub: ${IH_IDENTITY_URL}"
+log "=========================================="
+
+# ---------------------------------------------------------------------------
+# The key material
+# ---------------------------------------------------------------------------
+
+if [ -n "$KEY_FILE" ]; then
+    PRIVATE_PEM=$(cat "$KEY_FILE")
+    PUBLIC_PEM=$(public_key_of "$PRIVATE_PEM") \
+        || fail "${KEY_FILE} is not a readable private key"
+    log "Using the key from ${KEY_FILE}"
+else
+    if [ "$DRY_RUN" = true ]; then
+        PRIVATE_PEM=""
+        PUBLIC_PEM=""
+        plan "generate a fresh P-256 key pair"
+    else
+        PRIVATE_PEM=$(generate_private_key) || fail "Failed to generate a key pair"
+        PUBLIC_PEM=$(public_key_of "$PRIVATE_PEM") || fail "Failed to derive the public key"
+        log "Generated a fresh P-256 key pair"
+    fi
+fi
+
+# ---------------------------------------------------------------------------
+# The key pair currently published
+# ---------------------------------------------------------------------------
+
+response=$(curl -sk -w "\n%{http_code}" \
+    -H "x-api-key: ${IH_API_KEY}" \
+    "${IH_IDENTITY_URL}/v1alpha/participants/${PCID}/keypairs")
+status=$(echo "$response" | tail -1)
+[ "$status" = "200" ] || fail "Could not read the current key pairs: HTTP ${status} - $(echo "$response" | sed '$d')"
+
+CURRENT=$(echo "$response" | sed '$d')
+CURRENT_ID=$(echo "$CURRENT" | jq -r 'map(select(.defaultPair == true and .state == 200)) | first | .id // empty')
+if [ -z "$CURRENT_ID" ]; then
+    CURRENT_ID=$(echo "$CURRENT" | jq -r 'map(select(.state == 200)) | first | .id // empty')
+fi
+CURRENT_KEY_ID=$(echo "$CURRENT" | jq -r --arg id "$CURRENT_ID" 'map(select(.id == $id)) | first | .keyId // empty')
+CURRENT_ALIAS=$(echo "$CURRENT" | jq -r --arg id "$CURRENT_ID" 'map(select(.id == $id)) | first | .privateKeyAlias // empty')
+
+if [ -n "$CURRENT_ID" ]; then
+    log "Current active key: ${CURRENT_KEY_ID}"
+else
+    log "No active key pair found — the new one will be added as the first"
+fi
+
+# ---------------------------------------------------------------------------
+# Apply
+# ---------------------------------------------------------------------------
+
+if [ "$DRY_RUN" = true ]; then
+    plan "store the private key in the vault at ${VAULT_ADDR} as '${NEW_ALIAS}'"
+    plan "store the public key in the vault as '${NEW_KEY_ID}'"
+    if [ -n "$CURRENT_ID" ]; then
+        plan "POST ${IH_IDENTITY_URL}/v1alpha/participants/${PCID}/keypairs/${CURRENT_ID}/${RETIRE}"
+        plan "  replacing ${CURRENT_KEY_ID} with ${NEW_KEY_ID}; the hub deletes '${CURRENT_ALIAS}' from the vault"
+        if [ "$REVOKE" = true ]; then
+            plan "  ${CURRENT_KEY_ID} leaves the DID document at once"
+        else
+            plan "  ${CURRENT_KEY_ID} stays in the DID document to verify what it already signed"
+        fi
+    else
+        plan "PUT ${IH_IDENTITY_URL}/v1alpha/participants/${PCID}/keypairs?makeDefault=true — ${NEW_KEY_ID}"
+    fi
+    log "=========================================="
+    log "  Dry run complete — nothing was changed."
+    log "=========================================="
+    exit 0
+fi
+
+vault_write_secret "$VAULT_ADDR" "$VAULT_TOKEN" "$NEW_ALIAS" "$PRIVATE_PEM"
+vault_write_secret "$VAULT_ADDR" "$VAULT_TOKEN" "$NEW_KEY_ID" "$PUBLIC_PEM"
+ok "Key pair stored in the vault ('${NEW_ALIAS}')"
+
+descriptor=$(jq -n \
+    --arg key_id "$NEW_KEY_ID" \
+    --arg alias "$NEW_ALIAS" \
+    --arg pem "$PUBLIC_PEM" \
+    '{keyId: $key_id, privateKeyAlias: $alias, publicKeyPem: $pem}')
+
+if [ -n "$CURRENT_ID" ]; then
+    url="${IH_IDENTITY_URL}/v1alpha/participants/${PCID}/keypairs/${CURRENT_ID}/${RETIRE}"
+    method="POST"
+else
+    url="${IH_IDENTITY_URL}/v1alpha/participants/${PCID}/keypairs?makeDefault=true"
+    method="PUT"
+fi
+
+response=$(curl -sk -w "\n%{http_code}" \
+    -X "$method" "$url" \
+    -H "Content-Type: application/json" \
+    -H "x-api-key: ${IH_API_KEY}" \
+    -d "$descriptor")
+status=$(echo "$response" | tail -1)
+case "$status" in
+    200|201|204) ok "Identity Hub now publishes ${NEW_KEY_ID}" ;;
+    *) fail "Identity Hub rejected the new key: HTTP ${status} - $(echo "$response" | sed '$d'). The key pair is in the vault under '${NEW_ALIAS}' but is not published; the old key is still in use." ;;
+esac
+
+# ---------------------------------------------------------------------------
+# Confirm the DID document actually changed
+# ---------------------------------------------------------------------------
+
+methods=$(curl -sk -X POST -H "x-api-key: ${IH_API_KEY}" -H "Content-Type: application/json" -d '{}' \
+    "${IH_IDENTITY_URL}/v1alpha/participants/${PCID}/dids/query" \
+    | jq -r --arg did "$DID" '.[]? | select(.id == $did) | .verificationMethod[]?.id')
+
+grep -qxF "$NEW_KEY_ID" <<< "$methods" \
+    || fail "The Identity Hub accepted the call but the DID document does not list ${NEW_KEY_ID} — check the Identity Hub logs"
+ok "Verified: the DID document lists ${NEW_KEY_ID}"
+if [ "$REVOKE" = true ] && [ -n "$CURRENT_KEY_ID" ]; then
+    if grep -qxF "$CURRENT_KEY_ID" <<< "$methods"; then
+        fail "${CURRENT_KEY_ID} was revoked but is still in the DID document"
+    fi
+    ok "Verified: ${CURRENT_KEY_ID} is gone from the DID document"
+fi
+
+log "=========================================="
+log "  Done. New key alias: ${NEW_ALIAS}"
+log "=========================================="

@@ -2,3 +2,6 @@
 .env.secrets
 .generated/
 secrets/vault.secrets
+# Copies made by "make bundle-shared-scripts" for standalone bundles
+scripts/shared/
+config/shared/

@@ -1,0 +1,28 @@
+# Identity Hub settings for the docker and kubernetes instructions, rendered by
+# deployment/scripts/render-service-config.
+
+edc.hostname=__IDENTITY_HUB_HOST__
+web.http.port=7080
+web.http.path=/api
+web.http.credentials.port=7081
+web.http.credentials.path=/api/credentials
+web.http.identity.port=7082
+web.http.identity.path=/api/identity
+web.http.did.port=7083
+web.http.did.path=/
+web.http.version.port=7085
+web.http.version.path=/api/version
+web.http.sts.port=7086
+web.http.sts.path=/api/sts
+
+edc.iam.did.web.use.https=__USE_HTTPS__
+edc.iam.sts.privatekey.alias=key-1
+edc.iam.sts.publickey.id=__IDENTITY_HUB_STS_PUBLIC_KEY_ID__
+edc.encryption.aes.key.alias=__IDENTITY_HUB_AES_KEY_ALIAS__
+edc.ih.api.superuser.overwrite.enabled=__IDENTITY_HUB_SUPERUSER_OVERWRITE_ENABLED__
+edc.mvd.credentials.path=app
+
+edc.sql.schema.autocreate=true
+edc.vault.hashicorp.url=__VAULT_INTERNAL_ADDRESS__
+edc.vault.hashicorp.token.ttl=0
+edc.vault.hashicorp.token.scheduled-renew-enabled=false

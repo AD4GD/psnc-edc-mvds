@@ -114,7 +114,7 @@ class VcSaverService:
 
     async def issue_and_store_vcs(self, ctx, participant_id: str | None = None):
       """Bootstrap flow (kept for the API-key protected /issue endpoint and
-      init-dataspace): generate both credential types with default claims and,
+      init-identity-hub): generate both credential types with default claims and,
       if an IH API key is provided in ctx, push them to the Identity Hub
       immediately."""
       claims_by_type = {

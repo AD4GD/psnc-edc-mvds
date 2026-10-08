@@ -55,6 +55,11 @@ public class ParticipantContextSeedExtension implements ServiceExtension {
     public static final String VAULT_SECRET_PATH_PROPERTY = "edc.vault.hashicorp.api.secret.path";
     public static final String VAULT_SECRET_PATH_DEFAULT = "/v1/secret";
 
+    // The bootstrap endpoint is unauthenticated, so the destructive path stays off
+    // unless an operator turns it on for a maintenance window.
+    @Setting(key = "edc.ih.api.superuser.overwrite.enabled", description = "Allow POST /api/bootstrap?force=true to delete and recreate an existing super-user.", defaultValue = "false")
+    public static final String SUPERUSER_OVERWRITE_ENABLED_PROPERTY = "edc.ih.api.superuser.overwrite.enabled";
+
     @Inject
     private IdentityHubParticipantContextService participantContextService;
 
@@ -80,11 +85,16 @@ public class ParticipantContextSeedExtension implements ServiceExtension {
         var vaultUrl = context.getSetting(VAULT_URL_PROPERTY, null);
         var vaultToken = context.getSetting(VAULT_TOKEN_PROPERTY, null);
         var vaultSecretPath = context.getSetting(VAULT_SECRET_PATH_PROPERTY, VAULT_SECRET_PATH_DEFAULT);
+        var overwriteEnabled = context.getSetting(SUPERUSER_OVERWRITE_ENABLED_PROPERTY, false);
 
         var controller = new BootstrapController(participantContextService, participantContextConfigService,
-                vault, monitor, superUserParticipantId, superUserApiKey, vaultUrl, vaultToken, vaultSecretPath);
+                vault, monitor, superUserParticipantId, superUserApiKey, vaultUrl, vaultToken, vaultSecretPath,
+                overwriteEnabled);
         webService.registerResource(controller);
 
         monitor.info("Bootstrap endpoint registered at POST /api/bootstrap");
+        if (overwriteEnabled) {
+            monitor.warning("Super-user overwrite is ENABLED: POST /api/bootstrap?force=true will delete and recreate the super-user.");
+        }
     }
 }

@@ -38,7 +38,7 @@ def test_endpoint():
     dependencies=[Depends(require_dsh_api_key)],
 )
 async def issue_vc(body: Annotated[InsertVcRequest, Body()]):
-    """Bootstrap all-in-one flow used by init-dataspace: issue VCs, push them to
+    """Bootstrap all-in-one flow used by init-identity-hub: issue VCs, push them to
     the Identity Hub (if an API key is given) and register the connector in the
     Federated Catalog. Requires x-api-key."""
     await vc_saver_service.issue_and_store_vcs(body)

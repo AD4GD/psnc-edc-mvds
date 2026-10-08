@@ -15,7 +15,6 @@ edwinidentityhub_configmap__05_defaults:
   EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
   EDC_IAM_STS_PUBLICKEY_ID: did:web:edwin-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:edwin#key-1
   EDC_ENCRYPTION_AES_KEY_ALIAS: ih-aes-key
-  EDC_IH_IAM_PUBLICKEY_PATH: /certs/edwin_public.pem
   EDC_IH_IAM_ID: did:web:edwin-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:edwin
   EDC_MVD_CREDENTIALS_PATH: app
 

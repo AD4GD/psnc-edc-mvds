@@ -22,5 +22,4 @@ dependencyResolutionManagement {
 }
 
 include("launchers:dcp")
-include("extensions:did-example-resolver")
 include("extensions:superuser-seed")
