@@ -18,11 +18,6 @@ spec:
         app: "{{ application }}"
         component: storage
     spec:
-      podSecurityContext:
-        fsGroup: 100
-        runAsGroup: 100
-        runAsNonRoot: true
-        runAsUser: 65534
 {% if image_pull_secret_name | default('') | length > 0 %}
       imagePullSecrets:
         - name: "{{ image_pull_secret_name }}"

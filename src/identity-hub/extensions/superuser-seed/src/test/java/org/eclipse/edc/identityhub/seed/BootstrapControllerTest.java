@@ -39,7 +39,9 @@ import static org.mockito.Mockito.when;
 class BootstrapControllerTest {
 
     private static final String SUPER_USER = "super-user";
+    private static final String API_TOKEN_ALIAS = "super-user-apikey";
     private static final String VAULT_PROBE_KEY = "__vault_health_probe__";
+    private static final String OVERRIDE_KEY = "c3VwZXItdXNlcgo=.custom-key";
 
     private final IdentityHubParticipantContextService participantContextService = mock();
     private final ParticipantContextConfigService participantContextConfigService = mock();
@@ -51,20 +53,16 @@ class BootstrapControllerTest {
     @BeforeEach
     void setup() {
         when(participantContextConfigService.save(any())).thenReturn(ServiceResult.success());
-        controller = new BootstrapController(participantContextService, participantContextConfigService,
-                vault, monitor, SUPER_USER, null, "http://vault:8200", "root", "/v1/secret");
+        controller = controllerWith(null, false);
     }
 
     @Test
     void bootstrap_createsSuperUser() {
-        when(participantContextService.getParticipantContext(eq(SUPER_USER)))
-                .thenReturn(ServiceResult.notFound("not found"));
-        when(vault.storeSecret(eq(VAULT_PROBE_KEY), any())).thenReturn(Result.success());
-        when(vault.deleteSecret(eq(VAULT_PROBE_KEY))).thenReturn(Result.success());
-        when(participantContextService.createParticipantContext(any()))
-                .thenReturn(ServiceResult.success(new CreateParticipantContextResponse("generated-api-key", null, null)));
+        givenSuperUserMissing();
+        givenVaultReachable();
+        givenCreateSucceeds();
 
-        var response = controller.bootstrap();
+        var response = controller.bootstrap(false);
 
         assertThat(response.getStatus()).isEqualTo(200);
         var body = (Map<?, ?>) response.getEntity();
@@ -77,10 +75,9 @@ class BootstrapControllerTest {
 
     @Test
     void bootstrap_returnsOkWhenSuperUserAlreadyExists() {
-        when(participantContextService.getParticipantContext(eq(SUPER_USER)))
-                .thenReturn(ServiceResult.success(superUserContext().build()));
+        givenSuperUserExists();
 
-        var response = controller.bootstrap();
+        var response = controller.bootstrap(false);
 
         assertThat(response.getStatus()).isEqualTo(200);
         var body = (Map<?, ?>) response.getEntity();
@@ -91,60 +88,208 @@ class BootstrapControllerTest {
     }
 
     @Test
-    void bootstrap_returns503WhenVaultUnavailable() {
-        when(participantContextService.getParticipantContext(eq(SUPER_USER)))
-                .thenReturn(ServiceResult.notFound("not found"));
-        when(vault.storeSecret(eq(VAULT_PROBE_KEY), any()))
-                .thenReturn(Result.failure("connection refused"));
+    void bootstrap_failsWhenExistingSuperUserConfigCannotBeSaved() {
+        givenSuperUserExists();
+        when(participantContextConfigService.save(any())).thenReturn(ServiceResult.unexpected("db down"));
 
-        var response = controller.bootstrap();
+        var response = controller.bootstrap(false);
+
+        assertThat(response.getStatus()).isEqualTo(500);
+        var body = (Map<?, ?>) response.getEntity();
+        assertThat(body.get("status")).isEqualTo("error");
+        assertThat(body.get("detail")).asString().contains("db down");
+    }
+
+    @Test
+    void bootstrap_returns503WhenVaultUnavailable() {
+        givenSuperUserMissing();
+        when(vault.storeSecret(eq(VAULT_PROBE_KEY), any())).thenReturn(Result.failure("connection refused"));
+
+        var response = controller.bootstrap(false);
 
         assertThat(response.getStatus()).isEqualTo(Response.Status.SERVICE_UNAVAILABLE.getStatusCode());
         verify(participantContextService, never()).createParticipantContext(any());
     }
 
     @Test
-    void bootstrap_returns500WhenCreationFails() {
-        when(participantContextService.getParticipantContext(eq(SUPER_USER)))
-                .thenReturn(ServiceResult.notFound("not found"));
-        when(vault.storeSecret(eq(VAULT_PROBE_KEY), any())).thenReturn(Result.success());
-        when(vault.deleteSecret(eq(VAULT_PROBE_KEY))).thenReturn(Result.success());
+    void bootstrap_returns500WhenCreationFailsAndNothingWasPersisted() {
+        givenSuperUserMissing();
+        givenVaultReachable();
         when(participantContextService.createParticipantContext(any()))
                 .thenReturn(ServiceResult.badRequest("some error"));
 
-        var response = controller.bootstrap();
+        var response = controller.bootstrap(false);
 
         assertThat(response.getStatus()).isEqualTo(500);
         var body = (Map<?, ?>) response.getEntity();
         assertThat(body.get("status")).isEqualTo("error");
+        assertThat(body.get("message")).asString().contains("Nothing was created");
+        verify(participantContextService, never()).deleteParticipantContext(any());
+    }
+
+    // EDC commits the context even when createParticipantContext reports a failure,
+    // which is what used to leave a half-created super-user behind.
+    @Test
+    void bootstrap_removesThePartialContextWhenCreationFailsAfterPersisting() {
+        givenSuperUserMissingThenPresent();
+        givenVaultReachable();
+        when(participantContextService.createParticipantContext(any()))
+                .thenReturn(ServiceResult.unexpected("sts provisioning failed"));
+        when(participantContextService.deleteParticipantContext(eq(SUPER_USER))).thenReturn(ServiceResult.success());
+
+        var response = controller.bootstrap(false);
+
+        assertThat(response.getStatus()).isEqualTo(500);
+        var body = (Map<?, ?>) response.getEntity();
+        assertThat(body.get("message")).asString().contains("rolled back");
+        verify(participantContextService).deleteParticipantContext(eq(SUPER_USER));
     }
 
     @Test
-    void bootstrap_usesApiKeyOverrideFromConfig() {
-        var overrideKey = "c3VwZXItdXNlcgo=.custom-key";
-        controller = new BootstrapController(participantContextService, participantContextConfigService,
-                vault, monitor, SUPER_USER, overrideKey, "http://vault:8200", "root", "/v1/secret");
+    void bootstrap_rollsBackWhenConfigSaveFails() {
+        givenSuperUserMissingThenPresent();
+        givenVaultReachable();
+        givenCreateSucceeds();
+        when(participantContextConfigService.save(any())).thenReturn(ServiceResult.unexpected("config store down"));
+        when(participantContextService.deleteParticipantContext(eq(SUPER_USER))).thenReturn(ServiceResult.success());
 
-        when(participantContextService.getParticipantContext(eq(SUPER_USER)))
-                .thenReturn(ServiceResult.notFound("not found"))
-                .thenReturn(ServiceResult.success(superUserContext().build()));
-        when(vault.storeSecret(any(), any())).thenReturn(Result.success());
-        when(vault.deleteSecret(any())).thenReturn(Result.success());
-        when(participantContextService.createParticipantContext(any()))
-                .thenReturn(ServiceResult.success(new CreateParticipantContextResponse("generated-api-key", null, null)));
+        var response = controller.bootstrap(false);
 
-        var response = controller.bootstrap();
+        assertThat(response.getStatus()).isEqualTo(500);
+        var body = (Map<?, ?>) response.getEntity();
+        assertThat(body.get("message")).asString().contains("rolled back");
+        verify(participantContextService).deleteParticipantContext(eq(SUPER_USER));
+    }
+
+    @Test
+    void bootstrap_rollsBackWhenApiKeyOverrideCannotBeStored() {
+        controller = controllerWith(OVERRIDE_KEY, false);
+        givenSuperUserMissingThenPresent();
+        givenVaultReachable();
+        givenCreateSucceeds();
+        when(vault.storeSecret(eq(SUPER_USER), eq(API_TOKEN_ALIAS), eq(OVERRIDE_KEY)))
+                .thenReturn(Result.failure("vault sealed"));
+        when(participantContextService.deleteParticipantContext(eq(SUPER_USER))).thenReturn(ServiceResult.success());
+
+        var response = controller.bootstrap(false);
+
+        assertThat(response.getStatus()).isEqualTo(500);
+        verify(participantContextService).deleteParticipantContext(eq(SUPER_USER));
+    }
+
+    @Test
+    void bootstrap_reportsWhenRollbackItselfFails() {
+        givenSuperUserMissingThenPresent();
+        givenVaultReachable();
+        givenCreateSucceeds();
+        when(participantContextConfigService.save(any())).thenReturn(ServiceResult.unexpected("config store down"));
+        when(participantContextService.deleteParticipantContext(eq(SUPER_USER)))
+                .thenReturn(ServiceResult.unexpected("delete failed"));
+
+        var response = controller.bootstrap(false);
+
+        assertThat(response.getStatus()).isEqualTo(500);
+        var body = (Map<?, ?>) response.getEntity();
+        assertThat(body.get("message")).asString().contains("partial state");
+        assertThat(body.get("detail")).asString().contains("delete failed");
+    }
+
+    @Test
+    void bootstrap_storesApiKeyOverrideInTheParticipantVaultPartition() {
+        controller = controllerWith(OVERRIDE_KEY, false);
+        givenSuperUserMissingThenPresent();
+        givenVaultReachable();
+        givenCreateSucceeds();
+        when(vault.storeSecret(eq(SUPER_USER), eq(API_TOKEN_ALIAS), eq(OVERRIDE_KEY))).thenReturn(Result.success());
+
+        var response = controller.bootstrap(false);
 
         assertThat(response.getStatus()).isEqualTo(200);
         var body = (Map<?, ?>) response.getEntity();
-        assertThat(body.get("apiKey")).isEqualTo(overrideKey);
-        verify(vault).storeSecret(eq("super-user-apikey"), eq(overrideKey));
+        assertThat(body.get("apiKey")).isEqualTo(OVERRIDE_KEY);
+        verify(vault).storeSecret(eq(SUPER_USER), eq(API_TOKEN_ALIAS), eq(OVERRIDE_KEY));
     }
 
-    private IdentityHubParticipantContext.Builder superUserContext() {
+    @Test
+    void bootstrap_refusesForceWhenOverwriteDisabled() {
+        givenSuperUserExists();
+
+        var response = controller.bootstrap(true);
+
+        assertThat(response.getStatus()).isEqualTo(Response.Status.FORBIDDEN.getStatusCode());
+        verify(participantContextService, never()).deleteParticipantContext(any());
+        verify(participantContextService, never()).createParticipantContext(any());
+    }
+
+    @Test
+    void bootstrap_recreatesSuperUserWhenForcedAndOverwriteEnabled() {
+        controller = controllerWith(null, true);
+        givenSuperUserExists();
+        givenVaultReachable();
+        when(participantContextService.deleteParticipantContext(eq(SUPER_USER))).thenReturn(ServiceResult.success());
+        givenCreateSucceeds();
+
+        var response = controller.bootstrap(true);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        var body = (Map<?, ?>) response.getEntity();
+        assertThat(body.get("status")).isEqualTo("recreated");
+        verify(participantContextService).deleteParticipantContext(eq(SUPER_USER));
+        verify(participantContextService).createParticipantContext(any());
+    }
+
+    @Test
+    void bootstrap_doesNotCreateWhenForcedDeleteFails() {
+        controller = controllerWith(null, true);
+        givenSuperUserExists();
+        givenVaultReachable();
+        when(participantContextService.deleteParticipantContext(eq(SUPER_USER)))
+                .thenReturn(ServiceResult.unexpected("still referenced"));
+
+        var response = controller.bootstrap(true);
+
+        assertThat(response.getStatus()).isEqualTo(500);
+        verify(participantContextService, never()).createParticipantContext(any());
+    }
+
+    private BootstrapController controllerWith(String apiKeyOverride, boolean overwriteEnabled) {
+        return new BootstrapController(participantContextService, participantContextConfigService,
+                vault, monitor, SUPER_USER, apiKeyOverride, "http://vault:8200", "root", "/v1/secret",
+                overwriteEnabled);
+    }
+
+    private void givenSuperUserMissing() {
+        when(participantContextService.getParticipantContext(eq(SUPER_USER)))
+                .thenReturn(ServiceResult.notFound("not found"));
+    }
+
+    // The override path reads the context back after creating it.
+    private void givenSuperUserMissingThenPresent() {
+        when(participantContextService.getParticipantContext(eq(SUPER_USER)))
+                .thenReturn(ServiceResult.notFound("not found"))
+                .thenReturn(ServiceResult.success(superUserContext()));
+    }
+
+    private void givenSuperUserExists() {
+        when(participantContextService.getParticipantContext(eq(SUPER_USER)))
+                .thenReturn(ServiceResult.success(superUserContext()));
+    }
+
+    private void givenVaultReachable() {
+        when(vault.storeSecret(eq(VAULT_PROBE_KEY), any())).thenReturn(Result.success());
+        when(vault.deleteSecret(eq(VAULT_PROBE_KEY))).thenReturn(Result.success());
+    }
+
+    private void givenCreateSucceeds() {
+        when(participantContextService.createParticipantContext(any()))
+                .thenReturn(ServiceResult.success(new CreateParticipantContextResponse("generated-api-key", null, null)));
+    }
+
+    private IdentityHubParticipantContext superUserContext() {
         return IdentityHubParticipantContext.Builder.newInstance()
                 .participantContextId(SUPER_USER)
                 .did("did:web:super-user")
-                .apiTokenAlias("super-user-apikey");
+                .apiTokenAlias(API_TOKEN_ALIAS)
+                .build();
     }
 }

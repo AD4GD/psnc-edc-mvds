@@ -1,0 +1,31 @@
+{# Every public path, rendered as Ingresses or as OpenShift Routes (expose_with).
+   route_path, weight and labels only keep the Routes identical to the ones
+   deployments already have, so switching expose_with back is a no-op. #}
+{% set connector = application ~ '-connector' %}
+{% set identity_hub = application ~ '-identity-hub' %}
+- {group: connector, name: connector-management, host: "{{ connector_host }}", path: /api/management, service: "{{ connector }}", port: management}
+- {group: connector, name: connector-dsp, host: "{{ connector_host }}", path: /api/dsp, service: "{{ connector }}", port: protocol}
+- {group: connector, name: connector-catalog-proxy, host: "{{ connector_host }}", path: /api/catalog-proxy, service: "{{ connector }}", port: catalogproxy}
+- {group: connector, name: connector-public, host: "{{ connector_host }}", path: /api/public, service: "{{ connector }}", port: public}
+- {group: connector, name: connector-control, host: "{{ connector_host }}", path: /api/control, service: "{{ connector }}", port: control}
+- {group: connector, name: connector-catalog, host: "{{ connector_host }}", path: /api/catalog, service: "{{ connector }}", port: catalog}
+- {group: connector, name: connector-version, host: "{{ connector_host }}", path: /api/version, service: "{{ connector }}", port: version}
+- {group: connector, name: connector-api, host: "{{ connector_host }}", path: /api, service: "{{ connector }}", port: api}
+- {group: dashboard, name: dashboard, host: "{{ dashboard_host }}", path: /, service: "{{ application }}-dashboard", port: www}
+{% if enable_identity_provider | bool %}
+- {group: keycloak, name: keycloak, host: "{{ keycloak_host }}", path: /, service: "{{ application }}-keycloak", port: keycloak-http}
+{% endif %}
+{% if enable_identity_hub | bool %}
+- {group: identity-hub, name: identity-hub-did, host: "{{ identity_hub_host }}", path: /, service: "{{ identity_hub }}", port: did, route_path: "", weight: 10}
+- {group: identity-hub, name: identity-hub-api, host: "{{ identity_hub_host }}", path: /api, service: "{{ identity_hub }}", port: api, weight: 11}
+- {group: identity-hub, name: identity-hub-credentials, host: "{{ identity_hub_host }}", path: /api/credentials, service: "{{ identity_hub }}", port: credentials}
+- {group: identity-hub, name: identity-hub-identity, host: "{{ identity_hub_host }}", path: /api/identity, service: "{{ identity_hub }}", port: identity}
+- {group: identity-hub, name: identity-hub-version, host: "{{ identity_hub_host }}", path: /api/version, service: "{{ identity_hub }}", port: version}
+- {group: identity-hub, name: identity-hub-sts, host: "{{ identity_hub_host }}", path: /api/sts, service: "{{ identity_hub }}", port: sts}
+- {group: vault, name: "vault-{{ identity_hub_vault_instance }}", host: "{{ keyvault_host }}", path: /, service: "{{ application }}-vault-{{ identity_hub_vault_instance }}", port: vault-http, labels: {vault_instance: "{{ identity_hub_vault_instance }}"}}
+{% endif %}
+{% if enable_storage | bool %}
+- {group: storage, name: storage-s3, host: "{{ storage_host }}", path: /s3, service: "{{ application }}-storage", port: s3}
+- {group: storage, name: storage-console, host: "{{ storage_host }}", path: /, service: "{{ application }}-storage", port: console}
+- {group: consumer-backend, name: consumer-backend, host: "{{ consumer_backend_host }}", path: /, service: "{{ application }}-consumer-backend", port: api}
+{% endif %}

@@ -135,7 +135,10 @@ spec:
 {{ vault_resources | to_nice_yaml(indent=2) | indent(12, true) }}
           securityContext:
             readOnlyRootFilesystem: false
+{% if vault_run_as_user | default('') | string | length > 0 %}
             runAsNonRoot: true
+            runAsUser: {{ vault_run_as_user }}
+{% endif %}
           volumeMounts:
             - name: vault-config
               mountPath: /etc/vault

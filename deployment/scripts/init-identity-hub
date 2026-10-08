@@ -1,0 +1,701 @@
+#!/bin/bash
+
+#
+# First-run setup of an Identity Hub: vault checks, AES key, super-user, one
+# participant context per participant file (with its signing key), and VCs from
+# the data space hub. Safe to re-run: everything that already exists is kept.
+#
+# Usage:
+#   ./init-identity-hub --config <config-dir>
+#   ./init-identity-hub --config <config-dir> --skip-vc
+#   ./init-identity-hub --config <config-dir> --participant consumer
+#   ./init-identity-hub --config <config-dir> --dry-run
+#   ./init-identity-hub --config config/init-identity-hub.example
+#
+# Config directory must contain:
+#   dataspace.json      - global settings (data-space-hub URL, timeouts)
+#   participants/*.json - one file per participant (consumer.json, provider.json, etc.)
+#
+# Each participant file needs a "did", the identity_hub.* block, and
+# connector.management_api_url + connector.dsp_url. "participant_context_id" is
+# optional - when omitted it defaults to the last segment of the DID
+# (e.g. did:web:virtual.ih.localhost:testuser -> "testuser").
+#
+# See config/init-identity-hub.example/ for reference.
+#
+
+set -euo pipefail
+
+LOG_TAG=init-identity-hub
+# shellcheck source=lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+
+# ---------------------------------------------------------------------------
+# Argument parsing
+# ---------------------------------------------------------------------------
+
+CONFIG_DIR=""
+SKIP_VC=false
+SINGLE_PARTICIPANT=""
+DRY_RUN=false
+FORCE_SUPERUSER=false
+VC_FAILURES=0
+BOOTSTRAP_KEYS_FILE="$(mktemp -t ih-bootstrap-keys.XXXXXX)"
+
+cleanup() {
+    rm -f "$BOOTSTRAP_KEYS_FILE"
+}
+trap cleanup EXIT
+
+usage() {
+    echo "Usage: $0 --config <config-dir> [--skip-vc] [--participant <name>] [--dry-run] [--force-superuser]"
+    echo ""
+    echo "Options:"
+    echo "  --config <dir>          Path to config directory (required)"
+    echo "  --skip-vc               Skip VC issuance step"
+    echo "  --participant <name>    Only bootstrap a single participant (matches filename without .json)"
+    echo "  --dry-run               Validate config and report what would be done; make no changes"
+    echo "  --force-superuser       Recreate an existing Identity Hub super-user (destructive)"
+    echo ""
+    echo "Config directory structure:"
+    echo "  dataspace.json          Global settings"
+    echo "  participants/*.json     One file per participant"
+    exit 1
+}
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --config)
+            CONFIG_DIR="$2"; shift 2 ;;
+        --skip-vc)
+            SKIP_VC=true; shift ;;
+        --participant)
+            SINGLE_PARTICIPANT="$2"; shift 2 ;;
+        --dry-run)
+            DRY_RUN=true; shift ;;
+        --force-superuser)
+            FORCE_SUPERUSER=true; shift ;;
+        -h|--help)
+            usage ;;
+        *)
+            echo "Unknown option: $1"; usage ;;
+    esac
+done
+
+if [ -z "$CONFIG_DIR" ]; then
+    echo "Error: --config is required"
+    usage
+fi
+
+if [ ! -f "$CONFIG_DIR/dataspace.json" ]; then
+    echo "Error: $CONFIG_DIR/dataspace.json not found"
+    exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# Read global config
+# ---------------------------------------------------------------------------
+
+DATASPACE_CONFIG="$CONFIG_DIR/dataspace.json"
+
+DSH_URL=$(jq -r '.data_space_hub.url' "$DATASPACE_CONFIG")
+# Optional: the hub leaves its endpoints unauthenticated when DSH_API_KEY is unset,
+# so an empty value here means "send no x-api-key header".
+DSH_API_KEY=$(jq -r '.data_space_hub.api_key // empty' "$DATASPACE_CONFIG")
+MAX_WAIT_SECONDS=$(jq -r '.timeouts.max_wait_seconds // 120' "$DATASPACE_CONFIG")
+POLL_INTERVAL=$(jq -r '.timeouts.poll_interval_seconds // 3' "$DATASPACE_CONFIG")
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+# Host component of a URL: scheme://[user@]host[:port]/path -> host
+url_host() {
+    local url="$1"
+    url="${url#*://}"
+    url="${url%%/*}"
+    url="${url##*@}"
+    case "$url" in
+        \[*\]*) url="${url%%\]*}]" ;;   # IPv6 literal, keep the brackets
+        *:*)    url="${url%%:*}" ;;
+    esac
+    printf '%s' "$url" | tr '[:upper:]' '[:lower:]'
+}
+
+# Reject hosts nobody else can address: loopback points at the caller, a
+# single-label host is a Docker service name only a sibling container reaches.
+is_loopback_only_host() {
+    case "$1" in
+        localhost|127.*|::1|\[::1\]) return 0 ;;
+        *)                           return 1 ;;
+    esac
+}
+
+is_container_only_host() {
+    case "$1" in
+        *.*|"") return 1 ;;
+        *)      return 0 ;;
+    esac
+}
+
+require_addressable_host() {
+    local label="$1" url="$2" host
+    host=$(url_host "$url")
+    if is_loopback_only_host "$host" || is_container_only_host "$host"; then
+        fail "${label} is '${url}' — '${host}' cannot be addressed by other participants. Use the service's routed hostname, e.g. http://consumer.ih.localhost/api/identity"
+    fi
+}
+
+poll_url() {
+    local name="$1" url="$2" elapsed=0
+    log "Waiting for ${name} (${url})..."
+    while true; do
+        local http_code
+        http_code=$(curl -sk -o /dev/null -w "%{http_code}" --max-time 3 "${url}" 2>/dev/null) || true
+        if [ -n "$http_code" ] && [ "$http_code" != "000" ] && [ "$http_code" -ge 200 ] && [ "$http_code" -lt 500 ]; then
+            ok "${name} is ready (HTTP ${http_code})"
+            return 0
+        fi
+        elapsed=$((elapsed + POLL_INTERVAL))
+        if [ "$elapsed" -ge "$MAX_WAIT_SECONDS" ]; then
+            return 1
+        fi
+        sleep "$POLL_INTERVAL"
+    done
+}
+
+wait_for_url() {
+    poll_url "$1" "$2" || fail "$1 did not become ready within ${MAX_WAIT_SECONDS}s"
+}
+
+# Gate the whole run on Vault. A vault that is merely still starting is worth
+# waiting for; one that answers "sealed" or "uninitialized" is not, because only
+# an operator with the unseal keys can change that, and every later phase writes
+# secrets. Continuing past it is what leaves a half-created super-user behind.
+require_vault_unsealed() {
+    local name="$1" vault_addr="$2" elapsed=0
+    log "Checking ${name} is initialized and unsealed..."
+    while true; do
+        local health
+        health=$(curl -sk --max-time 3 "${vault_addr}/v1/sys/health" 2>/dev/null) || true
+        if [ -n "$health" ]; then
+            local initialized sealed
+            initialized=$(echo "$health" | jq -r 'if .initialized == null then "false" else (.initialized | tostring) end')
+            sealed=$(echo "$health" | jq -r 'if .sealed == null then "true" else (.sealed | tostring) end')
+            log "  ${name}: initialized=${initialized}, sealed=${sealed}"
+            if [ "$initialized" = "true" ] && [ "$sealed" = "false" ]; then
+                ok "${name} is initialized and unsealed"
+                return 0
+            fi
+            if [ "$initialized" != "true" ]; then
+                fail "${name} is not initialized. Run the vault init step first ('make vault-init' for docker, 'make init-vault' for kubernetes). Aborting before anything is created, because every later phase stores secrets in this vault."
+            fi
+            fail "${name} is SEALED. Unseal it first ('make vault-unseal' for docker, 'make init-vault' for kubernetes) — a sealed vault rejects every read and write, and only an operator with the unseal keys can open it. Aborting before anything is created, so this run cannot leave a half-initialized Identity Hub behind."
+        fi
+        log "  ${name}: no response (retrying...)"
+        elapsed=$((elapsed + POLL_INTERVAL))
+        if [ "$elapsed" -ge "$MAX_WAIT_SECONDS" ]; then
+            fail "${name} did not respond within ${MAX_WAIT_SECONDS}s at ${vault_addr}/v1/sys/health. Check that the vault is running and that the address is reachable from here."
+        fi
+        sleep "$POLL_INTERVAL"
+    done
+}
+
+# ---------------------------------------------------------------------------
+# Signing keys
+#
+# Generated into the vault on first run and reused afterwards, so a pre-seeded
+# key is kept. Replacing it later is set-participant-key's job: the DID document
+# has to follow, which a vault write alone does not do.
+# ---------------------------------------------------------------------------
+
+# Echoes the participant's public key PEM on stdout, generating the pair when
+# absent. Everything else goes to stderr - stdout is captured by the caller.
+provision_signing_key() {
+    local name="$1" vault_addr="$2" vault_token="$3" private_alias="$4" public_alias="$5"
+
+    if [ -z "$vault_addr" ] || [ -z "$vault_token" ]; then
+        fail "${name}: identity_hub.vault_address and identity_hub.vault_token are required to provision the signing key"
+    fi
+
+    local existing_private existing_public
+    existing_private=$(vault_read_existing "$vault_addr" "$vault_token" "$private_alias")
+    existing_public=$(vault_read_existing "$vault_addr" "$vault_token" "$public_alias")
+
+    if [ -n "$existing_private" ]; then
+        if [ -z "$existing_public" ]; then
+            # Pre-seeded private key without its public half: derive and store it.
+            existing_public=$(public_key_of "$existing_private") \
+                || fail "${name}: '${private_alias}' in the vault is not a readable private key"
+            if [ "$DRY_RUN" = true ]; then
+                plan "  derive the public key from the pre-seeded '${private_alias}' and store it as '${public_alias}'" >&2
+            else
+                vault_write_secret "$vault_addr" "$vault_token" "$public_alias" "$existing_public"
+                ok "${name}: stored the public half of '${private_alias}' as '${public_alias}'" >&2
+            fi
+        fi
+        log "${name}: reusing the signing key already in the vault ('${private_alias}')" >&2
+        printf '%s' "$existing_public"
+        return 0
+    fi
+
+    if [ "$DRY_RUN" = true ]; then
+        plan "  generate a P-256 signing key pair and store it as '${private_alias}' / '${public_alias}'" >&2
+        printf ''
+        return 0
+    fi
+
+    local private_pem public_pem
+    private_pem=$(generate_private_key) || fail "${name}: failed to generate a signing key pair"
+    public_pem=$(public_key_of "$private_pem") || fail "${name}: failed to derive the public key"
+
+    vault_write_secret "$vault_addr" "$vault_token" "$private_alias" "$private_pem"
+    vault_write_secret "$vault_addr" "$vault_token" "$public_alias" "$public_pem"
+    ok "${name}: generated a signing key pair into the vault ('${private_alias}')" >&2
+
+    printf '%s' "$public_pem"
+}
+
+# The super-user key a bootstrap call returned in this run beats the configured
+# one: on a first run the configured key may not exist yet.
+ih_api_key_of() {
+    local config_file="$1" base_url runtime_key
+    base_url=$(jq -r '.identity_hub.base_url // empty' "$config_file")
+    if [ -n "$base_url" ]; then
+        runtime_key=$(awk -F'|' -v base="$base_url" '$1 == base {k=$2} END {print k}' "$BOOTSTRAP_KEYS_FILE")
+        if [ -n "$runtime_key" ]; then
+            echo "$runtime_key"
+            return
+        fi
+    fi
+    jq -r '.identity_hub.api_key' "$config_file"
+}
+
+# ---------------------------------------------------------------------------
+# Resolve participant config files respecting --participant filter
+# ---------------------------------------------------------------------------
+
+participant_config_files() {
+    if [ -n "$SINGLE_PARTICIPANT" ]; then
+        local f="$CONFIG_DIR/participants/${SINGLE_PARTICIPANT}.json"
+        if [ ! -f "$f" ]; then
+            fail "Participant config not found: $f"
+        fi
+        echo "$f"
+    else
+        for f in "$CONFIG_DIR"/participants/*.json; do
+            [ -f "$f" ] && echo "$f"
+        done
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Phase 1: Wait for Vaults
+# ---------------------------------------------------------------------------
+
+phase_wait_for_vaults() {
+    log "=== Phase 1: Checking Vaults ==="
+
+    # Collect unique vault addresses from selected participant configs
+    local vault_addresses
+    vault_addresses=$(participant_config_files | xargs jq -r '.identity_hub.vault_address // empty' 2>/dev/null | sort -u)
+
+    if [ -z "$vault_addresses" ]; then
+        fail "No identity_hub.vault_address found in the selected participant configs. The vault gate cannot be skipped: without it a sealed vault is only discovered after the super-user has already been created."
+    fi
+
+    for addr in $vault_addresses; do
+        require_vault_unsealed "Vault at ${addr}" "$addr"
+    done
+
+    ok "All Vaults are ready"
+}
+
+# ---------------------------------------------------------------------------
+# Phase 2: Bootstrap Identity Hubs (create super-users)
+# ---------------------------------------------------------------------------
+
+phase_bootstrap_identity_hubs() {
+    log "=== Phase 2: Bootstrapping Identity Hubs (super-user creation) ==="
+
+    # The hub encrypts stored STS client secrets with this key, so an existing
+    # one is kept: replacing it makes every secret already stored unreadable.
+    local seeded_vaults=""
+    while IFS= read -r config_file; do
+        local vault_addr vault_token aes_alias vault_key existing_aes
+        vault_addr=$(jq -r '.identity_hub.vault_address // empty' "$config_file")
+        vault_token=$(jq -r '.identity_hub.vault_token // empty' "$config_file")
+        aes_alias=$(jq -r '.identity_hub.aes_key_alias // empty' "$config_file")
+        [ -n "$vault_addr" ] && [ -n "$vault_token" ] && [ -n "$aes_alias" ] || continue
+
+        vault_key="${vault_addr}/${aes_alias}"
+        case " ${seeded_vaults} " in *" ${vault_key} "*) continue ;; esac
+        seeded_vaults="${seeded_vaults} ${vault_key}"
+
+        existing_aes=$(vault_read_existing "$vault_addr" "$vault_token" "$aes_alias")
+        if [ -n "$existing_aes" ]; then
+            ok "AES key '${aes_alias}' already in the vault at ${vault_addr}, keeping it"
+        elif [ "$DRY_RUN" = true ]; then
+            plan "seed a freshly generated 256-bit AES key '${aes_alias}' into the vault at ${vault_addr}"
+        else
+            vault_write_secret "$vault_addr" "$vault_token" "$aes_alias" "$(openssl rand -base64 32)"
+            ok "AES key '${aes_alias}' seeded into the vault at ${vault_addr}"
+        fi
+    done < <(participant_config_files)
+
+    # Collect unique IH bootstrap URLs from selected participant configs
+    local ih_configs
+    ih_configs=$(participant_config_files | xargs jq -r '.identity_hub.base_url // empty' 2>/dev/null | sort -u)
+
+    for base_url in $ih_configs; do
+        local bootstrap_url="${base_url}/api/bootstrap"
+        if [ "$FORCE_SUPERUSER" = true ]; then
+            bootstrap_url="${bootstrap_url}?force=true"
+        fi
+        local health_url="${base_url}/api/check/health"
+        local elapsed=0
+
+        wait_for_url "Identity Hub at ${base_url}" "${health_url}"
+
+        if [ "$DRY_RUN" = true ]; then
+            if [ "$FORCE_SUPERUSER" = true ]; then
+                plan "POST ${bootstrap_url} — recreating the super-user, DESTROYING the existing one and its keys"
+            else
+                plan "POST ${bootstrap_url} — creating the super-user if it does not exist yet"
+            fi
+            continue
+        fi
+
+        while true; do
+            log "Calling bootstrap endpoint: ${bootstrap_url}..."
+            local response status_code response_body
+            response=$(curl -sk -w "\n%{http_code}" \
+                -X POST "${bootstrap_url}" \
+                -H "Content-Type: application/json" 2>/dev/null || true)
+            status_code=$(echo "$response" | tail -1)
+            response_body=$(echo "$response" | sed '$d')
+
+            if [ "$status_code" = "200" ]; then
+                local status
+                status=$(echo "$response_body" | jq -r '.status // "unknown"')
+                if [ "$status" = "created" ] || [ "$status" = "recreated" ]; then
+                    local api_key configured_key
+                    api_key=$(echo "$response_body" | jq -r '.apiKey // empty')
+                    if [ -n "$api_key" ]; then
+                        printf "%s|%s\n" "$base_url" "$api_key" >> "$BOOTSTRAP_KEYS_FILE"
+                    fi
+                    ok "Super-user ${status} at ${base_url} (API key: ${api_key})"
+                    configured_key=$(participant_config_files | xargs jq -r --arg b "$base_url" \
+                        'select(.identity_hub.base_url == $b) | .identity_hub.api_key // empty' | head -1)
+                    if [ -n "$configured_key" ] && [ -n "$api_key" ] && [ "$configured_key" != "$api_key" ]; then
+                        log "WARNING: the Identity Hub created the super-user with a different API key than the configured one - it was not restarted with the new key. Later runs use the configured key and get 401."
+                    fi
+                elif [ "$status" = "already_exists" ]; then
+                    ok "Super-user already exists at ${base_url}"
+                else
+                    ok "Bootstrap responded OK at ${base_url}: ${response_body}"
+                fi
+                break
+            elif [ "$status_code" = "502" ] || [ "$status_code" = "503" ] || [ "$status_code" = "000" ]; then
+                log "  Bootstrap temporary failure at ${base_url}: HTTP ${status_code} (retrying...)"
+            else
+                fail "Bootstrap failed at ${base_url}: HTTP ${status_code} - ${response_body}"
+            fi
+
+            elapsed=$((elapsed + POLL_INTERVAL))
+            if [ "$elapsed" -ge "$MAX_WAIT_SECONDS" ]; then
+                fail "Bootstrap did not stabilize at ${base_url} within ${MAX_WAIT_SECONDS}s (last HTTP ${status_code})"
+            fi
+            sleep "$POLL_INTERVAL"
+        done
+    done
+
+    if [ "$DRY_RUN" = true ]; then
+        ok "Identity Hub bootstrap planned"
+    else
+        ok "All Identity Hubs bootstrapped"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Phase 3: Create participant contexts
+# ---------------------------------------------------------------------------
+
+process_participant() {
+    local config_file="$1"
+    local name
+    name=$(basename "$config_file" .json)
+
+    log "--- Processing participant: ${name} ---"
+
+    # Read participant config
+    local did participant_context_id ih_identity_url ih_credentials_url ih_api_key
+    local connector_mgmt_url connector_dsp_url
+
+    did=$(jq -r '.did' "$config_file")
+    ih_identity_url=$(jq -r '.identity_hub.identity_api_url' "$config_file")
+    ih_credentials_url=$(jq -r '.identity_hub.credentials_api_url' "$config_file")
+    ih_api_key=$(ih_api_key_of "$config_file")
+    connector_mgmt_url=$(jq -r '.connector.management_api_url' "$config_file")
+    connector_dsp_url=$(jq -r '.connector.dsp_url' "$config_file")
+    participant_context_id=$(participant_context_id_of "$config_file")
+
+    local vault_addr vault_token private_key_alias key_id
+    vault_addr=$(jq -r '.identity_hub.vault_address // empty' "$config_file")
+    vault_token=$(jq -r '.identity_hub.vault_token // empty' "$config_file")
+    # Must match edc.iam.sts.privatekey.alias on the connector and the Identity Hub.
+    private_key_alias=$(jq -r '.identity_hub.private_key_alias // "key-1"' "$config_file")
+    key_id="${did}#key-1"
+
+    # Read optional short secret alias (avoids vault URL length issues in K8s)
+    # Falls back to the EDC default: <did>-sts-client-secret
+    local sts_client_secret_alias
+    sts_client_secret_alias=$(jq -r '.sts_client_secret_alias // empty' "$config_file")
+    if [ -z "$sts_client_secret_alias" ]; then
+        sts_client_secret_alias="${did}-sts-client-secret"
+    fi
+
+    # credentials_api_url and dsp_url land in the DID document; the other two
+    # this script calls itself.
+    require_addressable_host "${name} identity_api_url" "$ih_identity_url"
+    require_addressable_host "${name} credentials_api_url" "$ih_credentials_url"
+    require_addressable_host "${name} management_api_url" "$connector_mgmt_url"
+    require_addressable_host "${name} dsp_url" "$connector_dsp_url"
+
+    # Wait for connector management API (any HTTP response means it is up)
+    wait_for_url "${name} connector" "${connector_mgmt_url%/}/"
+
+    # Create participant context in Identity Hub
+    log "Creating participant context for ${name} (${did})..."
+
+    local public_pem
+    public_pem=$(provision_signing_key "$name" "$vault_addr" "$vault_token" "$private_key_alias" "$key_id")
+
+    local credential_service_endpoint="${ih_credentials_url}/v1/participants/${participant_context_id}"
+
+    local body
+    body=$(jq -n \
+        --arg did "$did" \
+        --arg participant_context_id "$participant_context_id" \
+        --arg cred_endpoint "$credential_service_endpoint" \
+        --arg dsp_url "$connector_dsp_url" \
+        --arg pem "$public_pem" \
+        --arg secret_alias "$sts_client_secret_alias" \
+        --arg key_id "$key_id" \
+        --arg private_key_alias "$private_key_alias" \
+        '{
+            "roles": [],
+            "serviceEndpoints": [
+                {
+                    "type": "CredentialService",
+                    "serviceEndpoint": $cred_endpoint,
+                    "id": "credentialservice-1"
+                },
+                {
+                    "type": "ProtocolEndpoint",
+                    "serviceEndpoint": ($dsp_url + "/" + $participant_context_id),
+                    "id": "dsp"
+                }
+            ],
+            "active": true,
+            "participantContextId": $participant_context_id,
+            "did": $did,
+            "keys": [
+                {
+                    "keyId": $key_id,
+                    "privateKeyAlias": $private_key_alias,
+                    "publicKeyPem": $pem
+                }
+            ],
+            "additionalProperties": {
+                "clientSecret": $secret_alias
+            }
+        }')
+
+    if [ "$DRY_RUN" = true ]; then
+        plan "POST ${ih_identity_url}/v1alpha/participants — participant context '${participant_context_id}' for ${did}"
+        plan "  credential service endpoint: ${credential_service_endpoint}"
+        plan "  protocol endpoint:           ${connector_dsp_url}/${participant_context_id}"
+        plan "  STS client secret alias:     ${sts_client_secret_alias}"
+        plan "  signing key alias:           ${private_key_alias} (public: ${key_id})"
+        return 0
+    fi
+
+    local response status_code response_body
+    response=$(curl -sk -w "\n%{http_code}" \
+        -X POST "${ih_identity_url}/v1alpha/participants" \
+        -H "Content-Type: application/json" \
+        -H "x-api-key: ${ih_api_key}" \
+        -d "$body")
+    status_code=$(echo "$response" | tail -1)
+    response_body=$(echo "$response" | sed '$d')
+
+    if [ "$status_code" = "200" ] || [ "$status_code" = "201" ]; then
+        ok "Created participant ${name}"
+    elif [ "$status_code" = "409" ]; then
+        log "Participant ${name} already exists (409), skipping"
+    else
+        fail "Failed to create participant ${name}: HTTP ${status_code} - ${response_body}"
+    fi
+
+    # Note: the IH-generated STS clientSecret is NOT stored in the connector.
+    # The virtual connector obtains STS tokens from Keycloak, and the connector
+    # no longer exposes a management /secrets API.
+}
+
+phase_create_participants() {
+    log "=== Phase 3: Creating participant contexts ==="
+
+    local files
+    files=$(participant_config_files)
+    if [ -z "$files" ]; then
+        fail "No participant config files found${SINGLE_PARTICIPANT:+ for '$SINGLE_PARTICIPANT'}"
+    fi
+
+    while IFS= read -r config_file; do
+        process_participant "$config_file"
+    done <<< "$files"
+
+    if [ "$DRY_RUN" = true ]; then
+        ok "Participant contexts planned"
+    else
+        ok "All participant contexts created"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Phase 4: Issue VCs via data-space-hub
+# ---------------------------------------------------------------------------
+
+issue_vc_for_participant() {
+    local config_file="$1"
+    local name
+    name=$(basename "$config_file" .json)
+
+    local did participant_context_id ih_identity_url ih_api_key connector_dsp_url
+
+    did=$(jq -r '.did' "$config_file")
+    participant_context_id=$(participant_context_id_of "$config_file")
+    ih_identity_url=$(jq -r '.identity_hub.identity_api_url' "$config_file")
+    ih_api_key=$(ih_api_key_of "$config_file")
+    connector_dsp_url=$(jq -r '.connector.dsp_url' "$config_file")
+
+    log "Issuing VCs for ${name}..."
+
+    # Body must match the Data Space Hub InsertVcRequest DTO exactly. The DSH server
+    # calls identity_hub_identity_url directly and pushes VCs to
+    # .../v1alpha/participants/{participant_context_id}/credentials, so pass the
+    # container-resolvable URL (not the localhost-forced one).
+    local body
+    body=$(jq -n \
+        --arg did "$did" \
+        --arg participant_context_id "$participant_context_id" \
+        --arg dsp_url "$connector_dsp_url" \
+        --arg ih_identity "$ih_identity_url" \
+        --arg ih_key "$ih_api_key" \
+        '{
+            "connector_did": $did,
+            "participant_context_id": $participant_context_id,
+            "connector_dsp_url": $dsp_url,
+            "identity_hub_identity_url": $ih_identity,
+            "identity_hub_api_key": $ih_key
+        }')
+
+    if [ "$DRY_RUN" = true ]; then
+        plan "POST ${DSH_URL}/api/v1/verifiable-credentials/issue — VCs for ${name} (${did})"
+        return 0
+    fi
+
+    local auth_header=()
+    if [ -n "$DSH_API_KEY" ]; then
+        auth_header=(-H "x-api-key: ${DSH_API_KEY}")
+    fi
+
+    local response status_code
+    response=$(curl -sk -w "\n%{http_code}" \
+        -X POST "${DSH_URL}/api/v1/verifiable-credentials/issue" \
+        -H "Content-Type: application/json" \
+        ${auth_header[@]+"${auth_header[@]}"} \
+        -d "$body")
+    status_code=$(echo "$response" | tail -1)
+
+    if [ "$status_code" = "200" ] || [ "$status_code" = "201" ] || [ "$status_code" = "204" ]; then
+        ok "VCs issued for ${name}"
+    elif [ "$status_code" = "409" ]; then
+        log "VCs for ${name} already exist (409), skipping"
+    else
+        local response_body
+        response_body=$(echo "$response" | sed '$d')
+        log "WARNING: VC issuance for ${name} returned HTTP ${status_code}: ${response_body}"
+        log "You may need to issue VCs manually via data-space-hub API"
+        VC_FAILURES=$((VC_FAILURES + 1))
+    fi
+}
+
+phase_issue_vcs() {
+    if [ "$SKIP_VC" = true ]; then
+        log "=== Phase 4: Skipping VC issuance (--skip-vc) ==="
+        return 0
+    fi
+
+    log "=== Phase 4: Issuing Verifiable Credentials via data-space-hub ==="
+
+    wait_for_url "Data Space Hub" "${DSH_URL}/docs"
+
+    local files
+    files=$(participant_config_files)
+    if [ -z "$files" ]; then
+        fail "No participant config files found${SINGLE_PARTICIPANT:+ for '$SINGLE_PARTICIPANT'}"
+    fi
+
+    while IFS= read -r config_file; do
+        issue_vc_for_participant "$config_file"
+    done <<< "$files"
+
+    if [ "$DRY_RUN" = true ]; then
+        ok "VC issuance planned"
+    elif [ "$VC_FAILURES" -gt 0 ]; then
+        log "WARNING: VC issuance failed for ${VC_FAILURES} participant(s) - see above"
+    else
+        ok "VC issuance complete"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+main() {
+    log "=========================================="
+    if [ "$DRY_RUN" = true ]; then
+        log "  Identity Hub initialization (DRY RUN — no changes)"
+    else
+        log "  Identity Hub initialization"
+    fi
+    log "  Config: ${CONFIG_DIR}"
+    if [ -n "$SINGLE_PARTICIPANT" ]; then
+        log "  Participant: ${SINGLE_PARTICIPANT}"
+    fi
+    if [ "$FORCE_SUPERUSER" = true ]; then
+        log "  Super-user: FORCE (an existing one will be recreated)"
+    fi
+    log "=========================================="
+
+    # The vault and readiness checks are read-only, so a dry run still runs them:
+    # they are most of what can go wrong, and reporting them is the point.
+    phase_wait_for_vaults
+    phase_bootstrap_identity_hubs
+    phase_create_participants
+    phase_issue_vcs
+
+    log "=========================================="
+    if [ "$DRY_RUN" = true ]; then
+        log "  Dry run complete — nothing was changed."
+        log "  Re-run without --dry-run to apply."
+    else
+        log "  Identity Hub initialization complete!"
+    fi
+    log "=========================================="
+}
+
+main "$@"

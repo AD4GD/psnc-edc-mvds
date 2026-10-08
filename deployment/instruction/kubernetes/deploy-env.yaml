@@ -25,3 +25,15 @@
         dest: ./secrets/vault.secrets
         mode: "0600"
         force: false
+
+    # The connector and Identity Hub property files come from the templates shared
+    # with the docker instruction, rendered by the same script, so the two
+    # deployments cannot drift apart.
+    - name: Render connector and identity-hub properties from the shared templates
+      ansible.builtin.command:
+        cmd: >-
+          bash {{ shared_scripts_dir }}/render-service-config
+          --env ./.env
+          --out {{ generated_config_dir }}
+          --templates {{ shared_config_dir }}
+      changed_when: true

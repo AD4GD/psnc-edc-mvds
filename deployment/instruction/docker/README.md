@@ -5,7 +5,7 @@ It covers the full flow of deployment using:
 
 - `docker-compose.yaml`
 - `.env`
-- `.env.secrets`
+- `secrets/` (one authored file of credentials, plus the Vault tokens)
 
 ## Introduction
 
@@ -61,15 +61,18 @@ Using the updated instruction do the following steps:
 1. Update this instruction directory to the 0.17.0 version (`git pull`, or re-download it).
    The migration patches `.env` only - it does not update `docker-compose.yaml` or the
    config templates, and it refuses to run against the 0.14.0 ones.
-2. `make init` - creates `.env` and `.env.secrets` if they are missing (an existing `.env` is
-   left alone, so your hosts, passwords and Vault secrets are kept)
+2. `make init` - creates `.env`, `secrets/values.env` and `secrets/vault.env` if they are
+   missing; an existing `.env` is left alone
 3. Set `IMAGE_TAG` in `.env` to `main-latest` (or `ceads-latest`/`sage-latest`).
 4. `make migrate-edc-v0.14.0-to-v0.17.0 DRY_RUN=true` to preview, then the same without
    `DRY_RUN` to apply
 
-It makes the adjustments for you: adds the settings 0.17.0 introduced to `.env`, re-renders
-the generated config, replaces the databases, pulls the new images and recreates the stack,
-and re-runs the Vault unseal and Identity Hub bootstrap.
+It makes the adjustments for you: adds the settings 0.17.0 introduced to `.env`, moves your
+passwords and keys from `.env` into `secrets/values.env` and the Vault keys from
+`.env.secrets` into `secrets/vault.env` (it stops, before deleting anything, if a credential
+is still a placeholder there), re-renders the generated config, replaces the databases,
+pulls the new images and recreates the stack, and re-runs the Vault unseal and Identity Hub
+bootstrap.
 
 Two important notes:
 
@@ -109,7 +112,7 @@ If you haven't already deployed an EDC connector, follow the instructions below.
 - `make`
 - `openssl`
 - `jq` (used by the Vault and dataspace bootstrap scripts)
-- `htpasswd` (from apache2-utils / httpd-tools)
+- `htpasswd` (from apache2-utils / httpd-tools; used by `make generate-secrets`)
 - Python 3
 - `pip` (for Python dependencies used by Keycloak bootstrap scripts)
 
@@ -122,7 +125,8 @@ make init
 This creates:
 
 - `.env` from `.env.example`
-- `.env.secrets` from `.env.secrets.example`
+- `secrets/values.env` from `secrets/values.env.example` - every credential, in one place
+- `secrets/vault.env` from `secrets/vault.env.example` - filled in by the Vault init step
 
 Install Python dependencies for Keycloak bootstrap scripts:
 
@@ -130,25 +134,32 @@ Install Python dependencies for Keycloak bootstrap scripts:
 make python-deps
 ```
 
-## 3. Generate credentials in terminal and paste into `.env`
+## 3. Generate credentials
 
-### 3.1 Generate strong passwords
+```bash
+make generate-secrets
+```
 
-Use this command each time you need a new random value:
+This fills every `CHANGE_ME` in `secrets/values.env` with the commands listed below and
+leaves values you already set alone, so it is safe to run again. It needs `openssl` and
+`htpasswd` (package `apache2-utils` on Debian/Ubuntu, `httpd-tools` on RHEL/Fedora).
+
+At the end it prints the Traefik dashboard password - only its hash is stored, so save it
+then. It also lists what is still marked `PROVIDED_BY_DATA_SPACE` (`CATALOG_API_KEY`):
+those values come from your data space operator, as does `DSH_API_KEY` if the data space
+hub requires one. Fill them in by hand.
+
+To set a value yourself, replace its `CHANGE_ME` before running the target, or edit the
+file afterwards - the commands below generate the same kinds of values. The file is read
+by bash, so single-quote any value that contains `$`, spaces or quotes.
+
+### 3.1 Strong passwords (by hand)
+
+`make generate-secrets` uses this for every password and key:
 
 ```bash
 openssl rand -base64 32 | head -c 32; echo
 ```
-
-Generate values and paste them into `.env`, for example:
-
-- `COMMON_DB_PASSWORD`
-- `CONNECTOR_DB_PASSWORD`
-- `KEYCLOAK_DB_PASSWORD`
-- `KEYCLOAK_ADMIN_PASSWORD`
-- `IDENTITY_HUB_DB_PASSWORD`
-- `STORAGE_SECRET_KEY`
-- `CONNECTOR_STS_CLIENT_SECRET_ALIAS`
 
 For `IDENTITY_HUB_SUPERUSER_KEY`, generate value in format `base64(username).base64(secret)` with:
 
@@ -156,7 +167,7 @@ For `IDENTITY_HUB_SUPERUSER_KEY`, generate value in format `base64(username).bas
 IH_USER="super-user"; IH_SECRET="super-secret-key"; printf "%s.%s\n" "$(printf '%s' "$IH_USER" | base64 | tr -d '\n')" "$(printf '%s' "$IH_SECRET" | base64 | tr -d '\n')"
 ```
 
-For random secret (recommended), use:
+For random secret (recommended, and what `make generate-secrets` does), use:
 
 ```bash
 IH_USER="super-user";  IH_SECRET="$(openssl rand -base64 32 | tr -d '\r\n')"; printf '%s.%s\n' \
@@ -164,7 +175,7 @@ IH_USER="super-user";  IH_SECRET="$(openssl rand -base64 32 | tr -d '\r\n')"; pr
   "$(printf '%s' "$IH_SECRET" | openssl base64 -A)"
 ```
 
-### 3.2 Generate Traefik basic auth value
+### 3.2 Traefik basic auth value (by hand)
 
 1. Generate a random password and save it temporarily:
 
@@ -178,7 +189,7 @@ TRAEFIK_PASS="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 20)"; ech
 htpasswd -nb admin "$TRAEFIK_PASS" | sed -e 's/\$/\$\$/g'
 ```
 
-3. Copy output (format: `admin:$$apr1$$...`) into `.env` as:
+3. Copy output (format: `admin:$$apr1$$...`) into `secrets/values.env` as:
 
 - `TRAEFIK_BASIC_AUTH=...`
 
@@ -212,7 +223,7 @@ Important placeholders to replace with real Data Space values:
 - `ISSUER_DID`
 - `FEDERATED_CATALOG_ADDRESS`
 - `DATASPACE_HUB_URL`
-- `CATALOG_API_KEY`
+- `CATALOG_API_KEY` and `DSH_API_KEY`, in `secrets/values.env`
 
 #### 4.3 Base configuration
 At minimum, verify and set:
@@ -294,7 +305,7 @@ This script:
 
 - starts `key-vault`
 - initializes and unseals Vault
-- writes `VAULT_UNSEAL_KEY`, `VAULT_ROOT_TOKEN`, and one shared `VAULT_SERVICE_TOKEN` to `.env.secrets`
+- writes `VAULT_UNSEAL_KEY`, `VAULT_ROOT_TOKEN`, and one shared `VAULT_SERVICE_TOKEN` to `secrets/vault.env`
 - **seeds the transfer-callback API key** (`consumer-callback-api-key`, value = `CONNECTOR_API_KEY`): the connector sends `X-Api-Key` on the transfer callback, resolving this value from the vault; consumer-backend verifies the same key (`EDC_API_KEY`)
 - writes snapshot to `secrets/vault.env`
 - prints and checks `${VAULT_ADDRESS}/v1/sys/health` (if `VAULT_ADDRESS` is set)
@@ -322,7 +333,7 @@ restart is needed afterwards.
 ### 7.2 Multi-party unseal (optional)
 
 By default Vault is initialized with a single unseal key (`VAULT_KEY_SHARES=1`,
-`VAULT_KEY_THRESHOLD=1`) kept in `.env.secrets`. To split it across several key holders, set
+`VAULT_KEY_THRESHOLD=1`) kept in `secrets/vault.env`. To split it across several key holders, set
 both values in `.env` **before** `make vault-init`:
 
 ```env
@@ -334,7 +345,7 @@ The shares are then printed once and stored nowhere — distribute them immediat
 cannot be recovered. `make vault-unseal` prompts for `VAULT_KEY_THRESHOLD` of them, or reads
 them from `VAULT_UNSEAL_KEYS` (comma-separated) for non-interactive runs.
 
-Do not put `VAULT_UNSEAL_KEYS` into `.env` or `.env.secrets`: that returns every share to the
+Do not put `VAULT_UNSEAL_KEYS` into `.env` or `secrets/vault.env`: that returns every share to the
 Vault host and undoes the split. Changing the threshold on an existing Vault needs
 `vault operator rekey`, not a re-init.
 
@@ -354,7 +365,7 @@ make PROFILES="keycloak identity storage" up
 ```
 
 Note: if `identity` is enabled, `make up` refuses to start until `make vault-init` has been run
-(it checks `VAULT_SERVICE_TOKEN` in `.env.secrets`), and expects Vault to be unsealed — run
+(it checks `VAULT_SERVICE_TOKEN` in `secrets/vault.env`), and expects Vault to be unsealed — run
 `make vault-unseal` after a host or container restart.
 
 ## 8.1 Configure Keycloak bootstrap entities
@@ -370,11 +381,104 @@ This runs:
 - participant bootstrap (`configure_participant.py`)
 - connector bootstrap (`participant_ensure_connector.py`)
 
-Both scripts read configuration from system environment variables exported from `.env` and `.env.secrets` by Makefile.
+Both scripts read configuration from system environment variables exported from `.env` and `secrets/` by Makefile.
+
+## Where the credentials live
+
+Every credential is authored once, in `secrets/values.env`. `make render` fans that out
+into one file per service under `.generated/secrets/`, and docker-compose gives each
+container only its own file:
+
+```
+secrets/values.env          you edit this        (git-ignored)
+secrets/vault.env           the Vault init step writes this
+        |
+        |  make render
+        v
+.generated/secrets/connector.env          -> connector
+.generated/secrets/connector-db.env       -> connector-db
+.generated/secrets/identity-hub.env       -> identity-hub
+.generated/secrets/keycloak.env           -> keycloak
+.generated/secrets/consumer-backend.env   -> consumer-backend
+...
+```
+
+This is the same two-layer split the Kubernetes instruction uses in
+`vars/secrets.yaml`: a value two services must agree on — a database password, the
+connector API key shared with the consumer backend — is written once and appears in both
+generated files. No credential is written twice by hand, and none of them sit in
+`docker-compose.yaml` or in `.env`.
+
+The generated files are `0600` and the directory is git-ignored. `secrets/values.env.example`
+and `secrets/vault.env.example` are the committed templates; they carry placeholders only.
+
+One exception: `TRAEFIK_BASIC_AUTH` is a compose label rather than container
+environment, so it cannot come from a per-service file and stays in `secrets/values.env`,
+which compose reads directly.
+
+## Where the configuration lives
+
+The connector and Identity Hub settings are one source for both instructions:
+
+| path | what it holds |
+| --- | --- |
+| `deployment/instruction/common/config/connector.properties.template` | connector settings, non-secret |
+| `deployment/instruction/common/config/identity-hub.properties.template` | Identity Hub settings, non-secret |
+| `deployment/instruction/common/config/secrets.env.example` | the reference list of credentials, with placeholder values |
+| `deployment/scripts/render-service-config` | fills the templates from your env file |
+
+After changing `.env` or `secrets/`, run `make up`: it re-renders and recreates exactly the
+services whose configuration changed. `docker compose restart` would keep their old
+environment.
+
+**Settings go in the properties files, credentials go in the environment.** EDC reads the
+properties file first and then the environment, and the environment wins, so a credential
+never has to appear in the file. That split is also why the same templates work for both
+deployments: only the way secrets are delivered differs (per-service env files here, a `Secret`
+object on Kubernetes).
+
+`secrets.env.example` is the model for every place these values are kept — this
+deployment, the Kubernetes one, and the private inventory repository. It lists each
+credential with the EDC property it maps to, and carries placeholders only.
+
+Settings whose names contain a hyphen, such as
+`edc.negotiation.state-machine.iteration-wait-millis`, can only be expressed in the
+properties file; environment variables cannot represent them. They used to be smuggled in
+through `JAVA_TOOL_OPTIONS`, which is no longer needed.
 
 ## 8.2 Bootstrap and verify full dataspace
 
-Config for these scripts is auto-rendered from `.env` and `.env.secrets` into:
+### Where these scripts live
+
+The dataspace and Keycloak bootstrap scripts are shared with the Kubernetes
+instruction and are kept in one place only:
+
+| script | purpose |
+| --- | --- |
+| `deployment/scripts/render-dataspace-config` | turns `.env` + `secrets/` into the config directory below |
+| `deployment/scripts/init-identity-hub` | creates the super-user, AES key and participant context |
+| `deployment/scripts/verify-identity-hub` | checks the resulting state |
+| `deployment/scripts/register-virtual-participant` | provisions one tenant on a virtual connector |
+| `deployment/scripts/set-participant-key` | uploads or rotates the participant signing key |
+| `deployment/scripts/keycloak/` | Keycloak bootstrap (`configure_participant.py`, `participant_ensure_connector.py`) |
+
+Use them through `make` — the Makefile locates them, passes the right paths for this
+deployment and renders their config first. Call them directly only if you need a flag
+the Makefile does not expose.
+
+If you received this directory on its own, without the repository around it, copy the
+scripts in once:
+
+```bash
+make bundle-shared-scripts SHARED_SCRIPTS_SRC=/path/to/deployment/scripts
+```
+
+That places them in `./scripts/shared/`, where every target below picks them up
+automatically. `make` tells you to do this if it cannot find them.
+
+### Running them
+
+Config for these scripts is auto-rendered from `.env` and `secrets/` into:
 
 - `.generated/dataspace-config`
 
@@ -384,6 +488,15 @@ context; Verifiable Credentials are requested through the Data Space Portal):
 ```bash
 make init-identity-hub
 ```
+
+Preview it first — this reports every call it would make and changes nothing:
+
+```bash
+make init-identity-hub dry-run
+```
+
+Write it as a bare word, not `--dry-run`: `make` claims `--dry-run` as its own flag
+and would only print the recipe. The same applies to `force-superuser` below.
 
 Possible variant:
 
@@ -403,12 +516,104 @@ Verbose verification output:
 make verify-identity-hub VERIFY_VERBOSE=true
 ```
 
-If needed, you can still point scripts to a custom config dir:
+The make targets re-render that directory from `.env` on every run. To use a config
+directory you maintain by hand - several participants, for instance - call the scripts
+directly (`../../scripts/` in a repo checkout, `./scripts/shared/` in a standalone bundle):
 
 ```bash
-make init-identity-hub DATASPACE_CONFIG_DIR=./scripts/configure/config
-make verify-identity-hub DATASPACE_CONFIG_DIR=./scripts/configure/config
+bash ../../scripts/init-identity-hub --config ./my-dataspace-config
+bash ../../scripts/verify-identity-hub --config ./my-dataspace-config
 ```
+
+### The Vault gate
+
+`init-identity-hub` refuses to run when the Vault is sealed or uninitialized, and stops
+before creating anything:
+
+```
+FAIL: Vault at https://vault.example.com is SEALED. Unseal it first ('make vault-unseal' ...)
+```
+
+Every phase after that writes secrets to the Vault, so continuing would create the
+super-user and then fail — leaving a half-initialized Identity Hub that used to require
+wiping the database volume. Run `make vault-unseal` (or `make vault-init` on a fresh
+deployment) and start again.
+
+### The participant's signing key
+
+`init-identity-hub` generates a P-256 signing key pair on its first run and stores both
+halves in your Vault, under the alias the connector and the Identity Hub are configured
+with (`edc.iam.sts.privatekey.alias`, `key-1` by default). The public half goes into the
+DID document. There is nothing to prepare and no key material in this repository.
+
+Re-runs reuse whatever is already in the Vault, so the key survives a repeated
+`make init-identity-hub`.
+
+**To use your own key**, put the private half in the Vault *before* the first run — the
+script picks it up instead of generating one, and derives the public half from it:
+
+```bash
+vault kv put secret/key-1 content=@my-private-key.pem
+```
+
+Set `identity_hub.private_key_alias` in the rendered participant file if you use a
+different alias.
+
+**To replace the key on a running deployment**, use the dedicated target — it uploads the
+pair to the Vault *and* publishes the new public half, which has to happen together:
+
+```bash
+make set-participant-key KEY=./my-key.pem   # upload your own
+make set-participant-key                    # rotate to a freshly generated one
+make set-participant-key dry-run            # preview either of the above
+```
+
+It takes the Identity Hub address, the API key and the Vault from the same rendered
+config the other targets use, so there is nothing else to pass; `PARTICIPANT=<name>` picks
+one when the config holds several. The Identity Hub deletes the old private key from the
+Vault, but keeps the old public key in the DID document so that what it already signed
+still verifies. If the old key leaked, add `REVOKE=true` to drop it from the DID document
+at once.
+
+Counterparties cache DID documents (five minutes by default in EDC,
+`edc.did.resolver.cache.expiry`), and the old private key is gone, so for up to that long
+after a replacement they reject this participant's requests. Plan it like a short outage.
+
+Overwriting the Vault entry by hand is not enough and fails silently: the DID document
+keeps advertising the old public key, so every counterparty rejects your signatures.
+`make verify-identity-hub` compares the two and reports such a mismatch.
+
+### Recreating the super-user
+
+If a previous run left a super-user you need to replace, recreate it instead of wiping
+the database volume.
+
+The bootstrap endpoint is unauthenticated, so this destructive path is off by default
+and has to be enabled on the Identity Hub itself. In `.env`:
+
+```bash
+IDENTITY_HUB_SUPERUSER_OVERWRITE_ENABLED=true
+```
+
+To give the super-user a new API key at the same time, set `IDENTITY_HUB_SUPERUSER_KEY` in
+`secrets/values.env`, or set it to `CHANGE_ME` and run `make generate-secrets`. Then:
+
+```bash
+make up
+make init-identity-hub force-superuser
+```
+
+`make up` re-renders the config and recreates the Identity Hub with it; a plain
+`docker compose restart` is not enough, because it keeps the container's old environment and
+with it the old key.
+
+This deletes the existing super-user participant context together with its keys and
+creates it again, so the API key from `IDENTITY_HUB_SUPERUSER_KEY` takes effect. It only
+touches the super-user — other participant contexts are left alone. Preview it with
+`dry-run` first.
+
+Set `IDENTITY_HUB_SUPERUSER_OVERWRITE_ENABLED` back to `false` and run `make up` once you
+are done. Without it, `force-superuser` is refused with HTTP 403 and nothing changes.
 
 ## 8.3 Virtual connector: adding tenants - optional, skip unless you need it
 

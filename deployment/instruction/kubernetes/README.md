@@ -44,7 +44,10 @@ If you already have an EDC v0.14.0 connector deployed.
 Using the updated instruction do the following steps:
 1. `make init` - initializes the repository for `env` files
 2. Fill in settings in [vars/shared_vars.yaml](vars/shared_vars.yaml).
-3. Fill secret values in [vars/secrets.yaml](vars/secrets.yaml) (grouped by service).
+3. Fill secret values in [vars/secrets.yaml](vars/secrets.yaml) (grouped by service) with the
+   values of your running deployment - Keycloak and Vault keep their data, so their
+   passwords must not change. `make generate-secrets` then fills only what this version
+   added and is still `change-me-...`.
 4. `make deploy-env` - renderes `.env` files from `vars/` catalog to allow automatic scripts run later
 5. `make migrate-edc-v0.14.0-to-v0.17.0` (`make migrate-edc-v0.14.0-to-v0.17.0 DRY_RUN=true` for preview)
 6. Request and push a new set of VCs from the Data Space Portal
@@ -65,17 +68,17 @@ If you haven't already deployed an EDC connector, follow the instructions below.
 
 ## Requirements
 
-- Access to an Openshift x Kubernetes cluster (kubeconfig locally).
-- Plain Kubernetes (without OpenShift Routes) is not supported by this version yet. Plain Kubernetes support will be added later.
+- Access to a Kubernetes or OpenShift cluster (kubeconfig locally). On plain Kubernetes the
+  cluster needs an ingress controller - see [Publishing the services](#publishing-the-services).
 - Ansible + `kubernetes.core` collection.
 - Package with secrets in YAML format (separate, private repository).
 
 ### Platform and tools
 
-- OpenShift cluster access and a working kubeconfig.
+- Kubernetes or OpenShift cluster access and a working kubeconfig.
 - Permissions to create namespace/project resources.
 - `Ansible` and `kubernetes.core` collection.
-- `make`, `openssl`, `python3` (for optional bootstrap scripts).
+- `make`, `openssl`, `jq`, `python3` (for the bootstrap scripts).
 
 Install collection if needed:
 
@@ -156,7 +159,8 @@ kubectl get secret dockerhub-creds
 1. `make init` - initializes the repository for `env` files
 2. Fill in settings in [vars/shared_vars.yaml](vars/shared_vars.yaml).
 3. Decide which optional sections are needed for the participant.
-4. Fill secret values in [vars/secrets.yaml](vars/secrets.yaml) (grouped by service).
+4. `make generate-secrets` - fills every `change-me-...` in [vars/secrets.yaml](vars/secrets.yaml);
+   then set the `PROVIDED_BY_DATA_SPACE` values by hand. See [Secrets](#secrets).
 5. `make deploy-env` - renderes `.env` files from `vars/` catalog to allow automatic scripts run later
 6. `make deploy-vault` - step to create vault for the first time. You can skip 6 and 7 if vault is already up & running 
 7. `make init-vault` - initializes vault, creates tokens and saves it to local secret file.
@@ -164,24 +168,226 @@ kubectl get secret dockerhub-creds
    (it unseals only, without re-issuing the service token). See [Vault seal](#vault-seal).
 8. `make deploy` - creates all of the containers \
 ... Usually it takes several minutes to fully launch services
-9. `make sync-vault` - synchronizes vault tokens with the repository variables. Needs to be executed after all services that use key-vault are up.
+9. `make sync-vault` - synchronizes vault tokens with the repository variables. Needs to be executed after all services that use key-vault are up,
+   and again after every later `make deploy`: it re-applies the secrets from `vars/`, which puts
+   the placeholder Vault token back, and the connector and Identity Hub get 403 from Vault until
+   this runs.
 10. `make configure-keycloak` - configures keycloak
 11. `make init-identity-hub` - configures identity-hub (participant context only; Verifiable
-    Credentials are requested through the Data Space Portal)
+    Credentials are requested through the Data Space Portal). See
+    [Shared bootstrap scripts](#shared-bootstrap-scripts).
 12. `make verify-identity-hub`
 13. Virtual connector only: `make register-virtual-participant LOGIN=<name>` per tenant.
     See [Adding tenants](#adding-tenants).
+
+## Where the configuration lives
+
+The connector and Identity Hub settings are one source for both instructions:
+
+| path | what it holds |
+| --- | --- |
+| `deployment/instruction/common/config/connector.properties.template` | connector settings, non-secret |
+| `deployment/instruction/common/config/identity-hub.properties.template` | Identity Hub settings, non-secret |
+| `deployment/instruction/common/config/secrets.env.example` | the reference list of credentials, with placeholder values |
+| `deployment/scripts/render-service-config` | fills the templates from your env file |
+
+**Settings go in the properties files, credentials go in the environment.** EDC reads the
+properties file first and then the environment, and the environment wins, so a credential
+never has to appear in the file. That split is also why the same templates work for both
+deployments: only the way secrets are delivered differs (a `Secret` object here,
+per-service env files in the docker instruction).
+
+`secrets.env.example` is the model for every place these values are kept — this
+deployment, the Kubernetes one, and the private inventory repository. It lists each
+credential with the EDC property it maps to, and carries placeholders only.
+
+Settings whose names contain a hyphen, such as
+`edc.negotiation.state-machine.iteration-wait-millis`, can only be expressed in the
+properties file; environment variables cannot represent them. They used to be smuggled in
+through `JAVA_TOOL_OPTIONS`, which is no longer needed.
+
+## Shared bootstrap scripts
+
+The dataspace and Keycloak bootstrap scripts are shared with the Docker instruction
+and are kept in one place only:
+
+| script | purpose |
+| --- | --- |
+| `deployment/scripts/render-dataspace-config` | turns the generated `.env` + `secrets/vault.secrets` into the config directory |
+| `deployment/scripts/init-identity-hub` | creates the super-user, AES key and participant context |
+| `deployment/scripts/verify-identity-hub` | checks the resulting state |
+| `deployment/scripts/register-virtual-participant` | provisions one tenant on a virtual connector |
+| `deployment/scripts/set-participant-key` | uploads or rotates the participant signing key |
+| `deployment/scripts/keycloak/` | Keycloak bootstrap (`configure_participant.py`, `participant_ensure_connector.py`) |
+
+Use them through `make` — the Makefile locates them, passes the paths for this
+deployment and renders their config first. Call them directly only if you need a flag
+the Makefile does not expose.
+
+If you received this directory on its own, without the repository around it, copy the
+scripts in once:
+
+```bash
+make bundle-shared-scripts SHARED_SCRIPTS_SRC=/path/to/deployment/scripts
+```
+
+That places them in `./scripts/shared/`, where the targets pick them up
+automatically. `make` tells you to do this if it cannot find them.
+
+### Preview a run
+
+This reports every call it would make and changes nothing:
+
+```bash
+make init-identity-hub dry-run
+```
+
+Write it as a bare word, not `--dry-run`: `make` claims `--dry-run` as its own flag
+and would only print the recipe. The same applies to `force-superuser` below.
+
+### The Vault gate
+
+`make init-identity-hub` refuses to run when the Vault is sealed or uninitialized, and
+stops before creating anything:
+
+```
+FAIL: Vault at https://vault.example.org is SEALED. Unseal it first ('make init-vault' ...)
+```
+
+Every phase after that writes secrets to the Vault, so continuing would create the
+super-user and then fail — leaving a half-initialized Identity Hub that used to require
+wiping the database volume. Run `make unseal-vault` (or `make init-vault` on a fresh
+deployment) and start again.
+
+### The participant's signing key
+
+`init-identity-hub` generates a P-256 signing key pair on its first run and stores both
+halves in your Vault, under the alias the connector and the Identity Hub are configured
+with (`edc.iam.sts.privatekey.alias`, `key-1` by default). The public half goes into the
+DID document. There is nothing to prepare and no key material in this repository.
+
+Re-runs reuse whatever is already in the Vault, so the key survives a repeated
+`make init-identity-hub`.
+
+**To use your own key**, put the private half in the Vault *before* the first run — the
+script picks it up instead of generating one, and derives the public half from it:
+
+```bash
+vault kv put secret/key-1 content=@my-private-key.pem
+```
+
+Set `identity_hub.private_key_alias` in the rendered participant file if you use a
+different alias.
+
+**To replace the key on a running deployment**, use the dedicated target — it uploads the
+pair to the Vault *and* publishes the new public half, which has to happen together:
+
+```bash
+make set-participant-key KEY=./my-key.pem   # upload your own
+make set-participant-key                    # rotate to a freshly generated one
+make set-participant-key dry-run            # preview either of the above
+```
+
+It takes the Identity Hub address, the API key and the Vault from the same rendered
+config the other targets use, so there is nothing else to pass; `PARTICIPANT=<name>` picks
+one when the config holds several. The Identity Hub deletes the old private key from the
+Vault, but keeps the old public key in the DID document so that what it already signed
+still verifies. If the old key leaked, add `REVOKE=true` to drop it from the DID document
+at once.
+
+Counterparties cache DID documents (five minutes by default in EDC,
+`edc.did.resolver.cache.expiry`), and the old private key is gone, so for up to that long
+after a replacement they reject this participant's requests. Plan it like a short outage.
+
+Overwriting the Vault entry by hand is not enough and fails silently: the DID document
+keeps advertising the old public key, so every counterparty rejects your signatures.
+`make verify-identity-hub` compares the two and reports such a mismatch.
+
+### Recreating the super-user
+
+If a previous run left a super-user you need to replace, recreate it instead of wiping
+the database volume.
+
+The bootstrap endpoint is unauthenticated, so this destructive path is off by default
+and has to be enabled on the Identity Hub itself. In `vars/shared_vars.yaml`:
+
+```yaml
+identity_hub_superuser_overwrite_enabled: true
+```
+
+To give the super-user a new API key at the same time, set
+`secrets.identity_hub.ih_api_superuser_key` in `vars/secrets.yaml`, or set it to
+`"change-me"` and run `make generate-secrets`. Then redeploy so the Identity Hub picks both
+up:
+
+```bash
+make deploy
+make sync-vault
+make init-identity-hub force-superuser
+```
+
+`make sync-vault` is needed after `make deploy` anyway (it puts the Vault token back), and it
+also restarts the Identity Hub, which is what loads a changed key.
+
+This deletes the existing super-user participant context together with its keys and
+creates it again, so the API key from `secrets.identity_hub.ih_api_superuser_key` takes
+effect. It only touches the super-user — other participant contexts are left alone.
+Preview it with `dry-run` first.
+
+Set `identity_hub_superuser_overwrite_enabled` back to `false` and run `make deploy` and
+`make sync-vault` once you are done. Without it, `force-superuser` is refused with HTTP 403 and nothing changes.
 
 
 ## How It Works
 
 - `deploy.yaml` triggers subsequent playbooks.
-- `deploy-env.yaml` renders `.env` and `.env.secrets` from `vars/shared_vars.yaml` and `vars/secrets.yaml` for the scripts under `scripts/`.
+- `deploy-env.yaml` renders `.env` and `secrets/vault.secrets` from `vars/shared_vars.yaml` and `vars/secrets.yaml`, then renders the connector and Identity Hub properties from the shared templates.
 - `deploy-secrets.yaml` loads all YAML files from `secrets/` and renders Jinja variables from `vars/shared_vars.yaml` and `vars/secrets.yaml`.
 - `deploy-databases.yaml` starts the stateful section components: connector DB, optional Keycloak DB, optional Identity Hub DB, and optional Vault.
 - `deploy-stateless-services.yaml` starts connector, dashboard, and optional application services.
-- `deploy-routes.yaml` creates routes for proper proxy to specific services.
+- `deploy-routes.yaml` publishes the services, as Ingresses or as OpenShift Routes - see
+  [Publishing the services](#publishing-the-services).
 - `deploy-vault.yaml` allows to run a key-vault only to initialize it for the first time
+
+## Publishing the services
+
+Every public path is listed once, in `templates/expose/endpoints.yaml.j2`, and
+`expose_with` in `vars/shared_vars.yaml` decides what is created from it:
+
+| `expose_with` | creates | runs on |
+| --- | --- | --- |
+| `ingress` (default) | one `Ingress` per component | plain Kubernetes with an ingress controller, and OpenShift, which turns each Ingress into Routes |
+| `route` | the OpenShift `Route`s earlier versions created, unchanged | OpenShift only |
+
+The Ingress settings, all in `vars/shared_vars.yaml`:
+
+- `ingress_class_name` - empty uses the cluster's default class.
+- `ingress_tls_enabled` / `ingress_tls_secret_name` - TLS is on by default. Without a secret
+  name the controller serves its default certificate; on OpenShift that is the router's
+  wildcard certificate. On plain Kubernetes point it at a `kubernetes.io/tls` secret in the
+  namespace, or let cert-manager create one through `ingress_annotations`.
+- `ingress_annotations` - passed through to every Ingress, e.g.
+  `{"cert-manager.io/cluster-issuer": "letsencrypt"}`, or `{"route.openshift.io/termination": "edge"}`
+  on OpenShift.
+- `route_ip_whitelist` - applied by the OpenShift router in both modes. Other controllers
+  have their own annotation for it (for ingress-nginx: `nginx.ingress.kubernetes.io/whitelist-source-range`).
+
+Redirecting plain `http://` to `https://` is up to the controller: OpenShift and
+ingress-nginx do it for TLS hosts, Traefik needs its redirect middleware.
+
+**Moving an existing OpenShift deployment to `ingress`.** The Routes this instruction created
+before are not removed automatically, and they claim the same host and paths. Delete them
+once the Ingresses are in place. Routes generated from an Ingress are owned by it, so this
+removes only the old ones:
+
+```bash
+kubectl -n <namespace> get routes -o json \
+  | jq -r '.items[] | select(.metadata.ownerReferences == null) | .metadata.name' \
+  | xargs -r kubectl -n <namespace> delete route
+```
+
+Staying on `expose_with: route` keeps those Routes exactly as they are. Switching the other way leaves
+the Ingresses in place; delete them with `kubectl -n <namespace> delete ingress -l app=<application>`.
 
 
 ## Configuration
@@ -225,7 +431,7 @@ Most important fields in [vars/shared_vars.yaml](vars/shared_vars.yaml):
 - `participant_context_id`: derived from `connector_id`. Must equal the last `:` segment of
   `participant_id`.
 - `public_scheme`: public address scheme (http or https).
-- `hosts` section: host addresses for Ingress.
+- `hosts` section: public host names, used by the Ingresses or Routes.
 - `is_auth`: enables/disables token-based auth for connector APIs (defaults to enabled).
 
 ### Virtual connector mode - optional, skip unless you need it
@@ -309,13 +515,20 @@ Database service names (default):
 
 See [secrets/README.md](secrets/README.md) for detailed examples and templates.
 
-### Normal secrets
-Use this random generator for all password-like values:
+`make generate-secrets` fills every `change-me-...` value in `vars/secrets.yaml` with the
+commands below and keeps values that are already set, so it is safe to re-run. It needs
+`openssl`. Values marked `PROVIDED_BY_DATA_SPACE` (`catalog_api_key`) and `dsh_api_key`,
+if your data space hub requires one, come from your data space operator - fill them in by
+hand.
+
+### Normal secrets (by hand)
+`make generate-secrets` uses this for all password-like values (S3 access keys get
+`openssl rand -hex 16`, since `/` is a separator in their signature scope):
 
 ```bash
 openssl rand -base64 32 | tr -d '\n'; echo
 ```
-### Identity-Hub super-user secret
+### Identity-Hub super-user secret (by hand)
 ```bash
 IH_USER="super-user";  IH_SECRET="$(openssl rand -base64 24 | tr -d '\r\n')"; printf '%s.%s\n' \
   "$(printf '%s' "$IH_USER" | openssl base64 -A)" \

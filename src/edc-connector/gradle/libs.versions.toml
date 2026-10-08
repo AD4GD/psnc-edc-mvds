@@ -79,9 +79,6 @@ edc-lib-jws2020 = { module = "org.eclipse.edc:jws2020-lib", version.ref = "edc" 
 edc-lib-transform = { module = "org.eclipse.edc:transform-lib", version.ref = "edc" }
 edc-dcp-core = { module = "org.eclipse.edc:identity-trust-core", version.ref = "edc" }
 
-# did-example-resolver
-edc-ih-spi-did = { module = "org.eclipse.edc:did-spi", version.ref = "edc" }
-
 # virtual connector (multi-tenant participant contexts) — requires EDC >= 0.17.0
 edc-core-dsp-virtual = { module = "org.eclipse.edc:dsp-virtual", version.ref = "edc" }
 edc-dsp-single = { module = "org.eclipse.edc:dsp-2025", version.ref = "edc" }

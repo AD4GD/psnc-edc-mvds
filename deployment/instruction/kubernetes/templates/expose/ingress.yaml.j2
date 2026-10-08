@@ -1,0 +1,46 @@
+{# One Ingress per component. OpenShift turns each path into a Route and copies the
+   annotations onto it, which is how route_ip_whitelist keeps working there. #}
+{% set annotations = ingress_annotations | default({}, true) %}
+{% if route_ip_whitelist | default('') | length > 0 %}
+{% set annotations = annotations | combine({'haproxy.router.openshift.io/ip_whitelist': route_ip_whitelist}) %}
+{% endif %}
+apiVersion: v1
+kind: List
+items:
+{% for group, group_endpoints in endpoints | groupby('group') %}
+{% set host = group_endpoints[0].host %}
+  - apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    metadata:
+      name: "{{ application }}-{{ group }}"
+{% if annotations | length > 0 %}
+      annotations: {{ annotations | to_json }}
+{% endif %}
+      labels:
+        app: "{{ application }}"
+        component: "{{ group }}"
+    spec:
+{% if ingress_class_name | default('') | length > 0 %}
+      ingressClassName: "{{ ingress_class_name }}"
+{% endif %}
+{% if ingress_tls_enabled | bool %}
+      tls:
+        - hosts: ["{{ host }}"]
+{% if ingress_tls_secret_name | default('') | length > 0 %}
+          secretName: "{{ ingress_tls_secret_name }}"
+{% endif %}
+{% endif %}
+      rules:
+        - host: "{{ host }}"
+          http:
+            paths:
+{% for e in group_endpoints %}
+              - path: "{{ e.path }}"
+                pathType: Prefix
+                backend:
+                  service:
+                    name: "{{ e.service }}"
+                    port:
+                      name: "{{ e.port }}"
+{% endfor %}
+{% endfor %}

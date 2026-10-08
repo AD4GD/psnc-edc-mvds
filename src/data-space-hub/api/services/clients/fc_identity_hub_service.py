@@ -3,7 +3,7 @@
 The catalog holds credentials like any participant, which requires a participant
 context to hold them. Participants get theirs through the portal; the catalog has no
 portal user, so its context existed only because someone ran
-deployment/scripts/init-dataspace by hand. This mirrors that script's phases 2-3 for
+deployment/scripts/init-identity-hub by hand. This mirrors that script's phases 2-3 for
 the catalog alone, so the hub - the dataspace authority - provisions it itself.
 
 Every step is idempotent, because this runs on every hub start: an existing AES key
@@ -90,7 +90,7 @@ class FederatedCatalogIdentityHubService:
         return FCS.identity_hub_api_key
 
     async def _create_participant_context(self, api_key: str) -> None:
-        """Mirrors init-dataspace phase 3. `keyId` is a DID URL (verifiers reject a
+        """Mirrors init-identity-hub phase 3. `keyId` is a DID URL (verifiers reject a
         `kid` that is not one); `privateKeyAlias` is the vault name of the signing key
         the Identity Hub is configured to use."""
         pcid = FCS.participant_context_id

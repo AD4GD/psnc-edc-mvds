@@ -252,9 +252,10 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
             ],
             "uri": this.getCallbackUrl(backendUrl!, proxyDataAddressOptions),
             // EDC forwards the header named by authKey, resolving its value from
-            // the consumer connector's vault under authCodeId.
-            "authKey": "X-Api-Key",
-            "authCodeId": "consumer-callback-api-key"
+            // the consumer connector's vault under authCodeId. Full IRIs: the
+            // management/v2 context does not define these terms and drops them.
+            "https://w3id.org/edc/v0.0.1/ns/authKey": "X-Api-Key",
+            "https://w3id.org/edc/v0.0.1/ns/authCodeId": "consumer-callback-api-key"
           }
         )
       }

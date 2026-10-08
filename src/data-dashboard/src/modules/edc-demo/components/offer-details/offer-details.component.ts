@@ -493,8 +493,9 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
                 "transfer.process.started"
             ],
             "uri": this.getCallbackUrl(backendUrl, proxyDataAddressOptions),
-            "authKey": "X-Api-Key",
-            "authCodeId": "consumer-callback-api-key"
+            // Full IRIs: the management/v2 context does not define these terms and drops them.
+            "https://w3id.org/edc/v0.0.1/ns/authKey": "X-Api-Key",
+            "https://w3id.org/edc/v0.0.1/ns/authCodeId": "consumer-callback-api-key"
             }
         );
         }

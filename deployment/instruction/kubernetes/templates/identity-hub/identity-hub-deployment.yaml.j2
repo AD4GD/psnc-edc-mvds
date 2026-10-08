@@ -19,6 +19,8 @@ spec:
       labels:
         app: "{{ application }}"
         component: identity-hub
+      annotations:
+        checksum/config: "{{ lookup('file', generated_config_dir ~ '/identity-hub.properties') | hash('sha256') }}"
     spec:
 {% if image_pull_secret_name | default('') | length > 0 %}
       imagePullSecrets:
@@ -49,10 +51,10 @@ spec:
             - name: sts
               containerPort: 7086
               protocol: "TCP"
+          env:
+            - name: EDC_FS_CONFIG
+              value: /app/config/configuration.properties
           envFrom:
-            - configMapRef:
-                name: "{{ application }}-identity-hub"
-                optional: true
             - secretRef:
                 name: "identity-hub-secret"
                 optional: true
@@ -60,9 +62,15 @@ spec:
                 name: "identity-hub-db-secret"
                 optional: true
           volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
+        - name: config
+          configMap:
+            name: "{{ application }}-identity-hub"
         - name: tmp
           emptyDir:
             medium: "Memory"
