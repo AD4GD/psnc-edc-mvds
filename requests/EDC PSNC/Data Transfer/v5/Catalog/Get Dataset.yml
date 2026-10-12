@@ -1,0 +1,31 @@
+info:
+  name: Get Dataset
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/{{MANAGEMENT_V5}}/participants/{{CONNECTOR_CONTEXT_ID}}/catalog/dataset/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "DatasetRequest",
+        "@id": "{{asset-id}}",
+        "counterPartyAddress": "{{COUNTERPARTY_DSP_URL}}",
+        "counterPartyId": "{{COUNTERPARTY_DID}}",
+        "protocol": "dataspace-protocol-http:2025-1"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

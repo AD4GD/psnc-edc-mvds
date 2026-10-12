@@ -1,0 +1,29 @@
+info:
+  name: Get Assets
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v3/assets/request"
+  body:
+    type: json
+    data: |-
+      {
+          "@context": {
+              "@vocab": "https://w3id.org/edc"
+          },
+          "@type" : "QuerySpec",
+          "limit": 1000,
+          "offset": 0,
+          "sortOrder": "DESC",
+          "filterExpression": []
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

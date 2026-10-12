@@ -9,9 +9,7 @@ http:
   headers:
     - name: Accept
       value: application/json
-    - name: Authorization
-      value: "Bearer {{VIRTUAL_CONNECTOR_BEARER_TOKEN}}"
-  auth: none
+  auth: inherit
 
 settings:
   encodeUrl: false

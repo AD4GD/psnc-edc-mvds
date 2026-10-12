@@ -625,14 +625,18 @@ protocol mapper for each on the `data-space-users` client when `IS_VIRTUAL_CONNE
 | attribute | purpose |
 | --- | --- |
 | `participant_context_id` | which tenant a user belongs to |
-| `edc_role` | `provisioner` marks the account that administers the connector, as opposed to an ordinary tenant |
+| `edc_role` | `provisioner` marks the account that administers the connector, `participant` an ordinary tenant; also exposed as the `role` claim, which management API v5 requires |
 
 Setting an attribute on a user is not enough on its own - without the mapper the claim never
-reaches the token and the dashboard cannot read it. Run `make configure-keycloak-full` before
-adding tenants.
+reaches the token and the dashboard cannot read it. `make configure-keycloak-full` also adds the
+`management-api:read` and `management-api:write` scopes to the client: management API v5
+rejects a token without them (403), and without the `role` claim EDC 0.17 fails with a 500.
+Run it before adding tenants. For an ordinary (single-tenant) connector the same command puts a
+fixed `role=participant` and `participant_context_id=$PARTICIPANT_CONTEXT_ID` into every token.
 
 You also need one **provisioner** account in realm `Organizations`: a user carrying
-`edc_role=provisioner` plus a `participant_context_id`. Create it manually in the Keycloak admin
+`edc_role=provisioner` plus a `participant_context_id` that exists as a connector participant
+context (otherwise the connector answers 401). Create it manually in the Keycloak admin
 console (Users -> Add user -> Attributes).
 
 Then one command per tenant:
@@ -647,7 +651,7 @@ Keycloak rejects shorter usernames, Vault rejects long key names.
 
 It creates, per tenant: a P-256 key pair in the shared Vault, the connector participant
 context and its config, the matching Identity Hub context (which generates the STS client
-secret), and the tenant's Keycloak user carrying the `participant_context_id` attribute.
+secret), and the tenant's Keycloak user carrying the `participant_context_id` and `edc_role=participant` attributes.
 It prints a temporary password to hand over out of band; Keycloak forces a change on first
 login.
 

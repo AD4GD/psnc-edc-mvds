@@ -159,23 +159,6 @@ services:
     volumes:
       - 'identity-provider-postgresql:/var/lib/postgresql/data'
 
-  idp-filler:
-    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/idp-filler:${IMAGE_TAG}
-    restart: no
-    tty: true
-    environment:
-      RUN_SCRIPT: 1
-      KC_BASE: http://identity-provider:8080
-      WEB_HTTP_RS_URI: http://registration-service-backend:8182
-      KC_USER : admin
-      KC_PASS : edc
-      RS_USERNAME : psnc
-      RS_PASSWORD : edc
-    entrypoint: ["/bin/bash", "-c", "./entrypoint.sh && tail -f /dev/null"]
-    depends_on:
-      - identity-provider
-      - registration-service-backend
-
   integration-tests:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/integration-tests:${IMAGE_TAG}
     environment:
@@ -192,7 +175,6 @@ services:
       - consumer-connector
       - federated-catalog
       - consumer-backend
-      - idp-filler
     entrypoint: "./entrypoint.sh"
 
 volumes:

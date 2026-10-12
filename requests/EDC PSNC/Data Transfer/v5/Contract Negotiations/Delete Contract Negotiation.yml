@@ -1,0 +1,15 @@
+info:
+  name: Delete Contract Negotiation
+  type: http
+  seq: 7
+
+http:
+  method: DELETE
+  url: "{{CONNECTOR_URL}}/api/management/{{MANAGEMENT_V5}}/participants/{{CONNECTOR_CONTEXT_ID}}/contractnegotiations/{{negotiation-id}}"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

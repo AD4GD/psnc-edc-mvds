@@ -7,7 +7,7 @@
 #   1. a per-tenant signing key pair in the shared Vault
 #   2. the connector participant context and its config (management API v5beta)
 #   3. the matching Identity Hub participant context
-#   4. the tenant's Keycloak user, carrying the participant_context_id attribute
+#   4. the tenant's Keycloak user, carrying the participant_context_id and edc_role attributes
 #
 # Running a virtual connector means running your own Keycloak: every tenant needs
 # a user there, and only its admin can create one. The deployment's Keycloak
@@ -480,7 +480,8 @@ phase_keycloak_user() {
 
     # This is the user the tenant signs in to the dashboard with. The dashboard
     # takes their context from the participant_context_id attribute; a token
-    # without it cannot address the virtual connector's management paths.
+    # without it cannot address the virtual connector's management paths, and
+    # management API v5 also needs edc_role (exposed as the "role" claim).
     local body response status
     body=$(jq -n --arg login "$LOGIN" \
         '{
@@ -490,7 +491,7 @@ phase_keycloak_user() {
             lastName: "virtual-connector",
             enabled: true,
             emailVerified: true,
-            attributes: { participant_context_id: [$login] },
+            attributes: { participant_context_id: [$login], edc_role: ["participant"] },
             requiredActions: ["UPDATE_PASSWORD"]
         }')
 

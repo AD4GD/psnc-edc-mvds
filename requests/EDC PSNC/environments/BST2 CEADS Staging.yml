@@ -1,0 +1,138 @@
+name: BST2 CEADS Staging
+variables:
+  - name: CONNECTOR_URL
+    value: "{{EDWIN_CONNECTOR_URL}}"
+  - name: CONNECTOR_CONTEXT_ID
+    value: "{{EDWIN_CONTEXT_ID}}"
+  - name: CONNECTOR_KEYCLOAK_URL
+    value: "{{EDWIN_KEYCLOAK_URL}}"
+  - name: CONNECTOR_USERNAME
+    value: "{{EDWIN_CONNECTOR_USERNAME}}"
+  - name: CONNECTOR_PASSWORD
+    value: "{{EDWIN_CONNECTOR_PASSWORD}}"
+  - name: PARTICIPANT_IDENTITY_HUB_URL
+    value: "{{EDWIN_IDENTITY_HUB_URL}}"
+  - name: PARTICIPANT_CONTEXT_ID
+    value: "{{EDWIN_CONTEXT_ID}}"
+  - name: PARTICIPANT_DID
+    value: "{{EDWIN_DID}}"
+  - name: PARTICIPANT_DSP_URL
+    value: "{{EDWIN_DSP_URL}}"
+  - name: PARTICIPANT_IH_API_KEY
+    value: "{{EDWIN_IH_API_KEY}}"
+  - name: PARTICIPANT_STS_CLIENT_SECRET
+    value: "{{EDWIN_STS_CLIENT_SECRET}}"
+  - name: COUNTERPARTY_DID
+    value: "{{EDWIN_DID}}"
+  - name: COUNTERPARTY_DSP_URL
+    value: "{{EDWIN_DSP_URL}}"
+  - name: CONNECTOR_BEARER_TOKEN
+    value: ""
+  - name: VIRTUAL_CONNECTOR_BEARER_TOKEN
+    value: ""
+  - name: EDWIN_CONNECTOR_URL
+    value: https://edwin-connector-ceads-staging-data-space.apps.bst2.paas.psnc.pl
+  - name: PUBLIC_CONNECTOR_URL
+    value: https://ceads-public-connector-ceads-staging-data-space.apps.bst2.paas.psnc.pl
+  - name: EDWIN_KEYCLOAK_URL
+    value: https://edwin-keycloak-ceads-staging-data-space.apps.bst2.paas.psnc.pl
+  - name: EDWIN_CONNECTOR_USERNAME
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: EDWIN_CONNECTOR_PASSWORD
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: PUBLIC_KEYCLOAK_URL
+    value: https://data-space-keycloak-ceads-staging-data-space.apps.bst2.paas.psnc.pl
+  - name: PUBLIC_CONNECTOR_USERNAME
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: PUBLIC_CONNECTOR_PASSWORD
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: CONNECTOR_CLIENT_ID
+    value: data-space-users
+  - name: MANAGEMENT_V5
+    value: v5
+  - name: EDWIN_IDENTITY_HUB_URL
+    value: https://edwin-identity-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl
+  - name: EDWIN_CONTEXT_ID
+    value: edwin
+  - name: EDWIN_DID
+    value: did:web:edwin-identity-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl:edwin
+  - name: EDWIN_DSP_URL
+    value: "{{EDWIN_CONNECTOR_URL}}/api/dsp/edwin/2025-1"
+  - name: EDWIN_IH_API_KEY
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: EDWIN_STS_CLIENT_SECRET
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: PUBLIC_IDENTITY_HUB_URL
+    value: https://ceads-public-identity-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl
+  - name: PUBLIC_CONTEXT_ID
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: PUBLIC_DID
+    value: did:web:ceads-public-identity-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl:{{PUBLIC_CONTEXT_ID}}
+  - name: PUBLIC_DSP_URL
+    value: "{{PUBLIC_CONNECTOR_URL}}/api/dsp/{{PUBLIC_CONTEXT_ID}}/2025-1"
+  - name: PUBLIC_IH_API_KEY
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: PUBLIC_STS_CLIENT_SECRET
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: FEDERATED_CATALOG_IDENTITY_HUB_URL
+    value: https://federated-catalog-identity-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl
+  - name: FEDERATED_CATALOG_CONTEXT_ID
+    value: authority
+  - name: FEDERATED_CATALOG_DID
+    value: did:web:federated-catalog-identity-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl:authority
+  - name: FEDERATED_CATALOG_DSP_URL
+    value: "{{FEDERATED_CATALOG_URL}}/api/dsp/authority/2025-1"
+  - name: FEDERATED_CATALOG_IH_API_KEY
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: FEDERATED_CATALOG_STS_CLIENT_SECRET
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: VIRTUAL_CONNECTOR_URL
+    value: "{{PUBLIC_CONNECTOR_URL}}"
+  - name: VIRTUAL_IDENTITY_HUB_URL
+    value: "{{PUBLIC_IDENTITY_HUB_URL}}"
+  - name: VIRTUAL_CONTEXT_ID
+    value: "{{PUBLIC_CONTEXT_ID}}"
+  - name: VIRTUAL_DID
+    value: "{{PUBLIC_DID}}"
+  - name: VIRTUAL_CONNECTOR_KEYCLOAK_URL
+    value: "{{PUBLIC_KEYCLOAK_URL}}"
+  - name: VIRTUAL_CONNECTOR_CLIENT_ID
+    value: data-space-users
+  - name: VIRTUAL_CONNECTOR_USERNAME
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: VIRTUAL_CONNECTOR_PASSWORD
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: FEDERATED_CATALOG_URL
+    value: https://federated-catalog-ceads-staging-data-space.apps.bst2.paas.psnc.pl
+  - name: FEDERATED_CATALOG_API_KEY
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: DATA_SPACE_HUB_URL
+    value: https://data-space-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl
+  - name: DATA_SPACE_HUB_API_KEY
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: asset-id
+    value: test-asset
+  - name: policy-id
+    value: test-policy
+  - name: contract-definition-id
+    value: test-contract-definition
+  - name: offer_id
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: negotiation-id
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: contract-agreement-id
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: transfer-process-id
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: pull-transfer-id
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: transfer-endpoint
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: vc-to-delete
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: participant-context-to-delete
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: DSH_REGISTRATION_BODY
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: participant-registration-request-id
+    value: "{{ENTER_VALUE_HERE}}"

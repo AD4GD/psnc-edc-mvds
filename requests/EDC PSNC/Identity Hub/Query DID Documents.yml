@@ -1,0 +1,21 @@
+info:
+  name: Query DID Documents
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{PARTICIPANT_IDENTITY_HUB_URL}}/api/identity/v1alpha/participants/{{PARTICIPANT_CONTEXT_ID}}/dids/query"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: "{}"
+  auth: inherit
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

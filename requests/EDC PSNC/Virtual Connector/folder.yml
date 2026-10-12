@@ -4,4 +4,55 @@ info:
   seq: 7
 
 request:
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{VIRTUAL_CONNECTOR_BEARER_TOKEN}}"
+  scripts:
+    - type: before-request
+      code: |-
+        const tokenUrl = bru.interpolate("{{VIRTUAL_CONNECTOR_KEYCLOAK_URL}}") + "/realms/Organizations/protocol/openid-connect/token";
+        const username = bru.interpolate("{{VIRTUAL_CONNECTOR_USERNAME}}");
+
+        function claimsOf(token) {
+          try {
+            const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+            return JSON.parse(atob(payload + "=".repeat((4 - payload.length % 4) % 4)));
+          } catch (e) {
+            return null;
+          }
+        }
+
+        // a token is reused only if it came from the configured Keycloak and user
+        const claims = claimsOf(bru.getVar("VIRTUAL_CONNECTOR_BEARER_TOKEN") || "");
+        const tokenIsValid = claims
+          && tokenUrl.startsWith(claims.iss + "/")
+          && claims.preferred_username === username.toLowerCase()
+          && claims.exp * 1000 > Date.now() + 30000;
+
+        if (!tokenIsValid && req.getName() !== "Get Superuser Token") {
+          const form = {
+            grant_type: "password",
+            client_id: bru.interpolate("{{VIRTUAL_CONNECTOR_CLIENT_ID}}"),
+            username: username,
+            password: bru.interpolate("{{VIRTUAL_CONNECTOR_PASSWORD}}"),
+          };
+          // bru.sendRequest throws on non-2xx; Safe Mode keeps only e.status, Developer Mode also e.response
+          let response;
+          try {
+            response = await bru.sendRequest({
+              method: "POST",
+              url: tokenUrl,
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              data: Object.entries(form).map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(v)).join("&"),
+            });
+          } catch (e) {
+            response = { status: e.status || "no response", data: e.response ? e.response.data : e.message };
+          }
+          if (response.status === 200 && response.data.access_token) {
+            bru.setVar("VIRTUAL_CONNECTOR_BEARER_TOKEN", response.data.access_token);
+            console.log("VIRTUAL_CONNECTOR_BEARER_TOKEN refreshed for " + username);
+          } else {
+            throw new Error("Virtual connector token request failed for " + username + " (HTTP " + response.status + "): "
+              + JSON.stringify(response.data) + " - check VIRTUAL_CONNECTOR_USERNAME and VIRTUAL_CONNECTOR_PASSWORD");
+          }
+        }

@@ -1,0 +1,27 @@
+info:
+  name: Get Catalog (Connector Catalog)
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v3/catalog/request"
+  body:
+    type: json
+    data: |-
+      {
+          "@context": {
+              "edc": "https://w3id.org/edc/v0.0.1/ns/"
+          },
+          "@type": "CatalogRequest",
+          "counterPartyAddress": "{{COUNTERPARTY_DSP_URL}}",
+          "counterPartyId": "{{COUNTERPARTY_DID}}",
+          "protocol": "dataspace-protocol-http:2025-1"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

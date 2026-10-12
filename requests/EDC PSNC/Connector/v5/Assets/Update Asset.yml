@@ -1,0 +1,39 @@
+info:
+  name: Update Asset
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{CONNECTOR_URL}}/api/management/{{MANAGEMENT_V5}}/participants/{{CONNECTOR_CONTEXT_ID}}/assets"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "Asset",
+        "@id": "{{asset-id}}",
+        "properties": {
+          "name": "{{asset-id}}",
+          "contenttype": "application/json"
+        },
+        "dataAddress": {
+          "@type": "DataAddress",
+          "type": "HttpData",
+          "baseUrl": "https://jsonplaceholder.typicode.com/posts",
+          "proxyPath": "true",
+          "proxyQueryParams": "true"
+        }
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

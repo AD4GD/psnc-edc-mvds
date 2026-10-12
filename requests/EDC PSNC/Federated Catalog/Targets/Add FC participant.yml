@@ -1,17 +1,17 @@
 info:
   name: Add FC participant
   type: http
-  seq: 6
+  seq: 3
 
 http:
   method: POST
-  url: "{{FEDERATED_CATALOG_TARGETS_URL}}/api/targets/v1/targets"
+  url: "{{FEDERATED_CATALOG_URL}}/api/targets/v1/targets"
   body:
     type: json
     data: |-
       {
-          "participantId": "did:web:virtual.ih.localhost:atos",
-          "url": "http://virtual.connector.localhost/api/dsp/55a9df55-2030-4024-b448-9fe4c5a999bd/http-dsp-profile-2025-1",
+          "participantId": "{{PARTICIPANT_DID}}",
+          "url": "{{PARTICIPANT_DSP_URL}}",
           "supportedProtocols": ["dataspace-protocol-http:2025-1"]
       }
   auth: inherit

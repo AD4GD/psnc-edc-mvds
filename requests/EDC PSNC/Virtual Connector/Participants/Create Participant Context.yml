@@ -11,8 +11,6 @@ http:
       value: application/json
     - name: Content-Type
       value: application/json
-    - name: Authorization
-      value: "Bearer {{VIRTUAL_CONNECTOR_BEARER_TOKEN}}"
   body:
     type: json
     data: |-
@@ -21,13 +19,13 @@ http:
           "https://w3id.org/edc/connector/management/v2"
         ],
         "@type": "ParticipantContext",
-        "participantContextId": "{{participant-context-id}}",
-        "identity": "{{participant-context-id}}",
+        "@id": "{{VIRTUAL_CONTEXT_ID}}",
+        "identity": "{{VIRTUAL_DID}}",
         "properties": {
-          "name": "{{participant-context-id}}"
+          "name": "{{VIRTUAL_DID}}"
         }
       }
-  auth: none
+  auth: inherit
 
 settings:
   encodeUrl: false

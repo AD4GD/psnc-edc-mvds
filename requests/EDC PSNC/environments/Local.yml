@@ -1,88 +1,218 @@
 name: Local
 variables:
-  - name: CONSUMER_URL
-    value: http://consumer.connector.localhost/api
-  - name: PROVIDER_URL
-    value: http://provider.connector.localhost/api
-  - name: contract-agreement-id
-    value: bb80c2cd-ec59-4c7e-ba34-366f6d92c564
-  - name: pull-transfer-id
-    value: "{{ENTER_VALUE_HERE}}"
-  - name: transfer-endpoint
-    value: "{{ENTER_VALUE_HERE}}"
-  - name: transfer-auth-type
-    value: "{{ENTER_VALUE_HERE}}"
-  - name: transfer-auth-authorization
-    value: "{{ENTER_VALUE_HERE}}"
-  - name: CONSUMER_BACKEND_URL
-    value: http://consumer.backend.localhost/edr-endpoint
-  - name: PROVIDER_IDENTITY_HUB_URL
-    value: http://provider.ih.localhost
-  - name: CONSUMER_IDENTITY_HUB_URL
-    value: http://consumer.ih.localhost
-  - name: FEDERATED_CATALOG_IDENTITY_HUB_URL
-    value: http://fc.ih.localhost
-  - name: DATA_SPACE_HUB_URL
-    value: http://dsh.localhost
-  - name: FEDERATED_CATALOG_URL
-    value: http://fc.localhost
-  - name: child_ids
-    value: "{{ENTER_VALUE_HERE}}"
-  - name: child_idx
-    value: "{{ENTER_VALUE_HERE}}"
-  - name: vc-to-delete
-    value: "{{ENTER_VALUE_HERE}}"
-  - name: CONSUMER_DID
-    value: did:web:consumer.ih.localhost:anonymous
-  - name: CONSUMER_DSP_URL
-    value: http://consumer.connector.localhost/api/dsp/anonymous/2025-1
-  - name: PROVIDER_DID
-    value: did:web:provider.ih.localhost:anonymous
-  - name: PROVIDER_DSP_URL
-    value: http://provider.connector.localhost/api/dsp/anonymous/2025-1
-  - name: PROVIDER_CONNECTOR_MANAGEMENT_URL
-    value: http://provider.connector.localhost/api/management
-  - name: policy-id
-    value: test-policy
-  - name: asset-id
-    value: test-asset
-  - name: contract-definition-id
-    value: cdef-test
-  - name: FEDERATED_CATALOG_TARGETS_URL
-    value: http://fc.localhost
+  - name: CONNECTOR_URL
+    value: "{{PROVIDER_CONNECTOR_URL}}"
+    description: ""
+  - name: CONNECTOR_CONTEXT_ID
+    value: "{{PROVIDER_CONTEXT_ID}}"
+    description: ""
+  - name: CONNECTOR_KEYCLOAK_URL
+    value: "{{PROVIDER_KEYCLOAK_URL}}"
+    description: ""
+  - name: CONNECTOR_USERNAME
+    value: "{{PROVIDER_CONNECTOR_USERNAME}}"
+    description: ""
+  - name: CONNECTOR_PASSWORD
+    value: "{{PROVIDER_CONNECTOR_PASSWORD}}"
+    description: ""
+  - name: PARTICIPANT_IDENTITY_HUB_URL
+    value: "{{PROVIDER_IDENTITY_HUB_URL}}"
+    description: ""
+  - name: PARTICIPANT_CONTEXT_ID
+    value: "{{PROVIDER_CONTEXT_ID}}"
+    description: ""
+  - name: PARTICIPANT_DID
+    value: "{{PROVIDER_DID}}"
+    description: ""
+  - name: PARTICIPANT_DSP_URL
+    value: "{{PROVIDER_DSP_URL}}"
+    description: ""
+  - name: PARTICIPANT_IH_API_KEY
+    value: "{{PROVIDER_IH_API_KEY}}"
+    description: ""
+  - name: PARTICIPANT_STS_CLIENT_SECRET
+    value: "{{PROVIDER_STS_CLIENT_SECRET}}"
+    description: ""
+  - name: COUNTERPARTY_DID
+    value: "{{PROVIDER_DID}}"
+    description: ""
+  - name: COUNTERPARTY_DSP_URL
+    value: "{{PROVIDER_DSP_URL}}"
+    description: ""
+  - name: CONNECTOR_BEARER_TOKEN
+    value: ""
+    description: ""
+  - name: VIRTUAL_CONNECTOR_BEARER_TOKEN
+    value: ""
+    description: ""
+  - name: CONSUMER_CONNECTOR_URL
+    value: http://consumer.connector.localhost
+    description: ""
+  - name: PROVIDER_CONNECTOR_URL
+    value: http://provider.connector.localhost
+    description: ""
   - name: VIRTUAL_CONNECTOR_URL
     value: http://virtual.connector.localhost
-  - name: VIRTUAL_CONNECTOR_BEARER_TOKEN
-    value: "{{ENTER_VALUE_HERE}}"
-  - name: VIRTUAL_CONNECTOR_KEYCLOAK_TOKEN_URL
-    value: http://dsh.keycloak.localhost/realms/Organizations/protocol/openid-connect/token
-  - name: VIRTUAL_CONNECTOR_CLIENT_ID
-    value: data-space-users
-  - name: VIRTUAL_CONNECTOR_USERNAME
-    value: superuser
-  - name: VIRTUAL_CONNECTOR_PASSWORD
+    description: ""
+  - name: CONSUMER_KEYCLOAK_URL
+    value: http://consumer.keycloak.localhost
+    description: ""
+  - name: CONSUMER_CONNECTOR_USERNAME
+    value: psnc
+    description: ""
+  - name: CONSUMER_CONNECTOR_PASSWORD
     value: edc
-  - name: participant-id
-    value: 55a9df55-2030-4024-b448-9fe4c5a999bd
-  - name: participant-context-id
-    value: did:web:virtual.ih.localhost:atos
-  - name: STS_TOKEN_URL
-    value: http://virtual.ih.localhost/api/sts/token
-  - name: VIRTUAL_IH_IDENTITY_URL
-    value: http://virtual.ih.localhost/api/identity
-  - name: PROVIDER_IH_IDENTITY_URL
-    value: http://provider.ih.localhost/api/identity
-  - name: FEDERATED_CATALOG_IH_IDENTITY_URL
-    value: http://fc.ih.localhost/api/identity
+    description: ""
+  - name: PROVIDER_KEYCLOAK_URL
+    value: http://provider.keycloak.localhost
+    description: ""
+  - name: PROVIDER_CONNECTOR_USERNAME
+    value: psnc
+    description: ""
+  - name: PROVIDER_CONNECTOR_PASSWORD
+    value: edc
+    description: ""
+  - name: VIRTUAL_KEYCLOAK_URL
+    value: http://dsh.keycloak.localhost
+    description: ""
+  - name: CONNECTOR_CLIENT_ID
+    value: data-space-users
+    description: ""
+  - name: MANAGEMENT_V5
+    value: v5
+    description: ""
+  - name: PROVIDER_IDENTITY_HUB_URL
+    value: http://provider.ih.localhost
+    description: ""
+  - name: PROVIDER_CONTEXT_ID
+    value: anonymous
+    description: ""
+  - name: PROVIDER_DID
+    value: did:web:provider.ih.localhost:anonymous
+    description: ""
+  - name: PROVIDER_DSP_URL
+    value: "{{PROVIDER_CONNECTOR_URL}}/api/dsp/anonymous/2025-1"
+    description: ""
+  - name: PROVIDER_IH_API_KEY
+    value: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=
+    description: ""
+  - name: PROVIDER_STS_CLIENT_SECRET
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: CONSUMER_IDENTITY_HUB_URL
+    value: http://consumer.ih.localhost
+    description: ""
+  - name: CONSUMER_CONTEXT_ID
+    value: anonymous
+    description: ""
+  - name: CONSUMER_DID
+    value: did:web:consumer.ih.localhost:anonymous
+    description: ""
+  - name: CONSUMER_DSP_URL
+    value: "{{CONSUMER_CONNECTOR_URL}}/api/dsp/anonymous/2025-1"
+    description: ""
+  - name: CONSUMER_IH_API_KEY
+    value: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=
+    description: ""
+  - name: CONSUMER_STS_CLIENT_SECRET
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: VIRTUAL_IDENTITY_HUB_URL
+    value: http://virtual.ih.localhost
+    description: ""
+  - name: VIRTUAL_CONTEXT_ID
+    value: psnc
+    description: ""
+  - name: VIRTUAL_DID
+    value: did:web:virtual.ih.localhost:{{VIRTUAL_CONTEXT_ID}}
+    description: ""
+  - name: VIRTUAL_DSP_URL
+    value: "{{VIRTUAL_CONNECTOR_URL}}/api/dsp/{{VIRTUAL_CONTEXT_ID}}/2025-1"
+    description: ""
   - name: VIRTUAL_IH_API_KEY
     value: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=
-  - name: VIRTUAL_IH_PARTICIPANT_DID
-    value: did:web:virtual.ih.localhost:psnc
-  - name: VIRTUAL_PARTICIPANT_CONTEXT_ID
-    value: 7c1b3b35-e5ab-442b-9802-4f5b1da92bde
-  - name: PROVIDER_PARTICIPANT_CONTEXT_ID
-    value: 4f8a1c2e-9b73-4d5f-8c61-2e7a9f0b3d42
+    description: ""
+  - name: VIRTUAL_STS_CLIENT_SECRET
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: FEDERATED_CATALOG_IDENTITY_HUB_URL
+    value: http://fc.ih.localhost
+    description: ""
   - name: FEDERATED_CATALOG_CONTEXT_ID
-    value: 9d4f2a81-6c3e-4b79-a12f-0e8c5d7b3a64
-  - name: VIRTUAL_STS_ACCESS_TOKEN
-    value: eyJraWQiOiJkaWQ6d2ViOnZpcnR1YWwtaWglM0E3MTEzOnBzbmMja2V5LTEiLCJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJkaWQ6d2ViOnZpcnR1YWwtaWglM0E3MTEzOnBzbmMiLCJhdWQiOiJkaWQ6d2ViOnByb3ZpZGVyLWloJTNBNzA5Mzpib2IiLCJuYmYiOjE3ODAzMzA5MDQsImlzcyI6ImRpZDp3ZWI6dmlydHVhbC1paCUzQTcxMTM6cHNuYyIsImV4cCI6MTc4MDMzMTIwNCwiaWF0IjoxNzgwMzMwOTA0LCJqdGkiOiJmZmZkY2ZiZS03OWYxLTRhMzYtYjNjZS1iMDBlMWM0YzhjNzcifQ.vYV93crThp3b6ZKFm-usAkb4riJy_bCzBaOFATjGfrLm_mEVk8mRVeDeW7ZM1ZoTzk3xlIlfyI8gpQ7RLTou9Q
+    value: authority
+    description: ""
+  - name: FEDERATED_CATALOG_DID
+    value: did:web:fc.ih.localhost:piotr
+    description: ""
+  - name: FEDERATED_CATALOG_DSP_URL
+    value: "{{FEDERATED_CATALOG_URL}}/api/dsp/authority/2025-1"
+    description: ""
+  - name: FEDERATED_CATALOG_IH_API_KEY
+    value: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=
+    description: ""
+  - name: FEDERATED_CATALOG_STS_CLIENT_SECRET
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: VIRTUAL_CONNECTOR_KEYCLOAK_URL
+    value: "{{VIRTUAL_KEYCLOAK_URL}}"
+    description: ""
+  - name: VIRTUAL_CONNECTOR_CLIENT_ID
+    value: data-space-users
+    description: ""
+  - name: VIRTUAL_CONNECTOR_USERNAME
+    value: provisioner
+    description: ""
+  - name: VIRTUAL_CONNECTOR_PASSWORD
+    value: edc
+    description: ""
+  - name: FEDERATED_CATALOG_URL
+    value: http://fc.localhost
+    description: ""
+  - name: FEDERATED_CATALOG_API_KEY
+    value: password
+    description: ""
+  - name: DATA_SPACE_HUB_URL
+    value: http://dsh.localhost
+    description: ""
+  - name: DATA_SPACE_HUB_API_KEY
+    value: edc
+    description: ""
+  - name: asset-id
+    value: test-asset
+    description: ""
+  - name: policy-id
+    value: test-policy
+    description: ""
+  - name: contract-definition-id
+    value: test-contract-definition
+    description: ""
+  - name: offer_id
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: negotiation-id
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: contract-agreement-id
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: transfer-process-id
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: pull-transfer-id
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: transfer-endpoint
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: vc-to-delete
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: participant-context-to-delete
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: DSH_REGISTRATION_BODY
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
+  - name: participant-registration-request-id
+    value: "{{ENTER_VALUE_HERE}}"
+    description: ""
