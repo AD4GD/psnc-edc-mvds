@@ -8,8 +8,11 @@ A single-tenant connector serves the management resources under `/v3`. A virtual
 See README.md for the v0.14.0 -> v0.17.0 differences these helpers encode.
 """
 
+import base64
 import json
 import time
+from collections.abc import Mapping
+from getpass import getpass
 from urllib.parse import quote
 
 import requests
@@ -35,13 +38,19 @@ NEGOTIATION_END_STATES = ("FINALIZED", "VERIFIED", "TERMINATED", "ERROR")
 # A consumer-pull transfer stops at STARTED - that is when the EDR is available.
 TRANSFER_END_STATES = ("STARTED", "COMPLETED", "SUSPENDED", "TERMINATED", "ERROR")
 
+# The data dashboard's default rules. The v5beta contract request needs at least one
+# permission and one prohibition and has to echo the offer, so an offer published
+# with an empty policy can only be negotiated through /v3.
+DEFAULT_PERMISSIONS = [{"action": "use"}]
+DEFAULT_PROHIBITIONS = [{"action": "use"}]
+
 _NS_PREFIX = {DCAT_NS: "dcat:", ODRL_NS: "odrl:", DSPACE_NS: "dspace:", EDC_NS: "edc:"}
 
 
 # -- URLs -------------------------------------------------------------
 
 
-def management_base(management_url: str, participant_context_id: str = None) -> str:
+def management_base(management_url: str, participant_context_id: str = "") -> str:
     """Prefix for every management resource. Pass a participant context id to
     address one tenant of a virtual connector."""
     base = management_url.rstrip("/")
@@ -72,6 +81,113 @@ def api_key_headers(api_key: str) -> dict:
 
 def bearer_headers(token: str) -> dict:
     return {"Content-Type": "application/json", "Accept": "application/json", "Authorization": f"Bearer {token}"}
+
+
+def keycloak_token_url(realm_url: str) -> str:
+    return f"{realm_url.rstrip('/')}/protocol/openid-connect/token"
+
+
+def get_keycloak_token(token_url: str, client_id: str, username: str, password: str):
+    """Resource-owner password grant against a connector's Keycloak."""
+    return requests.post(
+        token_url,
+        data={"grant_type": "password", "client_id": client_id, "username": username, "password": password},
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+
+
+def refresh_keycloak_token(token_url: str, client_id: str, refresh_token: str):
+    return requests.post(
+        token_url,
+        data={"grant_type": "refresh_token", "client_id": client_id, "refresh_token": refresh_token},
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+
+
+class KeycloakBearerHeaders(Mapping):
+    """Bearer headers for the management API that renew their own token.
+
+    Pass it wherever a header dict is expected: requests reads the headers on every
+    call, so each request gets a token valid for at least `min_validity` seconds.
+    Renewal uses the refresh token and falls back to logging in again.
+    """
+
+    def __init__(
+        self,
+        token_url: str,
+        username: str,
+        password: str,
+        client_id: str = "data-space-users",
+        min_validity: int = 30,
+    ):
+        self.token_url = token_url
+        self.username = username
+        self.client_id = client_id
+        self.min_validity = min_validity
+        self._password = password
+        self._access_token = None
+        self._refresh_token = None
+        # time.monotonic() deadlines, so a skewed local clock does not matter.
+        self._expires_at = 0.0
+        self._refresh_expires_at = 0.0
+
+    def login(self) -> "KeycloakBearerHeaders":
+        self._renew()
+        return self
+
+    @property
+    def access_token(self) -> str:
+        if time.monotonic() > self._expires_at - self.min_validity:
+            self._renew()
+        return self._access_token
+
+    @property
+    def claims(self) -> dict:
+        payload = self.access_token.split(".")[1]
+        return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+
+    def _renew(self):
+        requested_at = time.monotonic()
+        response = None
+        if self._refresh_token and requested_at < self._refresh_expires_at - self.min_validity:
+            response = refresh_keycloak_token(self.token_url, self.client_id, self._refresh_token)
+        if response is None or response.status_code != 200:
+            response = get_keycloak_token(self.token_url, self.client_id, self.username, self._password)
+        if response.status_code != 200:
+            raise RuntimeError(
+                f"Keycloak login as {self.username} at {self.token_url} failed: "
+                f"{response.status_code} {response.text[:300]}"
+            )
+        body = response.json()
+        self._access_token = body["access_token"]
+        self._expires_at = requested_at + body["expires_in"]
+        self._refresh_token = body.get("refresh_token")
+        # Keycloak reports 0 for an offline token, which never expires.
+        refresh_lifetime = body.get("refresh_expires_in", 0) or float("inf")
+        self._refresh_expires_at = requested_at + refresh_lifetime if self._refresh_token else 0.0
+
+    def _headers(self) -> dict:
+        return bearer_headers(self.access_token)
+
+    def __getitem__(self, key):
+        return self._headers()[key]
+
+    def __iter__(self):
+        return iter(self._headers())
+
+    def __len__(self):
+        return len(self._headers())
+
+    def __repr__(self):
+        return f"KeycloakBearerHeaders({self.username}@{self.token_url})"
+
+
+def keycloak_login(realm_url: str, username: str = "", password: str = "", **kwargs) -> KeycloakBearerHeaders:
+    """Self-renewing bearer headers for one connector. Asks for whatever is left
+    empty and logs in straight away, so wrong credentials fail here."""
+    username = username or input(f"Username for {realm_url}: ")
+    password = password or getpass(f"Password for {username}: ")
+    return KeycloakBearerHeaders(keycloak_token_url(realm_url), username, password, **kwargs).login()
 
 
 # -- JSON-LD access ---------------------------------------------------
@@ -109,6 +225,22 @@ def jsonld_get(item, term: str, *namespaces: str):
     return None
 
 
+def compact_odrl(value):
+    """Rules from the federated catalog are expanded JSON-LD. v5beta validates the
+    bare ODRL terms (`{"action": "use"}`) against a JSON schema; v3 takes either."""
+    if isinstance(value, list):
+        return [compact_odrl(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if set(value) == {"@id"} and value["@id"].startswith((ODRL_NS, "odrl:")):
+        return _odrl_term(value["@id"])
+    return {_odrl_term(key): compact_odrl(item) for key, item in value.items()}
+
+
+def _odrl_term(iri: str) -> str:
+    return iri.removeprefix(ODRL_NS).removeprefix("odrl:")
+
+
 # -- Assets -----------------------------------------------------------
 
 
@@ -119,6 +251,7 @@ def create_asset(
     asset_name: str = "",
     content_type: str = "application/json",
     base_url: str = DEMO_DATA_URL,
+    base_url_visibility: bool = True,
     additional_metadata: dict = None,
     version: str = "1.0",
     proxy: bool = True,
@@ -127,7 +260,7 @@ def create_asset(
     return requests.post(
         headers=default_headers,
         data=json.dumps(
-            _asset_body(asset_id, asset_name, content_type, base_url, additional_metadata, version, proxy, data_address)
+            _asset_body(asset_id, asset_name, content_type, base_url, additional_metadata, version, proxy, data_address, base_url_visibility)
         ),
         url=f"{management}/assets",
     )
@@ -140,6 +273,7 @@ def update_asset(
     asset_name: str = "",
     content_type: str = "application/json",
     base_url: str = DEMO_DATA_URL,
+    base_url_visibility: bool = True,
     additional_metadata: dict = None,
     version: str = "1.0",
     proxy: bool = True,
@@ -148,13 +282,13 @@ def update_asset(
     return requests.put(
         headers=default_headers,
         data=json.dumps(
-            _asset_body(asset_id, asset_name, content_type, base_url, additional_metadata, version, proxy, data_address)
+            _asset_body(asset_id, asset_name, content_type, base_url, additional_metadata, version, proxy, data_address, base_url_visibility)
         ),
         url=f"{management}/assets",
     )
 
 
-def _asset_body(asset_id, asset_name, content_type, base_url, additional_metadata, version, proxy, data_address):
+def _asset_body(asset_id, asset_name, content_type, base_url, additional_metadata, version, proxy, data_address, base_url_visibility=True):
     proxy_flag = "true" if proxy else "false"
     properties = {
         "name": asset_name or asset_id,
@@ -162,9 +296,10 @@ def _asset_body(asset_id, asset_name, content_type, base_url, additional_metadat
         "proxyPath": proxy_flag,
         "proxyQueryParams": proxy_flag,
         "version": version,
-        "baseUrl": base_url,
         "metadata": additional_metadata or {},
     }
+    if base_url_visibility:
+        properties["baseUrl"] = base_url
     return {
         "@context": MANAGEMENT_CONTEXT,
         "@type": "Asset",
@@ -326,9 +461,11 @@ def request_dataset(
     )
 
 
-def get_offer(fetched_catalog, asset_id: str):
+def get_offer(fetched_catalog, asset_id: str, counter_party_address: str = None):
     """Find a dataset in a catalog and return what negotiating it needs: the
-    offer id, the provider DID, its versioned DSP address and the policy rules."""
+    offer id, the provider DID, its versioned DSP address and the policy rules.
+    A catalog requested straight from the provider has no `originator`, so pass
+    the address it was requested from."""
     for catalog in as_list(fetched_catalog):
         for dataset in as_list(jsonld_get(catalog, "dataset", DCAT_NS)):
             if not isinstance(dataset, dict) or dataset.get("@id") != asset_id:
@@ -337,15 +474,15 @@ def get_offer(fetched_catalog, asset_id: str):
             if not policies:
                 continue
             policy = policies[0]
-            originator = jsonld_value(jsonld_get(catalog, "originator", EDC_NS))
+            originator = jsonld_value(jsonld_get(catalog, "originator", EDC_NS)) or counter_party_address
             return {
                 "asset_id": asset_id,
                 "offer_id": policy["@id"],
                 "provider_id": jsonld_value(jsonld_get(catalog, "participantId", DSPACE_NS, EDC_NS)),
                 "counter_party_address": with_dsp_version(originator) if originator else None,
-                "permission": as_list(jsonld_get(policy, "permission", ODRL_NS)),
-                "prohibition": as_list(jsonld_get(policy, "prohibition", ODRL_NS)),
-                "obligation": as_list(jsonld_get(policy, "obligation", ODRL_NS)),
+                "permission": compact_odrl(as_list(jsonld_get(policy, "permission", ODRL_NS))),
+                "prohibition": compact_odrl(as_list(jsonld_get(policy, "prohibition", ODRL_NS))),
+                "obligation": compact_odrl(as_list(jsonld_get(policy, "obligation", ODRL_NS))),
                 "dataset": dataset,
             }
     return None
@@ -382,6 +519,8 @@ def negotiate_contract(
 ):
     """Start a negotiation. The policy has to echo the offer from the catalog,
     otherwise the provider terminates the negotiation."""
+    # v5beta rejects empty rule lists, so only the non-empty ones are sent.
+    rules = {"permission": permissions, "prohibition": prohibitions, "obligation": obligations}
     return requests.post(
         headers=default_headers,
         data=json.dumps(
@@ -396,9 +535,7 @@ def negotiate_contract(
                     "@type": "Offer",
                     "assigner": provider_id,
                     "target": asset_id,
-                    "permission": permissions or [],
-                    "prohibition": prohibitions or [],
-                    "obligation": obligations or [],
+                    **{key: value for key, value in rules.items() if value},
                 },
             }
         ),
@@ -615,16 +752,6 @@ def get_data_locally(public_url: str, authorization: str, method: str = "GET", b
 
 
 # -- Virtual connector: participant contexts (v5beta) -----------------
-
-
-def get_keycloak_token(token_url: str, client_id: str, username: str, password: str):
-    """Resource-owner password grant against the dataspace Keycloak. A virtual
-    connector's management API accepts this bearer or an `x-api-key`."""
-    return requests.post(
-        token_url,
-        data={"grant_type": "password", "client_id": client_id, "username": username, "password": password},
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
-    )
 
 
 def list_participant_contexts(management_url: str, default_headers: dict, offset: int = 0, limit: int = 50):
