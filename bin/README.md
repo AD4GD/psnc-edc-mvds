@@ -15,6 +15,8 @@ All of below scripts can take arguments that are compatible with `docker compose
 
 `compose` used to run docker compose services
 
+`configure-keycloak [dataspace|provider|consumer|virtual]` - configures the devstack Keycloaks with the deployment scripts from [deployment/scripts/keycloak](../deployment/scripts/keycloak), using the local values in its `local/*.env` files: realm, connector client, test user `psnc`/`edc` and the token claims that management API v5 needs. `dataspace` adds the registration admin `rs-admin`/`edc` to the Data Space Hub Keycloak. Without arguments it configures all four; safe to re-run.
+
 `render-secrets-config` - used to render vault secrets and saves to [.generated](../compose/.generated/docker) directory proper configurations of services.
 
 `vault-init-unseal` - used to initialize and unseal vault containers. \

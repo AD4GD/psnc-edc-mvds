@@ -1,0 +1,30 @@
+info:
+  name: Get Catalog
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/catalog/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "CatalogRequest",
+        "counterPartyAddress": "{{COUNTERPARTY_DSP_URL}}",
+        "counterPartyId": "{{COUNTERPARTY_DID}}",
+        "protocol": "dataspace-protocol-http:2025-1"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

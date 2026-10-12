@@ -83,30 +83,95 @@ def add_connector(kc: KeycloakAdmin, realm: str, connector_client_id: str, conne
     except Exception as e:
         print(f"[WARN] Failed to add resolve mapper: {e}")
 
-    # 5.3 virtual connector claims
+    # 5.3 claims for management API v5: role, participant_context_id and the management-api scopes
     if ku.env("IS_VIRTUAL_CONNECTOR", "false").strip().lower() == "true":
         for attr in ("participant_context_id", "edc_role"):
             ensure_user_attribute_mapper(kc, users_client_uuid, users_client_id, attr)
+        # management API v5 reads the role from a claim named "role"; without it EDC 0.17 fails with a 500
+        ensure_user_attribute_mapper(kc, users_client_uuid, users_client_id, "edc_role", claim="role")
+    else:
+        # a single-tenant connector has one participant context, so every user acts in it
+        context_id = ku.env("PARTICIPANT_CONTEXT_ID", "").strip()
+        if not context_id:
+            print("[WARN] PARTICIPANT_CONTEXT_ID not set; skipping management API v5 claims.")
+        else:
+            ensure_hardcoded_claim_mapper(kc, users_client_uuid, users_client_id, "participant_context_id", context_id)
+            ensure_hardcoded_claim_mapper(kc, users_client_uuid, users_client_id, "role", "participant")
+    ensure_management_api_scopes(kc, users_client_uuid, users_client_id)
 
     print(f"=== Connector '{connector_client_id}' registered successfully. ===")
 
 
+def ensure_hardcoded_claim_mapper(kc: KeycloakAdmin, users_client_uuid: str, users_client_id: str,
+                                  claim: str, value: str):
+    """Put a fixed claim into every token of the users client."""
+    mapper = {
+        "name": claim,
+        "protocol": "openid-connect",
+        "protocolMapper": "oidc-hardcoded-claim-mapper",
+        "consentRequired": False,
+        "config": {
+            "claim.name": claim,
+            "claim.value": value,
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+        },
+    }
+    try:
+        current = kc.get_client(client_id=users_client_uuid).get("protocolMappers", []) or []
+        existing = next((m for m in current if m["name"] == claim), None)
+        if existing is None:
+            kc.add_mapper_to_client(client_id=users_client_uuid, payload=mapper)
+            print(f"{claim}={value} mapper added to '{users_client_id}'.")
+        elif existing.get("config", {}).get("claim.value") != value:
+            kc.update_client_mapper(client_id=users_client_uuid, mapper_id=existing["id"], payload={**mapper, "id": existing["id"]})
+            print(f"{claim} mapper on '{users_client_id}' updated to {value}.")
+        else:
+            print(f"{claim}={value} mapper already exists on '{users_client_id}'.")
+    except Exception as e:
+        print(f"[WARN] Failed to add {claim} mapper: {e}")
+
+
+def ensure_management_api_scopes(kc: KeycloakAdmin, users_client_uuid: str, users_client_id: str):
+    """Put the scopes that management API v5 requires into every token of the users client."""
+    for scope in ("management-api:read", "management-api:write"):
+        try:
+            scope_id = kc.create_client_scope({
+                "name": scope,
+                "protocol": "openid-connect",
+                "attributes": {"include.in.token.scope": "true", "display.on.consent.screen": "false"},
+            }, skip_exists=True)
+            if not scope_id:
+                scope_id = kc.get_client_scope_by_name(scope)["id"]
+            current = kc.get_client_default_client_scopes(users_client_uuid)
+            if any(s["name"] == scope for s in current):
+                print(f"Scope '{scope}' already on '{users_client_id}'.")
+                continue
+            kc.add_client_default_client_scope(users_client_uuid, scope_id, {})
+            print(f"Scope '{scope}' added to '{users_client_id}'.")
+        except Exception as e:
+            print(f"[WARN] Failed to add scope {scope}: {e}")
+
+
 def ensure_user_attribute_mapper(kc: KeycloakAdmin, users_client_uuid: str,
-                                 users_client_id: str, attribute: str):
-    """Expose a user attribute as a token claim.
+                                 users_client_id: str, attribute: str, claim: str = None):
+    """Expose a user attribute as a token claim (named after the attribute unless claim is given).
 
     Setting the attribute on the user is not enough: without a mapper the claim never
     reaches the token. The dashboard reads participant_context_id to tell which tenant
     is signed in, and edc_role to tell a provisioner from an ordinary tenant.
     """
+    claim = claim or attribute
     mapper = {
-        "name": attribute,
+        "name": claim,
         "protocol": "openid-connect",
         "protocolMapper": "oidc-usermodel-attribute-mapper",
         "consentRequired": False,
         "config": {
             "user.attribute": attribute,
-            "claim.name": attribute,
+            "claim.name": claim,
             "jsonType.label": "String",
             "id.token.claim": "true",
             "access.token.claim": "true",
@@ -117,13 +182,13 @@ def ensure_user_attribute_mapper(kc: KeycloakAdmin, users_client_uuid: str,
     try:
         client_info = kc.get_client(client_id=users_client_uuid)
         current = client_info.get("protocolMappers", []) or []
-        if any(m["name"] == attribute for m in current):
-            print(f"{attribute} mapper already exists on '{users_client_id}'.")
+        if any(m["name"] == claim for m in current):
+            print(f"{claim} mapper already exists on '{users_client_id}'.")
             return
         kc.add_mapper_to_client(client_id=users_client_uuid, payload=mapper)
-        print(f"{attribute} mapper added to '{users_client_id}'.")
+        print(f"{claim} mapper added to '{users_client_id}'.")
     except Exception as e:
-        print(f"[WARN] Failed to add {attribute} mapper: {e}")
+        print(f"[WARN] Failed to add {claim} mapper: {e}")
 
 
 def main():

@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+
+# Configures the devstack Keycloaks with the deployment scripts and the values in
+# deployment/scripts/keycloak/local/<name>.env. Safe to re-run.
+#
+# Usage: ./configure-keycloak [dataspace|provider|consumer|virtual ...]   (default: all)
+# Each env file lists the scripts to run in KEYCLOAK_SCRIPTS.
+
+SCRIPTS_DIR="$(cd "$(dirname "$0")/../deployment/scripts/keycloak" && pwd)"
+VENV="$SCRIPTS_DIR/venv"
+
+if [ ! -x "$VENV/bin/python" ]; then
+    python3 -m venv "$VENV"
+    "$VENV/bin/pip" install --quiet -r "$SCRIPTS_DIR/requirements.txt"
+fi
+
+targets=("$@")
+[ ${#targets[@]} -eq 0 ] && targets=(dataspace provider consumer virtual)
+
+for target in "${targets[@]}"; do
+    env_file="$SCRIPTS_DIR/local/$target.env"
+    if [ ! -f "$env_file" ]; then
+        echo "Unknown target '$target' (no $env_file)" >&2
+        exit 1
+    fi
+    echo "=== Keycloak: $target ==="
+    (
+        set -a
+        . "$env_file"
+        set +a
+        cd "$SCRIPTS_DIR"
+        for script in $KEYCLOAK_SCRIPTS; do
+            "$VENV/bin/python" "$script"
+        done
+    )
+done

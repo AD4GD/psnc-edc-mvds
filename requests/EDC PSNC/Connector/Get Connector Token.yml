@@ -1,0 +1,39 @@
+info:
+  name: Get Connector Token
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{CONNECTOR_KEYCLOAK_URL}}/realms/Organizations/protocol/openid-connect/token"
+  headers:
+    - name: Content-Type
+      value: application/x-www-form-urlencoded
+  body:
+    type: form-urlencoded
+    data:
+      - name: grant_type
+        value: password
+      - name: client_id
+        value: "{{CONNECTOR_CLIENT_ID}}"
+      - name: username
+        value: "{{CONNECTOR_USERNAME}}"
+      - name: password
+        value: "{{CONNECTOR_PASSWORD}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 200 && res.body.access_token) {
+          bru.setVar("CONNECTOR_BEARER_TOKEN", res.body.access_token);
+          console.log("✅ CONNECTOR_BEARER_TOKEN updated (expires in " + res.body.expires_in + "s)");
+        } else {
+          console.error("❌ Token request failed: " + res.status);
+        }
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

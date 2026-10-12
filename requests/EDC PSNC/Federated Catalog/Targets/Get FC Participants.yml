@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{FEDERATED_CATALOG_TARGETS_URL}}/api/targets/v1/targets"
+  url: "{{FEDERATED_CATALOG_URL}}/api/targets/v1/targets"
   auth: inherit
 
 settings:

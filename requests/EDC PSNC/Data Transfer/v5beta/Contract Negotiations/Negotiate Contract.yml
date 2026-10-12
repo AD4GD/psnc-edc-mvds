@@ -1,0 +1,46 @@
+info:
+  name: Negotiate Contract
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/contractnegotiations"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "ContractRequest",
+        "counterPartyAddress": "{{COUNTERPARTY_DSP_URL}}",
+        "protocol": "dataspace-protocol-http:2025-1",
+        "policy": {
+          "@context": "http://www.w3.org/ns/odrl.jsonld",
+          "@id": "{{offer_id}}",
+          "@type": "Offer",
+          "assigner": "{{COUNTERPARTY_DID}}",
+          "target": "{{asset-id}}",
+          "permission": [{ "action": "use" }],
+          "prohibition": [{ "action": "use" }]
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 200 && res.body["@id"]) {
+          bru.setVar("negotiation-id", res.body["@id"]);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

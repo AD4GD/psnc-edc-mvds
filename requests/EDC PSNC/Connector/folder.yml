@@ -4,4 +4,66 @@ info:
   seq: 2
 
 request:
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{CONNECTOR_BEARER_TOKEN}}"
+  scripts:
+    - type: before-request
+      code: |-
+        const tokenUrl = bru.interpolate("{{CONNECTOR_KEYCLOAK_URL}}") + "/realms/Organizations/protocol/openid-connect/token";
+        const username = bru.interpolate("{{CONNECTOR_USERNAME}}");
+
+        // a token from another connector's Keycloak fails later with an opaque "JWK not found for kid"
+        const connectorUrl = bru.interpolate("{{CONNECTOR_URL}}");
+        for (const prefix of ["EDWIN", "PUBLIC", "PROVIDER", "CONSUMER", "VIRTUAL"]) {
+          const keycloakUrl = bru.getEnvVar(prefix + "_KEYCLOAK_URL");
+          if (bru.getEnvVar(prefix + "_CONNECTOR_URL") === connectorUrl && keycloakUrl
+              && keycloakUrl !== bru.interpolate("{{CONNECTOR_KEYCLOAK_URL}}")) {
+            throw new Error("CONNECTOR_URL points to " + prefix + " but CONNECTOR_KEYCLOAK_URL does not; "
+              + "switch all CONNECTOR_* variables together");
+          }
+        }
+
+        function claimsOf(token) {
+          try {
+            const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+            return JSON.parse(atob(payload + "=".repeat((4 - payload.length % 4) % 4)));
+          } catch (e) {
+            return null;
+          }
+        }
+
+        // a token is reused only if it came from the selected connector's Keycloak and user
+        const claims = claimsOf(bru.getVar("CONNECTOR_BEARER_TOKEN") || "");
+        const tokenIsValid = claims
+          && tokenUrl.startsWith(claims.iss + "/")
+          && claims.preferred_username === username.toLowerCase()
+          && claims.exp * 1000 > Date.now() + 30000;
+
+        if (!tokenIsValid && req.getName() !== "Get Connector Token") {
+          const form = {
+            grant_type: "password",
+            client_id: bru.interpolate("{{CONNECTOR_CLIENT_ID}}"),
+            username: username,
+            password: bru.interpolate("{{CONNECTOR_PASSWORD}}"),
+          };
+          // bru.sendRequest throws on non-2xx; Safe Mode keeps only e.status, Developer Mode also e.response
+          let response;
+          try {
+            response = await bru.sendRequest({
+              method: "POST",
+              url: tokenUrl,
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              data: Object.entries(form).map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(v)).join("&"),
+            });
+          } catch (e) {
+            response = { status: e.status || "no response", data: e.response ? e.response.data : e.message };
+          }
+          if (response.status === 200 && response.data.access_token) {
+            bru.setVar("CONNECTOR_BEARER_TOKEN", response.data.access_token);
+            console.log("CONNECTOR_BEARER_TOKEN refreshed for " + username);
+          } else {
+            throw new Error("Connector token request failed for " + username + " (HTTP " + response.status + "): "
+              + JSON.stringify(response.data) + " - check CONNECTOR_USERNAME and CONNECTOR_PASSWORD");
+          }
+        }

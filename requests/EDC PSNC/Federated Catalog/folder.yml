@@ -4,4 +4,8 @@ info:
   seq: 5
 
 request:
-  auth: inherit
+  auth:
+    type: apikey
+    key: x-api-key
+    value: "{{FEDERATED_CATALOG_API_KEY}}"
+    placement: header

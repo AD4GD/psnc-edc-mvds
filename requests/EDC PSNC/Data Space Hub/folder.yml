@@ -4,4 +4,8 @@ info:
   seq: 3
 
 request:
-  auth: inherit
+  auth:
+    type: apikey
+    key: x-api-key
+    value: "{{DATA_SPACE_HUB_API_KEY}}"
+    placement: header

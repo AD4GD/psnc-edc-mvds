@@ -1,0 +1,36 @@
+info:
+  name: Update Contract Definition
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{CONNECTOR_URL}}/api/management/v3/contractdefinitions"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": {
+          "@vocab": "https://w3id.org/edc/v0.0.1/ns/"
+        },
+        "@id": "{{contract-definition-id}}",
+        "accessPolicyId": "{{policy-id}}",
+        "contractPolicyId": "{{policy-id}}",
+        "assetsSelector": [
+          {
+            "operandLeft": "https://w3id.org/edc/v0.0.1/ns/id",
+            "operator": "in",
+            "operandRight": ["{{asset-id}}"]
+          }
+        ]
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

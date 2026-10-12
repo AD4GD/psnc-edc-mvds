@@ -1,0 +1,34 @@
+info:
+  name: Update Policy
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/policydefinitions/{{policy-id}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "PolicyDefinition",
+        "@id": "{{policy-id}}",
+        "policy": {
+          "@context": "http://www.w3.org/ns/odrl.jsonld",
+          "@type": "Set",
+          "permission": [{ "action": "use" }],
+          "prohibition": [{ "action": "use" }]
+        }
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
