@@ -58,6 +58,11 @@ def jsonld_get(item, term: str, *namespaces: str):
     return None
 
 
+def party(policy: dict, role: str):
+    """An ODRL party (assigner/assignee) of a policy: a plain DID or {"@id": did}, depending on the serializer."""
+    return jsonld_value(jsonld_get(policy, role, ODRL_NS))
+
+
 def with_dsp_version(address: str) -> str:
     """Catalog originators come without the protocol-version segment DSP calls need."""
     address = address.rstrip("/")
@@ -138,25 +143,37 @@ class Participant:
 
     # --- provider side ---
 
-    def publish(self, asset_id: str, base_url: str):
-        """Asset + unconstrained "use" policy + contract definition, so the asset shows up in catalogs."""
+    def publish(self, asset_id: str, base_url: str, contract_parties: dict = None):
+        """Asset + unconstrained "use" policy + contract definition, so the asset shows up in catalogs.
+        ODRL parties ({"assignee": did, ...}) go into a separate contract policy, {asset_id}-contract-policy."""
         self.call("POST", "/assets", {
             "@context": MANAGEMENT_CONTEXT, "@type": "Asset", "@id": asset_id,
             "properties": {"name": asset_id, "contenttype": "application/json"},
             "dataAddress": {"type": "HttpData", "baseUrl": base_url,
                             "proxyPath": "true", "proxyQueryParams": "true"},
         })
-        self.call("POST", "/policydefinitions", {
-            "@context": MANAGEMENT_CONTEXT, "@type": "PolicyDefinition", "@id": f"{asset_id}-policy",
-            "policy": {"@context": ODRL_CONTEXT, "@type": "Set",
-                       **rules(permission=UNCONSTRAINED_USE, prohibition=UNCONSTRAINED_USE)},
-        })
+        access_policy_id = contract_policy_id = f"{asset_id}-policy"
+        self.create_policy(access_policy_id)
+        if contract_parties:
+            contract_policy_id = f"{asset_id}-contract-policy"
+            self.create_policy(contract_policy_id, contract_parties)
         self.call("POST", "/contractdefinitions", {
             "@context": MANAGEMENT_CONTEXT, "@type": "ContractDefinition", "@id": f"{asset_id}-contract",
-            "accessPolicyId": f"{asset_id}-policy", "contractPolicyId": f"{asset_id}-policy",
+            "accessPolicyId": access_policy_id, "contractPolicyId": contract_policy_id,
             "assetsSelector": [{"@type": "Criterion", "operandLeft": f"{EDC_NS}id",
                                 "operator": "in", "operandRight": [asset_id]}],
         })
+
+    def create_policy(self, policy_id: str, parties: dict = None):
+        self.call("POST", "/policydefinitions", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "PolicyDefinition", "@id": policy_id,
+            "policy": {"@context": ODRL_CONTEXT, "@type": "Set", **(parties or {}),
+                       **rules(permission=UNCONSTRAINED_USE, prohibition=UNCONSTRAINED_USE)},
+        })
+
+    def policy(self, policy_id: str) -> dict:
+        """The ODRL policy of a stored policy definition."""
+        return jsonld_get(self.call("GET", f"/policydefinitions/{quote(policy_id, safe='')}"), "policy")
 
     def unpublish(self, asset_id: str):
         """Take the offer out of the catalog; the asset stays because agreements reference it."""
@@ -239,6 +256,8 @@ def offer_in(catalogs, asset_id: str):
                 "offer_id": policy["@id"],
                 "provider_id": jsonld_value(jsonld_get(catalog, "participantId", DSPACE_NS, EDC_NS)),
                 "counter_party_address": with_dsp_version(originator),
+                "assigner": party(policy, "assigner"),
+                "assignee": party(policy, "assignee"),
                 "permission": as_list(jsonld_get(policy, "permission", ODRL_NS)),
                 "prohibition": as_list(jsonld_get(policy, "prohibition", ODRL_NS)),
                 "obligation": as_list(jsonld_get(policy, "obligation", ODRL_NS)),

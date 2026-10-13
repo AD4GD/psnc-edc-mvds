@@ -86,11 +86,11 @@
                 <div class="value">{{ offer.participantId || '-' }}</div>
               </div>
             </div>
-            <div class="detail-item" *ngIf="offer.policy.assignee">
-              <mat-icon>lock_person</mat-icon>
+            <div class="detail-item">
+              <mat-icon>group</mat-icon>
               <div class="detail-text">
-                <div class="label">Restricted to</div>
-                <div class="value wrap-text">{{ offer.policy.assignee }}</div>
+                <div class="label">Available to</div>
+                <div class="value wrap-text">{{ offer.policy.assignee || 'All participants' }}</div>
               </div>
             </div>
             <div class="detail-item">

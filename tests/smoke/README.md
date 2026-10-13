@@ -7,6 +7,7 @@ over HTTP; nothing is mocked.
 |---|---|
 | `test_management_api_accepts_participant_token` | each participant's Keycloak token is accepted by its management API |
 | `test_offer_negotiate_and_pull[<provider>-><consumer>]` | the provider publishes an asset with an open policy, the Federated Catalog crawls it, the consumer negotiates it and pulls data through the provider's data plane |
+| `test_assigned_offer_is_negotiable_by_the_assignee_only[<provider>-><assignee>-only]` | the provider publishes an offer whose contract policy names an assignee and a foreign assigner; the stored policy and the catalog offer carry the provider as assigner, a third participant's negotiation is rejected, and the assignee negotiates and pulls data |
 
 The pairs are provider -> consumer, provider -> psnc and psnc -> consumer; psnc is a tenant
 of the virtual connector, so both kinds of connector are covered on both sides. The asset
