@@ -5,7 +5,8 @@ import { JsonLdObject, Policy } from '@think-it-labs/edc-connector-client';
 import { PolicyPresetType } from '../../models/policy-preset-type';
 import { CUSTOM_PRESET } from 'src/modules/app/policy-presets';
 import { OBLIGATION_RULE, PERMISSION_RULE, PROHIBITION_RULE } from 'src/modules/app/policy-rule-types';
-import { PolicyPresetsService, DateTimeService } from '../../services';
+import { PolicyPresetsService, DateTimeService, CatalogBrowserService } from '../../services';
+import { first } from 'rxjs/operators';
 
 interface RuleItem {
   presetTypeId: string,
@@ -36,7 +37,10 @@ export class NewPolicyDialogComponent implements OnInit {
   };
 
   addedRulesList: RuleListItem[] = [];
-  
+
+  assigneeOptions: string[] = [];
+  filteredAssigneeOptions: string[] = [];
+
   availablePresetTypes: PolicyPresetType[] = [];
   currentRuleItem: RuleItem | null = null;
 
@@ -46,6 +50,7 @@ export class NewPolicyDialogComponent implements OnInit {
     private dialogRef: MatDialogRef<NewPolicyDialogComponent>,
     private policyPresetsService: PolicyPresetsService,
     private dateTimeService: DateTimeService,
+    private catalogBrowserService: CatalogBrowserService,
     @Optional() @Inject(MAT_DIALOG_DATA) private readonly existingPolicyDefinition: any | null) {
   }
 
@@ -56,6 +61,23 @@ export class NewPolicyDialogComponent implements OnInit {
       this.editMode = true;
       this.prefillFromPolicyDefinition(this.existingPolicyDefinition);
     }
+    this.loadAssigneeOptions();
+  }
+
+  filterAssigneeOptions(text: string | undefined) {
+    const query = (text ?? '').trim().toLowerCase();
+    this.filteredAssigneeOptions = this.assigneeOptions.filter(id => id.toLowerCase().includes(query));
+  }
+
+  private loadAssigneeOptions() {
+    // suggestions only: any DID can still be typed in when the federated catalog is unavailable
+    this.catalogBrowserService.getParticipantIds().pipe(first()).subscribe({
+      next: ids => {
+        this.assigneeOptions = ids;
+        this.filterAssigneeOptions(this.policy.assignee);
+      },
+      error: err => console.warn('Could not load participants for the assignee suggestions', err)
+    });
   }
 
   private prefillFromPolicyDefinition(policyDefinition: any): void {
@@ -63,7 +85,6 @@ export class NewPolicyDialogComponent implements OnInit {
     this.policyDefinition['@id'] = this.policyDefinition.id;
 
     const existingPolicy = policyDefinition.policy ?? {};
-    this.policy.assigner = existingPolicy.assigner ?? undefined;
     this.policy.assignee = existingPolicy.assignee ?? undefined;
 
     // existing rules are shown as raw ODRL items; they can be removed and new ones added

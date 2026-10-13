@@ -84,6 +84,19 @@
                           {{contractOffer.originator}}
                         </div>
                     </mat-list-item>
+                    <mat-list-item *ngIf="contractOffer.policy.assignee">
+                      <mat-icon matListItemIcon>lock_person</mat-icon>
+                      <div class="asset-property-name" matListItemTitle>Restricted to</div>
+                        <div matListItemLine
+                          class="overflow-ellipsis"
+                          #assigneeDiv
+                          [matTooltip]="utilService.shouldShowTooltip(assigneeDiv, contractOffer.policy.assignee) ? contractOffer.policy.assignee : ''"
+                          matTooltipPosition="below"
+                          matTooltipClass="tooltip"
+                        >
+                          {{contractOffer.policy.assignee}}
+                        </div>
+                    </mat-list-item>
                 </mat-list>
             </mat-card-content>
         </mat-card>

@@ -57,28 +57,12 @@ export class CatalogBrowserService {
   ) { }
 
   getContractOffers(): Observable<ContractOffer[]> {
-    const querySpec = {
-      // TODO: add pagination
-      limit: QUERY_LIMIT,
-      offset: 0,
-      sortOrder: "DESC" as const
-    };
-
-    const catalogs$: Observable<any[]> = this.isCatalogProxyUrl(this.catalogApiUrl)
-      ? this.httpClient
-          .post<any | any[]>(this.catalogApiUrl, querySpec, {
-            headers: this.buildCatalogRequestAuthHeaders()
-          })
-          .pipe(map(c => (Array.isArray(c) ? c : [c])))
-      : scheduled(this.edcConnectorClient.federatedCatalog.queryAll(querySpec), asyncScheduler);
-
     // NOTE: The Federated Catalog returns *compacted* JSON-LD (e.g. keys like "dcat:dataset"
     // and @vocab terms like "name"), not expanded-IRI keys.
     const dcatPrefix = "dcat:";
     const odrlPrefix = "odrl:";
-    const dspacePrefix = "https://w3id.org/dspace/2025/1/";
 
-    return catalogs$
+    return this.queryCatalogs()
       .pipe(map(catalogs => catalogs.map(catalog => {
         const arr = Array<ContractOffer>();
         let datasets = this.getItemProperties(catalog, "dataset", dcatPrefix);
@@ -120,17 +104,15 @@ export class CatalogBrowserService {
             "@type": "Set", //TODO Use TypeEnum https://github.com/Think-iT-Labs/edc-connector-client/issues/103
             "@context" : "http://www.w3.org/ns/odrl.jsonld",
             "uid": hasPolicy["@id"],
-            "assignee": hasPolicy["assignee"],
-            "assigner": hasPolicy["assigner"],
+            "assignee": this.getPartyId(hasPolicy, "assignee"),
+            "assigner": this.getPartyId(hasPolicy, "assigner"),
             "obligation": this.getItemProperties(hasPolicy, "obligation", odrlPrefix),
             "permission": this.getItemProperties(hasPolicy, "permission", odrlPrefix),
             "prohibition": this.getItemProperties(hasPolicy, "prohibition", odrlPrefix),
             "target": this.getItemProperty(hasPolicy, "target", odrlPrefix)
           };
 
-          const participantId = this.getItemProperty(catalog, "participantId", dspacePrefix) ?
-            this.getItemProperty(catalog, "participantId", dspacePrefix)["@id"] :
-            this.getItemProperty(catalog, "participantId", "dspace:");
+          const participantId = this.getCatalogParticipantId(catalog) ?? '';
 
           const newContractOffer: ContractOffer = {
             assetId: assetId,
@@ -155,6 +137,45 @@ export class CatalogBrowserService {
         }
         return acc;
       }, new Array<ContractOffer>()));
+  }
+
+  /** Participant ids (DIDs) of every catalog the federated catalog knows, including catalogs without offers. */
+  getParticipantIds(): Observable<string[]> {
+    return this.queryCatalogs().pipe(
+      map(catalogs => catalogs
+        .map(catalog => this.getCatalogParticipantId(catalog))
+        .filter((id): id is string => typeof id === "string" && id.trim() !== "")),
+      map(ids => [...new Set(ids)].sort())
+    );
+  }
+
+  private queryCatalogs(): Observable<any[]> {
+    const querySpec = {
+      // TODO: add pagination
+      limit: QUERY_LIMIT,
+      offset: 0,
+      sortOrder: "DESC" as const
+    };
+
+    return this.isCatalogProxyUrl(this.catalogApiUrl)
+      ? this.httpClient
+          .post<any | any[]>(this.catalogApiUrl, querySpec, {
+            headers: this.buildCatalogRequestAuthHeaders()
+          })
+          .pipe(map(c => (Array.isArray(c) ? c : [c])))
+      : scheduled(this.edcConnectorClient.federatedCatalog.queryAll(querySpec), asyncScheduler);
+  }
+
+  private getCatalogParticipantId(catalog: any): string | undefined {
+    const expanded = this.getItemProperty(catalog, "participantId", "https://w3id.org/dspace/2025/1/");
+    return expanded ? expanded["@id"] : this.getItemProperty(catalog, "participantId", "dspace:");
+  }
+
+  // ODRL parties come compacted as a plain string or as {"@id": ...}, under "assignee" or "odrl:assignee"
+  private getPartyId(policy: any, party: "assignee" | "assigner"): string | undefined {
+    const value = this.getItemProperty(policy, party, "odrl:");
+    const id = typeof value === "object" && value !== null ? value["@id"] : value;
+    return typeof id === "string" && id !== "" ? id : undefined;
   }
 
   private isCatalogProxyUrl(url: string | undefined | null): boolean {
@@ -342,8 +363,8 @@ export class CatalogBrowserService {
       "@type": "Set",
       "@context": "http://www.w3.org/ns/odrl.jsonld",
       "uid": hasPolicy?.["@id"] ?? datasetId,
-      "assignee": hasPolicy?.["assignee"],
-      "assigner": hasPolicy?.["assigner"],
+      "assignee": this.getPartyId(hasPolicy, "assignee"),
+      "assigner": this.getPartyId(hasPolicy, "assigner"),
       "obligation": this.getItemProperties(hasPolicy, "obligation", odrlPrefix),
       "permission": this.getItemProperties(hasPolicy, "permission", odrlPrefix),
       "prohibition": this.getItemProperties(hasPolicy, "prohibition", odrlPrefix),

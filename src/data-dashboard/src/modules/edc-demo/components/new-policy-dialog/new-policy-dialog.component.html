@@ -7,18 +7,22 @@
     <input [(ngModel)]="policyDefinition.id" [disabled]="editMode" matInput required>
   </mat-form-field>
 
-  <!--  Assigner / Assignee-->
-  <div>
-    <mat-form-field class="form-field form-field-half" id="form-field-asignee">
-      <mat-label>Assignee</mat-label>
-      <input [(ngModel)]="policy.assignee" matInput>
-    </mat-form-field>
-
-    <mat-form-field class="form-field form-field-half" id="form-field-assigner">
-      <mat-label>Assigner</mat-label>
-      <input [(ngModel)]="policy.assigner" matInput>
-    </mat-form-field>
-  </div>
+  <mat-form-field class="form-field-stretch" color="accent" id="form-field-assignee">
+    <mat-label>Assignee (participant DID)</mat-label>
+    <input [(ngModel)]="policy.assignee" (ngModelChange)="filterAssigneeOptions($event)" [matAutocomplete]="assigneeOptions"
+           placeholder="Any participant" matInput>
+    <mat-autocomplete #assigneeOptions="matAutocomplete">
+      <mat-option *ngFor="let participantId of filteredAssigneeOptions" [value]="participantId">
+        {{ participantId }}
+      </mat-option>
+    </mat-autocomplete>
+    <mat-hint>Leave empty to let any participant use the policy</mat-hint>
+  </mat-form-field>
+  <p class="assignee-note">
+    Used as an access policy, an assignee hides the offer from every other participant, including the federated catalog.
+    Used as a contract policy, the offer stays listed, but only the assignee can negotiate it.
+    The assigner is always your connector and is set automatically.
+  </p>
 
   <div>
     <div>

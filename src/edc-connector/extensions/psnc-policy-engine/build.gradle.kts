@@ -9,6 +9,8 @@ dependencies {
     implementation(libs.edc.spi.catalog)        // CatalogPolicyContext
     implementation(libs.edc.spi.policy.monitor) // PolicyMonitorContext (continuous enforcement of running transfers)
     implementation(libs.edc.participant.spi)    // ParticipantAgent, ParticipantAgentPolicyContext
+    implementation(libs.edc.policy.spi)         // PolicyDefinitionStore, policy definition events
+    implementation(libs.edc.spi.participantcontext) // ParticipantIdentityResolver
 
     // VC model types are provided at runtime by the DCP bundle on the connector classpath
     compileOnly(libs.edc.spi.verifiablecredentials)

@@ -36,6 +36,42 @@ revocation are already enforced by the identity layer before the policy engine r
 For contract validity windows relative to the agreement (e.g. "30 days after signing"), prefer EDC's built-in
 `inForceDate` constraint instead of `timeInterval`.
 
+## Participant-scoped policies (assignee / assigner)
+
+EDC carries the ODRL `assignee` and `assigner` of a policy but never evaluates them. This module gives them meaning:
+
+| Party | Who sets it | Effect |
+|---|---|---|
+| `assigner` | the connector | Every created or updated policy definition gets the DID of the participant that owns it as assigner, replacing whatever the request sent. Catalog offers therefore always name their real issuer. Contract agreements already carry the provider as assigner (EDC core). |
+| `assignee` | the provider, optional | A policy with an assignee is fulfilled only by the participant whose DID equals it, in the `catalog`, `contract.negotiation` and `transfer.process` scopes. Without an assignee, the policy applies to every participant. |
+
+Where the assigned policy is used in a contract definition decides what other participants see:
+
+- **access policy** — the offer is visible to and negotiable by the assignee only. It does not appear in the federated
+  catalog, because the crawler requests catalogs under its own DID. The assignee still gets it from a direct DSP catalog
+  or dataset request.
+- **contract policy** — the offer stays listed for everyone, including the assignee shown on it, but a contract request
+  from any other participant is rejected (`Policy is assigned to a participant other than '<requester DID>'`).
+
+The assignee is compared verbatim with the DID the counter-party is authenticated as (the subject of its verifiable
+credentials). It is a single participant: EDC's policy model holds one assignee.
+
+```json
+{
+  "@context": { "@vocab": "https://w3id.org/edc/v0.0.1/ns/" },
+  "@id": "only-consumer",
+  "policy": {
+    "@context": "http://www.w3.org/ns/odrl.jsonld",
+    "@type": "Set",
+    "assignee": "did:web:consumer.ih.localhost:anonymous",
+    "permission": [{ "action": "use" }]
+  }
+}
+```
+
+Assigners are stamped when a definition is saved, so definitions created before this module was deployed keep their
+old assigner until they are next updated.
+
 ## Configuration
 
 | Setting | Default | Purpose |
@@ -132,12 +168,15 @@ policyEngine.registerFunction(contextType, Permission.class, PSNC_POLICY_NAMESPA
 
 ## Module layout
 
-- `PsncPolicyFunctionsExtension` — scope bindings + function registrations (the only wiring point)
+- `PsncPolicyFunctionsExtension` — scope bindings, function and assignee-check registrations
+- `PolicyAssignerExtension` — stamps the owning participant as assigner on saved policy definitions
 - `PolicyVocabulary` — namespaces and leftOperand aliases
 - `functions/CredentialClaimConstraintFunction` — generic VC-claim predicate (purpose, location, ...)
 - `functions/MembershipConstraintFunction` — membership gate
 - `functions/TimeIntervalConstraintFunction` — temporal window, safe parsing
 - `vc/ParticipantCredentials` — reads verified VCs from the `ParticipantAgent`
+- `party/AssigneeValidator` — policy pre-validator restricting a policy to its assignee
+- `party/AssignerStamp` — synchronous policy-definition event subscriber that sets the assigner
 
 ## Tests
 
