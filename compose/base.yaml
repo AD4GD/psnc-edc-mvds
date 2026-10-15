@@ -22,7 +22,6 @@ services:
     entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
     volumes:
       - ./.generated/docker/federated-catalog/config/configuration.properties:/app/configuration.properties:ro
-      - 'federated-catalog-postgresql:/bitnami/postgresql'
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
       HEALTH_CHECK_PORT: "8290"
@@ -59,21 +58,23 @@ services:
       fc-ih-vault:
         condition: service_healthy
   federated-catalog-postgres:
-    image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
+    # PostGIS for the geo: catalog filters (catalog-geo-spatial-filtering); the image enables the
+    # extension in POSTGRES_DB on first start
+    image: postgis/postgis:17-3.5
     restart: always
     environment:
-      POSTGRESQL_USERNAME: edc
-      POSTGRESQL_PASSWORD: edc
-      POSTGRESQL_DATABASE: edc
+      POSTGRES_USER: edc
+      POSTGRES_PASSWORD: edc
+      POSTGRES_DB: edc
     healthcheck:
       test:
         - CMD-SHELL
-        - pg_isready -U "$$POSTGRESQL_USERNAME" -d "$$POSTGRESQL_DATABASE"
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
       interval: 10s
       timeout: 5s
       retries: 10
     volumes:
-      - 'federated-catalog-postgresql:/bitnami/postgresql'
+      - 'federated-catalog-postgis:/var/lib/postgresql/data'
 
   federated-catalog-ih-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
@@ -274,7 +275,7 @@ volumes:
     driver: local
   fc-ih-postgresql:
     driver: local
-  federated-catalog-postgresql:
+  federated-catalog-postgis:
     driver: local
   fc-ih-vault:
     driver: local

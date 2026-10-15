@@ -3,6 +3,7 @@ import {Inject, Injectable} from '@angular/core';
 import {asyncScheduler, EMPTY, Observable, scheduled} from 'rxjs';
 import {catchError, map, reduce} from 'rxjs/operators';
 import {Catalog} from '../models/catalog';
+import {CatalogFilter, CatalogPage} from '../models/catalog-filter';
 import {ContractOffer} from '../models/contract-offer';
 import {
   ContractNegotiationService,
@@ -22,7 +23,7 @@ import {
   TransferProcess,
   TransferProcessInput
 } from "../../management-api-client/model";
-import { EdcConnectorClient } from '@think-it-labs/edc-connector-client';
+import { CriterionInput, EdcConnectorClient } from '@think-it-labs/edc-connector-client';
 import { ManagementRouteService } from 'src/modules/management-api-client/common/managementRoute.service';
 
 
@@ -56,13 +57,13 @@ export class CatalogBrowserService {
     private tokenClaims: TokenClaimsService
   ) { }
 
-  getContractOffers(): Observable<ContractOffer[]> {
+  getContractOffers(filter: CatalogFilter = {}, page?: CatalogPage): Observable<ContractOffer[]> {
     // NOTE: The Federated Catalog returns *compacted* JSON-LD (e.g. keys like "dcat:dataset"
     // and @vocab terms like "name"), not expanded-IRI keys.
     const dcatPrefix = "dcat:";
     const odrlPrefix = "odrl:";
 
-    return this.queryCatalogs()
+    return this.queryCatalogs(this.toFilterExpression(filter, page), page)
       .pipe(map(catalogs => catalogs.map(catalog => {
         const arr = Array<ContractOffer>();
         let datasets = this.getItemProperties(catalog, "dataset", dcatPrefix);
@@ -149,21 +150,44 @@ export class CatalogBrowserService {
     );
   }
 
-  private queryCatalogs(): Observable<any[]> {
+  private queryCatalogs(filterExpression: CriterionInput[] = [], page?: CatalogPage): Observable<any[]> {
     const querySpec = {
-      // TODO: add pagination
-      limit: QUERY_LIMIT,
-      offset: 0,
-      sortOrder: "DESC" as const
+      limit: page?.limit ?? QUERY_LIMIT,
+      offset: page?.offset ?? 0,
+      sortOrder: "DESC" as const,
+      filterExpression
     };
 
     return this.isCatalogProxyUrl(this.catalogApiUrl)
       ? this.httpClient
-          .post<any | any[]>(this.catalogApiUrl, querySpec, {
+          .post<any | any[]>(this.catalogApiUrl, { "@context": [MANAGEMENT_API_CONTEXT], "@type": "QuerySpec", ...querySpec }, {
             headers: this.buildCatalogRequestAuthHeaders()
           })
           .pipe(map(c => (Array.isArray(c) ? c : [c])))
       : scheduled(this.edcConnectorClient.federatedCatalog.queryAll(querySpec), asyncScheduler);
+  }
+
+  // operators of the Federated Catalog's catalog-geo-spatial-filtering extension; the management context
+  // defines operandLeft/operator/operandRight only for criteria typed as "Criterion"
+  private toFilterExpression(filter: CatalogFilter, page?: CatalogPage): CriterionInput[] {
+    const criteria: (CriterionInput & { "@type": string })[] = [];
+    if (page) {
+      // limit/offset then count datasets, one per returned catalog, instead of whole provider catalogs
+      criteria.push({ "@type": "Criterion", operandLeft: "*", operator: "page:datasets", operandRight: "true" });
+    }
+    const text = filter.text?.trim();
+    if (text) {
+      criteria.push({ "@type": "Criterion", operandLeft: "*", operator: "text:contains", operandRight: text });
+    }
+    if (filter.location) {
+      criteria.push({
+        "@type": "Criterion",
+        operandLeft: "metadata.dct:spatial",
+        operator: `geo:${filter.location.relation}`,
+        operandRight: filter.location.wkt
+      });
+    }
+    return criteria;
   }
 
   private getCatalogParticipantId(catalog: any): string | undefined {

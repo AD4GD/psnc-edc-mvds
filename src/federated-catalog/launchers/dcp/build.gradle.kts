@@ -33,6 +33,7 @@ dependencies {
     if (project.properties.getOrDefault("persistence", "false") == "true") {
         runtimeOnly(libs.edc.bom.fc.sql)
         runtimeOnly(libs.edc.vault.hashicorp)
+        runtimeOnly(project(":extensions:catalog-geo-spatial-filtering"))
     } else {
         runtimeOnly(project(":extensions:catalog-node-resolver"))
     }

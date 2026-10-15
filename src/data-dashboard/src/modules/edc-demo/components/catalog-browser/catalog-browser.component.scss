@@ -2,6 +2,48 @@
   margin: 20px;
 }
 
+.location-panel {
+  margin-bottom: 15px;
+}
+
+.location-icon {
+  margin-right: 8px;
+}
+
+.location-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+
+.location-field {
+  width: 130px;
+}
+
+.location-field-wide {
+  width: 200px;
+}
+
+.location-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.location-error {
+  color: #f44336;
+  font-size: 0.85rem;
+}
+
+.loading-bar {
+  margin-bottom: 15px;
+}
+
+.no-offers {
+  margin: 20px 0;
+  opacity: 0.75;
+}
+
 // 1fr auto rows make every row as tall as the tallest card, so all cards share one height
 .offer-grid {
   display: grid;

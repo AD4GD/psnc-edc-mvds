@@ -147,13 +147,18 @@ class Participant:
 
     # --- provider side ---
 
-    def publish(self, asset_id: str, base_url: str, contract_parties: dict = None, contract_permission: list = None):
+    def publish(self, asset_id: str, base_url: str, contract_parties: dict = None,
+                contract_permission: list = None, metadata: dict = None):
         """Asset + unconstrained "use" policy + contract definition, so the asset shows up in catalogs.
         ODRL parties ({"assignee": did, ...}) and permissions other than an unconstrained "use" go into a separate
-        contract policy, {asset_id}-contract-policy."""
+        contract policy, {asset_id}-contract-policy.
+        metadata (JSON-LD with its own @context) becomes the asset's "metadata" property."""
+        properties = {"name": asset_id, "contenttype": "application/json"}
+        if metadata:
+            properties["metadata"] = metadata
         self.call("POST", "/assets", {
             "@context": MANAGEMENT_CONTEXT, "@type": "Asset", "@id": asset_id,
-            "properties": {"name": asset_id, "contenttype": "application/json"},
+            "properties": properties,
             "dataAddress": {"type": "HttpData", "baseUrl": base_url,
                             "proxyPath": "true", "proxyQueryParams": "true"},
         })
@@ -231,6 +236,14 @@ class Participant:
         edr = self.call("GET", f"/{transfer_id}/dataaddress", base=self.edrs)
         return {key: jsonld_value(jsonld_get(edr, key)) for key in ("endpoint", "authorization")}
 
+    def proxied_dataset_ids(self, catalog_proxy_url: str, filter_expression: list, limit: int = 1000, offset: int = 0) -> list:
+        """Dataset ids of a Federated Catalog query sent through this connector's catalog-proxy, as the dashboard does."""
+        r = requests.post(catalog_proxy_url, headers=self._headers(), timeout=30,
+                          data=json.dumps(catalog_query(filter_expression, limit, offset)))
+        if not r.ok:
+            raise DataspaceError(f"{self.name}: catalog-proxy query -> HTTP {r.status_code}: {r.text[:500]}")
+        return dataset_ids_in(r.json())
+
 
 class FederatedCatalog:
     def __init__(self, catalog_url: str):
@@ -239,11 +252,33 @@ class FederatedCatalog:
     def find_offer(self, asset_id: str, timeout: float) -> dict:
         """Wait until a crawl has picked the asset up and return what negotiating it needs."""
         def lookup():
-            r = requests.post(self.url, timeout=30, headers={"Content-Type": "application/json"}, data=json.dumps(
-                {"@context": MANAGEMENT_CONTEXT, "@type": "QuerySpec", "offset": 0, "limit": 1000}))
+            r = requests.post(self.url, timeout=30, headers={"Content-Type": "application/json"},
+                              data=json.dumps(catalog_query()))
             return offer_in(r.json(), asset_id) if r.ok else None
 
         return poll(f"'{asset_id}' in the Federated Catalog", lookup, timeout, interval=5)
+
+    def dataset_ids(self, filter_expression: list, limit: int = 1000, offset: int = 0) -> list:
+        """Dataset ids in response order (catalog by catalog)."""
+        r = requests.post(self.url, timeout=30, headers={"Content-Type": "application/json"},
+                          data=json.dumps(catalog_query(filter_expression, limit, offset)))
+        if not r.ok:
+            raise DataspaceError(f"Federated Catalog query -> HTTP {r.status_code}: {r.text[:500]}")
+        return dataset_ids_in(r.json())
+
+
+def catalog_query(filter_expression: list = None, limit: int = 1000, offset: int = 0) -> dict:
+    # the management context defines operandLeft/operator/operandRight only for typed criteria
+    criteria = [{"@type": "Criterion", **criterion} for criterion in filter_expression or []]
+    return {"@context": MANAGEMENT_CONTEXT, "@type": "QuerySpec", "offset": offset, "limit": limit,
+            "filterExpression": criteria}
+
+
+def dataset_ids_in(catalogs) -> list:
+    return [dataset["@id"]
+            for catalog in as_list(catalogs)
+            for dataset in as_list(jsonld_get(catalog, "dataset", DCAT_NS))
+            if isinstance(dataset, dict) and "@id" in dataset]
 
 
 def offer_in(catalogs, asset_id: str):
