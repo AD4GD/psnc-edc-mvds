@@ -747,6 +747,13 @@ Counterparties cache DID documents (five minutes by default in EDC,
 `edc.did.resolver.cache.expiry`), and the old private key is gone, so for up to that long
 after a replacement they reject this participant's requests. Plan it like a short outage.
 
+The connector's data plane signs and verifies transfer (EDR) tokens with its own pair of
+Vault entries, `key-1` and `<your-did>#key-1`. The first run stores the DID key there, which
+the Identity Hub deletes when it is replaced, so `set-participant-key` then stores a new,
+separate pair under those names. Nothing verifies EDR tokens against the DID document, so
+the connector needs no change or restart; transfers started before the replacement have to
+be started again.
+
 Overwriting the Vault entry by hand is not enough and fails silently: the DID document
 keeps advertising the old public key, so every counterparty rejects your signatures.
 `make verify-identity-hub` compares the two and reports such a mismatch.
@@ -924,6 +931,13 @@ party is not registered, or not with that certificate. `make upload-ishare-ident
 DRY_RUN=true` prints the party id the certificate carries, which must equal `ISHARE_CLIENT_ID`
 and `ISHARE_PR_ISS`. Upload the right bundle, or ask the operator to attach that certificate to
 your party.
+
+### Transfers end `TERMINATED` with `JWSSigner cannot be generated for private key 'key-1'`
+
+The data plane signing key is missing from the Vault - a signing key replaced with an earlier
+version of `set-participant-key` deleted it. `make verify-identity-hub` reports it; run
+`make set-participant-key` once more, it stores a new data plane pair. See
+[The participant's signing key](#the-participants-signing-key).
 
 ### `No public key could be resolved for key-ID '<your-did>#key-1'` on a transfer
 
