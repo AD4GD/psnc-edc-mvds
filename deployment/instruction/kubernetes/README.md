@@ -256,21 +256,25 @@ do not use it.
 
 #### Adding tenants
 
-Virtual mode uses two Keycloak user attributes, and `make configure-keycloak` adds a protocol
-mapper for each on the `data-space-users` client when `is_virtual_connector: true`:
+The connector's management API accepts Keycloak bearer tokens only (no API key) and reads three
+claims from them: `participant_context_id` (the tenant), `role` (`provisioner` administers the
+connector, `participant` is an ordinary tenant) and `scope` (`management-api:read`,
+`management-api:write`). With `is_virtual_connector: true`, `make configure-keycloak` sets all of
+that up in realm `Organizations`:
 
-| attribute | purpose |
+| what | why |
 | --- | --- |
-| `participant_context_id` | which tenant a user belongs to |
-| `edc_role` | `provisioner` marks the account that administers the connector, as opposed to an ordinary tenant |
+| user profile attributes `participant_context_id`, `edc_role` | Keycloak 26 silently drops undeclared attributes |
+| mappers on `data-space-users`: `participant_context_id`, `edc_role` and `edc_role` → `role` | the dashboard reads `participant_context_id` and `edc_role`; the connector reads `role` and fails with a 500 without it |
+| default client scopes `management-api:read`, `management-api:write` on `data-space-users` | the dashboard requests them at sign-in, and the connector refuses `v5beta` calls without them |
+| the dashboard sign-in (`DASHBOARD_USER_NAME` / `DASHBOARD_USER_PASS` in [templates/env/dotenv.j2](templates/env/dotenv.j2)) as **provisioner** of the seed context | it administers the connector; `make register-virtual-participant` signs in with it |
 
-Setting an attribute on a user is not enough on its own - without the mapper the claim never
-reaches the token and the dashboard cannot read it. Run `make configure-keycloak` before
-adding tenants.
+The dashboard sign-in defaults to `test` / `edc`. As the provisioner it can create and delete
+tenants, so change the password in the template before your Keycloak is reachable from outside;
+`make configure-keycloak` sets it on every run.
 
-You also need one **provisioner** account in realm `Organizations`: a user carrying
-`edc_role=provisioner` plus a `participant_context_id`. Create it in the Keycloak admin
-console (Users → Add user → Attributes) - nothing in this instruction creates it for you.
+Run `make configure-keycloak` before adding tenants, and again after switching an existing
+deployment to virtual mode.
 
 Then one command per tenant:
 
@@ -284,9 +288,14 @@ Keycloak rejects shorter usernames, Vault rejects long key names.
 
 It creates, per tenant: a P-256 key pair in the shared Vault, the connector participant
 context and its config, the matching Identity Hub context (which generates the STS client
-secret), and the tenant's Keycloak user carrying the `participant_context_id` attribute. It
-prints a temporary password to hand over out of band; Keycloak forces a change on first
-login.
+secret), and the tenant's Keycloak user carrying the `participant_context_id` and
+`edc_role=participant` attributes. It prints a temporary password to hand over out of band;
+Keycloak forces a change on first login.
+
+A tenant can have more users: create them in the Keycloak admin console with the same
+`participant_context_id` and `edc_role=participant` (both appear on the user's Details tab once
+`make configure-keycloak` has declared them). Users created before that were stored without the
+attributes; set them there the same way.
 
 Re-running is safe - existing contexts and users are left alone. To free a login:
 

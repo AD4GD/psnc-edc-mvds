@@ -5,6 +5,7 @@ import json
 from typing import Dict, List
 import requests
 from keycloak import KeycloakAdmin, KeycloakOpenIDConnection
+from keycloak.exceptions import KeycloakGetError
 
 def env(key, default):
     return os.environ.get(key, default)
@@ -54,17 +55,17 @@ def ensure_realm(kc: KeycloakAdmin, realm_name: str, require_https: bool = False
     # Check if exists
     desired_ssl = "none" if not require_https else "all"
     try:
-        kc.get_realm(realm_name)
-        print(f"[WARN] Realm '{realm_name}' exists.")
-        
-        # Ensure SSL is none or as required
         current = kc.get_realm(realm_name)
+    except KeycloakGetError:
+        current = None
+
+    if current is not None:
+        print(f"[WARN] Realm '{realm_name}' exists.")
         if current.get("sslRequired") != desired_ssl:
             print(f"Updating realm '{realm_name}' sslRequired to '{desired_ssl}'...")
-            current["sslRequired"] = desired_ssl
-            kc.update_realm(realm_name, current)
-            
-    except:
+            # Keycloak 26 answers a PUT of the full representation with 409 "Realm with same name exists".
+            kc.update_realm(realm_name, {"sslRequired": desired_ssl})
+    else:
         print(f"Creating realm '{realm_name}'...")
         if payload is None:
             if base_file is not None and os.path.exists(base_file):
