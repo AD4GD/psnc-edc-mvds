@@ -201,7 +201,7 @@ services:
       KC_HTTP_ENABLED: 'true'
       KC_PROXY_HEADERS: xforwarded
       KC_CACHE: local
-      # Bootstrap admin (used by entrypoint bootstrap + idp-filler)
+      # Bootstrap admin (used by entrypoint bootstrap + bin/configure-keycloak)
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: edc
       KC_REALM_PROFILE: "dataspace"

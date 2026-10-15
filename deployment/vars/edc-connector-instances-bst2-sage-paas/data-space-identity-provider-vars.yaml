@@ -12,7 +12,7 @@ identityproviderdataspace_configmap__05_defaults:
   KC_PROXY_HEADERS: "xforwarded"
   KC_CACHE: "local"
 
-  # Bootstrap admin (used by entrypoint bootstrap + idp-filler)
+  # Bootstrap admin (used by entrypoint bootstrap + the Keycloak scripts)
   KC_BOOTSTRAP_ADMIN_USERNAME: "admin"
   # >>> PRIVATE INVENTORY: KEYCLOAK_ADMIN (admin username)
   # KEYCLOAK_ADMIN: "admin"

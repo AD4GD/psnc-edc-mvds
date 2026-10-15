@@ -53,9 +53,9 @@ path and then takes precedence over the profile.
 
 ## Runtime configuration
 
-The `idp-filler` (see `docker/idp-filler`) can still run afterwards to add
-extra runtime clients/users — `ensure_realm` only updates `sslRequired` when
-the realm already exists, so the import is not overwritten.
+The Keycloak scripts in `deployment/scripts/keycloak` (devstack: `bin/configure-keycloak`)
+can still run afterwards to add extra runtime clients/users — `ensure_realm` only updates
+`sslRequired` when the realm already exists, so the import is not overwritten.
 
 Relevant environment variables (see `compose/base.yaml` and the Onboarding
 Portal `.env`):
