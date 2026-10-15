@@ -19,10 +19,11 @@ public class IShareParticipantRegistryApiExtension implements ServiceExtension {
     @Inject
     private WebService webService;
     
-    @Inject
+    // iShare Core provides nothing when it is not configured.
+    @Inject(required = false)
     private IShareTokenService tokenService;
     
-    @Inject
+    @Inject(required = false)
     private IShareParticipantRegistryClient prClient;
     
     @Override

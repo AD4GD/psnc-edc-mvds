@@ -77,7 +77,8 @@ public class IShareTargetNodeDirectoryExtension implements ServiceExtension {
     @Inject
     private Monitor monitor;
 
-    @Inject
+    // iShare Core provides nothing when it is not configured.
+    @Inject(required = false)
     private IShareParticipantRegistryClient prClient;
 
     private ISharePartiesNodeDirectory nodeDirectory;

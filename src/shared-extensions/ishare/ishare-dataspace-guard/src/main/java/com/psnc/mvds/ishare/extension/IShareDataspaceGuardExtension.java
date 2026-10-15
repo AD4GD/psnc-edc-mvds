@@ -80,7 +80,8 @@ public class IShareDataspaceGuardExtension implements ServiceExtension {
     @Inject
     private PolicyEngine policyEngine;
 
-    @Inject
+    // iShare Core provides nothing when it is not configured.
+    @Inject(required = false)
     private IShareParticipantRegistryClient prClient;
 
     private DataspaceMembershipService membershipService;
