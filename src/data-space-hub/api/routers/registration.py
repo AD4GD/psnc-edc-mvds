@@ -79,12 +79,13 @@ async def confirm_email(
     token: str = Query(..., description="Email confirmation token"),
 ):
     frontend_url = ProjectSettings.frontend_url.rstrip("/")
-    is_valid = await registration_service.assert_registration_token(request_id, token)
 
-    if is_valid is False:
+    # Mail scanners (e.g. Outlook Safe Links) open the link before the user does, so a
+    # repeat visit with the already used token must still land on the success page.
+    if await registration_service.assert_registration_token(request_id, token):
+        await registration_service.confirm_email(request_id)
+    elif not await registration_service.is_email_confirmed(request_id, token):
         return RedirectResponse(url=f"{frontend_url}/email-confirmed?status=error", status_code=302)
-
-    await registration_service.confirm_email(request_id)
 
     return RedirectResponse(url=f"{frontend_url}/email-confirmed", status_code=302)
 
