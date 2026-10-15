@@ -161,6 +161,11 @@ vault_url() {
     echo "${VAULT_ADDRESS%/}/v1/${VAULT_SECRET_MOUNT}/${api}/$(urlencode "$(urlencode "$alias")")"
 }
 
+# OpenSSL prints dates as "Oct  5 12:00:00 2026 GMT"; GNU date parses that with -d, BSD date (macOS) needs -j -f.
+openssl_date_epoch() {
+    date -u -d "$1" +%s 2>/dev/null || date -j -u -f "%b %e %T %Y %Z" "$1" +%s 2>/dev/null
+}
+
 http_status() { echo "$1" | tail -1; }
 http_body()   { echo "$1" | sed '$d'; }
 
@@ -265,7 +270,9 @@ phase_validate() {
     openssl x509 -in "$leaf" -noout -checkend 0 >/dev/null || fail "The certificate expired on ${NOT_AFTER}"
     local not_before
     not_before=$(openssl x509 -in "$leaf" -noout -startdate | cut -d= -f2)
-    [ "$(date -d "$not_before" +%s)" -le "$(date +%s)" ] || fail "The certificate is not valid before ${not_before}"
+    local not_before_epoch
+    not_before_epoch=$(openssl_date_epoch "$not_before") || fail "Could not read the certificate's start date '${not_before}'"
+    [ "$not_before_epoch" -le "$(date +%s)" ] || fail "The certificate is not valid before ${not_before}"
 
     SUBJECT=$(openssl x509 -in "$leaf" -noout -subject -nameopt RFC2253 | sed 's/^subject=//')
     local serial
