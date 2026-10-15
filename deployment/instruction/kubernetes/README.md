@@ -119,9 +119,11 @@ Create namespace/project if needed:
 kubectl get ns "$NS" >/dev/null 2>&1 || kubectl create ns "$NS"
 ```
 
-### DockerHUB secret
+### DockerHUB secret (optional)
 
-To prevent `ImagePullError` you need to create ImagePullSecret and connect it to the deployment phase.
+The images are public, so pods pull them anonymously and nothing has to be set up. Docker Hub
+rate-limits anonymous pulls per source IP; if pods end up in `ImagePullBackOff` with
+`toomanyrequests`, create a pull secret from a Docker Hub access token:
 1. Sign in or sign up into Docker Hub
 2. Account Settings
 3. Personal access tokens
@@ -164,7 +166,10 @@ kubectl get secret dockerhub-creds
    (it unseals only, without re-issuing the service token). See [Vault seal](#vault-seal).
 8. `make deploy` - creates all of the containers \
 ... Usually it takes several minutes to fully launch services
-9. `make sync-vault` - synchronizes vault tokens with the repository variables. Needs to be executed after all services that use key-vault are up.
+9. `make sync-vault` - synchronizes vault tokens with the repository variables. Needs to be executed after all services that use key-vault are up,
+   and again after every later `make deploy`: it re-applies the secrets from `vars/`, which puts
+   the placeholder Vault token back, and the connector and Identity Hub cannot read Vault until
+   this runs.
 10. `make configure-keycloak` - configures keycloak
 11. `make init-identity-hub` - configures identity-hub (participant context only; Verifiable
     Credentials are requested through the Data Space Portal)
@@ -176,7 +181,7 @@ kubectl get secret dockerhub-creds
 ## How It Works
 
 - `deploy.yaml` triggers subsequent playbooks.
-- `deploy-env.yaml` renders `.env` and `.env.secrets` from `vars/shared_vars.yaml` and `vars/secrets.yaml` for the scripts under `scripts/`.
+- `deploy-env.yaml` renders `.env` and `secrets/vault.secrets` from `vars/shared_vars.yaml` and `vars/secrets.yaml` for the scripts under `scripts/`.
 - `deploy-secrets.yaml` loads all YAML files from `secrets/` and renders Jinja variables from `vars/shared_vars.yaml` and `vars/secrets.yaml`.
 - `deploy-databases.yaml` starts the stateful section components: connector DB, optional Keycloak DB, optional Identity Hub DB, and optional Vault.
 - `deploy-stateless-services.yaml` starts connector, dashboard, and optional application services.

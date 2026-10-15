@@ -36,7 +36,7 @@ help: ## Show available targets
 	@echo 'Targets:'
 	@grep -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
-init: deploy-env ## Render .env, .env.secrets and secrets/vault.secrets
+init: deploy-env ## Render .env and secrets/vault.secrets
 
 deploy-env: ## Render environment files from vars/*.yaml
 	$(ANSIBLE_PLAYBOOK) $(ANSIBLE_ARGS) deploy-env.yaml

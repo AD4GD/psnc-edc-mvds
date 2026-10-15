@@ -301,17 +301,24 @@ phase_bootstrap_identity_hubs() {
                 local status
                 status=$(echo "$response_body" | jq -r '.status // "unknown"')
                 if [ "$status" = "created" ]; then
-                    local api_key
+                    local api_key configured_key
                     api_key=$(echo "$response_body" | jq -r '.apiKey // empty')
-                    log "API key for ${base_url}: ${api_key}"
                     if [ -n "$api_key" ]; then
                         printf "%s|%s\n" "$base_url" "$api_key" >> "$BOOTSTRAP_KEYS_FILE"
                     fi
-                    ok "Super-user created at ${base_url} (API key: ${api_key})"
+                    # The key is a credential: say which one is in use instead of printing it.
+                    configured_key=$(participant_config_files | xargs jq -r --arg b "$base_url" \
+                        'select(.identity_hub.base_url == $b) | .identity_hub.api_key // empty' | head -1)
+                    if [ -n "$api_key" ] && [ "$api_key" = "$configured_key" ]; then
+                        ok "Super-user created at ${base_url} with the configured IDENTITY_HUB_SUPERUSER_KEY"
+                    else
+                        ok "Super-user created at ${base_url}"
+                        log "WARNING: the Identity Hub created the super-user with a different API key than the configured IDENTITY_HUB_SUPERUSER_KEY - it was not restarted with the new key. This run continues with the returned key; later runs use the configured key and get 401."
+                    fi
                 elif [ "$status" = "already_exists" ]; then
                     ok "Super-user already exists at ${base_url}"
                 else
-                    ok "Bootstrap responded OK at ${base_url}: ${response_body}"
+                    ok "Bootstrap responded OK at ${base_url}: $(echo "$response_body" | jq -c 'del(.apiKey)' 2>/dev/null || echo "status ${status}")"
                 fi
                 break
             elif [ "$status_code" = "502" ] || [ "$status_code" = "503" ] || [ "$status_code" = "000" ]; then
