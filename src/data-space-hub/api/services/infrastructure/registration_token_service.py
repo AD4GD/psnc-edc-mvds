@@ -51,5 +51,9 @@ class RegistrationTokenService:
         token_entry.consumed_at = datetime.now(timezone.utc)
         return await registration_token_repository.update(token_entry)
 
+    @classmethod
+    async def token_exists(cls, request_id: UUID, token: str) -> bool:
+        return await registration_token_repository.get(request_id, token) is not None
+
 
 registration_token_service = RegistrationTokenService()
