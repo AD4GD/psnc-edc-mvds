@@ -11,7 +11,9 @@
 #
 # Running a virtual connector means running your own Keycloak: every tenant needs
 # a user there, and only its admin can create one. The deployment's Keycloak
-# admin credentials are therefore required, not optional.
+# admin credentials are therefore required, not optional. The connector's
+# management API is called as the provisioner, i.e. the dashboard user that
+# "make configure-keycloak" sets up.
 #
 # Run once per tenant, after "make init-identity-hub" has bootstrapped the
 # Identity Hub super-user and its AES key.
@@ -95,6 +97,21 @@ ok()   { echo "[register-virtual-participant] $(date +%H:%M:%S) OK: $*"; }
 warn() { echo "[register-virtual-participant] $(date +%H:%M:%S) WARNING: $*"; }
 fail() { echo "[register-virtual-participant] $(date +%H:%M:%S) FAIL: $*" >&2; exit 1; }
 
+# Expands ${VAR} references the way the shell does when it sources the file, without
+# evaluating anything else.
+expand_refs() {
+    local rest="$1" out="" name
+    local re='^([^$]*)\$\{([A-Za-z_][A-Za-z0-9_]*)\}(.*)$'
+    while [[ "$rest" =~ $re ]]; do
+        name="${BASH_REMATCH[2]}"
+        out+="${BASH_REMATCH[1]}${!name:-}"
+        rest="${BASH_REMATCH[3]}"
+    done
+    printf '%s' "${out}${rest}"
+}
+
+# The docker .env references earlier keys (${VAR}) and carries trailing "# comments", so both
+# are resolved as the shell would; single-quoted values stay literal.
 load_dotenv_file() {
     local file="$1" line key value
     while IFS= read -r line || [[ -n "$line" ]]; do
@@ -106,6 +123,10 @@ load_dotenv_file() {
         value="${line#*=}"
         key="$(echo "$key" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
         value="$(echo "$value" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+        if [[ "${value:0:1}" != "'" ]]; then
+            [[ "${value:0:1}" == '"' ]] || value="${value%%[[:space:]]#*}"
+            value="$(expand_refs "$value")"
+        fi
         export "$key=$value"
     done < "$file"
 }
@@ -178,8 +199,12 @@ VAULT_ADDRESS="$(env_value VAULT_ADDRESS)"
 VAULT_SECRET_MOUNT="$(env_value VAULT_SECRET_MOUNT)"
 VAULT_SECRET_MOUNT="${VAULT_SECRET_MOUNT:-secret}"
 VAULT_SERVICE_TOKEN="$(env_value VAULT_SERVICE_TOKEN)"
-CONNECTOR_API_KEY="$(env_value CONNECTOR_API_KEY)"
 IDENTITY_HUB_SUPERUSER_KEY="$(env_value IDENTITY_HUB_SUPERUSER_KEY)"
+# The management API takes Keycloak bearer tokens only; the provisioner signs in as the dashboard user.
+PROVISIONER_USER="$(env_value DASHBOARD_USER_NAME)"
+PROVISIONER_PASS="$(env_value DASHBOARD_USER_PASS)"
+USER_CLIENT_ID="$(env_value USER_CLIENT_ID)"
+USER_CLIENT_ID="${USER_CLIENT_ID:-data-space-users}"
 DATASPACE_PROFILE="$(env_value DATASPACE_PROFILE)"
 DATASPACE_PROFILE="${DATASPACE_PROFILE:-http-dsp-profile-2025-1}"
 IS_VIRTUAL_CONNECTOR="$(env_value IS_VIRTUAL_CONNECTOR)"
@@ -209,6 +234,33 @@ PRIVATE_KEY_ALIAS="${LOGIN}#key-1-private"
 MGMT_CONTEXT='["https://w3id.org/edc/connector/management/v2"]'
 
 # ---------------------------------------------------------------------------
+# Management API token
+# ---------------------------------------------------------------------------
+
+# A provisioner token: the connector reads role=provisioner and the management-api:read /
+# management-api:write scopes from it, which make configure-keycloak sets up in virtual mode.
+management_token() {
+    local response status token claims
+    response=$(curl -sk -w "\n%{http_code}" \
+        -X POST "${KEYCLOAK_ADDRESS%/}/realms/${REALM_NAME}/protocol/openid-connect/token" \
+        -H "Content-Type: application/x-www-form-urlencoded" \
+        --data-urlencode "grant_type=password" \
+        --data-urlencode "client_id=${USER_CLIENT_ID}" \
+        --data-urlencode "username=${PROVISIONER_USER}" \
+        --data-urlencode "password=${PROVISIONER_PASS}")
+    status=$(http_status "$response")
+    [ "$status" = "200" ] || fail "Provisioner sign-in as '${PROVISIONER_USER}' failed: HTTP ${status} - $(http_body "$response")"
+    token=$(http_body "$response" | jq -r '.access_token // empty')
+    [ -n "$token" ] || fail "Keycloak returned no access token for '${PROVISIONER_USER}'"
+    claims=$(printf '%s' "$token" | cut -d. -f2 | tr '_-' '/+' | awk '{ while (length($0) % 4) $0 = $0 "="; print }' | base64 -d 2>/dev/null)
+    if [ "$(echo "$claims" | jq -r '.role // empty')" != "provisioner" ] \
+        || ! echo "$claims" | jq -e '(.scope // "") | split(" ") | index("management-api:write")' >/dev/null; then
+        fail "The token of '${PROVISIONER_USER}' carries no role=provisioner or no management-api:write scope - run 'make configure-keycloak' with is_virtual_connector: true"
+    fi
+    printf '%s' "$token"
+}
+
+# ---------------------------------------------------------------------------
 # Preflight
 # ---------------------------------------------------------------------------
 
@@ -234,18 +286,18 @@ phase_preflight() {
     [ -n "$IDENTITY_HUB_SUPERUSER_KEY" ] || fail "IDENTITY_HUB_SUPERUSER_KEY is not set in ${ENV_FILE}"
     [ -n "$VAULT_SERVICE_TOKEN" ]        || fail "VAULT_SERVICE_TOKEN is not set - run 'make init-vault' (or 'make sync-vault') first"
 
-    if [ -z "$CONNECTOR_API_KEY" ]; then
-        warn "CONNECTOR_API_KEY is empty - management calls will fail unless is_auth is false"
-    fi
-
     # A tenant without a Keycloak user cannot sign in to the dashboard at all, so
     # a virtual connector needs its own Keycloak - hence enable_identity_provider.
     if [ -z "$KEYCLOAK_ADDRESS" ] || [ -z "$KEYCLOAK_ADMIN_USER" ] || [ -z "$KEYCLOAK_ADMIN_PASSWORD" ]; then
         fail "Keycloak admin credentials missing from ${ENV_FILE}. Running a virtual connector requires your own Keycloak (enable_identity_provider: true) - each tenant needs a user there to sign in to the dashboard."
     fi
+    [ -n "$PROVISIONER_USER" ] && [ -n "$PROVISIONER_PASS" ] \
+        || fail "DASHBOARD_USER_NAME / DASHBOARD_USER_PASS missing from ${ENV_FILE} - the provisioner signs in with them"
 
     wait_for_url "connector management API" "${CONNECTOR_MGMT_URL%/}/"
     wait_for_url "Identity Hub" "${IDENTITY_HUB_ADDRESS%/}/api/check/health"
+
+    MGMT_TOKEN=$(management_token)
 
     ok "Preflight passed for '${LOGIN}' (${DID})"
 }
@@ -331,7 +383,7 @@ phase_connector_context() {
     response=$(curl -sk -w "\n%{http_code}" \
         -X POST "${CONNECTOR_MGMT_URL}/v5beta/participants" \
         -H "Content-Type: application/json" \
-        -H "x-api-key: ${CONNECTOR_API_KEY}" \
+        -H "Authorization: Bearer ${MGMT_TOKEN}" \
         -d "$body")
     status=$(http_status "$response")
 
@@ -368,7 +420,7 @@ phase_connector_context() {
     response=$(curl -sk -w "\n%{http_code}" \
         -X PUT "${CONNECTOR_MGMT_URL}/v5beta/participants/${LOGIN}/config" \
         -H "Content-Type: application/json" \
-        -H "x-api-key: ${CONNECTOR_API_KEY}" \
+        -H "Authorization: Bearer ${MGMT_TOKEN}" \
         -d "$body")
     status=$(http_status "$response")
 
@@ -564,7 +616,7 @@ phase_remove() {
 
     curl -sk -o /dev/null -X DELETE \
         "${CONNECTOR_MGMT_URL}/v5beta/participants/${LOGIN}" \
-        -H "x-api-key: ${CONNECTOR_API_KEY}" || warn "Failed to delete connector participant context"
+        -H "Authorization: Bearer ${MGMT_TOKEN}" || warn "Failed to delete connector participant context"
     ok "Deleted connector participant context '${LOGIN}'"
 
     log "'${LOGIN}' removed; the login is free to reuse"

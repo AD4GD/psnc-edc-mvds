@@ -49,8 +49,8 @@ def add_connector(kc: KeycloakAdmin, realm: str, connector_client_id: str, conne
     test_user = ku.env("DASHBOARD_USER_NAME", "psnc")
     test_pass = ku.env("DASHBOARD_USER_PASS", "edc")
     print(f"Ensuring test user '{test_user}' with access to connector...")
-    ku.ensure_user(kc, realm, test_user, test_pass, groups=[group_name])
-    
+    dashboard_uid = ku.ensure_user(kc, realm, test_user, test_pass, groups=[group_name])
+
     # 5. Update 'data-space-users' scope
     users_client_id = ku.env("USER_CLIENT_ID", "data-space-users")
     users_client_uuid = kc.get_client_id(users_client_id)
@@ -85,10 +85,14 @@ def add_connector(kc: KeycloakAdmin, realm: str, connector_client_id: str, conne
 
     # 5.3 claims for management API v5: role, participant_context_id and the management-api scopes
     if ku.env("IS_VIRTUAL_CONNECTOR", "false").strip().lower() == "true":
+        ensure_declared_user_attributes(kc, ("participant_context_id", "edc_role"))
         for attr in ("participant_context_id", "edc_role"):
             ensure_user_attribute_mapper(kc, users_client_uuid, users_client_id, attr)
         # management API v5 reads the role from a claim named "role"; without it EDC 0.17 fails with a 500
         ensure_user_attribute_mapper(kc, users_client_uuid, users_client_id, "edc_role", claim="role")
+        seed_context = ku.env("PARTICIPANT_CONTEXT_ID", "").strip()
+        make_provisioner(kc, dashboard_uid, test_user, seed_context)
+        print(f"'{test_user}' is the provisioner of the virtual connector (context '{seed_context}').")
     else:
         # a single-tenant connector has one participant context, so every user acts in it
         context_id = ku.env("PARTICIPANT_CONTEXT_ID", "").strip()
@@ -100,6 +104,52 @@ def add_connector(kc: KeycloakAdmin, realm: str, connector_client_id: str, conne
     ensure_management_api_scopes(kc, users_client_uuid, users_client_id)
 
     print(f"=== Connector '{connector_client_id}' registered successfully. ===")
+
+
+def make_provisioner(kc: KeycloakAdmin, user_id: str, username: str, seed_context: str):
+    """Give the user the provisioner claims; register-virtual-participant signs in with it.
+
+    The whole representation is sent back: Keycloak 26 clears the profile fields a PUT leaves
+    out, and a user without them is refused sign-in with "Account is not fully set up".
+    """
+    user = kc.get_user(user_id)
+    attributes = user.get("attributes") or {}
+    attributes["edc_role"] = ["provisioner"]
+    # The connector answers 401 to a participant_context_id naming a context it does not have.
+    if seed_context:
+        attributes["participant_context_id"] = [seed_context]
+    kc.update_user(user_id, {
+        "username": user.get("username", username),
+        "email": user.get("email") or f"{username}@example.com",
+        "firstName": user.get("firstName") or username,
+        "lastName": user.get("lastName") or username,
+        "enabled": True,
+        "emailVerified": True,
+        "attributes": attributes,
+    })
+
+
+def ensure_declared_user_attributes(kc: KeycloakAdmin, names):
+    """Declare the attributes in the realm's user profile.
+
+    Keycloak 24+ silently drops undeclared ("unmanaged") user attributes, so without this the
+    tenant and provisioner attributes are never stored and never reach a token.
+    """
+    profile = kc.get_realm_users_profile()
+    declared = {a["name"] for a in profile.get("attributes", [])}
+    missing = [n for n in names if n not in declared]
+    if not missing:
+        print(f"User profile already declares {list(names)}.")
+        return
+    for name in missing:
+        profile.setdefault("attributes", []).append({
+            "name": name,
+            "displayName": name,
+            "permissions": {"view": ["admin"], "edit": ["admin"]},
+            "multivalued": False,
+        })
+    kc.update_realm_users_profile(profile)
+    print(f"Declared user profile attributes {missing}.")
 
 
 def ensure_hardcoded_claim_mapper(kc: KeycloakAdmin, users_client_uuid: str, users_client_id: str,
@@ -149,6 +199,12 @@ def ensure_management_api_scopes(kc: KeycloakAdmin, users_client_uuid: str, user
             if any(s["name"] == scope for s in current):
                 print(f"Scope '{scope}' already on '{users_client_id}'.")
                 continue
+            # Keycloak ignores adding a default scope the client already has as optional, and an
+            # optional one only reaches tokens that request it (register-virtual-participant does not).
+            optional = kc.get_client_optional_client_scopes(users_client_uuid)
+            if any(s["id"] == scope_id for s in optional):
+                kc.delete_client_optional_client_scope(users_client_uuid, scope_id)
+                print(f"Scope '{scope}' was optional on '{users_client_id}', making it default.")
             kc.add_client_default_client_scope(users_client_uuid, scope_id, {})
             print(f"Scope '{scope}' added to '{users_client_id}'.")
         except Exception as e:
