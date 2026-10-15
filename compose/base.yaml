@@ -36,7 +36,6 @@ services:
       - ../docker/identity-hub/credentials/federated-catalog:/app/credentials/federated-catalog:ro
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
-      HEALTH_CHECK_PORT: "7100"
     depends_on:
       federated-catalog-ih-postgres:
         condition: service_healthy

@@ -6,7 +6,6 @@ services:
       - ./.generated/docker/connector/config/configuration-provider.properties:/app/configuration.properties:ro
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
-      HEALTH_CHECK_PORT: "8190"
     user: "root"
     depends_on:
       provider-postgres:
@@ -59,7 +58,6 @@ services:
       - ../docker/identity-hub/credentials/provider:/app/credentials/provider:ro
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
-      HEALTH_CHECK_PORT: "7090"
     depends_on:
       provider-connector:
         condition: service_started

@@ -301,15 +301,15 @@ and any `private`/restricted features are stripped from the response.
 > (typically a single gateway that routes to the connector's paths). The template assumes one public
 > base host fronting all feature paths.
 
-Docker port mappings: consumer `8087`, provider `8197`, federated catalog `8297`.
+Devstack (through Traefik; container ports: connectors `8087`, virtual connector `8397`, federated
+catalog `8297`):
 
 ```bash
-# consumer connector
-curl -s http://localhost:8087/api/capabilities | jq -r .capabilities_token
-# provider connector
-curl -s http://localhost:8197/api/capabilities | jq -r .capabilities_token
-# federated catalog (path configured as /capabilities)
-curl -s http://localhost:8297/capabilities | jq -r .capabilities_token
+curl -s http://consumer.connector.localhost/capabilities | jq -r .capabilities_token
+curl -s http://provider.connector.localhost/capabilities | jq -r .capabilities_token
+curl -s http://fc.localhost/capabilities | jq -r .capabilities_token
+# virtual connector: one document per tenant with its own iSHARE identity
+curl -s http://virtual.connector.localhost/capabilities/<tenant> | jq -r .capabilities_token
 ```
 
 OpenAPI:
