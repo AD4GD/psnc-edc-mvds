@@ -38,7 +38,6 @@ dependencies {
     // custom extensions
     runtimeOnly(libs.psnc.dcp.impl) // some patches/impls for DCP
     //implementation(libs.psnc.auth.composite)
-    runtimeOnly(project(":extensions:did-example-resolver"))
     runtimeOnly(project(":extensions:data-plane-oauth2-access-token"))
     runtimeOnly(project(":extensions:psnc-policy-engine"))
     implementation(project(":extensions:catalog-proxy"))

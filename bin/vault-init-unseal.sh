@@ -216,6 +216,46 @@ init_unseal() {
     else
         echo "Vault $name is initialized and already unsealed." >&2
     fi
+
+    if [ "$name" == "CONSUMER" ]; then
+        seed_callback_api_key "$addr" "$env_file" "$token_env"
+    fi
+}
+
+# Seeds in the vault under secret/consumer-callback-api-key. The value must equal
+# EDC_API_KEY on consumer-backend (= CONNECTOR_API_KEY).
+seed_callback_api_key() {
+    local addr="$1"
+    local env_file="$2"
+    local token_env="$3"
+    local key="consumer-callback-api-key"
+    local value="${CONSUMER_CALLBACK_API_KEY:-password}"
+
+    local token
+    token="$(get_env_value "$env_file" "$token_env")"
+    if [ -z "$token" ]; then
+        echo "Vault CONSUMER: missing $token_env in $env_file - skipping callback key seed" >&2
+        return 0
+    fi
+
+    local existing
+    existing=$(curl -s -X GET "$addr/v1/secret/data/$key" -H "X-Vault-Token: $token" 2>/dev/null \
+        | jq -r 'if .data then .data.data.content else "" end')
+
+    if [ -n "$existing" ] && [ "$existing" == "$value" ]; then
+        echo "Vault CONSUMER: callback api key '$key' already present and current." >&2
+        return 0
+    fi
+
+    if ! curl -s -X PUT "$addr/v1/secret/data/$key" \
+        -H "X-Vault-Token: $token" \
+        -H "Content-Type: application/json" \
+        -d "{\"data\":{\"content\":\"$value\"}}" >/dev/null; then
+        echo "Vault CONSUMER: failed to seed callback api key '$key'" >&2
+        return 1
+    fi
+
+    echo "Vault CONSUMER: seeded callback api key '$key'." >&2
 }
 
 # ----- Main script flow -----

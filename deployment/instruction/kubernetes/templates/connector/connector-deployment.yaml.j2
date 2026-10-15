@@ -19,6 +19,8 @@ spec:
       labels:
         app: "{{ application }}"
         component: connector
+      annotations:
+        checksum/config: "{{ lookup('file', generated_config_dir ~ '/connector.properties') | hash('sha256') }}"
     spec:
 {% if image_pull_secret_name | default('') | length > 0 %}
       imagePullSecrets:
@@ -58,16 +60,22 @@ spec:
             - name: capabilities
               containerPort: 8087
               protocol: "TCP"
+          env:
+            - name: EDC_FS_CONFIG
+              value: /app/config/configuration.properties
           envFrom:
-            - configMapRef:
-                name: "{{ application }}-connector"
-                optional: true
             - secretRef:
                 name: "{{ application }}-connector-secret"
                 optional: true
           volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
+        - name: config
+          configMap:
+            name: "{{ application }}-connector"
         - name: tmp
           emptyDir: {}

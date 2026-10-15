@@ -24,5 +24,4 @@ dependencyResolutionManagement {
 
 include(":launchers:dcp")
 include(":extensions:catalog-node-resolver")
-include(":extensions:did-example-resolver")
 include(":extensions:catalog-node-management-api")

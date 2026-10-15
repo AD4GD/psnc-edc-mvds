@@ -20,7 +20,6 @@ include("launchers:virtual")
 include("extensions:psnc-policy-engine")
 include("extensions:data-plane-oauth2-access-token")
 include("extensions:catalog-proxy")
-include("extensions:did-example-resolver")
 include("extensions:participant-context-config-seed")
 
 // virtual connector — multi-tenant participant context modules (EDC >= 0.17.0)

@@ -1,0 +1,47 @@
+info:
+  name: Get STS Token
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{PARTICIPANT_IDENTITY_HUB_URL}}/api/sts/token"
+  headers:
+    - name: Content-Type
+      value: application/x-www-form-urlencoded
+  body:
+    type: form-urlencoded
+    data:
+      - name: grant_type
+        value: client_credentials
+      - name: client_id
+        value: "{{PARTICIPANT_DID}}"
+      - name: client_secret
+        value: "{{PARTICIPANT_STS_CLIENT_SECRET}}"
+      - name: audience
+        value: "{{COUNTERPARTY_DID}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 200 && res.body.access_token) {
+          bru.setVar("STS_ACCESS_TOKEN", res.body.access_token);
+          console.log("✅ STS_ACCESS_TOKEN updated");
+          // Decode and print JWT claims for quick inspection
+          try {
+            const parts = res.body.access_token.split(".");
+            const claims = JSON.parse(atob(parts[1]));
+            console.log("📋 JWT claims:", JSON.stringify(claims, null, 2));
+          } catch(e) {
+            console.warn("Could not decode JWT:", e.message);
+          }
+        } else {
+          console.error("❌ STS token request failed:", res.status, JSON.stringify(res.body));
+        }
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

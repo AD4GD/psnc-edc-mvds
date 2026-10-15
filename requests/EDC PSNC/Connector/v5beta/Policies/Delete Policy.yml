@@ -1,0 +1,15 @@
+info:
+  name: Delete Policy
+  type: http
+  seq: 7
+
+http:
+  method: DELETE
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/policydefinitions/{{policy-id}}"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

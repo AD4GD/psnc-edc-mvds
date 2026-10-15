@@ -36,7 +36,7 @@ def build_membership_claims(participant=None, participant_context_id: str | None
     """Membership claims come from the participant's organization profile.
 
     The bootstrap /issue flow has no participant row - it falls back to minimal
-    defaults so init-dataspace keeps producing policy-compatible credentials.
+    defaults so init-identity-hub keeps producing policy-compatible credentials.
     """
     if participant is None:
         return {

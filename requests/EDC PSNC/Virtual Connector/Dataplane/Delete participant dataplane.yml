@@ -5,12 +5,11 @@ info:
 
 http:
   method: DELETE
-  url: "{{VIRTUAL_CONNECTOR_URL}}/api/management/v5beta/participants/{{participant-id}}/dataplanes/virtual-http-dataplane-1"
+  url: "{{VIRTUAL_CONNECTOR_URL}}/api/management/v5beta/participants/{{VIRTUAL_CONTEXT_ID}}/dataplanes/{{VIRTUAL_CONTEXT_ID}}-http-dataplane"
   headers:
-    - name: Authorization
-      value: Bearer {{VIRTUAL_CONNECTOR_BEARER_TOKEN}}
     - name: Content-Type
       value: application/json
+  auth: inherit
 
 settings:
   encodeUrl: true

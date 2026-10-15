@@ -1,0 +1,15 @@
+info:
+  name: Resume Transfer Process
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/{{MANAGEMENT_V5}}/participants/{{CONNECTOR_CONTEXT_ID}}/transferprocesses/{{transfer-process-id}}/resume"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

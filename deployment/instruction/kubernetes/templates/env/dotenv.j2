@@ -24,6 +24,7 @@ VAULT_ADDRESS={{ (public_scheme ~ '://' ~ keyvault_host) | to_json }}
 ISSUER_DID={{ issuer_did | to_json }}
 FEDERATED_CATALOG_ADDRESS={{ federated_catalog_address | to_json }}
 DATASPACE_HUB_URL={{ data_space_hub_address | to_json }}
+DSH_API_KEY={{ dsh_api_key | default("") | to_json }}
 CATALOG_API_KEY={{ catalog_api_key | to_json }}
 DATASPACE_PROFILE={{ dataspace_profile | to_json }}
 
@@ -34,8 +35,14 @@ IDENTITY_HUB_ID={{ identity_hub_id | to_json }}
 IS_VIRTUAL_CONNECTOR={{ is_virtual_connector | bool | to_json }}
 
 CONNECTOR_STS_CLIENT_SECRET_ALIAS={{ sts_client_secret | to_json }}
+CONNECTOR_PUBLIC_KEY_ID={{ (participant_id ~ '#key-1') | to_json }}
+CATALOG_DSP_ID={{ catalog_dsp_id | default('federated-catalog') | to_json }}
+CONNECTOR_AUTH_ENABLED={{ ('true' if is_auth | default(true) else 'false') | to_json }}
+MANAGEMENT_AUTH_AUDIENCE={{ web_http_management_auth_audience | default('', true) | to_json }}
+CATALOGPROXY_AUTH_AUDIENCE={{ ((web_http_catalogproxy_auth_audience | to_json) if (web_http_catalogproxy_auth_audience | default([]) | length > 0) else '') | to_json }}
+CATALOGPROXY_AUTH_ROLES={{ ((web_http_catalogproxy_auth_roles | to_json) if (web_http_catalogproxy_auth_roles | default([]) | length > 0) else '') | to_json }}
+IDENTITY_HUB_SUPERUSER_OVERWRITE_ENABLED={{ ('true' if identity_hub_superuser_overwrite_enabled | default(false) else 'false') | to_json }}
 CONNECTOR_API_KEY={{ secrets.connector.web_http_management_auth_key | to_json }}
-IDENTITY_HUB_KEY_URL_PATH={{ '/certs/consumer_public.pem' | to_json }}
 IDENTITY_HUB_SUPERUSER_KEY={{ secrets.identity_hub.ih_api_superuser_key | to_json }}
 IDENTITY_HUB_AES_KEY_ALIAS={{ identity_hub_aes_key_alias | to_json }}
 IDENTITY_HUB_STS_PUBLIC_KEY_ID={{ identity_hub_sts_public_key_id | to_json }}
@@ -45,16 +52,27 @@ KEYCLOAK_ADMIN_USER={{ secrets.keycloak.admin | to_json }}
 REALM_NAME={{ 'Organizations' | to_json }}
 USER_CLIENT_ID={{ 'data-space-users' | to_json }}
 DASHBOARD_USER_NAME={{ secrets.keycloak.dashboard_user | to_json }}
-DASHBOARD_USER_PASS={{ secrets.keycloak.dashboard_password | to_json }}
+DASHBOARD_USER_PASS={{ secrets.keycloak.dashboard_user_password | to_json }}
 CATALOG_CLIENT_SECRET={{ secrets.keycloak.catalog_client_secret | to_json }}
 FC_GROUP={{ 'federated-catalog' | to_json }}
 CONNECTOR_ROLE={{ 'access-connector' | to_json }}
 CONNECTOR_CLIENT_SECRET={{ secrets.keycloak.connector_client_secret | to_json }}
 
-# iSHARE identity - read by upload-ishare-identity.sh
+# iSHARE - rendered into connector.properties, ISHARE_CLIENT_ID and the vault names also read by upload-ishare-identity
+ISHARE_AUTO_INIT={{ (ishare_auto_init | default(false) | bool | string | lower) | to_json }}
+ISHARE_PR_URL={{ ishare_pr_url | default('') | to_json }}
 ISHARE_CLIENT_ID={{ ishare_client_id | default('') | to_json }}
+ISHARE_PR_ISS={{ ishare_pr_iss | default('') | to_json }}
+ISHARE_PR_AUD={{ ishare_pr_aud | default('') | to_json }}
 ISHARE_VAULT_KEY_SECRET={{ ishare_vault_key_secret | default('ishare-private-key') | to_json }}
 ISHARE_VAULT_CERT_SECRET={{ ishare_vault_cert_secret | default('ishare-certificate-chain') | to_json }}
+ISHARE_GUARD_ENABLED={{ (ishare_guard_enabled | default(false) | bool | string | lower) | to_json }}
+ISHARE_GUARD_MODE={{ ishare_guard_mode | default('audit') | to_json }}
+ISHARE_GUARD_DATASPACE_ID={{ ishare_guard_dataspace_id | default('') | to_json }}
+ISHARE_GUARD_ALLOWED_IDS={{ ishare_guard_allowed_ids | default('') | to_json }}
+CAPABILITIES_URL_DASHBOARD={{ ishare_capabilities_url_dashboard | default(public_scheme ~ '://' ~ dashboard_host, true) | to_json }}
+CAPABILITIES_URL_KEYCLOAK={{ ishare_capabilities_url_keycloak | default(public_scheme ~ '://' ~ keycloak_host, true) | to_json }}
+CAPABILITIES_URL_IDENTITYHUB={{ ishare_capabilities_url_identityhub | default(public_scheme ~ '://' ~ identity_hub_host, true) | to_json }}
 
 DATASPACE_MAX_WAIT_SECONDS={{ 120 }}
 DATASPACE_POLL_INTERVAL_SECONDS={{ 3 }}

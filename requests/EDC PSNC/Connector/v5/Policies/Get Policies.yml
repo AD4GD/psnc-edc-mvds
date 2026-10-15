@@ -1,0 +1,29 @@
+info:
+  name: Get Policies
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/{{MANAGEMENT_V5}}/participants/{{CONNECTOR_CONTEXT_ID}}/policydefinitions/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "offset": 0,
+        "limit": 50
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

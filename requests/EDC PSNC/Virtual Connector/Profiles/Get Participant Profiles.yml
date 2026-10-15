@@ -5,11 +5,8 @@ info:
 
 http:
   method: GET
-  url: "{{VIRTUAL_CONNECTOR_URL}}/api/management/v5beta/participants/{{participant-id}}/profiles"
-  headers:
-    - name: Authorization
-      value: "Bearer {{VIRTUAL_CONNECTOR_BEARER_TOKEN}}"
-  auth: none
+  url: "{{VIRTUAL_CONNECTOR_URL}}/api/management/v5beta/participants/{{VIRTUAL_CONTEXT_ID}}/profiles"
+  auth: inherit
 
 settings:
   encodeUrl: false

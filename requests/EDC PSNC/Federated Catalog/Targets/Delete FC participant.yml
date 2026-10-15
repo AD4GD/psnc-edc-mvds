@@ -5,19 +5,14 @@ info:
 
 http:
   method: POST
-  url: "{{FEDERATED_CATALOG_TARGETS_URL}}/api/targets/v1/targets/delete"
+  url: "{{FEDERATED_CATALOG_URL}}/api/targets/v1/targets/delete"
   body:
     type: json
     data: |-
       {
-          "participantId": "{{TARGET_DID}}"
+          "participantId": "{{PARTICIPANT_DID}}"
       }
   auth: inherit
-
-runtime:
-  variables:
-    - name: TARGET_DID
-      value: "{{PROVIDER_DID}}"
 
 settings:
   encodeUrl: false

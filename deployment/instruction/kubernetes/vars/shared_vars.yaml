@@ -4,6 +4,12 @@ application: edc-connector
 k8s_namespace: edc-connector
 kubeconfig_path: "~/.kube/config"
 
+# Shared with the docker instruction; override when this directory is used
+# standalone, without the repository around it.
+shared_scripts_dir: "../../scripts"
+shared_config_dir: "../common/config"
+generated_config_dir: "./.generated/config"
+
 # Images
 image_registry: "docker.io/psncedcmvds"
 # Per-variant tags: main-latest (or latest), ceads-latest, sage-latest.
@@ -38,7 +44,9 @@ identity_hub_host: "identity-hub.example.org"
 storage_host: "storage.example.org"
 consumer_backend_host: "consumer-backend.example.org"
 keyvault_host: "vault.example.org"
-# OpenShift Route source IP whitelist (comma-separated CIDRs). Empty means no Route-level restriction.
+# Source IP whitelist for the public endpoints (comma-separated CIDRs), applied by the
+# OpenShift router in both expose_with modes. Empty means no restriction. On other
+# ingress controllers use their own annotation in ingress_annotations.
 route_ip_whitelist: ""
 
 # Data Space settings - the SAGE dataspace (production)
@@ -46,8 +54,7 @@ route_ip_whitelist: ""
 issuer_did: "did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl"
 federated_catalog_address: "https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl"
 data_space_hub_address: "https://data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl"
-# Federated catalog API key for the dashboard's catalog browser - ask the dataspace operator.
-catalog_api_key: ""
+
 dataspace_profile: "http-dsp-profile-2025-1"
 
 # --- iSHARE integration (required: SAGE discovers and admits connectors through the PR) ---
@@ -96,6 +103,10 @@ participant_context_id: "{{ connector_id }}"
 identity_hub_id: "{{ participant_id }}"
 identity_hub_sts_public_key_id: "{{ participant_id }}#key-1"
 identity_hub_aes_key_alias: "ih-aes-key"
+# Allows "make init-identity-hub FORCE_SUPERUSER=true" to delete and recreate the
+# super-user. The bootstrap endpoint is unauthenticated, so leave this off except
+# while you are actually recovering one.
+identity_hub_superuser_overwrite_enabled: false
 
 # Connector auth defaults
 connector_auth_key: "password"
@@ -111,16 +122,25 @@ is_auth: true
 # "Connector mode (single-tenant or virtual)" in README.md for the full value set.
 is_virtual_connector: false
 
-# Optional: override audiences/roles. Leave empty to skip audience/role checks.
-web_http_management_auth_audience: []
+# Optional overrides. Empty keeps the defaults: the management audience is
+# connector_id, the catalog proxy accepts ["federated-catalog", connector_id].
+web_http_management_auth_audience: ""
 web_http_management_auth_roles: []
 web_http_catalogproxy_auth_audience: []
 web_http_catalogproxy_auth_roles: []
 
-# Ingress
+# Publishing the services: "ingress" works on plain Kubernetes and on OpenShift, which
+# turns every Ingress into Routes; "route" creates OpenShift Routes directly.
+expose_with: "ingress"
+# Empty uses the cluster's default ingress class.
 ingress_class_name: ""
-ingress_tls_enabled: false
+# TLS on the Ingresses. Without a secret name the controller uses its default
+# certificate (on OpenShift: the router's wildcard one).
+ingress_tls_enabled: true
 ingress_tls_secret_name: ""
+# Extra Ingress annotations, e.g. {"cert-manager.io/cluster-issuer": "letsencrypt"}, or
+# {"route.openshift.io/termination": "edge"} on OpenShift.
+ingress_annotations: {}
 
 # Databases (PVC + Service)
 connector_db_service: "{{ application }}-connector-db"
@@ -141,6 +161,9 @@ vault_key_threshold: 1
 vault_pvc_storage_size: "1Gi"
 vault_storage_class_name: ""
 vault_service_account_name: "default"
+# Empty runs Vault as the image's own user (OpenShift substitutes its own UID). Set a
+# number only if your cluster policy demands an explicit runAsUser.
+vault_run_as_user: ""
 identity_hub_vault_instance: "{{ connector_id }}-ih"
 vault_url: "http://{{ application }}-vault-{{ identity_hub_vault_instance }}:8200"
 
@@ -213,6 +236,8 @@ storage_pvc_size: "10Gi"
 consumer_backend_s3_endpoint_url: "{{ public_scheme }}://{{ storage_host }}"
 consumer_backend_s3_default_prefix: "edc-transfers"
 consumer_backend_s3_default_folder: "anonymous"
+# Browser origins allowed cross-origin; CORS is handled by the app.
+consumer_backend_cors_origins: "{{ public_scheme }}://{{ dashboard_host }}"
 
 # Dashboard app config
 dashboard_theme: "theme-3"

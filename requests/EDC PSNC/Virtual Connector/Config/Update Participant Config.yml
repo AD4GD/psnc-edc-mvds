@@ -5,10 +5,8 @@ info:
 
 http:
   method: PUT
-  url: "{{VIRTUAL_CONNECTOR_URL}}/api/management/v5beta/participants/{{participant-id}}/config"
+  url: "{{VIRTUAL_CONNECTOR_URL}}/api/management/v5beta/participants/{{VIRTUAL_CONTEXT_ID}}/config"
   headers:
-    - name: Authorization
-      value: Bearer {{VIRTUAL_CONNECTOR_BEARER_TOKEN}}
     - name: Content-Type
       value: application/json
   body:
@@ -19,20 +17,16 @@ http:
         "@type": "ParticipantContextConfig",
         "entries": {
           "edc.dataspace.profiles": "http-dsp-profile-2025-1",
-          "edc.participant.id": "did:web:virtual.ih.localhost:{{participant-name}}",
-          "edc.iam.sts.oauth.token.url": "{{STS_TOKEN_URL}}",
-          "edc.iam.sts.oauth.client.id": "did:web:virtual.ih.localhost:{{participant-name}}",
-          "edc.iam.sts.oauth.client.secret.alias": "{{participant-name}}-sts-secret",
-          "edc.transfer.proxy.token.verifier.publickey.alias": "did:web:virtual.ih.localhost:{{participant-name}}#key-1",
-          "edc.transfer.proxy.token.signer.privatekey.alias": "key-1"
+          "edc.participant.id": "{{VIRTUAL_DID}}",
+          "edc.iam.sts.oauth.token.url": "{{VIRTUAL_IDENTITY_HUB_URL}}/api/sts/token",
+          "edc.iam.sts.oauth.client.id": "{{VIRTUAL_DID}}",
+          "edc.iam.sts.oauth.client.secret.alias": "{{VIRTUAL_CONTEXT_ID}}-sts-secret",
+          "edc.transfer.proxy.token.verifier.publickey.alias": "{{VIRTUAL_CONTEXT_ID}}#key-1",
+          "edc.transfer.proxy.token.signer.privatekey.alias": "{{VIRTUAL_CONTEXT_ID}}#key-1-private"
         },
         "privateEntries": {}
       }
-
-runtime:
-  variables:
-    - name: participant-name
-      value: psnc
+  auth: inherit
 
 settings:
   encodeUrl: false

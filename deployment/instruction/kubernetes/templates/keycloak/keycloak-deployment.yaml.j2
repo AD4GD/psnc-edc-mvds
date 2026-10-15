@@ -37,6 +37,16 @@ spec:
             - name: keycloak-https
               containerPort: 8443
               protocol: "TCP"
+            # Keycloak 25+ serves /health on the management port, not on 8080.
+            - name: management
+              containerPort: 9000
+              protocol: "TCP"
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: management
+            initialDelaySeconds: 20
+            periodSeconds: {{ readiness_probe_period }}
           envFrom:
             - configMapRef:
                 name: "{{ application }}-keycloak"

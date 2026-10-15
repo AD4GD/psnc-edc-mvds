@@ -23,7 +23,6 @@ dependencies {
     runtimeOnly(libs.edc.bom.fc.dcp)
 
     // Custom PSNC extensions / shared libs
-    implementation(project(":extensions:did-example-resolver"))
     implementation(project(":extensions:catalog-node-management-api"))
     implementation(libs.psnc.dcp.impl)
     implementation(libs.psnc.auth.composite)

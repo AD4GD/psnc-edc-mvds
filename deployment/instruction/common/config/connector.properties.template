@@ -1,0 +1,121 @@
+# Connector settings for the docker and kubernetes instructions, rendered by
+# deployment/scripts/render-service-config.
+
+edc.hostname=__CONNECTOR_HOST__
+edc.negotiation.state-machine.iteration-wait-millis=200
+edc.transfer.state-machine.iteration-wait-millis=200
+web.http.port=8080
+web.http.path=/api
+web.http.management.port=8081
+web.http.management.path=/api/management/
+web.http.protocol.port=8082
+web.http.protocol.path=/api/dsp
+web.http.control.port=8083
+web.http.control.path=/api/control
+web.http.catalog.port=8084
+web.http.catalog.path=/api/catalog
+web.http.version.port=8085
+web.http.version.path=/api/version
+web.http.catalogproxy.port=8086
+web.http.catalogproxy.path=/api/catalog-proxy
+web.http.public.port=11001
+web.http.public.path=/api/public
+edc.iam.did.web.use.https=__USE_HTTPS__
+edc.https.enforce=__USE_HTTPS__
+edc.iam.sts.privatekey.alias=key-1
+edc.iam.sts.publickey.id=__CONNECTOR_PUBLIC_KEY_ID__
+
+# %s is substituted with the participant context id; 0.17.0 routes DSP per context.
+edc.dsp.callback.address=__PUBLIC_SCHEME__://__CONNECTOR_HOST__/api/dsp/%s
+edc.participant.id=__PARTICIPANT_ID__
+# Local context id of this runtime, not a DID; it is what %s above expands to.
+edc.participant.context.id=__PARTICIPANT_CONTEXT_ID__
+edc.management.context.enabled=true
+edc.iam.sts.oauth.client.secret.alias=__CONNECTOR_STS_CLIENT_SECRET_ALIAS__
+edc.iam.sts.oauth.client.id=__PARTICIPANT_ID__
+edc.iam.sts.oauth.token.url=__IDENTITY_HUB_ADDRESS__/api/sts/token
+edc.iam.oauth2.jwks.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs
+edc.iam.oauth2.issuer=__KEYCLOAK_ADDRESS__/realms/Organizations
+edc.dataspace.profiles=__DATASPACE_PROFILE__
+# Remote JSON-LD contexts (DCP presentation messages) cannot be fetched without these.
+edc.jsonld.http.enabled=true
+edc.jsonld.https.enabled=true
+
+web.http.catalogproxy.auth.type=__CONNECTOR_AUTH_TYPE__
+web.http.catalogproxy.auth.includes=["tokenbased", "delegated"]
+web.http.catalogproxy.auth.context=catalogproxy
+web.http.catalogproxy.auth.dac.key.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs
+web.http.catalogproxy.auth.audience=__CATALOGPROXY_AUTH_AUDIENCE__
+
+edc.catalog.proxy.dsp.enabled=false
+edc.catalog.proxy.dsp.counterparty.address=__FEDERATED_CATALOG_ADDRESS__/api/catalog
+edc.catalog.proxy.dsp.counterparty.id=__CATALOG_DSP_ID__
+edc.catalog.proxy.dsp.protocol=dataspace-protocol-http
+edc.catalog.proxy.http.target.url=__FEDERATED_CATALOG_ADDRESS__/api/catalog/v4/catalogs/request
+edc.catalog.proxy.http.apikey.header=x-api-key
+
+web.http.auth.type=__CONNECTOR_AUTH_TYPE__
+web.http.auth.includes=["tokenbased", "delegated"]
+web.http.auth.dac.key.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs
+
+web.http.management.auth.type=__CONNECTOR_AUTH_TYPE__
+web.http.management.auth.includes=["tokenbased", "delegated"]
+web.http.management.auth.dac.key.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs
+web.http.management.auth.audience=__MANAGEMENT_AUTH_AUDIENCE__
+web.http.management.auth.dac.audience=__MANAGEMENT_AUTH_AUDIENCE__
+
+web.http.control.auth.type=__CONNECTOR_CONTROL_AUTH_TYPE__
+
+# dataplane specific config
+edc.dataplane.api.public.baseurl=__PUBLIC_SCHEME__://__CONNECTOR_HOST__/api/public
+edc.transfer.proxy.token.verifier.publickey.alias=__CONNECTOR_PUBLIC_KEY_ID__
+edc.transfer.proxy.token.signer.privatekey.alias=key-1
+edc.dpf.selector.url=__PUBLIC_SCHEME__://__CONNECTOR_HOST__/api/control/v1/dataplanes
+
+# CORS
+edc.web.rest.cors.enabled=true
+edc.web.rest.cors.headers=origin,content-type,accept,authorization,x-api-key
+
+# persistence
+edc.sql.schema.autocreate=true
+edc.vault.hashicorp.url=__VAULT_INTERNAL_ADDRESS__
+edc.vault.hashicorp.token.ttl=0
+edc.vault.hashicorp.token.scheduled-renew-enabled=false
+
+edc.trusted.issuers=["__ISSUER_DID__"]
+
+# DCP presentation scopes. Required: the verifier requests DataProcessorCredential
+# alongside MembershipCredential, and a token that does not authorize it is refused
+# by the holder's CredentialService with 403.
+# The alias must stay a single word: env keys map _ to . , so DATAPROCESSOR is one level.
+edc.iam.dcp.scopes.dataprocessor.id=dataprocessor
+edc.iam.dcp.scopes.dataprocessor.type=default
+edc.iam.dcp.scopes.dataprocessor.value=org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
+
+# --- iSHARE integration (participant registry + capabilities + dataspace guard) ---
+# Active only in the connector image that bundles the iSHARE extensions (IMAGE_TAG=sage-latest).
+# With ishare.auto.init=false and ishare.guard.enabled=false the extensions stay dormant (no PR calls).
+# See README "iSHARE integration" for the prerequisites (CA cert, PR registration, Vault secrets).
+ishare.auto.init=__ISHARE_AUTO_INIT__
+ishare.pr.url=__ISHARE_PR_URL__
+ishare.client.id=__ISHARE_CLIENT_ID__
+ishare.pr.iss=__ISHARE_PR_ISS__
+ishare.pr.aud=__ISHARE_PR_AUD__
+ishare.vault.key.secret=__ISHARE_VAULT_KEY_SECRET__
+ishare.vault.cert.secret=__ISHARE_VAULT_CERT_SECRET__
+
+# iSHARE Satellite /capabilities endpoint (own web context, public-only signed token)
+web.http.capabilities.port=8087
+web.http.capabilities.path=/capabilities
+ishare.capabilities.template=capabilities-template-connector.json
+ishare.capabilities.token.validity=30
+# Separate-host overrides (optional; each defaults to the request base URL if unset):
+ishare.capabilities.url.dashboard=__CAPABILITIES_URL_DASHBOARD__
+ishare.capabilities.url.keycloak=__CAPABILITIES_URL_KEYCLOAK__
+ishare.capabilities.url.identityhub=__CAPABILITIES_URL_IDENTITYHUB__
+
+# Dataspace guard: membership check on incoming DSP requests (catalog, negotiation, transfer)
+ishare.guard.enabled=__ISHARE_GUARD_ENABLED__
+ishare.guard.mode=__ISHARE_GUARD_MODE__
+ishare.guard.dataspace.id=__ISHARE_GUARD_DATASPACE_ID__
+ishare.guard.allowed.ids=__ISHARE_GUARD_ALLOWED_IDS__

@@ -1,14 +1,18 @@
-# Runtime env files (local copies)
+# Runtime env file (local copy)
 .env
-.env.secrets
 
-# Generated rendered configs
+# Filled-in credentials; only the *.example templates are committed
+secrets/*.env
+!secrets/values.env.example
+!secrets/vault.env.example
+
+# Generated rendered configs and per-service secret files
 .generated/
 
 # Backup files
 *.bak
 *.backup
 
-# Vault secrets snapshots
-secrets/*.env
-!secrets/vault.env.example
+# Copies made by "make bundle-shared-scripts" for standalone bundles
+scripts/shared/
+config/shared/

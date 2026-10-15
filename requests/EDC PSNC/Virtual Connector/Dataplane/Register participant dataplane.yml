@@ -5,18 +5,16 @@ info:
 
 http:
   method: PUT
-  url: "{{VIRTUAL_CONNECTOR_URL}}/api/management/v5beta/participants/{{participant-id}}/dataplanes"
+  url: "{{VIRTUAL_CONNECTOR_URL}}/api/management/v5beta/participants/{{VIRTUAL_CONTEXT_ID}}/dataplanes"
   headers:
-    - name: Authorization
-      value: Bearer {{VIRTUAL_CONNECTOR_BEARER_TOKEN}}
     - name: Content-Type
       value: application/json
   body:
     type: json
     data: |-
       {
-        "dataplaneId": "virtual-http-dataplane-atos",
-        "endpoint": "http://virtual.connector.localhost/api/control/v1/dataflows",
+        "dataplaneId": "{{VIRTUAL_CONTEXT_ID}}-http-dataplane",
+        "endpoint": "{{VIRTUAL_CONNECTOR_URL}}/api/control/v1/dataflows",
         "transferTypes": [
           "HttpData-PULL",
           "HttpData-PULL-HttpData",
@@ -26,6 +24,7 @@ http:
         "labels": [],
         "authorization": null
       }
+  auth: inherit
 
 settings:
   encodeUrl: true

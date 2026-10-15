@@ -16,8 +16,3 @@
       kubernetes.core.k8s:
         definition: "{{ lookup('template', 'templates/vault/vault.yaml.j2') | from_yaml_all | list }}"
       when: enable_vault | default(enable_identity_hub) | bool
-    
-    - name: Deploy key-vault route
-      kubernetes.core.k8s:
-        definition: "{{ lookup('template', 'templates/vault/vault-route.yaml.j2') | from_yaml }}"
-      when: enable_identity_hub | bool

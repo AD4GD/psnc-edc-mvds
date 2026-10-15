@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_FILE="${1:-$ROOT_DIR/docker-compose.yaml}"
 ENV_FILE="${2:-$ROOT_DIR/.env}"
-SECRETS_FILE="${3:-$ROOT_DIR/.env.secrets}"
+SECRETS_FILE="${3:-$ROOT_DIR/secrets/vault.env}"
 SECRETS_DIR="$ROOT_DIR/secrets"
 
 
@@ -14,7 +14,7 @@ if [[ ! -f "$ENV_FILE" ]]; then
 fi
 
 if [[ ! -f "$SECRETS_FILE" ]]; then
-  cp "$ROOT_DIR/.env.secrets.example" "$SECRETS_FILE"
+  cp "$ROOT_DIR/secrets/vault.env.example" "$SECRETS_FILE"
 fi
 
 mkdir -p "$SECRETS_DIR"
@@ -36,8 +36,10 @@ upsert_env() {
 
 cd "$ROOT_DIR"
 
+# values.env carries CONNECTOR_API_KEY, seeded below as the transfer callback key.
 set -a
 source "$ENV_FILE"
+[[ -f "$SECRETS_DIR/values.env" ]] && source "$SECRETS_DIR/values.env"
 source "$SECRETS_FILE"
 set +a
 
@@ -150,9 +152,23 @@ if [[ "$sealed" == "true" ]]; then
   unseal_vault
 fi
 
+# compose refuses to start the identity hub while key-vault still reports the
+# "unhealthy" it had while sealed, and the healthcheck only re-runs every 10s.
+wait_until_healthy() {
+  local container status
+  container="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps -q key-vault)"
+  for _ in $(seq 1 30); do
+    status="$(docker inspect -f '{{.State.Health.Status}}' "$container" 2>/dev/null || true)"
+    [[ "$status" == "healthy" ]] && return 0
+    sleep 2
+  done
+  echo "Warning: key-vault is unsealed but its healthcheck still reports '${status}'" >&2
+}
+
 # An unseal-only run stops here: policy and service token already exist, and minting a new
 # token would force a config re-render plus a connector/identity-hub restart.
 if [[ "$UNSEAL_ONLY" == "true" ]]; then
+  wait_until_healthy
   echo "Vault is unsealed."
   exit 0
 fi
@@ -192,6 +208,32 @@ set -a
 source "$SECRETS_FILE"
 set +a
 
+
+# The connector reads this when delivering the transfer callback, so it must equal
+# EDC_API_KEY on consumer-backend.
+seed_callback_api_key() {
+  local key="consumer-callback-api-key"
+  local value="${CONNECTOR_API_KEY:-}"
+
+  if [ -z "$value" ]; then
+    echo "CONNECTOR_API_KEY is empty; skipping callback api key seed." >&2
+    return 0
+  fi
+
+  local existing
+  existing="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc "VAULT_TOKEN='$VAULT_ROOT_TOKEN' vault kv get -field=content secret/$key" 2>/dev/null || true)"
+
+  if [ -n "$existing" ] && [ "$existing" == "$value" ]; then
+    echo "Vault: callback api key '$key' already present and current." >&2
+    return 0
+  fi
+
+  docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc "VAULT_TOKEN='$VAULT_ROOT_TOKEN' vault kv put secret/$key content='$value' >/dev/null"
+  echo "Vault: seeded callback api key '$key'." >&2
+}
+
+seed_callback_api_key
+wait_until_healthy
 
 echo "Vault is initialized and unsealed. Service token updated in $SECRETS_FILE"
 

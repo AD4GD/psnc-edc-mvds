@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: help init check-env check-secrets render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 pull clean
+.PHONY: help init generate-secrets check-env check-secrets check-shared-scripts bundle-shared-scripts render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 pull clean
 
 PROFILES ?=
 SERVICE ?=
@@ -9,11 +9,13 @@ LOGIN ?=
 REMOVE ?=
 CONFIRM ?=
 DRY_RUN ?=
-RECREATE ?=
 P12 ?=
 KEY_PEM ?=
 CERT_PEM ?=
 PARTY_ID ?=
+FORCE_SUPERUSER ?=
+KEY ?=
+REVOKE ?=
 VERIFY_VERBOSE ?=false
 DATASPACE_CONFIG_DIR ?=./.generated/dataspace-config
 
@@ -23,10 +25,29 @@ COMPOSE_FILE := docker-compose.yaml
 ENV_PROFILES := $(shell [ -f $(ENV_FILE) ] && awk -F= '/^COMPOSE_PROFILES=/{v=$$2} END{gsub(/"/,"",v); gsub(/,/," ",v); print v}' $(ENV_FILE))
 EFFECTIVE_PROFILES := $(strip $(if $(PROFILES),$(PROFILES),$(ENV_PROFILES)))
 PROFILE_ARGS := $(foreach p,$(EFFECTIVE_PROFILES),--profile $(p))
-COMPOSE := docker compose -f $(COMPOSE_FILE) --env-file $(ENV_FILE)
-PROJECT_ROOT := $(abspath ../../..)
+# secrets/values.env is read for TRAEFIK_BASIC_AUTH, the one credential that is a
+# compose label rather than container environment. A later --env-file wins.
+COMPOSE := docker compose -f $(COMPOSE_FILE) --env-file $(ENV_FILE) --env-file secrets/values.env
 PYTHON_VENV ?= ./venv
 PYTHON_BIN := $(PYTHON_VENV)/bin/python
+
+# The dataspace and Keycloak bootstrap scripts are shared with the kubernetes
+# instruction and live once, in deployment/scripts. A bundle handed out on its own
+# has no repo around it, so fall back to a copy made by "make bundle-shared-scripts".
+SHARED_SCRIPTS_SRC ?= ../../scripts
+SHARED_CONFIG_SRC ?= ../common/config
+SHARED_SCRIPTS_DIR ?= $(firstword $(wildcard $(SHARED_SCRIPTS_SRC)) $(wildcard ./scripts/shared))
+KEYCLOAK_SCRIPTS_DIR = $(SHARED_SCRIPTS_DIR)/keycloak
+# Connector/Identity Hub property templates, shared with the kubernetes instruction.
+SHARED_CONFIG_DIR ?= $(firstword $(wildcard $(SHARED_CONFIG_SRC)) $(wildcard ./config/shared))
+
+# Extra goals, absorbed by the "%:" rule above, so both of these work:
+#   make init-identity-hub dry-run
+#   make init-identity-hub force-superuser
+# They cannot be spelled "--dry-run": make claims that as its own flag and never
+# passes it on. DRY_RUN=true / FORCE_SUPERUSER=true still work too.
+DRY_RUN_REQUESTED := $(if $(filter dry-run,$(MAKECMDGOALS)),true,$(DRY_RUN))
+FORCE_SUPERUSER_REQUESTED := $(if $(filter force-superuser,$(MAKECMDGOALS)),true,$(FORCE_SUPERUSER))
 
 help: ## Show help (profiles from .env: COMPOSE_PROFILES)
 	@echo 'Usage: make [PROFILES="keycloak identity storage"] <target>'
@@ -41,27 +62,34 @@ help: ## Show help (profiles from .env: COMPOSE_PROFILES)
 	@echo 'Targets:'
 	@grep -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
-init: ## Create .env and .env.secrets from examples
+init: ## Create .env and the secrets/ files from their examples
 	@if [ ! -f $(ENV_FILE) ]; then \
 		cp $(ENV_EXAMPLE) $(ENV_FILE); \
 		echo "✓ Created $(ENV_FILE) from $(ENV_EXAMPLE)"; \
 	else \
 		echo "✓ $(ENV_FILE) already exists"; \
 	fi
-	@if [ ! -f .env.secrets ]; then \
-		cp .env.secrets.example .env.secrets; \
-		echo "✓ Created .env.secrets from .env.secrets.example"; \
-	else \
-		echo "✓ .env.secrets already exists"; \
-	fi
+	@for f in values vault; do \
+		if [ ! -f secrets/$$f.env ]; then \
+			cp secrets/$$f.env.example secrets/$$f.env; \
+			chmod 600 secrets/$$f.env; \
+			echo "✓ Created secrets/$$f.env from secrets/$$f.env.example"; \
+		else \
+			echo "✓ secrets/$$f.env already exists"; \
+		fi; \
+	done
+
+generate-secrets: check-shared-scripts ## Fill every CHANGE_ME in secrets/values.env (values already set are kept)
+	@if [ ! -f secrets/values.env ]; then echo "❌ Missing secrets/values.env. Run 'make init' first."; exit 1; fi
+	@bash $(SHARED_SCRIPTS_DIR)/generate-secrets secrets/values.env
 
 check-env: ## Check required env and compose files exist
 	@if [ ! -f $(ENV_FILE) ]; then \
 		echo "❌ Missing $(ENV_FILE). Run 'make init' first."; \
 		exit 1; \
 	fi
-	@if [ ! -f .env.secrets ]; then \
-		echo "❌ Missing .env.secrets. Run 'make init' first."; \
+	@if [ ! -f secrets/values.env ]; then \
+		echo "❌ Missing secrets/values.env. Run 'make init' first."; \
 		exit 1; \
 	fi
 	@if [ ! -f $(COMPOSE_FILE) ]; then \
@@ -70,23 +98,57 @@ check-env: ## Check required env and compose files exist
 	fi
 
 check-secrets: check-env ## Refuse placeholder values for credentials reachable over public routes
-	@left=$$(grep -h -o -E '^(IDENTITY_HUB_SUPERUSER_KEY|KEYCLOAK_ADMIN_PASSWORD|DASHBOARD_USER_PASS|CATALOG_CLIENT_SECRET|CONNECTOR_CLIENT_SECRET|CONNECTOR_API_KEY|CONNECTOR_DB_PASSWORD|KEYCLOAK_DB_PASSWORD|IDENTITY_HUB_DB_PASSWORD)=.*CHANGE_ME' $(ENV_FILE) | cut -d= -f1 | tr '\n' ' '); \
-	if [ -n "$$left" ]; then echo "❌ $(ENV_FILE) still holds placeholder values: $$left- replace them (see README \"Secrets\")"; exit 1; fi
+	@left=$$(grep -h -o -E '^(IDENTITY_HUB_SUPERUSER_KEY|KEYCLOAK_ADMIN_PASSWORD|DASHBOARD_USER_PASS|CATALOG_CLIENT_SECRET|CONNECTOR_CLIENT_SECRET|CONNECTOR_API_KEY|CONNECTOR_DB_PASSWORD|KEYCLOAK_DB_PASSWORD|IDENTITY_HUB_DB_PASSWORD)=.*CHANGE_ME' secrets/values.env | cut -d= -f1 | tr '\n' ' '); \
+	if [ -n "$$left" ]; then echo "❌ secrets/values.env still holds placeholder values: $$left- run 'make generate-secrets' or replace them (see README \"Secrets\")"; exit 1; fi
 
-render: check-secrets ## Render connector/identity-hub config into .generated/config/
-	bash ./scripts/render/render-config.sh ./$(ENV_FILE) ./.env.secrets && bash ./scripts/render/render-dashboard.sh ./$(ENV_FILE)
+render: check-secrets check-shared-scripts ## Render connector/identity-hub config into .generated/config/
+	bash $(SHARED_SCRIPTS_DIR)/render-service-config \
+		--env ./$(ENV_FILE) \
+		--secrets-dir ./secrets \
+		--out ./.generated/config \
+		--secrets-out ./.generated/secrets \
+		--templates $(SHARED_CONFIG_DIR)
+	bash ./scripts/render/render-dashboard.sh ./$(ENV_FILE)
 
-render-dataspace-config: check-env ## Render init/verify dataspace config JSON from .env into .generated
-	bash ./scripts/configure/render-dataspace-config.sh ./$(ENV_FILE) ./.env.secrets $(DATASPACE_CONFIG_DIR)
+check-shared-scripts: ## Check that the shared scripts are reachable
+	@if [ -z "$(SHARED_SCRIPTS_DIR)" ] || [ -z "$(SHARED_CONFIG_DIR)" ]; then \
+		echo "❌ Shared scripts or config templates not found."; \
+		echo "   In a repo checkout they live in deployment/scripts and deployment/instruction/common/config."; \
+		echo "   In a standalone bundle, copy them in once:"; \
+		echo "     make bundle-shared-scripts SHARED_SCRIPTS_SRC=/path/to/deployment/scripts SHARED_CONFIG_SRC=/path/to/deployment/instruction/common/config"; \
+		exit 1; \
+	fi
+
+bundle-shared-scripts: ## Copy the shared scripts into ./scripts/shared for standalone use
+	@mkdir -p ./scripts/shared
+	@cp $(SHARED_SCRIPTS_SRC)/init-identity-hub \
+		$(SHARED_SCRIPTS_SRC)/verify-identity-hub \
+		$(SHARED_SCRIPTS_SRC)/render-dataspace-config \
+		$(SHARED_SCRIPTS_SRC)/render-service-config \
+		$(SHARED_SCRIPTS_SRC)/generate-secrets \
+		$(SHARED_SCRIPTS_SRC)/register-virtual-participant \
+		$(SHARED_SCRIPTS_SRC)/upload-ishare-identity \
+		$(SHARED_SCRIPTS_SRC)/set-participant-key ./scripts/shared/
+	@cp -R $(SHARED_SCRIPTS_SRC)/keycloak $(SHARED_SCRIPTS_SRC)/lib ./scripts/shared/
+	@mkdir -p ./config/shared
+	@cp $(SHARED_CONFIG_SRC)/*.template $(SHARED_CONFIG_SRC)/secrets.env.example ./config/shared/
+	@echo "✓ Copied shared scripts into ./scripts/shared and config templates into ./config/shared"
+
+render-dataspace-config: check-env check-shared-scripts ## Render init/verify dataspace config JSON from .env into .generated
+	bash $(SHARED_SCRIPTS_DIR)/render-dataspace-config \
+		--env ./$(ENV_FILE) \
+		--secrets ./secrets/values.env \
+		--secrets ./secrets/vault.env \
+		--out $(DATASPACE_CONFIG_DIR)
 
 vault-init: check-env ## Initialize/unseal local Vault for identity profile
-	bash ./scripts/vault-init-unseal.sh ./$(COMPOSE_FILE) ./$(ENV_FILE) ./.env.secrets
+	bash ./scripts/vault-init-unseal.sh ./$(COMPOSE_FILE) ./$(ENV_FILE) ./secrets/vault.env
 
 vault-unseal: check-env ## Unseal an already-initialized Vault (needed after every restart)
-	VAULT_UNSEAL_ONLY=true bash ./scripts/vault-init-unseal.sh ./$(COMPOSE_FILE) ./$(ENV_FILE) ./.env.secrets
+	VAULT_UNSEAL_ONLY=true bash ./scripts/vault-init-unseal.sh ./$(COMPOSE_FILE) ./$(ENV_FILE) ./secrets/vault.env
 
-up: check-env ## Start required section + optional profiles (from .env COMPOSE_PROFILES or PROFILES override)
-	bash ./scripts/up.sh ./$(COMPOSE_FILE) ./$(ENV_FILE) ./.env.secrets "$(EFFECTIVE_PROFILES)"
+up: check-env render ## Start required section + optional profiles (from .env COMPOSE_PROFILES or PROFILES override)
+	bash ./scripts/up.sh ./$(COMPOSE_FILE) ./$(ENV_FILE) ./secrets/values.env "$(EFFECTIVE_PROFILES)"
 
 down: check-env ## Stop services
 	$(COMPOSE) down
@@ -106,8 +168,8 @@ config: check-env ## Print merged compose config for current profiles
 validate: check-env ## Validate compose and check placeholders in env files
 	@echo "Validating compose: $(COMPOSE_FILE)"
 	@$(COMPOSE) $(PROFILE_ARGS) config >/dev/null && echo "✓ Compose config is valid"
-	@echo "Checking placeholders in $(ENV_FILE) and .env.secrets"
-	@grep -q 'change-me\|CHANGE_ME' $(ENV_FILE) .env.secrets && echo "⚠️  Placeholder values found. Update before production." || echo "✓ No placeholder values found"
+	@echo "Checking placeholders in $(ENV_FILE) and secrets/values.env"
+	@grep -q 'change-me\|CHANGE_ME\|PROVIDED_BY_DATA_SPACE' $(ENV_FILE) secrets/values.env && echo "⚠️  Placeholder values found. Update before production." || echo "✓ No placeholder values found"
 
 python-venv: ## Create repo Python virtualenv for Keycloak scripts
 	@if [ ! -x "$(PYTHON_BIN)" ]; then \
@@ -115,68 +177,79 @@ python-venv: ## Create repo Python virtualenv for Keycloak scripts
 		python3 -m venv "$(PYTHON_VENV)"; \
 	fi
 
-python-deps: python-venv ## Install Python dependencies into repo virtualenv
+python-deps: python-venv check-shared-scripts ## Install Python dependencies into repo virtualenv
 	@set -e; \
 	if [ "$${VIRTUAL_ENV:-}" != "$(PYTHON_VENV)" ]; then \
 		. "$(PYTHON_VENV)/bin/activate"; \
 	fi; \
-	python -m pip install -r ./scripts/keycloak/requirements.txt
+	python -m pip install -r $(KEYCLOAK_SCRIPTS_DIR)/requirements.txt
 
 configure-participant: check-env python-deps ## Configure participant Keycloak realm/clients/groups
 	@set -a; \
 	. ./$(ENV_FILE); \
-	. ./.env.secrets; \
+	. ./secrets/values.env; \
+	. ./secrets/vault.env; \
 	set +a; \
 	if [ "$${VIRTUAL_ENV:-}" != "$(PYTHON_VENV)" ]; then \
 		. "$(PYTHON_VENV)/bin/activate"; \
 	fi; \
-	$(PYTHON_BIN) ./scripts/keycloak/configure_participant.py
+	$(PYTHON_BIN) $(KEYCLOAK_SCRIPTS_DIR)/configure_participant.py
 
 ensure-connector: check-env python-deps ## Ensure connector client/role/group for participant
 	@set -a; \
 	. ./$(ENV_FILE); \
-	. ./.env.secrets; \
+	. ./secrets/values.env; \
+	. ./secrets/vault.env; \
 	set +a; \
 	if [ "$${VIRTUAL_ENV:-}" != "$(PYTHON_VENV)" ]; then \
 		. "$(PYTHON_VENV)/bin/activate"; \
 	fi; \
-	$(PYTHON_BIN) ./scripts/keycloak/participant_ensure_connector.py
+	$(PYTHON_BIN) $(KEYCLOAK_SCRIPTS_DIR)/participant_ensure_connector.py
 
 configure-keycloak-full: configure-participant ensure-connector ## Run full Keycloak bootstrap (participant + connector)
 
-init-identity-hub: render-dataspace-config ## Generate the signing key pair in Vault and create the IH participant context (RECREATE=true replaces a context publishing another key)
-	@args="--config $(DATASPACE_CONFIG_DIR)"; \
+init-identity-hub: render-dataspace-config ## Initialize dataspace (IH + connector); add "dry-run" to preview, "force-superuser" to recreate the super-user
+	@args="--config $(DATASPACE_CONFIG_DIR) --skip-vc"; \
 	if [ -n "$(PARTICIPANT)" ]; then args="$$args --participant $(PARTICIPANT)"; fi; \
-	if [ "$(RECREATE)" = "true" ] || [ "$(RECREATE)" = "1" ]; then args="$$args --recreate"; fi; \
-	bash ./scripts/configure/init-identity-hub.sh $$args
+	if [ "$(DRY_RUN_REQUESTED)" = "true" ] || [ "$(DRY_RUN_REQUESTED)" = "1" ]; then args="$$args --dry-run"; fi; \
+	if [ "$(FORCE_SUPERUSER_REQUESTED)" = "true" ] || [ "$(FORCE_SUPERUSER_REQUESTED)" = "1" ]; then args="$$args --force-superuser"; fi; \
+	bash $(SHARED_SCRIPTS_DIR)/init-identity-hub $$args
 
 verify-identity-hub: render-dataspace-config ## Verify dataspace state using same config as init-identity-hub
 	@args="--config $(DATASPACE_CONFIG_DIR)"; \
 	if [ -n "$(PARTICIPANT)" ]; then args="$$args --participant $(PARTICIPANT)"; fi; \
 	if [ "$(VERIFY_VERBOSE)" = "true" ] || [ "$(VERIFY_VERBOSE)" = "1" ]; then args="$$args --verbose"; fi; \
-	bash ./scripts/configure/verify-identity-hub.sh $$args
+	bash $(SHARED_SCRIPTS_DIR)/verify-identity-hub $$args
 
-register-virtual-participant: check-env ## Provision one tenant on a virtual connector (LOGIN=<name>, REMOVE=true to undo; P12=<file> or KEY_PEM= CERT_PEM= for its own iSHARE identity)
+set-participant-key: render-dataspace-config ## Replace the participant signing key (KEY=<file> to upload one, omit to generate); add "dry-run" to preview
+	@args="--config $(DATASPACE_CONFIG_DIR)"; \
+	if [ -n "$(KEY)" ]; then args="$$args --key $(KEY)"; fi; \
+	if [ -n "$(PARTICIPANT)" ]; then args="$$args --participant $(PARTICIPANT)"; fi; \
+	if [ "$(REVOKE)" = "true" ] || [ "$(REVOKE)" = "1" ]; then args="$$args --revoke"; fi; \
+	if [ "$(DRY_RUN_REQUESTED)" = "true" ] || [ "$(DRY_RUN_REQUESTED)" = "1" ]; then args="$$args --dry-run"; fi; \
+	bash $(SHARED_SCRIPTS_DIR)/set-participant-key $$args
+
+register-virtual-participant: check-env check-shared-scripts ## Provision one tenant on a virtual connector (LOGIN=<name>, REMOVE=true to undo; P12=<file> or KEY_PEM= CERT_PEM= for its own iSHARE identity)
 	@if [ -z "$(LOGIN)" ]; then \
 		echo "Set LOGIN=<name>, e.g. make register-virtual-participant LOGIN=participant1"; \
 		exit 1; \
 	fi
-	@args="--login $(LOGIN) --env ./$(ENV_FILE)"; \
+	@args="--login $(LOGIN) --env ./$(ENV_FILE) --secrets ./secrets/values.env --secrets ./secrets/vault.env"; \
 	if [ "$(REMOVE)" = "true" ] || [ "$(REMOVE)" = "1" ]; then args="$$args --remove"; fi; \
 	if [ -n "$(P12)" ]; then args="$$args --ishare-p12 $(P12)"; fi; \
 	if [ -n "$(KEY_PEM)" ]; then args="$$args --ishare-key $(KEY_PEM)"; fi; \
 	if [ -n "$(CERT_PEM)" ]; then args="$$args --ishare-cert $(CERT_PEM)"; fi; \
 	if [ -n "$(PARTY_ID)" ]; then args="$$args --ishare-client-id $(PARTY_ID)"; fi; \
-	bash ./scripts/configure/register-virtual-participant.sh $$args
+	bash $(SHARED_SCRIPTS_DIR)/register-virtual-participant $$args
 
-upload-ishare-identity: check-env ## Validate this runtime's iSHARE key + certificate chain and store them in Vault (P12=<file>, or KEY_PEM=<pem> CERT_PEM=<pem>; DRY_RUN=true only validates)
-	@args="--env ./$(ENV_FILE)"; \
+upload-ishare-identity: check-env check-shared-scripts ## Validate this runtime's iSHARE key + certificate chain and store them in Vault (P12=<file>, or KEY_PEM=<pem> CERT_PEM=<pem>; DRY_RUN=true only validates)
+	@args="--env ./$(ENV_FILE) --secrets ./secrets/vault.env"; \
 	if [ -n "$(P12)" ]; then args="$$args --p12 $(P12)"; fi; \
 	if [ -n "$(KEY_PEM)" ]; then args="$$args --key $(KEY_PEM)"; fi; \
 	if [ -n "$(CERT_PEM)" ]; then args="$$args --cert $(CERT_PEM)"; fi; \
 	if [ -n "$(PARTY_ID)" ]; then args="$$args --client-id $(PARTY_ID)"; fi; \
 	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
-	bash ./scripts/configure/upload-ishare-identity.sh $$args
+	bash $(SHARED_SCRIPTS_DIR)/upload-ishare-identity $$args
 
 migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0 (DESTRUCTIVE; DRY_RUN=true to preview)
 	@args=""; \

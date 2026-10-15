@@ -12,6 +12,4 @@ COPY src/shared-extensions/ /libs/
 COPY src/identity-hub/ /app/
 RUN build-edc
 
-RUN mkdir -p /app/certs
 COPY docker/identity-hub/config/* /app/config/
-COPY docker/identity-hub/certs/* /app/certs/

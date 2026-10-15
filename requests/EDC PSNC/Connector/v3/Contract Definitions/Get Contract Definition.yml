@@ -1,0 +1,15 @@
+info:
+  name: Get Contract Definition
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{CONNECTOR_URL}}/api/management/v3/contractdefinitions/{{contract-definition-id}}"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

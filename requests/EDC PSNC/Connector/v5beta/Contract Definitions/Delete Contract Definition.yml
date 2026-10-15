@@ -1,0 +1,15 @@
+info:
+  name: Delete Contract Definition
+  type: http
+  seq: 5
+
+http:
+  method: DELETE
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/contractdefinitions/{{contract-definition-id}}"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,76 +1,120 @@
 name: BST2 DCP
 variables:
-  - name: CONSUMER_URL
-    value: https://consumer-edc-connector.apps.dcw1.paas.psnc.pl
-  - name: PROVIDER_URL
-    value: https://ad4gd-provider-edc.dashboard-siba.store
+  - name: CONNECTOR_URL
+    value: "{{PROVIDER_CONNECTOR_URL}}"
+  - name: CONNECTOR_CONTEXT_ID
+    value: "{{PROVIDER_CONTEXT_ID}}"
+  - name: CONNECTOR_KEYCLOAK_URL
+    value: "{{PROVIDER_KEYCLOAK_URL}}"
+  - name: CONNECTOR_USERNAME
+    value: "{{PROVIDER_CONNECTOR_USERNAME}}"
+  - name: CONNECTOR_PASSWORD
+    value: "{{PROVIDER_CONNECTOR_PASSWORD}}"
+  - name: PARTICIPANT_IDENTITY_HUB_URL
+    value: "{{PROVIDER_IDENTITY_HUB_URL}}"
+  - name: PARTICIPANT_CONTEXT_ID
+    value: "{{PROVIDER_CONTEXT_ID}}"
+  - name: PARTICIPANT_DID
+    value: "{{PROVIDER_DID}}"
+  - name: PARTICIPANT_DSP_URL
+    value: "{{PROVIDER_DSP_URL}}"
+  - name: PARTICIPANT_IH_API_KEY
+    value: "{{PROVIDER_IH_API_KEY}}"
+  - name: PARTICIPANT_STS_CLIENT_SECRET
+    value: "{{PROVIDER_STS_CLIENT_SECRET}}"
+  - name: COUNTERPARTY_DID
+    value: "{{PROVIDER_DID}}"
+  - name: COUNTERPARTY_DSP_URL
+    value: "{{PROVIDER_DSP_URL}}"
+  - name: CONNECTOR_BEARER_TOKEN
+    value: ""
+  - name: CONSUMER_CONNECTOR_URL
+    value: https://consumer-connector-dcp-data-space.apps.bst2.paas.psnc.pl
+  - name: PROVIDER_CONNECTOR_URL
+    value: https://provider-connector-dcp-data-space.apps.bst2.paas.psnc.pl
+  - name: CONSUMER_KEYCLOAK_URL
+    value: https://consumer-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl
+  - name: CONSUMER_CONNECTOR_USERNAME
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: CONSUMER_CONNECTOR_PASSWORD
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: PROVIDER_KEYCLOAK_URL
+    value: https://provider-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl
+  - name: PROVIDER_CONNECTOR_USERNAME
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: PROVIDER_CONNECTOR_PASSWORD
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: CONNECTOR_CLIENT_ID
+    value: data-space-users
+  - name: MANAGEMENT_V5
+    value: v5
+  - name: PROVIDER_IDENTITY_HUB_URL
+    value: https://provider-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl
+  - name: PROVIDER_CONTEXT_ID
+    value: bob
+  - name: PROVIDER_DID
+    value: did:web:provider-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:bob
+  - name: PROVIDER_DSP_URL
+    value: "{{PROVIDER_CONNECTOR_URL}}/api/dsp/bob/2025-1"
+  - name: PROVIDER_IH_API_KEY
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: PROVIDER_STS_CLIENT_SECRET
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: CONSUMER_IDENTITY_HUB_URL
+    value: https://consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl
+  - name: CONSUMER_CONTEXT_ID
+    value: alice
+  - name: CONSUMER_DID
+    value: did:web:consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:alice
+  - name: CONSUMER_DSP_URL
+    value: "{{CONSUMER_CONNECTOR_URL}}/api/dsp/alice/2025-1"
+  - name: CONSUMER_IH_API_KEY
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: CONSUMER_STS_CLIENT_SECRET
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: FEDERATED_CATALOG_IDENTITY_HUB_URL
+    value: https://federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl
+  - name: FEDERATED_CATALOG_CONTEXT_ID
+    value: piotr
+  - name: FEDERATED_CATALOG_DID
+    value: did:web:federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:piotr
+  - name: FEDERATED_CATALOG_DSP_URL
+    value: "{{FEDERATED_CATALOG_URL}}/api/dsp/piotr/2025-1"
+  - name: FEDERATED_CATALOG_IH_API_KEY
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: FEDERATED_CATALOG_STS_CLIENT_SECRET
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: FEDERATED_CATALOG_URL
+    value: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl
+  - name: FEDERATED_CATALOG_API_KEY
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: DATA_SPACE_HUB_URL
+    value: https://data-space-hub-dcp-data-space.apps.bst2.paas.psnc.pl
+  - name: DATA_SPACE_HUB_API_KEY
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: asset-id
+    value: geo-spatial-asset-01
+  - name: policy-id
+    value: test-policy
+  - name: contract-definition-id
+    value: test-contract-definition
+  - name: offer_id
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: negotiation-id
+    value: "{{ENTER_VALUE_HERE}}"
   - name: contract-agreement-id
-    value: bb80c2cd-ec59-4c7e-ba34-366f6d92c564
+    value: "{{ENTER_VALUE_HERE}}"
+  - name: transfer-process-id
+    value: "{{ENTER_VALUE_HERE}}"
   - name: pull-transfer-id
     value: "{{ENTER_VALUE_HERE}}"
   - name: transfer-endpoint
     value: "{{ENTER_VALUE_HERE}}"
-  - name: transfer-auth-type
-    value: "{{ENTER_VALUE_HERE}}"
-  - name: transfer-auth-authorization
-    value: "{{ENTER_VALUE_HERE}}"
-  - name: CONSUMER_BACKEND_URL
-    value: https://consumer-backend-dcp-data-space.apps.bst2.paas.psnc.pl
-  - name: PROVIDER_IDENTITY_HUB_URL
-    value: https://provider-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl
-  - name: CONSUMER_IDENTITY_HUB_URL
-    value: https://consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl
-  - name: FEDERATED_CATALOG_IDENTITY_HUB_URL
-    value: https://federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl
-  - name: DATA_SPACE_HUB_URL
-    value: https://data-space-hub-dcp-data-space.apps.bst2.paas.psnc.pl
-  - name: FEDERATED_CATALOG_URL
-    value: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl
-  - name: child_ids
-    value: '["cf6384ad-cae0-4553-b166-7a3d3584432e","fe396668-e027-4f60-875d-0b25fb3e1a61"]'
-  - name: child_idx
-    value: "0"
   - name: vc-to-delete
-    value: f374cc7c-fe3a-4e62-a59e-9df311d5fe25
-  - name: FC_IH_BASE64
-    value: ZGlkOndlYjpmZWRlcmF0ZWQtY2F0YWxvZy1pZGVudGl0eS1odWItZGNwLWRhdGEtc3BhY2UuYXBwcy5ic3QyLnBhYXMucHNuYy5wbDpwaW90cg==
-  - name: PROVIDER_IH_BASE64
-    value: ZGlkOndlYjpwcm92aWRlci1pZGVudGl0eS1odWItZGNwLWRhdGEtc3BhY2UuYXBwcy5ic3QyLnBhYXMucHNuYy5wbDpib2I=
-  - name: CONSUMER_IH_BASE64
-    value: ZGlkOndlYjpjb25zdW1lci1pZGVudGl0eS1odWItZGNwLWRhdGEtc3BhY2UuYXBwcy5ic3QyLnBhYXMucHNuYy5wbDphbGljZQ==
-  - name: PROVIDER_CONNECTOR_MANAGEMENT_URL
-    value: https://provider-connector-dcp-data-space.apps.bst2.paas.psnc.pl/api/management
-  - name: FC_IH_BASE64
-    value: ZGlkOndlYjpmYy1paCUzQTcxMDM6cGlvdHI=
-  - name: PARTICIPANTS_CONTEXT
-    value: ZGlkOndlYjpwcm92aWRlci1paCUzQTcwOTM6Ym9i
-  - name: transferr-process-id
-    value: ""
-  - name: policy-id
-    value: test-policy
-  - name: asset-id
-    value: geo-spatial-asset-01
-  - name: contract-definition-id
-    value: cdef-test
-  - name: FEDERATED_CATALOG_TARGETS_URL
-    value: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl
-  - name: PROVIDER_DID
-    value: ""
-  - name: PROVIDER_DSP_URL
-    value: ""
-  - name: CONSUMER_DID
-    value: ""
-  - name: CONSUMER_DSP_URL
-    value: ""
-  - name: VIRTUAL_CONNECTOR_URL
     value: "{{ENTER_VALUE_HERE}}"
-  - name: VIRTUAL_CONNECTOR_BEARER_TOKEN
+  - name: participant-context-to-delete
     value: "{{ENTER_VALUE_HERE}}"
-  - name: VIRTUAL_CONNECTOR_KEYCLOAK_TOKEN_URL
+  - name: DSH_REGISTRATION_BODY
     value: "{{ENTER_VALUE_HERE}}"
-  - name: VIRTUAL_CONNECTOR_CLIENT_ID
-    value: "{{ENTER_VALUE_HERE}}"
-  - name: VIRTUAL_CONNECTOR_USERNAME
-    value: "{{ENTER_VALUE_HERE}}"
-  - name: VIRTUAL_CONNECTOR_PASSWORD
+  - name: participant-registration-request-id
     value: "{{ENTER_VALUE_HERE}}"

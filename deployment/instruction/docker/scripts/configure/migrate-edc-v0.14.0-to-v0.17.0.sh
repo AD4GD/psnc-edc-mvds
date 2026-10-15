@@ -4,8 +4,9 @@
 # EDC 0.14.0 -> 0.17.0 Deployment Migration
 #
 # Brings a deployed 0.14.0 stack onto the 0.17.0 instruction:
-#   1. adds the settings 0.17.0 introduced to .env
-#   2. re-renders the generated config from .env
+#   1. adds the settings 0.17.0 introduced to .env and moves the credentials out
+#      of .env and .env.secrets into secrets/values.env and secrets/vault.env
+#   2. re-renders the generated config
 #   3. deletes the connector and Identity Hub database volumes - 0.17.0 aborts
 #      at boot on a 0.14.0 schema, and there is no in-place schema migration
 #   4. pulls the new images and recreates the stack
@@ -97,7 +98,7 @@ normalize_string_value() {
         value="${value:1}"
     done
     while [[ -n "$value" && ( "${value: -1}" == '"' || "${value: -1}" == "'" ) ]]; do
-        value="${value::-1}"
+        value="${value%?}"
     done
     echo "$value"
 }
@@ -151,8 +152,10 @@ phase_preflight() {
 
     # The instruction files must already be the 0.17.0 ones - this script patches
     # .env, it does not update templates or the compose file.
-    grep -q 'PARTICIPANT_CONTEXT_ID' config/templates/connector.properties.template 2>/dev/null \
-        || fail "config/templates/connector.properties.template is still the 0.14.0 one - update the instruction (git pull) before migrating"
+    local template
+    template="$(ls ../common/config/connector.properties.template ./config/shared/connector.properties.template 2>/dev/null | head -1)"
+    grep -q 'PARTICIPANT_CONTEXT_ID' "${template:-/dev/null}" 2>/dev/null \
+        || fail "connector.properties.template is missing or still the 0.14.0 one - update the instruction (git pull, or 'make bundle-shared-scripts' for a standalone copy) before migrating"
 
     # Migrating while pinned to a 0.14.0 image would redeploy 0.14.0 and look like
     # it worked.
@@ -249,6 +252,98 @@ phase_patch_env() {
     # shellcheck disable=SC1090
     ( set -a; source "$ENV_FILE" ) >/dev/null 2>&1 \
         || warn "${ENV_FILE} does not source cleanly - check it before continuing"
+}
+
+# ---------------------------------------------------------------------------
+# Phase 2b: Credentials
+#
+# 0.14.0 kept every credential in .env and the Vault material in .env.secrets.
+# 0.17.0 reads them from secrets/values.env and secrets/vault.env, and Keycloak
+# and Vault survive the migration, so their existing values must come along.
+# ---------------------------------------------------------------------------
+
+VALUES_FILE="secrets/values.env"
+PLACEHOLDER_RE='^(CHANGE_ME|PROVIDED_BY_DATA_SPACE)'
+VAULT_FILE="secrets/vault.env"
+OLD_VAULT_FILE=".env.secrets"
+
+value_in() {
+    local file="$1" key="$2" line
+    line=$(grep -E "^${key}=" "$file" 2>/dev/null | tail -1 || true)
+    [ -n "$line" ] || return 0
+    normalize_string_value "${line#*=}"
+}
+
+# The value as written, quotes and compose "$$" escapes included: bash and compose
+# read values.env exactly as they read the line in .env.
+raw_value_in() {
+    local line
+    line=$(grep -E "^${2}=" "$1" 2>/dev/null | tail -1 || true)
+    printf '%s' "${line#*=}"
+}
+
+# Replaces KEY's line in FILE with KEY=RAW.
+put_value() {
+    local file="$1" key="$2" raw="$3"
+    KEY="$key" LINE="${key}=${raw}" awk \
+        'BEGIN{FS="="} $1==ENVIRON["KEY"] && !done {print ENVIRON["LINE"]; done=1; next} {print} END{if(!done) print ENVIRON["LINE"]}' \
+        "$file" > "$file.tmp"
+    cat "$file.tmp" > "$file"   # not mv: keeps the file's 0600
+    rm -f "$file.tmp"
+}
+
+phase_move_secrets() {
+    log "=== Phase 2b: Moving credentials into secrets/ ==="
+
+    [ -f "${VALUES_FILE}.example" ] || fail "${VALUES_FILE}.example not found - update the instruction first"
+    if [ ! -f "$VALUES_FILE" ]; then
+        run cp "${VALUES_FILE}.example" "$VALUES_FILE"
+        [ "$DRY_RUN" = true ] || chmod 600 "$VALUES_FILE"
+    fi
+    local source_values="$VALUES_FILE"
+    [ -f "$VALUES_FILE" ] || source_values="${VALUES_FILE}.example"
+
+    local key value moved=0 placeholders=()
+    for key in $(grep -oE '^[A-Z0-9_]+=' "${VALUES_FILE}.example" | tr -d '='); do
+        value="$(env_from_file "$key")"
+        if [ -n "$value" ] && ! [[ "$value" =~ $PLACEHOLDER_RE ]]; then
+            if [ "$(value_in "$source_values" "$key")" != "$value" ]; then
+                if [ "$DRY_RUN" = true ]; then
+                    echo "[migrate-0.17] would move ${key} from ${ENV_FILE} to ${VALUES_FILE}"
+                else
+                    put_value "$VALUES_FILE" "$key" "$(raw_value_in "$ENV_FILE" "$key")"
+                fi
+                moved=$((moved + 1))
+            fi
+        elif [[ "$(value_in "$source_values" "$key")" =~ $PLACEHOLDER_RE ]]; then
+            placeholders+=("$key")
+        fi
+    done
+    [ "$DRY_RUN" = true ] || ok "Moved ${moved} credential(s) from ${ENV_FILE} to ${VALUES_FILE}"
+
+    if [ -f "$OLD_VAULT_FILE" ] && [ -z "$(value_in "$VAULT_FILE" VAULT_SERVICE_TOKEN)" ]; then
+        if [ "$DRY_RUN" = true ]; then
+            echo "[migrate-0.17] would copy the Vault keys and tokens from ${OLD_VAULT_FILE} to ${VAULT_FILE}"
+        else
+            [ -f "$VAULT_FILE" ] || cp "${VAULT_FILE}.example" "$VAULT_FILE"
+            chmod 600 "$VAULT_FILE"
+            for key in VAULT_UNSEAL_KEY VAULT_ROOT_TOKEN VAULT_SERVICE_TOKEN; do
+                value="$(value_in "$OLD_VAULT_FILE" "$key")"
+                [ -z "$value" ] || put_value "$VAULT_FILE" "$key" "$(raw_value_in "$OLD_VAULT_FILE" "$key")"
+            done
+            ok "Copied the Vault keys and tokens from ${OLD_VAULT_FILE} to ${VAULT_FILE}"
+        fi
+    fi
+
+    # Before anything destructive: deploying with a placeholder password would lock
+    # Keycloak out of its own, preserved, database.
+    if [ "${#placeholders[@]}" -gt 0 ]; then
+        if [ "$DRY_RUN" = true ]; then
+            warn "still placeholders in ${VALUES_FILE}, the real run will stop here: ${placeholders[*]}"
+        else
+            fail "${VALUES_FILE} still has placeholders: ${placeholders[*]}. Fill them in and run again - nothing has been deleted yet"
+        fi
+    fi
 }
 
 # ---------------------------------------------------------------------------
@@ -459,6 +554,7 @@ main() {
 
     phase_preflight
     phase_patch_env
+    phase_move_secrets
     phase_render_config
     phase_drop_databases
     phase_redeploy

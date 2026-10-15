@@ -17,30 +17,63 @@ share.
 ## Running them
 
 ```bash
-pip install requests jupyterlab
+pip install requests python-dotenv jupyterlab
+cp .env.example .env   # then fill it in
 jupyter lab
 ```
 
+Each notebook loads `.env` from this directory on import; its values override the
+kernel's environment, and an empty value falls back to the notebook's default.
+[`.env.example`](./.env.example) lists every variable; `.env` itself is gitignored.
+After editing `.env`, re-run the import cell and the cells below it.
+
 Each notebook starts with a configuration cell holding the deployment URLs. The
 defaults point at the `ceads-staging` environment on bst2; `sage-staging` has the
-same layout and is listed in a comment, and `IS_LOCALHOST_DEPLOYMENT = True`
+same layout and is listed in a comment, and `IS_LOCALHOST_DEPLOYMENT=true` in `.env`
 switches to the local docker stack (`bin/devstack`).
 
-The management API key is read from the environment, so nothing secret is stored
-in the notebooks:
+On the local stack the Keycloak accounts are `psnc` / `edc` on the provider and
+consumer Keycloaks, and `provisioner` / `edc` plus `psnc` / `edc` on
+`dsh.keycloak.localhost` for the virtual connector.
 
-```bash
-EDC_API_KEY=... jupyter lab
-```
+### Logging in
 
-Other variables the notebooks pick up:
+The management APIs are called with a Keycloak bearer. Each connector trusts its
+own Keycloak (`edwin-keycloak-*` for the single-tenant connector,
+`data-space-keycloak-*` for the public connector and the federated catalog), so the
+connector demo and the cube example log in twice: `provider_headers` and
+`consumer_headers`.
+
+The configuration cell reads a username and password per connector from `.env`;
+a password left empty is asked for at login, so it never has to be stored.
+
+The virtual connector demo logs in twice as well, for a different reason: `/v5beta`
+checks the token's `role`, and no role covers the whole notebook. `provisioner` /
+`admin` may create contexts and their config but gets 403 on a context's assets;
+`participant` works only inside the context of its `participant_context_id` and
+gets 403 on `/participants`. Hence `operator_headers` and `participant_headers`.
+
+`keycloak_login()` returns a `KeycloakBearerHeaders`, which works wherever a header
+dict does. It holds the token and replaces it once it is within 30 s of expiry —
+with the refresh token, or by logging in again when that is gone too — so a cell
+run an hour after the login cell still sends a valid token. Login fails in the
+login cell, not halfway through a negotiation.
+
+The token has to carry what the connector checks: `participant_context_id`, `role`
+and the `management-api:*` scopes on the virtual connector's `/v5beta` API, and the
+connector's audience on a single-tenant one. The login cell prints the claims.
+
+Variables the notebooks pick up:
 
 | Variable | Used by |
 |---|---|
-| `EDC_API_KEY` | all — management API key |
+| `PROVIDER_USERNAME`, `PROVIDER_PASSWORD` | connector demo, cube, uploader — provider connector's Keycloak |
+| `CONSUMER_USERNAME`, `CONSUMER_PASSWORD` | connector demo, cube — consumer connector's Keycloak |
 | `CONSUMER_PARTICIPANT_CONTEXT_ID` | connector demo, cube — the tenant you negotiate as |
-| `VIRTUAL_PARTICIPANT_LOGIN` | virtual connector demo — your login |
-| `VIRTUAL_CONNECTOR_USERNAME`, `VIRTUAL_CONNECTOR_PASSWORD` | virtual connector demo — Keycloak account (prompts when unset) |
+| `IS_LOCALHOST_DEPLOYMENT` | all — `true` for the local docker stack |
+| `VIRTUAL_OPERATOR_USERNAME`, `VIRTUAL_OPERATOR_PASSWORD` | virtual connector demo — provisioning account (`superuser` by default) |
+| `VIRTUAL_PARTICIPANT_USERNAME`, `VIRTUAL_PARTICIPANT_PASSWORD` | virtual connector demo — participant account |
+| `VIRTUAL_PARTICIPANT_LOGIN` | virtual connector demo — that participant's context |
 | `IDENTITY_HUB_API_KEY` | virtual connector demo — Identity Hub super-user key |
 | `GBIF_USERNAME`, `GBIF_PASSWORD` | cube example (prompts when unset) |
 
@@ -113,6 +146,14 @@ The v0.14.0 versions of these notebooks fail against v0.17.0 for these reasons:
 
 ## Quirks worth knowing
 
+- **Negotiating through `/v5beta`**: the contract request is validated against a
+  JSON schema that wants at least one permission and one prohibition, with bare
+  ODRL terms (`{"action": "use"}`), and the policy has to echo the offer. So the
+  notebooks publish policies with the data dashboard's defaults
+  (`DEFAULT_PERMISSIONS`, `DEFAULT_PROHIBITIONS`), `get_offer()` compacts the
+  expanded rules the federated catalog returns, and an offer with an empty policy
+  can only be negotiated through `/v3`. Policies have fixed `@id`s, so one created
+  before this change keeps its empty rules until deleted.
 - **Creating a participant context**: `@id` sets the participant context id.
   Sending `participantContextId` instead makes the connector generate its own GUID,
   and sending both returns 500. Always read the id back from the response.

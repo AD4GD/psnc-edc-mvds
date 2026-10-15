@@ -1,12 +1,11 @@
 %:
 	@:
-.PHONY: help init check-env deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
+.PHONY: help init generate-secrets check-env check-shared-scripts bundle-shared-scripts deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
 
 ANSIBLE_PLAYBOOK ?= ansible-playbook
 ANSIBLE_ARGS ?=
 
 ENV_FILE := .env
-SECRETS_FILE := .env.secrets
 VAULT_SECRETS_FILE := ./secrets/vault.secrets
 DATASPACE_CONFIG_DIR ?= ./.generated/dataspace-config
 PARTICIPANT ?=
@@ -15,20 +14,42 @@ LOGIN ?=
 REMOVE ?= false
 CONFIRM ?=
 DRY_RUN ?= false
-RECREATE ?= false
 P12 ?=
 KEY_PEM ?=
 CERT_PEM ?=
 PARTY_ID ?=
+FORCE_SUPERUSER ?= false
+KEY ?=
+REVOKE ?=
 
-PROJECT_ROOT := $(abspath ../../..)
-PYTHON_VENV ?= $(PROJECT_ROOT)/venv
+PYTHON_VENV ?= ./venv
 PYTHON_BIN := $(PYTHON_VENV)/bin/python
 
 SCRIPTS_ROOT := $(if $(wildcard ./scripts),./scripts,../kubernetes/scripts)
 VAULT_SCRIPT := $(SCRIPTS_ROOT)/vault-init-unseal.sh
 CONFIGURE_SCRIPTS_DIR := $(SCRIPTS_ROOT)/configure
-KEYCLOAK_SCRIPTS_DIR := $(SCRIPTS_ROOT)/keycloak
+
+# The dataspace and Keycloak bootstrap scripts are shared with the docker
+# instruction and live once, in deployment/scripts. A bundle handed out on its own
+# has no repo around it, so fall back to a copy made by "make bundle-shared-scripts".
+SHARED_SCRIPTS_SRC ?= ../../scripts
+SHARED_CONFIG_SRC ?= ../common/config
+SHARED_SCRIPTS_DIR ?= $(firstword $(wildcard $(SHARED_SCRIPTS_SRC)) $(wildcard ./scripts/shared))
+KEYCLOAK_SCRIPTS_DIR = $(SHARED_SCRIPTS_DIR)/keycloak
+# Connector/Identity Hub property templates, shared with the docker instruction.
+SHARED_CONFIG_DIR ?= $(firstword $(wildcard $(SHARED_CONFIG_SRC)) $(wildcard ./config/shared))
+# deploy.yaml re-imports deploy-env.yaml, so every playbook run needs the paths.
+ANSIBLE = $(ANSIBLE_PLAYBOOK) $(ANSIBLE_ARGS) \
+	-e shared_scripts_dir=$(abspath $(SHARED_SCRIPTS_DIR)) \
+	-e shared_config_dir=$(abspath $(SHARED_CONFIG_DIR))
+
+# Extra goals, absorbed by the "%:" rule above, so both of these work:
+#   make init-identity-hub dry-run
+#   make init-identity-hub force-superuser
+# They cannot be spelled "--dry-run": make claims that as its own flag and never
+# passes it on. DRY_RUN=true / FORCE_SUPERUSER=true still work too.
+DRY_RUN_REQUESTED := $(if $(filter dry-run,$(MAKECMDGOALS)),true,$(DRY_RUN))
+FORCE_SUPERUSER_REQUESTED := $(if $(filter force-superuser,$(MAKECMDGOALS)),true,$(FORCE_SUPERUSER))
 
 help: ## Show available targets
 	@echo 'Usage: make <target>'
@@ -41,10 +62,13 @@ help: ## Show available targets
 	@echo 'Targets:'
 	@grep -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
-init: deploy-env ## Render .env, .env.secrets and secrets/vault.secrets
+init: deploy-env ## Render .env, the service properties and secrets/vault.secrets
 
-deploy-env: ## Render environment files from vars/*.yaml
-	$(ANSIBLE_PLAYBOOK) $(ANSIBLE_ARGS) deploy-env.yaml
+generate-secrets: check-shared-scripts ## Fill every "change-me-..." in vars/secrets.yaml (values already set are kept)
+	@bash $(SHARED_SCRIPTS_DIR)/generate-secrets vars/secrets.yaml
+
+deploy-env: check-shared-scripts ## Render environment files from vars/*.yaml
+	$(ANSIBLE) deploy-env.yaml
 
 check-env: ## Ensure generated env files exist
 	@if [ ! -f $(ENV_FILE) ]; then \
@@ -57,7 +81,7 @@ check-env: ## Ensure generated env files exist
 	fi
 
 deploy-vault: deploy-env ## Deploy only standalone Vault resources
-	$(ANSIBLE_PLAYBOOK) $(ANSIBLE_ARGS) deploy-vault.yaml
+	$(ANSIBLE) deploy-vault.yaml
 
 init-vault: check-env ## Initialize/unseal Vault and propagate generated token to connector/identity-hub secrets
 	bash $(VAULT_SCRIPT) ./$(ENV_FILE) $(VAULT_SECRETS_FILE)
@@ -68,7 +92,7 @@ unseal-vault: check-env ## Unseal an already-initialized Vault (needed after eve
 deploy: deploy-all ## Alias for full deploy
 
 deploy-all: deploy-env ## Deploy full stack (includes deploy-vault)
-	$(ANSIBLE_PLAYBOOK) $(ANSIBLE_ARGS) deploy.yaml
+	$(ANSIBLE) deploy.yaml
 
 sync-vault: init-vault ## Re-run Vault token sync to Kubernetes secrets
 
@@ -80,7 +104,7 @@ python-venv: ## Create Python virtualenv used by keycloak scripts
 		python3 -m venv "$(PYTHON_VENV)"; \
 	fi
 
-python-deps: python-venv ## Install Python dependencies for keycloak scripts
+python-deps: python-venv check-shared-scripts ## Install Python dependencies for keycloak scripts
 	@set -e; \
 	if [ "$${VIRTUAL_ENV:-}" != "$(PYTHON_VENV)" ]; then \
 		. "$(PYTHON_VENV)/bin/activate"; \
@@ -107,42 +131,78 @@ ensure-connector: check-env python-deps ## Ensure connector client/role/group in
 
 configure-keycloak: configure-participant ensure-connector ## Run full Keycloak bootstrap
 
-render-dataspace-config: check-env ## Render dataspace JSON config based on generated env files
-	bash $(CONFIGURE_SCRIPTS_DIR)/render-dataspace-config.sh ./$(ENV_FILE) $(DATASPACE_CONFIG_DIR)
+check-shared-scripts: ## Check that the shared scripts are reachable
+	@if [ -z "$(SHARED_SCRIPTS_DIR)" ] || [ -z "$(SHARED_CONFIG_DIR)" ]; then \
+		echo "Shared scripts or config templates not found."; \
+		echo "  In a repo checkout they live in deployment/scripts and deployment/instruction/common/config."; \
+		echo "  In a standalone bundle, copy them in once:"; \
+		echo "    make bundle-shared-scripts SHARED_SCRIPTS_SRC=/path/to/deployment/scripts SHARED_CONFIG_SRC=/path/to/deployment/instruction/common/config"; \
+		exit 1; \
+	fi
 
-init-identity-hub: render-dataspace-config ## Generate the signing key pair in Vault and create the IH participant context (RECREATE=true replaces a context publishing another key)
-	@args="--config $(DATASPACE_CONFIG_DIR)"; \
+bundle-shared-scripts: ## Copy the shared scripts into ./scripts/shared for standalone use
+	@mkdir -p ./scripts/shared
+	@cp $(SHARED_SCRIPTS_SRC)/init-identity-hub \
+		$(SHARED_SCRIPTS_SRC)/verify-identity-hub \
+		$(SHARED_SCRIPTS_SRC)/render-dataspace-config \
+		$(SHARED_SCRIPTS_SRC)/render-service-config \
+		$(SHARED_SCRIPTS_SRC)/generate-secrets \
+		$(SHARED_SCRIPTS_SRC)/register-virtual-participant \
+		$(SHARED_SCRIPTS_SRC)/upload-ishare-identity \
+		$(SHARED_SCRIPTS_SRC)/set-participant-key ./scripts/shared/
+	@cp -R $(SHARED_SCRIPTS_SRC)/keycloak $(SHARED_SCRIPTS_SRC)/lib ./scripts/shared/
+	@mkdir -p ./config/shared
+	@cp $(SHARED_CONFIG_SRC)/*.template $(SHARED_CONFIG_SRC)/secrets.env.example ./config/shared/
+	@echo "Copied shared scripts into ./scripts/shared and config templates into ./config/shared"
+
+render-dataspace-config: check-env check-shared-scripts ## Render dataspace JSON config based on generated env files
+	bash $(SHARED_SCRIPTS_DIR)/render-dataspace-config \
+		--env ./$(ENV_FILE) \
+		--secrets $(VAULT_SECRETS_FILE) \
+		--out $(DATASPACE_CONFIG_DIR)
+
+init-identity-hub: render-dataspace-config ## Initialize dataspace objects in IH and connector; add "dry-run" to preview, "force-superuser" to recreate the super-user
+	@args="--config $(DATASPACE_CONFIG_DIR) --skip-vc"; \
 	if [ -n "$(PARTICIPANT)" ]; then args="$$args --participant $(PARTICIPANT)"; fi; \
-	if [ "$(RECREATE)" = "true" ] || [ "$(RECREATE)" = "1" ]; then args="$$args --recreate"; fi; \
-	bash $(CONFIGURE_SCRIPTS_DIR)/init-identity-hub.sh $$args
+	if [ "$(DRY_RUN_REQUESTED)" = "true" ] || [ "$(DRY_RUN_REQUESTED)" = "1" ]; then args="$$args --dry-run"; fi; \
+	if [ "$(FORCE_SUPERUSER_REQUESTED)" = "true" ] || [ "$(FORCE_SUPERUSER_REQUESTED)" = "1" ]; then args="$$args --force-superuser"; fi; \
+	bash $(SHARED_SCRIPTS_DIR)/init-identity-hub $$args
 
 verify-identity-hub: render-dataspace-config ## Verify dataspace state using the same generated config
 	@args="--config $(DATASPACE_CONFIG_DIR)"; \
 	if [ -n "$(PARTICIPANT)" ]; then args="$$args --participant $(PARTICIPANT)"; fi; \
 	if [ "$(VERIFY_VERBOSE)" = "true" ] || [ "$(VERIFY_VERBOSE)" = "1" ]; then args="$$args --verbose"; fi; \
-	bash $(CONFIGURE_SCRIPTS_DIR)/verify-identity-hub.sh $$args
+	bash $(SHARED_SCRIPTS_DIR)/verify-identity-hub $$args
 
-register-virtual-participant: check-env ## Provision one tenant on a virtual connector (LOGIN=<name>, REMOVE=true to undo; P12=<file> or KEY_PEM= CERT_PEM= for its own iSHARE identity)
+set-participant-key: render-dataspace-config ## Replace the participant signing key (KEY=<file> to upload one, omit to generate); add "dry-run" to preview
+	@args="--config $(DATASPACE_CONFIG_DIR)"; \
+	if [ -n "$(KEY)" ]; then args="$$args --key $(KEY)"; fi; \
+	if [ -n "$(PARTICIPANT)" ]; then args="$$args --participant $(PARTICIPANT)"; fi; \
+	if [ "$(REVOKE)" = "true" ] || [ "$(REVOKE)" = "1" ]; then args="$$args --revoke"; fi; \
+	if [ "$(DRY_RUN_REQUESTED)" = "true" ] || [ "$(DRY_RUN_REQUESTED)" = "1" ]; then args="$$args --dry-run"; fi; \
+	bash $(SHARED_SCRIPTS_DIR)/set-participant-key $$args
+
+register-virtual-participant: check-env check-shared-scripts ## Provision one tenant on a virtual connector (LOGIN=<name>, REMOVE=true to undo)
 	@if [ -z "$(LOGIN)" ]; then \
 		echo "Set LOGIN=<name>, e.g. make register-virtual-participant LOGIN=alice"; \
 		exit 1; \
 	fi
-	@args="--login $(LOGIN) --env ./$(ENV_FILE)"; \
+	@args="--login $(LOGIN) --env ./$(ENV_FILE) --secrets $(VAULT_SECRETS_FILE)"; \
 	if [ "$(REMOVE)" = "true" ] || [ "$(REMOVE)" = "1" ]; then args="$$args --remove"; fi; \
 	if [ -n "$(P12)" ]; then args="$$args --ishare-p12 $(P12)"; fi; \
 	if [ -n "$(KEY_PEM)" ]; then args="$$args --ishare-key $(KEY_PEM)"; fi; \
 	if [ -n "$(CERT_PEM)" ]; then args="$$args --ishare-cert $(CERT_PEM)"; fi; \
 	if [ -n "$(PARTY_ID)" ]; then args="$$args --ishare-client-id $(PARTY_ID)"; fi; \
-	VAULT_SECRETS_FILE=$(VAULT_SECRETS_FILE) bash $(CONFIGURE_SCRIPTS_DIR)/register-virtual-participant.sh $$args
+	bash $(SHARED_SCRIPTS_DIR)/register-virtual-participant $$args
 
-upload-ishare-identity: check-env ## Validate this runtime's iSHARE key + certificate chain and store them in Vault (P12=<file>, or KEY_PEM=<pem> CERT_PEM=<pem>; DRY_RUN=true only validates)
-	@args="--env ./$(ENV_FILE)"; \
+upload-ishare-identity: check-env check-shared-scripts ## Validate this runtime's iSHARE key + certificate chain and store them in Vault (P12=<file>, or KEY_PEM=<pem> CERT_PEM=<pem>; DRY_RUN=true only validates)
+	@args="--env ./$(ENV_FILE) --secrets $(VAULT_SECRETS_FILE)"; \
 	if [ -n "$(P12)" ]; then args="$$args --p12 $(P12)"; fi; \
 	if [ -n "$(KEY_PEM)" ]; then args="$$args --key $(KEY_PEM)"; fi; \
 	if [ -n "$(CERT_PEM)" ]; then args="$$args --cert $(CERT_PEM)"; fi; \
 	if [ -n "$(PARTY_ID)" ]; then args="$$args --client-id $(PARTY_ID)"; fi; \
 	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
-	VAULT_SECRETS_FILE=$(VAULT_SECRETS_FILE) bash $(CONFIGURE_SCRIPTS_DIR)/upload-ishare-identity.sh $$args
+	bash $(SHARED_SCRIPTS_DIR)/upload-ishare-identity $$args
 
 migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0 (DESTRUCTIVE; DRY_RUN=true to preview)
 	@args=""; \

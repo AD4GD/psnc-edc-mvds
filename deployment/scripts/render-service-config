@@ -1,0 +1,235 @@
+#!/usr/bin/env bash
+
+#
+# Renders connector.properties and identity-hub.properties from the shared
+# templates (deployment/instruction/common/config) for both instructions, and
+# optionally one credentials env file per docker-compose service.
+#
+# Usage:
+#   ./render-service-config --env .env --out ./.generated/config
+#   ./render-service-config --env .env --secrets-dir ./secrets --secrets-out ./.generated/secrets
+#
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_FILE=".env"
+SECRETS_DIR=""
+OUT_DIR="./.generated/config"
+SECRETS_OUT_DIR=""
+TEMPLATE_DIR="$SCRIPT_DIR/../instruction/common/config"
+
+usage() {
+  echo "Usage: $0 [--env <file>] [--secrets-dir <dir>] [--out <dir>] [--secrets-out <dir>] [--templates <dir>]"
+  echo ""
+  echo "Options:"
+  echo "  --env <file>         dotenv file with the deployment settings (default: .env)"
+  echo "  --secrets-dir <dir>  directory of *.env files sourced on top of --env"
+  echo "  --out <dir>          properties output directory (default: ./.generated/config)"
+  echo "  --secrets-out <dir>  also write one credentials env file per service here"
+  echo "  --templates <dir>    directory holding the .properties.template files"
+  exit 1
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --env)         ENV_FILE="$2"; shift 2 ;;
+    --secrets-dir) SECRETS_DIR="$2"; shift 2 ;;
+    --out)         OUT_DIR="$2"; shift 2 ;;
+    --secrets-out) SECRETS_OUT_DIR="$2"; shift 2 ;;
+    --templates)   TEMPLATE_DIR="$2"; shift 2 ;;
+    -h|--help)     usage ;;
+    *)             echo "Unknown option: $1" >&2; usage ;;
+  esac
+done
+
+[[ -f "$ENV_FILE" ]] || { echo "Missing env file: $ENV_FILE" >&2; exit 1; }
+[[ -d "$TEMPLATE_DIR" ]] || { echo "Missing template directory: $TEMPLATE_DIR" >&2; exit 1; }
+
+set -a
+# shellcheck source=/dev/null
+source "$ENV_FILE"
+if [[ -n "$SECRETS_DIR" && -d "$SECRETS_DIR" ]]; then
+  for env_file in "$SECRETS_DIR"/*.env; do
+    # shellcheck source=/dev/null
+    [[ -f "$env_file" ]] && source "$env_file"
+  done
+fi
+
+: "${PARTICIPANT_ID:?PARTICIPANT_ID is required}"
+: "${CONNECTOR_PUBLIC_KEY_ID:?CONNECTOR_PUBLIC_KEY_ID is required}"
+: "${CONNECTOR_STS_CLIENT_SECRET_ALIAS:?CONNECTOR_STS_CLIENT_SECRET_ALIAS is required}"
+: "${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}"
+: "${CONNECTOR_HOST:?CONNECTOR_HOST is required}"
+: "${CONNECTOR_ID:?CONNECTOR_ID is required}"
+: "${KEYCLOAK_ADDRESS:?KEYCLOAK_ADDRESS is required}"
+: "${IDENTITY_HUB_ADDRESS:?IDENTITY_HUB_ADDRESS is required}"
+: "${FEDERATED_CATALOG_ADDRESS:?FEDERATED_CATALOG_ADDRESS is required}"
+: "${ISSUER_DID:?ISSUER_DID is required}"
+: "${CATALOG_DSP_ID:?CATALOG_DSP_ID is required}"
+: "${IDENTITY_HUB_HOST:?IDENTITY_HUB_HOST is required}"
+: "${IDENTITY_HUB_STS_PUBLIC_KEY_ID:?IDENTITY_HUB_STS_PUBLIC_KEY_ID is required}"
+
+# Defaults keep a docker .env, or one carried over from 0.14.0, rendering as before.
+IDENTITY_HUB_SUPERUSER_OVERWRITE_ENABLED="${IDENTITY_HUB_SUPERUSER_OVERWRITE_ENABLED:-false}"
+PARTICIPANT_CONTEXT_ID="${PARTICIPANT_CONTEXT_ID:-${PARTICIPANT_ID##*:}}"
+DATASPACE_PROFILE="${DATASPACE_PROFILE:-http-dsp-profile-2025-1}"
+IDENTITY_HUB_AES_KEY_ALIAS="${IDENTITY_HUB_AES_KEY_ALIAS:-ih-aes-key}"
+VAULT_INTERNAL_ADDRESS="${VAULT_INTERNAL_ADDRESS:-http://key-vault:8200}"
+MANAGEMENT_AUTH_AUDIENCE="${MANAGEMENT_AUTH_AUDIENCE:-$CONNECTOR_ID}"
+CATALOGPROXY_AUTH_AUDIENCE="${CATALOGPROXY_AUTH_AUDIENCE:-[\"federated-catalog\", \"$CONNECTOR_ID\"]}"
+CATALOGPROXY_AUTH_ROLES="${CATALOGPROXY_AUTH_ROLES:-}"
+
+# Unset, the iSHARE extensions stay dormant: no auto-init, no guard.
+ISHARE_AUTO_INIT="${ISHARE_AUTO_INIT:-false}"
+ISHARE_PR_URL="${ISHARE_PR_URL:-}"
+ISHARE_CLIENT_ID="${ISHARE_CLIENT_ID:-}"
+ISHARE_PR_ISS="${ISHARE_PR_ISS:-}"
+ISHARE_PR_AUD="${ISHARE_PR_AUD:-}"
+ISHARE_VAULT_KEY_SECRET="${ISHARE_VAULT_KEY_SECRET:-ishare-private-key}"
+ISHARE_VAULT_CERT_SECRET="${ISHARE_VAULT_CERT_SECRET:-ishare-certificate-chain}"
+ISHARE_GUARD_ENABLED="${ISHARE_GUARD_ENABLED:-false}"
+ISHARE_GUARD_MODE="${ISHARE_GUARD_MODE:-audit}"
+ISHARE_GUARD_DATASPACE_ID="${ISHARE_GUARD_DATASPACE_ID:-}"
+ISHARE_GUARD_ALLOWED_IDS="${ISHARE_GUARD_ALLOWED_IDS:-}"
+CAPABILITIES_URL_DASHBOARD="${CAPABILITIES_URL_DASHBOARD:-${PUBLIC_SCHEME}://${DASHBOARD_HOST:-$CONNECTOR_HOST}}"
+CAPABILITIES_URL_KEYCLOAK="${CAPABILITIES_URL_KEYCLOAK:-$KEYCLOAK_ADDRESS}"
+CAPABILITIES_URL_IDENTITYHUB="${CAPABILITIES_URL_IDENTITYHUB:-$IDENTITY_HUB_ADDRESS}"
+
+KEYCLOAK_ADDRESS="${KEYCLOAK_ADDRESS%/}"
+IDENTITY_HUB_ADDRESS="${IDENTITY_HUB_ADDRESS%/}"
+VAULT_INTERNAL_ADDRESS="${VAULT_INTERNAL_ADDRESS%/}"
+FEDERATED_CATALOG_ADDRESS="${FEDERATED_CATALOG_ADDRESS%/}"
+FEDERATED_CATALOG_ADDRESS="${FEDERATED_CATALOG_ADDRESS%/api}"
+
+if [[ "$PUBLIC_SCHEME" == "https" ]]; then USE_HTTPS=true; else USE_HTTPS=false; fi
+if [[ "${CONNECTOR_AUTH_ENABLED:-true}" == "true" ]]; then
+  CONNECTOR_AUTH_TYPE=composite
+  CONNECTOR_CONTROL_AUTH_TYPE=tokenbased
+else
+  CONNECTOR_AUTH_TYPE=none
+  CONNECTOR_CONTROL_AUTH_TYPE=none
+fi
+set +a
+
+# Every __NAME__ is replaced with the exported variable NAME; one that is not set
+# stays in the output and fails the check below.
+render_file() {
+  local template_file="$1" output_file="$2"
+
+  awk '{
+    out = ""; line = $0
+    while (match(line, /__[A-Z0-9_]+__/)) {
+      name = substr(line, RSTART + 2, RLENGTH - 4)
+      out = out substr(line, 1, RSTART - 1) ((name in ENVIRON) ? ENVIRON[name] : substr(line, RSTART, RLENGTH))
+      line = substr(line, RSTART + RLENGTH)
+    }
+    print out line
+  }' "$template_file" > "$output_file"
+
+  if grep -qE '__[A-Z0-9_]+__' "$output_file"; then
+    echo "Unresolved placeholders left in $output_file:" >&2
+    grep -oE '__[A-Z0-9_]+__' "$output_file" | sort -u >&2
+    exit 1
+  fi
+}
+
+mkdir -p "$OUT_DIR"
+render_file "$TEMPLATE_DIR/connector.properties.template" "$OUT_DIR/connector.properties"
+render_file "$TEMPLATE_DIR/identity-hub.properties.template" "$OUT_DIR/identity-hub.properties"
+if [[ -n "$CATALOGPROXY_AUTH_ROLES" ]]; then
+  echo "web.http.catalogproxy.auth.roles=${CATALOGPROXY_AUTH_ROLES}" >> "$OUT_DIR/connector.properties"
+fi
+echo "Rendered connector.properties and identity-hub.properties to: $OUT_DIR"
+
+[[ -n "$SECRETS_OUT_DIR" ]] || exit 0
+
+# ---------------------------------------------------------------------------
+# One credentials file per docker-compose service. A value two services must
+# agree on - a database password, the connector API key - is authored once in
+# secrets/values.env and written into both files here.
+# ---------------------------------------------------------------------------
+
+: "${CONNECTOR_API_KEY:?CONNECTOR_API_KEY is required}"
+: "${CONNECTOR_DB_USER:?CONNECTOR_DB_USER is required}"
+: "${CONNECTOR_DB_PASSWORD:?CONNECTOR_DB_PASSWORD is required}"
+: "${CONNECTOR_DB_NAME:?CONNECTOR_DB_NAME is required}"
+
+mkdir -p "$SECRETS_OUT_DIR"
+chmod 700 "$SECRETS_OUT_DIR"
+
+# compose interpolates "$" and cuts " #" in unquoted env_file values; single
+# quotes are literal, with \' as the only escape.
+env_line() {
+  local value="$2" quote="'"
+  printf "%s='%s'\n" "$1" "${value//$quote/\\$quote}"
+}
+
+write_secrets_file() {
+  local name="$1" path="$SECRETS_OUT_DIR/$1.env"
+  shift
+  {
+    echo "# Generated by render-service-config from secrets/values.env - do not edit."
+    while [[ $# -gt 0 ]]; do
+      env_line "$1" "$2"
+      shift 2
+    done
+  } > "$path"
+  chmod 600 "$path"
+}
+
+write_secrets_file connector-db \
+  POSTGRES_USER "$CONNECTOR_DB_USER" \
+  POSTGRES_PASSWORD "$CONNECTOR_DB_PASSWORD" \
+  POSTGRES_DB "$CONNECTOR_DB_NAME"
+
+write_secrets_file connector \
+  EDC_DATASOURCE_DEFAULT_URL "jdbc:postgresql://connector-db:5432/${CONNECTOR_DB_NAME}" \
+  EDC_DATASOURCE_DEFAULT_USER "$CONNECTOR_DB_USER" \
+  EDC_DATASOURCE_DEFAULT_PASSWORD "$CONNECTOR_DB_PASSWORD" \
+  EDC_VAULT_HASHICORP_TOKEN "${VAULT_SERVICE_TOKEN:-}" \
+  WEB_HTTP_AUTH_KEY "$CONNECTOR_API_KEY" \
+  WEB_HTTP_MANAGEMENT_AUTH_KEY "$CONNECTOR_API_KEY" \
+  WEB_HTTP_CONTROL_AUTH_KEY "$CONNECTOR_API_KEY" \
+  WEB_HTTP_CATALOGPROXY_AUTH_KEY "$CONNECTOR_API_KEY" \
+  EDC_CATALOG_PROXY_HTTP_APIKEY "${CATALOG_API_KEY:-}"
+
+if [[ -n "${IDENTITY_HUB_DB_USER:-}" ]]; then
+  write_secrets_file identity-hub-db \
+    POSTGRES_USER "$IDENTITY_HUB_DB_USER" \
+    POSTGRES_PASSWORD "${IDENTITY_HUB_DB_PASSWORD:-}" \
+    POSTGRES_DB "${IDENTITY_HUB_DB_NAME:-edc}"
+
+  write_secrets_file identity-hub \
+    EDC_DATASOURCE_DEFAULT_URL "jdbc:postgresql://identity-hub-db:5432/${IDENTITY_HUB_DB_NAME:-edc}" \
+    EDC_DATASOURCE_DEFAULT_USER "$IDENTITY_HUB_DB_USER" \
+    EDC_DATASOURCE_DEFAULT_PASSWORD "${IDENTITY_HUB_DB_PASSWORD:-}" \
+    EDC_VAULT_HASHICORP_TOKEN "${VAULT_SERVICE_TOKEN:-}" \
+    EDC_IH_API_SUPERUSER_KEY "${IDENTITY_HUB_SUPERUSER_KEY:-}"
+fi
+
+if [[ -n "${KEYCLOAK_DB_USER:-}" ]]; then
+  write_secrets_file keycloak-db \
+    POSTGRES_USER "$KEYCLOAK_DB_USER" \
+    POSTGRES_PASSWORD "${KEYCLOAK_DB_PASSWORD:-}" \
+    POSTGRES_DB "${KEYCLOAK_DB_NAME:-keycloak}"
+
+  write_secrets_file keycloak \
+    KC_BOOTSTRAP_ADMIN_USERNAME "${KEYCLOAK_ADMIN_USER:-admin}" \
+    KC_BOOTSTRAP_ADMIN_PASSWORD "${KEYCLOAK_ADMIN_PASSWORD:-}" \
+    KC_DB_USERNAME "$KEYCLOAK_DB_USER" \
+    KC_DB_PASSWORD "${KEYCLOAK_DB_PASSWORD:-}"
+fi
+
+if [[ -n "${STORAGE_ACCESS_KEY:-}" ]]; then
+  write_secrets_file storage \
+    RUSTFS_ACCESS_KEY "$STORAGE_ACCESS_KEY" \
+    RUSTFS_SECRET_KEY "${STORAGE_SECRET_KEY:-}"
+
+  write_secrets_file consumer-backend \
+    S3_ACCESS_KEY "$STORAGE_ACCESS_KEY" \
+    S3_SECRET_KEY "${STORAGE_SECRET_KEY:-}" \
+    EDC_API_KEY "$CONNECTOR_API_KEY"
+fi
+
+echo "Rendered per-service credentials to: $SECRETS_OUT_DIR"

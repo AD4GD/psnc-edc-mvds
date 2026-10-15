@@ -4,7 +4,7 @@ The catalog is a DSP client: to fetch a catalog from a connector it runs the DCP
 handshake and has to present its own VCs, exactly like any participant. They live in
 the catalog's Identity Hub. Participants get theirs through the portal, but the
 catalog has no portal user, so its credentials existed only because someone ran
-init-dataspace by hand. The hub is the dataspace authority and the issuer of record,
+init-identity-hub by hand. The hub is the dataspace authority and the issuer of record,
 so it provisions them itself on startup - including the participant context that
 holds them, via fc_identity_hub_service, when the Identity Hub has none.
 
@@ -131,7 +131,7 @@ class FederatedCatalogCredentialService:
                 logger.error(
                     f"Federated Catalog participant context '{FCS.participant_context_id}' does not exist in "
                     f"{FCS.identity_hub_identity_url} and provisioning is disabled - create it via "
-                    f"init-dataspace, then POST /fc/credentials"
+                    f"init-identity-hub, then POST /fc/credentials"
                 )
                 return
             except Exception as exc:  # pylint: disable=W0718
