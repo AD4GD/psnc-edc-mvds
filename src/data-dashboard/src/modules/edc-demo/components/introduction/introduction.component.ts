@@ -24,7 +24,7 @@ export class IntroductionComponent {
   readonly aboutUrl = 'https://www.greendealdata.eu/';
   readonly websiteUrl = this.aboutUrl;
   readonly documentationUrl = 'https://frameworks.greendealdata.eu';
-  readonly onboardingPortalUrl = 'https://onboarding-portal.62.3.175.232.nip.io';
+  readonly onboardingPortalUrl = 'https://onboarding-portal.gdds.eu';
 
   readonly capabilities: Capability[] = [
     {icon: 'search', label: 'Browse available datasets and services', link: '/browse-catalog'},

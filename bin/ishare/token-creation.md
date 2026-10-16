@@ -19,7 +19,7 @@ Scripts in this directory:
 | File | Where it comes from |
 |------|---------------------|
 | `cert-fullchain.pem` | iSHARE — the issued certificate together with the CA chain |
-| `private.key` (RSA, PEM) | [CSR generator](https://onboarding-portal.62.3.175.232.nip.io/csr-generator/) — generated locally together with the CSR |
+| `private.key` (RSA, PEM) | [CSR generator](https://onboarding-portal.gdds.eu/csr-generator/) — generated locally together with the CSR |
 | `request.csr` | the same CSR generator — sent to iSHARE to obtain the certificate; not needed afterwards |
 
 The private key never leaves your machine — iSHARE only sees the CSR.
