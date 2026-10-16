@@ -79,6 +79,13 @@ class RegistrationService:
         return is_valid
 
     @classmethod
+    async def is_email_confirmed(cls, request_id, token) -> bool:
+        if not await registration_token_service.token_exists(request_id, token):
+            return False
+        rr = await async_postgres_service.get_registration_request(request_id)
+        return rr is not None and rr.email_confirmed
+
+    @classmethod
     async def confirm_email(cls, request_id):
         await async_postgres_service.confirm_email(request_id)
 
