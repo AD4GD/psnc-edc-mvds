@@ -619,25 +619,22 @@ are done. Without it, `force-superuser` is refused with HTTP 403 and nothing cha
 
 Only for `IS_VIRTUAL_CONNECTOR=true` (see [4.4](#44-virtual-connector-mode---optional-skip-unless-you-need-it)).
 
-Virtual mode uses two Keycloak user attributes, and `make configure-keycloak-full` adds a
-protocol mapper for each on the `data-space-users` client when `IS_VIRTUAL_CONNECTOR=true`:
+The connector's management API accepts Keycloak bearer tokens only (no API key) and reads three
+claims from them: `participant_context_id` (the tenant), `role` (`provisioner` administers the
+connector, `participant` is an ordinary tenant) and `scope` (`management-api:read`,
+`management-api:write`). With `IS_VIRTUAL_CONNECTOR=true`, `make configure-keycloak-full` sets all
+of that up in realm `Organizations`:
 
-| attribute | purpose |
+| what | why |
 | --- | --- |
-| `participant_context_id` | which tenant a user belongs to |
-| `edc_role` | `provisioner` marks the account that administers the connector, `participant` an ordinary tenant; also exposed as the `role` claim, which management API v5 requires |
+| user profile attributes `participant_context_id`, `edc_role` | Keycloak 26 silently drops undeclared attributes |
+| mappers on `data-space-users`: `participant_context_id`, `edc_role` and `edc_role` -> `role` | the dashboard reads `participant_context_id` and `edc_role`; the connector reads `role` and fails with a 500 without it |
+| default client scopes `management-api:read`, `management-api:write` on `data-space-users` | the dashboard requests them at sign-in, and the connector refuses `v5beta` calls without them |
+| the dashboard sign-in (`DASHBOARD_USER_NAME` in `.env`, `DASHBOARD_USER_PASS` in `secrets/values.env`) as **provisioner** of the seed context | it administers the connector; `make register-virtual-participant` signs in with it |
 
-Setting an attribute on a user is not enough on its own - without the mapper the claim never
-reaches the token and the dashboard cannot read it. `make configure-keycloak-full` also adds the
-`management-api:read` and `management-api:write` scopes to the client: management API v5
-rejects a token without them (403), and without the `role` claim EDC 0.17 fails with a 500.
-Run it before adding tenants. For an ordinary (single-tenant) connector the same command puts a
+Run `make configure-keycloak-full` before adding tenants, and again after switching an existing
+deployment to virtual mode. For an ordinary (single-tenant) connector the same command puts a
 fixed `role=participant` and `participant_context_id=$PARTICIPANT_CONTEXT_ID` into every token.
-
-You also need one **provisioner** account in realm `Organizations`: a user carrying
-`edc_role=provisioner` plus a `participant_context_id` that exists as a connector participant
-context (otherwise the connector answers 401). Create it manually in the Keycloak admin
-console (Users -> Add user -> Attributes).
 
 Then one command per tenant:
 
@@ -654,6 +651,11 @@ context and its config, the matching Identity Hub context (which generates the S
 secret), and the tenant's Keycloak user carrying the `participant_context_id` and `edc_role=participant` attributes.
 It prints a temporary password to hand over out of band; Keycloak forces a change on first
 login.
+
+A tenant can have more users: create them in the Keycloak admin console with the same
+`participant_context_id` and `edc_role=participant` (both appear on the user's Details tab once
+`make configure-keycloak-full` has declared them). Users created before that were stored without
+the attributes; set them there the same way.
 
 Re-running is safe - existing contexts and users are left alone. To free a login:
 

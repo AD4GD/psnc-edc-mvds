@@ -175,6 +175,44 @@ verify_data_space_hub() {
 }
 
 # ---------------------------------------------------------------------------
+# Verify the connector's catalog proxy can query the Federated Catalog
+# ---------------------------------------------------------------------------
+
+FC_URL=$(jq -r '.federated_catalog.url // empty' "$CONFIG_DIR/dataspace.json")
+FC_API_KEY=$(jq -r '.federated_catalog.api_key // empty' "$CONFIG_DIR/dataspace.json")
+
+# The connector forwards the dashboard's catalog requests with CATALOG_API_KEY; a refused key
+# surfaces in the dashboard only as "Insufficient permissions".
+verify_federated_catalog() {
+    if [ -z "$FC_URL" ] || [[ "$FC_URL" == *example.org* ]] || [[ "$FC_URL" == *"<"* ]]; then
+        warn "federated_catalog_address not set — skipping the catalog check"
+        return
+    fi
+
+    log "--- Verifying Federated Catalog access ---"
+    local fc_status
+    fc_status=$(curl -sk -o /dev/null -w "%{http_code}" --max-time 15 \
+        -X POST "${FC_URL%/}/api/catalog/v4/catalogs/request" \
+        -H "Content-Type: application/json" \
+        -H "x-api-key: ${FC_API_KEY}" \
+        -d '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},"@type":"QuerySpec","limit":1}' 2>/dev/null) || true
+
+    case "$fc_status" in
+        200) ok "Federated Catalog: accepts CATALOG_API_KEY" ;;
+        401|403)
+            if [ -z "$FC_API_KEY" ] || [[ "$FC_API_KEY" == CHANGE_ME* || "$FC_API_KEY" == PROVIDED_BY_DATA_SPACE ]]; then
+                fail_check "Federated Catalog: catalog_api_key is not set (HTTP ${fc_status}) — the dashboard's catalog browser shows 'Insufficient permissions' until it is set; the key is provided by the data space"
+            else
+                fail_check "Federated Catalog: refused CATALOG_API_KEY (HTTP ${fc_status}) — ask the data space for the current key"
+            fi ;;
+        000) fail_check "Federated Catalog: UNREACHABLE at ${FC_URL}" ;;
+        *)   fail_check "Federated Catalog: catalog query returned HTTP ${fc_status} (expected 200)" ;;
+    esac
+
+    echo ""
+}
+
+# ---------------------------------------------------------------------------
 # Verify a single participant
 # ---------------------------------------------------------------------------
 
@@ -225,6 +263,8 @@ verify_participant() {
             if [ "$VERBOSE" = true ]; then
                 echo "$vc_body" | jq '.' 2>/dev/null || echo "$vc_body"
             fi
+        elif [ "$(jq -r '.credentials_expected' "$config_file")" = "false" ]; then
+            ok "${name}: no credentials, as expected - the seed context of a virtual connector is a placeholder; each tenant requests its own"
         else
             fail_check "${name}: No credentials found in Identity Hub (empty response)"
         fi
@@ -394,6 +434,7 @@ main() {
     echo ""
 
     verify_data_space_hub
+    verify_federated_catalog
 
     if [ -n "$SINGLE_PARTICIPANT" ]; then
         local config_file="$CONFIG_DIR/participants/${SINGLE_PARTICIPANT}.json"
