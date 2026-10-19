@@ -7,14 +7,15 @@ variables:
     value: "false"
     options: ["false", "true"]
     description: "Skip image build + upload and go straight to the deploy buttons (config-only changes)."
+  DEPLOY_MARKER: .deployed
 
 stages:
   - build
   # - test
   - upload
-  - publish
   - deploy-staging
   - deploy
+  - publish
 
 Build images:
   stage: build
@@ -29,14 +30,19 @@ Build images:
       variables:
         REGISTRY_PROJECT: "demeter"
 
+# Uploading is part of every deploy, so this button is only for getting the
+# images into the registry without deploying them.
 Upload images:
   stage: upload
+  variables:
+    ULIMIT_NOFILE: "16384:16384"
   script:
-    - devlab_push_images
+    - docker/ensure-images-pushed.sh
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
-    - when: on_success
+    - when: manual
+      allow_failure: true
       variables:
         REGISTRY_PROJECT: "demeter"
 
@@ -83,14 +89,28 @@ Upload images:
 # PUBLIC_IMAGE_PROTECT. Deleting requires DOCKERHUB_PASS to be an access token
 # with delete permission; without it the cleanup only warns.
 #
-# needs: the button only becomes clickable once the private upload has finished.
+# Requires at least one successful deploy in this pipeline. `needs` would require
+# all of them, so every deploy leaves a marker artifact and this job checks it.
 # ---------------------------------------------------------------------------
 Publish images to public DockerHub:
   stage: publish
-  needs:
-    - job: Upload images
-      artifacts: false
+  dependencies:
+    - Deploy to main project (not active)
+    - Deploy to atos-psnc integration (not active)
+    - Deploy to pcss-bst2-dcp
+    - Deploy to sage-bst2-dcp
+    - Deploy to ceads-bst2-dcp
+    - Deploy to sage-bst2-dcp (staging)
+    - Deploy to ceads-bst2-dcp (staging)
   script:
+    - |
+      if [ ! -f "$DEPLOY_MARKER" ]; then
+        echo "=================================================================="
+        echo " PUBLISHING BLOCKED: no deploy has succeeded in this pipeline."
+        echo " Run any deploy job first, then retry."
+        echo "=================================================================="
+        exit 1
+      fi
     - apt update
     - apt install -y curl jq
     - cd ${CI_PROJECT_DIR}/docker
@@ -104,10 +124,10 @@ Publish images to public DockerHub:
 # ---------------------------------------------------------------------------
 # Deployment
 #
-# Build + upload run automatically on every commit and only publish images.
-# Deployment never happens automatically: each target below is a manual button
-# in the pipeline view. Click the target(s) you want, on any branch, to point
-# that environment's inventory at the image this pipeline built.
+# Build runs automatically on every commit. Each target below is a manual button,
+# playable once the build has succeeded; it first uploads this commit's images
+# (skipped when they are already in the registry), then points that environment's
+# inventory at them. Deployment never happens automatically.
 #
 # IMPORTANT: deployment only works from a PROTECTED branch. The push tokens and
 # hostnames are protected CI/CD variables and are exposed to jobs only on
@@ -133,8 +153,21 @@ Publish images to public DockerHub:
         echo "=================================================================="
         exit 1
       fi
+    - '[ "$SKIP_BUILD" = "true" ] || docker/ensure-images-pushed.sh'
+  # optional: Build images does not exist when SKIP_BUILD=true.
+  needs:
+    - job: Build images
+      artifacts: false
+      optional: true
+  variables:
+    REGISTRY_PROJECT: "demeter"
+    ULIMIT_NOFILE: "16384:16384"
   script:
     - devlab_update_inventory
+    - touch "$DEPLOY_MARKER"
+  artifacts:
+    paths:
+      - $DEPLOY_MARKER
   # Production and staging targets for the same tenant push to the SAME inventory
   # repository (they differ only by inventory_hostname), so two people clicking
   # both buttons at once would race two git pushes into one repo. Serialise per
@@ -203,9 +236,8 @@ Deploy to ceads-bst2-dcp:
 #
 # Only sage and ceads have a staging host. Their staging job runs in an earlier
 # stage and the tenant's production job `needs` it, so staging is the step before
-# production in the pipeline graph. GitLab still leaves the production button
-# clickable if the optional manual staging job was never played - the ordering is
-# a guard rail, not a hard gate.
+# production in the pipeline graph: the production button stays disabled until
+# that staging deploy has succeeded.
 #
 # These reuse each tenant's existing inventory repository and push token, and
 # differ only by inventory_hostname -> a second host entry in that repo, whose
