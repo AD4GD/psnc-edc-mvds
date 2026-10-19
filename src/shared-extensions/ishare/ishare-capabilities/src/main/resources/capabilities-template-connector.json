@@ -1,0 +1,81 @@
+{
+  "party_id": "{{PARTY_ID}}",
+  "participant_did": "{{PARTICIPANT_DID}}",
+  "supported_versions": [
+    {
+      "version": "v2.0.1",
+      "supported_features": [
+        {
+          "public": [
+            {
+              "feature": "Dashboard",
+              "description": "Connector operator dashboard",
+              "id": "dashboard",
+              "url": "{{DASHBOARD_URL}}/"
+            },
+            {
+              "feature": "Connector-DSP",
+              "description": "Dataspace Protocol (DSP) endpoint of the connector",
+              "id": "connector-dsp",
+              "url": "{{BASE_URL}}/api/dsp/{{PARTICIPANT_CONTEXT_ID}}/2025-1"
+            },
+            {
+              "feature": "Connector-Public",
+              "description": "Public data plane endpoint of the connector",
+              "id": "connector-public",
+              "url": "{{BASE_URL}}/api/public"
+            },
+            {
+              "feature": "DSP",
+              "description": "Dataspace Protocol catalog/negotiation entry point",
+              "id": "dsp",
+              "url": "{{BASE_URL}}/api/dsp/{{PARTICIPANT_CONTEXT_ID}}/2025-1"
+            },
+            {
+              "feature": "Identity-Hub-DID",
+              "description": "DID document of the participant's Identity Hub",
+              "id": "identity-hub-did",
+              "url": "{{IDENTITYHUB_URL}}{{DID_DOCUMENT_PATH}}"
+            },
+            {
+              "feature": "capabilities",
+              "description": "Retrieves iSHARE capabilities",
+              "id": "capabilities",
+              "url": "{{BASE_URL}}/capabilities/{{PARTICIPANT_CONTEXT_ID}}"
+            },
+            {
+              "feature": "OIDC iSHARE Access Token",
+              "description": "Call to get access token for code",
+              "id": "oidc token",
+              "url": "{{KEYCLOAK_URL}}/auth/realms/sage/protocol/openid-connect/token"
+            },
+            {
+              "feature": "OIDC iSHARE Authorization",
+              "description": "Initiates iSHARE OIDC Flow",
+              "id": "oidc authorize",
+              "url": "{{KEYCLOAK_URL}}/auth/realms/sage/protocol/openid-connect/auth"
+            },
+            {
+              "feature": "OIDC iSHARE User Info",
+              "description": "Obtains user info",
+              "id": "oidc user info",
+              "url": "{{KEYCLOAK_URL}}/auth/realms/sage/protocol/openid-connect/userinfo",
+              "token_endpoint": "{{KEYCLOAK_URL}}/auth/realms/sage/protocol/openid-connect/token"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ishare_roles": [
+    {
+      "role": "ServiceProvider"
+    },
+    {
+      "role": "ServiceConsumer"
+    },
+    {
+      "role": "IdentityProvider"
+    }
+  ]
+}

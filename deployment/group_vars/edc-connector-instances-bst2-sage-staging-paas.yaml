@@ -322,6 +322,12 @@ routes:
     service: "{{ application }}-sagepublicconnector"
     target_port: public
 
+  - name: sage-public-connector-capabilities
+    host: "{{ sage_public_connector_address | regex_replace('^https?://', '') }}"
+    path: "/capabilities"
+    service: "{{ application }}-sagepublicconnector"
+    target_port: capabilities
+
   # sage-public dashboard
   - name: sage-public-dashboard
     host: "{{ sage_public_dashboard_address | regex_replace('^https?://', '') }}"
@@ -438,6 +444,12 @@ routes:
     service: "{{ application }}-edwinconnector"
     target_port: public
 
+  - name: edwin-connector-capabilities
+    host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
+    path: "/capabilities"
+    service: "{{ application }}-edwinconnector"
+    target_port: capabilities
+
   # edwin dashboard
   - name: edwin-dashboard
     host: "{{ edwin_dashboard_address | regex_replace('^https?://', '') }}"
@@ -536,6 +548,12 @@ routes:
     path: "/api/public"
     service: "{{ application }}-federatedcatalog"
     target_port: public
+
+  - name: federated-catalog-capabilities
+    host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
+    path: "/capabilities"
+    service: "{{ application }}-federatedcatalog"
+    target_port: capabilities
 
   # federated catalog identity hub
   - name: federated-catalog-identity-hub-api

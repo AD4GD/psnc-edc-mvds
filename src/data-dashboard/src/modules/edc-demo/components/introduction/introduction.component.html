@@ -1,63 +1,87 @@
-<div id="wrapper">
-    <mat-card>
-    <h1>Eclipse Dataspace Connector</h1>
-    <div>
-        <p class="description">
-            The Eclipse Dataspace Connector provides a framework for sovereign, inter-organizational data exchange.
-            It implements the International Data Spaces standard (IDS) as well as relevant protocols associated with GAIA-X.
-            The connector is designed in an extensible way in order to support alternative protocols and integrate in various ecosystems.
-        </p>
-        <p>
-          <a class="link" color="secondary" href="https://github.com/eclipse-dataspaceconnector/DataSpaceConnector"
-             mat-stroked-button
-             target="_blank">
-            GitHub
-          </a>
-          <a class="link" color="secondary"
-             href="https://github.com/eclipse-dataspaceconnector/DataSpaceConnector/blob/main/README.md"
-             mat-stroked-button
-             target="_blank">
-            Getting Started
-          </a>
-          <a class="link" color="secondary"
-             href="https://github.com/eclipse-dataspaceconnector/DataSpaceConnector/blob/main/onboarding.md"
-             mat-stroked-button
-             target="_blank">
-            Onboarding Guide
-          </a>
-        </p>
-    </div>
-</mat-card>
+<div class="landing">
 
-<mat-card>
-    <h1>EDC Data Dashboard (this application)</h1>
-    <div>
-        <p class="description">
-          This EDC Data Dashboard is a developer UI for the EDC Management API.
-          This application is not intended for production usage and can be used to showcase EDC from a technical perspective, as the UI
-          is designed as a 1-1 mapping of the Management API.
-        </p>
-      <p>
-        <a class="link" color="secondary"
-           href="https://app.swaggerhub.com/apis/eclipse-edc-bot/management-api"
-           mat-stroked-button
-           target="_blank">
-          Management API
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-content">
+      <h1>Welcome to the SAGE Data Space Connector</h1>
+      <p class="hero-lead">This portal is your gateway to the SAGE Green Deal Data Space.</p>
+      <p class="hero-intro">
+        Discover, access and exchange environmental data securely and in a trusted way
+        across organizations and borders.
+      </p>
+      <p class="hero-body">
+        SAGE — the Data Space for a Sustainable Green Europe — builds a federated, secure and
+        interoperable ecosystem that enables data sharing and reuse to accelerate the
+        European Green Deal.
+      </p>
+
+      <div class="hero-actions">
+        <a mat-flat-button class="btn-primary" [href]="aboutUrl" target="_blank" rel="noopener">
+          <mat-icon>eco</mat-icon> About SAGE
         </a>
-      </p>
-      <p class="description">
-          Example use cases, that you can try out with this application, are:
-      </p>
-      <ul id="example-use-cases-list">
-        <li>View the asset catalog available to you in your Dataspace using the <a [routerLink]="['/catalog-browser']" class="md-accent">Catalog Browser</a></li>
-        <li>Negotiate a contract for data sharing in your Dataspace using the <a [routerLink]="['/catalog-browser']">Catalog Browser</a></li>
-        <li>View your existing contracts in the <a [routerLink]="['/contracts']">Contracts</a> page</li>
-        <li>Transfer an asset in your Dataspace using the <a [routerLink]="['/contracts']">Contracts</a> page</li>
-        <li>View which assets have been transferred in your Dataspace in the <a [routerLink]="['/transfer-history']">Transfer History</a> page</li>
-        <li>View and create assets using the <a [routerLink]="['/my-assets']">Assets</a> page</li>
-        <li>View and create policies and apply these to assets in your Dataspace using the <a [routerLink]="['/policies']">Policies</a> page</li>
-        <li>Publish a new asset into your Dataspace using the <a [routerLink]="['/contract-definitions']">Contract Definitions</a> page</li>
-      </ul>
+        <a mat-stroked-button class="btn-ghost" [href]="documentationUrl" target="_blank" rel="noopener">
+          <mat-icon>menu_book</mat-icon> Documentation
+        </a>
+        <a *ngIf="onboardingPortalUrl" mat-stroked-button class="btn-ghost"
+           [href]="onboardingPortalUrl" target="_blank" rel="noopener">
+          <mat-icon>groups</mat-icon> Onboarding
+        </a>
+      </div>
     </div>
-</mat-card>
+
+    <div class="hero-art" aria-hidden="true">
+      <img src="assets/brand/sage-mark-green.png" alt=""/>
+    </div>
+  </section>
+
+  <!-- Two columns -->
+  <div class="columns">
+
+    <section class="panel">
+      <h2>What you can do with this connector</h2>
+      <a class="capability" *ngFor="let cap of capabilities" [routerLink]="[cap.link]">
+        <mat-icon>{{cap.icon}}</mat-icon>
+        <span>{{cap.label}}</span>
+        <mat-icon class="chevron">chevron_right</mat-icon>
+      </a>
+    </section>
+
+    <section class="panel">
+      <h2>SAGE focuses on key Green Deal priorities</h2>
+      <div class="priorities">
+        <div class="priority" *ngFor="let p of priorities">
+          <div class="priority-icon" [ngClass]="'tone-' + p.tone">
+            <mat-icon>{{p.icon}}</mat-icon>
+          </div>
+          <div class="priority-title" [ngClass]="'tone-' + p.tone">{{p.title}}</div>
+          <div class="priority-desc">{{p.description}}</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Learn more band -->
+  <section class="learn-more">
+    <div class="learn-icon"><mat-icon>public</mat-icon></div>
+    <div class="learn-text">
+      <div class="learn-title">Learn more about SAGE</div>
+      <div class="learn-body">Visit the SAGE website for the latest news, resources and ways to get involved.</div>
+    </div>
+    <a mat-stroked-button class="btn-ghost" [href]="websiteUrl" target="_blank" rel="noopener">
+      <mat-icon>open_in_new</mat-icon> greendealdata.eu
+    </a>
+  </section>
+
+  <!-- Footer -->
+  <footer class="landing-footer">
+    <img class="footer-mark" src="assets/brand/sage-mark-green.png" alt=""/>
+    <div class="footer-text">
+      <div class="footer-title">SAGE — The Data Space for a Sustainable Green Europe</div>
+      <div class="footer-body">
+        Building a trusted, federated and interoperable Green Deal Data Space
+        for secure environmental data sharing across Europe.
+      </div>
+    </div>
+    <a class="footer-link" [href]="websiteUrl" target="_blank" rel="noopener">www.greendealdata.eu</a>
+  </footer>
 </div>

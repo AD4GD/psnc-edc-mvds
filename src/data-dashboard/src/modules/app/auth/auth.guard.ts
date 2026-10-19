@@ -32,23 +32,9 @@ export const authGuard: CanActivateFn = async (route: ActivatedRouteSnapshot, st
 
   if (oauthService.hasValidAccessToken()) {
     clearUrlFromKeycloakParams();
-    
-    // Check if there was a stored return URL after successful login
-    const returnUrl = sessionStorage.getItem('auth_return_url');
-    if (returnUrl) {
-      sessionStorage.removeItem('auth_return_url');
-      console.log('[Auth] Redirecting to stored URL:', returnUrl);
-      await router.navigateByUrl(returnUrl);
-      return false; // Prevent navigation to current route, we're redirecting
-    }
-    
     return true;
   } else {
-    // Store the target URL before redirecting to Keycloak
-    const targetUrl = state.url;
-    console.log('[Auth] Storing return URL:', targetUrl);
-    sessionStorage.setItem('auth_return_url', targetUrl);
-    
+    sessionStorage.setItem('auth_return_url', state.url);
     oauthService.initLoginFlow();
     return false;
   }

@@ -29,6 +29,12 @@ export class NavigationComponent {
     private authSession: AuthSessionService,
   ) {
   }
+  
+  closeIfHandset(drawer: { close: () => void }) {
+    if (this.breakpointObserver.isMatched(Breakpoints.Handset)) {
+      drawer.close();
+    }
+  }
 
   logout() {
     this.authSession.logout();

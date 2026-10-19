@@ -1,19 +1,109 @@
 .sidenav-container {
   height: 100%;
+  background: var(--sage-bg);
 }
 
 .sidenav {
-  width: 300px;
+  width: 288px;
+  background: var(--sage-surface-2);
+  border-right: 1px solid var(--sage-border);
 }
 
+/* ---- Brand / logo (top of sidebar) ---- */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 64px;
+  padding: 0 20px;
+  text-decoration: none;
+  border-bottom: 1px solid var(--sage-border);
+  cursor: pointer;
+
+  .brand-mark {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    flex: none;
+  }
+
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+  }
+
+  .brand-name {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--sage-green-bright);
+  }
+
+  .brand-sub {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--sage-text);
+  }
+}
+
+/* ---- Nav list ---- */
 .sidenav .mat-toolbar {
   background: inherit;
 }
 
+::ng-deep .sidenav .mat-mdc-list-item {
+  color: var(--sage-text-muted);
+  border-left: 3px solid transparent;
+
+  .mat-icon {
+    color: var(--sage-text-muted);
+  }
+
+  &:hover {
+    background: rgba(123, 192, 67, 0.06);
+    color: var(--sage-text);
+  }
+}
+
+::ng-deep .sidenav .mat-mdc-list-item.active-link {
+  background: rgba(123, 192, 67, 0.12);
+  border-left-color: var(--sage-green-bright);
+  color: var(--sage-green-bright);
+
+  .mat-icon,
+  .mdc-list-item__primary-text {
+    color: var(--sage-green-bright);
+  }
+}
+
+/* ---- Top toolbar ---- */
 .mat-toolbar.mat-primary {
   position: sticky;
   top: 0;
   z-index: 1;
+  background: linear-gradient(90deg, var(--sage-teal) 0%, var(--sage-teal-dark) 100%);
+  color: #fff;
+}
+
+.toolbar-mark {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  margin-right: 12px;
+  filter: brightness(0) invert(1); // render the mark white on the teal bar
+}
+
+.toolbar-title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* ---- Content surface ---- */
+::ng-deep .mat-sidenav-content,
+::ng-deep .mat-drawer-content {
+  background: var(--sage-bg);
 }
 
 .spacer {

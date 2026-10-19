@@ -16,8 +16,9 @@
   EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
   EDC_IAM_STS_PUBLICKEY_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:anonymous#key-1
   EDC_DSP_CALLBACK_ADDRESS: https://sage-public-connector-sage-data-space.apps.bst2.paas.psnc.pl/api/dsp/%s
-  EDC_PARTICIPANT_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:anonymous
-  EDC_PARTICIPANT_CONTEXT_ID: anonymous
+  EDC_PARTICIPANT_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:sage-virtual-participant-1
+  EDC_PARTICIPANT_CONTEXT_ID: sage-virtual-participant-1
+  EDC_PARTICIPANT_CONFIG_SEED_ENABLED: "false"
   EDC_MANAGEMENT_CONTEXT_ENABLED: true
   EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: anonymous-sts-secret
   EDC_IAM_STS_OAUTH_CLIENT_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:anonymous
@@ -26,7 +27,7 @@
   EDC_IAM_OAUTH2_ISSUER: https://data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl/realms/Organizations
 
   # virtual (multi-tenant) mode: participant contexts are created at runtime by
-  # the data-space-hub. 'anonymous' above is only the default/seed context, and
+  # the data-space-hub. 'sage-virtual-participant-1' above is the default context, and
   # EDC_DSP_CALLBACK_ADDRESS carries the /%s per-context routing placeholder.
   EDC_DATASPACE_ENABLE_PROFILES_ALL: true
   EDC_DATASPACE_PROFILES: http-dsp-profile-2025-1
@@ -99,3 +100,42 @@
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
+  # iSHARE
+  WEB_HTTP_CAPABILITIES_PORT: 8087
+  WEB_HTTP_CAPABILITIES_PATH: /capabilities
+  ISHARE_PR_URL: https://pr-middleware.gdds.eu
+  ISHARE_CLIENT_ID: EU.EORI.PL7770002062
+  ISHARE_PR_ISS: EU.EORI.PL7770002062
+  ISHARE_PR_AUD: did:ishare:EU.NL.NTRPL-12345678
+  ISHARE_VAULT_KEY_SECRET: ishare-private-key
+  ISHARE_VAULT_CERT_SECRET: ishare-certificate-chain
+  ISHARE_AUTO_INIT: true
+  ISHARE_CAPABILITIES_TEMPLATE: capabilities-template-connector.json
+  ISHARE_CAPABILITIES_TOKEN_VALIDITY: 30
+  # Feature-URL hosty (SAGE ma osobne hosty per serwis). Użyj istniejących zmiennych group_vars:
+  ISHARE_CAPABILITIES_URL_DASHBOARD: "{{ sage_public_dashboard_address }}"
+  # sage-public is the virtual connector: it has no Keycloak of its own and delegates
+  # auth to the shared data-space Keycloak (realm Organizations).
+  ISHARE_CAPABILITIES_URL_KEYCLOAK: "{{ data_space_keycloak_address }}"
+  ISHARE_CAPABILITIES_URL_IDENTITYHUB: "{{ sage_public_identity_hub_address }}"
+
+  # iSHARE dataspace guard (DEM-634): membership check on incoming DSP requests.
+  # enforce = reject non-members. Bridge: until edwin + FC have their own certified PR party
+  # registrations (own EORI + participant_did), their DIDs are allow-listed statically so intra-SAGE
+  # traffic keeps working. Remove ISHARE_GUARD_ALLOWED_IDS once the PR registrations are complete.
+  # Each entry must equal that runtime's EDC_PARTICIPANT_ID: the guard compares against
+  # credentialSubject.id of the presented VC, which is the holder participant context DID.
+  ISHARE_GUARD_MODE: enforce
+  ISHARE_GUARD_DATASPACE_ID: EU.DS.GND.SAGE
+  ISHARE_GUARD_ALLOWED_IDS: "did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:anonymous,did:web:edwin-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:edwin,did:web:federated-catalog-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:authority"
+
+  # Defaults (uncomment to override):
+  # ISHARE_GUARD_ENABLED: true
+  # ISHARE_GUARD_REFRESH_SECONDS: 300
+  # ISHARE_GUARD_DID_FEATURE_IDS: identity-hub-did
+  # ISHARE_GUARD_ADHERENCE_ACTIVE_ONLY: true
+  # ISHARE_GUARD_HTTP_TIMEOUT_SECONDS: 10
+  # ISHARE_GUARD_MAX_PAGES: 50
+  # Requires app-mw v4.23-rc+; older builds capped a page at 10 and the crawl set at max.pages*10.
+  # ISHARE_GUARD_PAGE_SIZE: 100
+

@@ -49,17 +49,17 @@ spec:
             - name: POSTGRESQL_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: "keycloak-db-secret"
+                  name: "{{ application }}-keycloak-db-secret"
                   key: POSTGRES_USER
             - name: POSTGRESQL_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: "keycloak-db-secret"
+                  name: "{{ application }}-keycloak-db-secret"
                   key: POSTGRES_PASSWORD
             - name: POSTGRESQL_DATABASE
               valueFrom:
                 secretKeyRef:
-                  name: "keycloak-db-secret"
+                  name: "{{ application }}-keycloak-db-secret"
                   key: POSTGRES_DB
           volumeMounts:
             - name: data

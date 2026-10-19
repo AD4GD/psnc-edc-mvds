@@ -56,10 +56,10 @@ spec:
               value: /app/config/configuration.properties
           envFrom:
             - secretRef:
-                name: "identity-hub-secret"
+                name: "{{ application }}-identity-hub-secret"
                 optional: true
             - secretRef:
-                name: "identity-hub-db-secret"
+                name: "{{ application }}-identity-hub-db-secret"
                 optional: true
           volumeMounts:
             - name: config

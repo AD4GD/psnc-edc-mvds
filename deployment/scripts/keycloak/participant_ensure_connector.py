@@ -88,7 +88,8 @@ def add_connector(kc: KeycloakAdmin, realm: str, connector_client_id: str, conne
         ensure_declared_user_attributes(kc, ("participant_context_id", "edc_role"))
         for attr in ("participant_context_id", "edc_role"):
             ensure_user_attribute_mapper(kc, users_client_uuid, users_client_id, attr)
-        # management API v5 reads the role from a claim named "role"; without it EDC 0.17 fails with a 500
+        # The management API takes the caller's role from "role"; without it EDC 0.17 fails with a 500.
+        # The dashboard reads "edc_role".
         ensure_user_attribute_mapper(kc, users_client_uuid, users_client_id, "edc_role", claim="role")
         seed_context = ku.env("PARTICIPANT_CONTEXT_ID", "").strip()
         make_provisioner(kc, dashboard_uid, test_user, seed_context)

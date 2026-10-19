@@ -53,6 +53,51 @@ class ConnectorUpdateRequest(BaseModel):
     visible_in_catalog: Optional[bool] = Field(None, description="Whether the connector is registered in the Federated Catalog")
 
 
+class IShareIdentityRequest(BaseModel):
+    """The participant's own iSHARE party id and the CA-issued material that proves it.
+
+    Supply either a PKCS#12 bundle (what most iSHARE CAs hand out) or a PEM certificate
+    chain plus its private key. The key goes straight into the virtual connector's vault -
+    the hub never stores it.
+    """
+    client_id: Optional[str] = Field(
+        None,
+        max_length=128,
+        description=(
+            "iSHARE party id (EORI). Read from the certificate's subject serialNumber, or its "
+            "organizationIdentifier, when omitted; supply it to have the upload checked against the "
+            "serialNumber, to override the organizationIdentifier, or when the certificate has neither."
+        ),
+    )
+    certificate_chain_pem: Optional[str] = Field(
+        None, max_length=131072, description="PEM certificate chain, leaf first (reordered if not)."
+    )
+    private_key_pem: Optional[str] = Field(
+        None, max_length=32768, description="PEM private key belonging to the leaf certificate."
+    )
+    private_key_password: Optional[str] = Field(
+        None, max_length=256, description="Passphrase, when the PEM private key is encrypted."
+    )
+    pkcs12_base64: Optional[str] = Field(
+        None, max_length=524288, description="Base64 of a .p12/.pfx bundle, instead of the PEM pair."
+    )
+    pkcs12_password: Optional[str] = Field(None, max_length=256, description="Password of the PKCS#12 bundle.")
+
+    @field_validator("client_id")
+    @classmethod
+    def _strip_client_id(cls, v: Optional[str]) -> Optional[str]:
+        return v.strip() or None if v else None
+
+    @model_validator(mode="after")
+    def _exactly_one_form(self):
+        has_pem = bool(self.certificate_chain_pem and self.private_key_pem)
+        if self.pkcs12_base64 and has_pem:
+            raise ValueError("Supply either a PKCS#12 bundle or a PEM pair, not both")
+        if not self.pkcs12_base64 and not has_pem:
+            raise ValueError("Supply a PKCS#12 bundle, or both certificate_chain_pem and private_key_pem")
+        return self
+
+
 class VirtualConnectorRegistrationRequest(BaseModel):
     """Self-registration into the dataspace-provided virtual connector.
 
@@ -68,6 +113,13 @@ class VirtualConnectorRegistrationRequest(BaseModel):
     visible_in_catalog: bool = Field(
         False,
         description="Register the connector in the Federated Catalog (DSP URL is constructed automatically).",
+    )
+    ishare: Optional["IShareIdentityRequest"] = Field(
+        None,
+        description=(
+            "Optional iSHARE identity for the connector. Left unset, the connector inherits the host "
+            "party and is not a party of its own in the Participant Registry."
+        ),
     )
 
     @field_validator("login")

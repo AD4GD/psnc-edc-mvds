@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: help init generate-secrets check-env check-shared-scripts bundle-shared-scripts deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub set-participant-key register-virtual-participant migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
+.PHONY: help init generate-secrets check-env check-shared-scripts bundle-shared-scripts deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
 
 ANSIBLE_PLAYBOOK ?= ansible-playbook
 ANSIBLE_ARGS ?=
@@ -14,6 +14,10 @@ LOGIN ?=
 REMOVE ?= false
 CONFIRM ?=
 DRY_RUN ?= false
+P12 ?=
+KEY_PEM ?=
+CERT_PEM ?=
+PARTY_ID ?=
 FORCE_SUPERUSER ?= false
 KEY ?=
 REVOKE ?=
@@ -144,6 +148,7 @@ bundle-shared-scripts: ## Copy the shared scripts into ./scripts/shared for stan
 		$(SHARED_SCRIPTS_SRC)/render-service-config \
 		$(SHARED_SCRIPTS_SRC)/generate-secrets \
 		$(SHARED_SCRIPTS_SRC)/register-virtual-participant \
+		$(SHARED_SCRIPTS_SRC)/upload-ishare-identity \
 		$(SHARED_SCRIPTS_SRC)/set-participant-key ./scripts/shared/
 	@cp -R $(SHARED_SCRIPTS_SRC)/keycloak $(SHARED_SCRIPTS_SRC)/lib ./scripts/shared/
 	@mkdir -p ./config/shared
@@ -184,7 +189,20 @@ register-virtual-participant: check-env check-shared-scripts ## Provision one te
 	fi
 	@args="--login $(LOGIN) --env ./$(ENV_FILE) --secrets $(VAULT_SECRETS_FILE)"; \
 	if [ "$(REMOVE)" = "true" ] || [ "$(REMOVE)" = "1" ]; then args="$$args --remove"; fi; \
+	if [ -n "$(P12)" ]; then args="$$args --ishare-p12 $(P12)"; fi; \
+	if [ -n "$(KEY_PEM)" ]; then args="$$args --ishare-key $(KEY_PEM)"; fi; \
+	if [ -n "$(CERT_PEM)" ]; then args="$$args --ishare-cert $(CERT_PEM)"; fi; \
+	if [ -n "$(PARTY_ID)" ]; then args="$$args --ishare-client-id $(PARTY_ID)"; fi; \
 	bash $(SHARED_SCRIPTS_DIR)/register-virtual-participant $$args
+
+upload-ishare-identity: check-env check-shared-scripts ## Validate this runtime's iSHARE key + certificate chain and store them in Vault (P12=<file>, or KEY_PEM=<pem> CERT_PEM=<pem>; DRY_RUN=true only validates)
+	@args="--env ./$(ENV_FILE) --secrets $(VAULT_SECRETS_FILE)"; \
+	if [ -n "$(P12)" ]; then args="$$args --p12 $(P12)"; fi; \
+	if [ -n "$(KEY_PEM)" ]; then args="$$args --key $(KEY_PEM)"; fi; \
+	if [ -n "$(CERT_PEM)" ]; then args="$$args --cert $(CERT_PEM)"; fi; \
+	if [ -n "$(PARTY_ID)" ]; then args="$$args --client-id $(PARTY_ID)"; fi; \
+	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
+	bash $(SHARED_SCRIPTS_DIR)/upload-ishare-identity $$args
 
 migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0 (DESTRUCTIVE; DRY_RUN=true to preview)
 	@args=""; \

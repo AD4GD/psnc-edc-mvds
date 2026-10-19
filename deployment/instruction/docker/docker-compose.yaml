@@ -146,6 +146,16 @@ services:
       - "traefik.http.routers.connector-public.priority=100"
       - "traefik.http.services.connector-public.loadbalancer.server.port=11001"
 
+      # iSHARE Satellite /capabilities endpoint (own web context on 8087). Public so other parties'
+      # federated-catalog crawlers and dataspace guards can resolve this connector's participant_did.
+      - "traefik.http.routers.connector-capabilities.rule=Host(`${CONNECTOR_HOST}`) && PathPrefix(`/capabilities`)"
+      - "traefik.http.routers.connector-capabilities.entrypoints=websecure"
+      - "traefik.http.routers.connector-capabilities.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.connector-capabilities.service=connector-capabilities"
+      - "traefik.http.routers.connector-capabilities.middlewares=cors"
+      - "traefik.http.routers.connector-capabilities.priority=100"
+      - "traefik.http.services.connector-capabilities.loadbalancer.server.port=8087"
+
       - "traefik.http.routers.connector-fallback.rule=Host(`${CONNECTOR_HOST}`)"
       - "traefik.http.routers.connector-fallback.entrypoints=websecure"
       - "traefik.http.routers.connector-fallback.tls.certresolver=letsencrypt"
@@ -203,11 +213,17 @@ services:
       KC_DB_URL_DATABASE: ${KEYCLOAK_DB_NAME}
       KC_DB_SCHEMA: public
       KC_HOSTNAME: https://${KEYCLOAK_HOST}
-      KC_HOSTNAME_ADMIN: https://${KEYCLOAK_HOST}
-      KC_PROXY: edge
+      KC_HOSTNAME_STRICT: 'false'
+      KC_PROXY_HEADERS: xforwarded
       KC_HTTP_ENABLED: 'true'
-      KC_HEALTH_ENABLED: 'true'
+      # KC_PROXY is gone in Keycloak 26, and with KC_HEALTH_ENABLED plus KC_HOSTNAME_ADMIN the
+      # optimized image exits with code 2.
       KC_CACHE: local
+      # Realm imported on first start: the connector-side Organizations realm.
+      KC_REALM_PROFILE: participant
+      KC_REALM_DISPLAY_NAME: ${CONNECTOR_ID}
+      DASHBOARD_DOMAIN: ${PUBLIC_SCHEME}://${DASHBOARD_HOST}
+      FC_CLIENT_SECRET: ${CATALOG_CLIENT_SECRET}
     depends_on:
       keycloak-db:
         condition: service_healthy

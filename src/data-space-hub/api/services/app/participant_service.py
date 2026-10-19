@@ -21,6 +21,50 @@ class ParticipantService:
         pass
 
     @classmethod
+    async def get_or_create_external_participant(cls, token: str):
+        """
+        Resolve the participant for the authenticated token, auto-provisioning a
+        minimal record for external users.
+
+        External users are those who have no full onboarding here. On first use we
+        create a lightweight participant row flagged `is_external=True` so that
+        features keyed by participant_id (VC issuance, issued-VC listing) work for
+        them. Currently the only external origin is the Participants Registry, so
+        any authenticated user without a local record is treated as external
+        rather than gating on a token claim.
+
+        Returns the Participant, or None if the identity cannot be resolved.
+        """
+        keycloak_id = keycloak_service.get_keycloak_id_from_token(token)
+        if not keycloak_id:
+            return None
+
+        participant = await async_postgres_service.get_participant_by_keycloak_id(keycloak_id)
+        if participant:
+            return participant
+
+        payload = keycloak_service.decode_jwt_payload(token)
+        email = payload.get("email", "") or ""
+        display_name = payload.get("name") or payload.get("preferred_username") or email
+        participant = await async_postgres_service.create_participant(
+            {
+                "id": uuid4(),
+                "name": display_name,
+                "full_name": display_name,
+                "VAT_number": "",
+                "data_space_components": {},
+                "email": email,
+                "keycloak_id": keycloak_id,
+                "is_external": True,
+                "location_id": None,
+            },
+            session=None,
+        )
+        if participant:
+            logger.info(f"Auto-provisioned external participant for keycloak_id {keycloak_id}")
+        return participant
+
+    @classmethod
     async def register_participant(cls, reg_id, keycloak_id: str = None) -> ParticipantResponse:
         """Register a new participant with the provided information."""
         reg_req: RegistrationRequest = await async_postgres_service.get_registration_request(reg_id)
@@ -123,11 +167,15 @@ class ParticipantService:
         participant_email = participant.email
         participant_name = participant.full_name or participant.name
 
-        # 1. Remove from Keycloak (best-effort)
-        try:
-            keycloak_service.delete_user_by_email(participant_email)
-        except Exception as kc_err:
-            logger.warning(f"Could not delete Keycloak user for {participant_email}: {kc_err}")
+        # 1. Remove from Keycloak (best-effort) — but NOT for external users, whose
+        # accounts are managed by another identity provider (e.g. Participants Registry).
+        if participant.is_external:
+            logger.info(f"Skipping Keycloak user deletion for external participant {participant.id}")
+        else:
+            try:
+                keycloak_service.delete_user_by_email(participant_email)
+            except Exception as kc_err:
+                logger.warning(f"Could not delete Keycloak user for {participant_email}: {kc_err}")
 
         # 2. Delete issued credentials (required before participant deletion due to FK constraint)
         try:
@@ -201,11 +249,17 @@ class ParticipantService:
         if token_email and token_email.lower() != participant_email.lower():
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Token does not match participant email")
 
-        # 1. Delete Keycloak user (best-effort)
-        try:
-            keycloak_service.delete_user_by_email(participant_email)
-        except Exception as kc_err:
-            logger.warning(f"Could not delete Keycloak user for {participant_email}: {kc_err}")
+        # 1. Delete Keycloak user (best-effort) — but NOT for external users.
+        # External (e.g. Participants Registry) accounts are managed by another
+        # identity provider; offboarding only removes their local Data Space
+        # record, leaving their Keycloak identity intact.
+        if participant.is_external:
+            logger.info(f"Skipping Keycloak user deletion for external participant {participant.id}")
+        else:
+            try:
+                keycloak_service.delete_user_by_email(participant_email)
+            except Exception as kc_err:
+                logger.warning(f"Could not delete Keycloak user for {participant_email}: {kc_err}")
 
         # 2. Delete issued credentials (required before participant deletion due to FK constraint)
         try:

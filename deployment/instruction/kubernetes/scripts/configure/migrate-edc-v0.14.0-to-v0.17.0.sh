@@ -160,7 +160,10 @@ phase_preflight() {
     tag=$(grep -E '^image_tag:' "$VARS_FILE" 2>/dev/null | head -1 | sed -e 's/^image_tag:[[:space:]]*//' -e 's/^["'"'"']//' -e 's/["'"'"']$//')
     case "$tag" in
         *0.9.2*|*v0.9*)
-            fail "image_tag is '${tag}', a 0.14.0 build. Set it to main-latest (or ceads-latest/sage-latest) in ${VARS_FILE} first" ;;
+            fail "image_tag is '${tag}', a 0.14.0 build. Set it to sage-latest in ${VARS_FILE} first" ;;
+        sage-*) ;;
+        *)
+            warn "image_tag is '${tag:-<unset>}'. On this fork only sage-latest carries the iSHARE extensions - with any other tag the connector drops out of Participant Registry based discovery" ;;
     esac
 
     ok "Using ${KUBECTL}, settings ${VARS_FILE}, image tag ${tag:-<unset>}"

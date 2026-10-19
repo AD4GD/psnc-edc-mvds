@@ -1,91 +1,77 @@
-<!--
-   Copyright 2024 sovity GmbH
+# Identity Provider (Keycloak)
 
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
+Merged Keycloak image shared by the **Data Space Hub** services and the
+**iSHARE Onboarding Portal (ObP)**.
 
-       http://www.apache.org/licenses/LICENSE-2.0
+A single instance hosts one shared realm, **`Organizations`**, used by both
+stacks. Sharing the realm gives users single sign-on across the Onboarding
+Portal and the Data Space Hub: a user that logs in to the Onboarding Portal is
+already authenticated for the Data Space Hub (and vice-versa) because the
+browser SSO session is scoped to the realm, not to individual clients.
 
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
+## Contents
 
-   SPDX-License-Identifier: Apache-2.0
--->
+- `providers/obp/` — sources for the Onboarding Portal Keycloak SPI provider
+  (`proposal-email-provider`), which bundles three extensions:
+  - `portal-link-authenticated-user` — `Authenticator` used in the first-broker
+    login flow.
+  - `eherkenning-claim-sync` — `EventListenerProvider` syncing eHerkenning
+    claims to the user model.
+  - `proposal-email-provider` — `RealmResourceProvider` (REST endpoint) used to
+    send onboarding proposal emails.
+- `themes/keycloakCustom/` — login + email theme for the Onboarding Portal.
+- `realm/onboarding-realm.json` — realm template for the `dataspace`
+  profile (shared `Organizations` realm: broker `eHerkenning`, ObP clients
+  `frontend` and `onboarding-backend`, DSH clients `data-space-hub` and
+  `data-space-users`, authentication flows, mappers, SMTP, themes).
+- `realm/participant-realm.json` — realm template for the `participant`
+  profile (per-connector `Organizations` realm: `data-space-users` SPA client
+  and the confidential `federated-catalog` client with the `access-catalog`
+  role/group).
+- `entrypoint.sh` — startup wrapper that materializes the realm template
+  selected by `KC_REALM_PROFILE` (expanding `${VAR}` tokens from the
+  environment) into `data/import/`, runs `kc.sh start --import-realm` and then
+  performs post-start bootstrap over the Admin API (`kcadm`): syncs the
+  eHerkenning broker flow, the `eherkenning-claim-sync` event listener and the
+  `frontend` client redirect URIs / token mappers.
 
-<div align="center">
-  <img src="https://raw.githubusercontent.com/sovity/edc-ui/d6242a1b3a8c1393921198ec2ef469da2a7111f7/src/assets/images/sovity_logo.svg" alt="sovity Logo" width="300"/>
-</div>
+## Realm profiles
 
-# sovity DAPS
+The same image serves two Keycloak roles; `KC_REALM_PROFILE` selects the realm
+template imported on first start (existing realms are never overwritten):
 
-sovity's implementation of the Dynamic Attribute Provisioning Service based on the Keycloak IAM platform.
+- `dataspace` (default) — the shared DSH + Onboarding Portal instance.
+  Template tokens: `NEXT_PUBLIC_FRONTEND_DOMAIN`, `KEYCLOAK_IDP_NAME`,
+  `KEYCLOAK_IDP_CLIENT`, `KEYCLOAK_IDP_SECRET`, `OBP_ADMIN_EMAIL`,
+  `DATA_SPACE_PORTAL_DOMAIN`, `DSH_CLIENT_SECRET`, `KC_REALM_DISPLAY_NAME`.
+- `participant` — a connector-side instance. Template tokens:
+  `DASHBOARD_DOMAIN`, `FC_CLIENT_SECRET`, `KC_REALM_DISPLAY_NAME`.
 
-## Table of Contents
+Both templates create a realm named `Organizations`, so issuer URLs only
+differ by hostname. `KC_IMPORT_FILE` can still point at an explicit template
+path and then takes precedence over the profile.
 
-<!-- TOC start (generated with https://github.com/derlin/bitdowntoc) -->
+## Runtime configuration
 
-- [Getting Started](#getting-started)
-- [Realm Configuration](#realm-configuration)
-- [Managing Participants](#managing-participants)
-- [License](#license)
+The Keycloak scripts in `deployment/scripts/keycloak` (devstack: `bin/configure-keycloak`)
+can still run afterwards to add extra runtime clients/users — `ensure_realm` only updates
+`sslRequired` when the realm already exists, so the import is not overwritten.
 
-<!-- TOC end -->
+Relevant environment variables (see `compose/base.yaml` and the Onboarding
+Portal `.env`):
 
-## Getting Started
+- `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD`
+- `KC_DB*` — PostgreSQL connection
+- `KC_HOSTNAME`, `KC_PROXY_HEADERS`, `KC_HTTP_ENABLED`
+- `KEYCLOAK_IDP_NAME` — eHerkenning broker alias
+- `KEYCLOAK_SMTP_*` — SMTP for the realm
+- `NEXT_PUBLIC_KEYCLOAK_REALM=Organizations`
+- `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID=frontend`
+- `NEXT_PUBLIC_FRONTEND_DOMAIN` — used by the entrypoint to sync the frontend
+  client redirect URIs.
 
-There is an example deployment using Docker Compose, which will automatically build everything on startup.
-To use it, copy the file `.env.example` to `.env`
-and assign secure secrets, as described in the file.
-This setup uses PostgreSQL; however, any database supported by Keycloak can be used.
+## Note on the removed DAPS / DAT mapper
 
-The setup is configured for a local deployment using plaintext HTTP on port 8080.
-For a production environment behind a TLS-terminating reverse proxy,
-the following environment variable adjustments are needed:
-
-- `KC_PROXY=edge`
-- `KC_HOSTNAME=keycloak.example.com`
-
-Additionally, the `start-dev` command should be removed from the `docker-compose.yml`.
-
-Further configuration options can be found in the official [Keycloak documentation](https://www.keycloak.org/server/all-config).
-
-## Realm Configuration
-
-For least friction, it is recommended to create a separate realm, commonly named "DAPS".
-In this new realm, several modifications to pre-existing global defaults need to be made:
-
-- Change all pre-existing client scopes to type "None"
-- Create a new client scope of type "Optional" with name `idsc:IDS_CONNECTOR_ATTRIBUTES_ALL`
-
-If you want to use any service accounts to automate configuration management,
-it is best to create them before this point.
-If you do it later, you will need to manually reassign at least the `roles` scope to any such clients.
-
-## Managing Participants
-
-Participants are represented as Keycloak service accounts.
-These should have the "DAT Mapper", a custom protocol mapper implemented in this project,
-configured and assigned to them.
-
-For simple management, it is recommended
-to use our [Authority Portal](https://github.com/sovity/authority-portal) project.
-
-## License
-
-Copyright 2024 sovity GmbH
-                                                                         
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-                                                                         
-    http://www.apache.org/licenses/LICENSE-2.0
-                                                                         
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+The legacy sovity `dat-extension` (IDS DAT protocol mapper) and the `DAPS`
+realm are no longer shipped. If DAT minting is needed again, restore the
+`de.sovity.keycloak.mapper.dat.DatMapper` source and re-add the `DAPS` realm.

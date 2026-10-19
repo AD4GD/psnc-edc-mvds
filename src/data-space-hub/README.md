@@ -53,3 +53,35 @@ Two different identifiers, do not merge them (`api/services/clients/virtual_conn
   participant-context config are vault names, so they use the short form.
 - Participants registered before 2026-08-10 have keys at the old `<did>#key-1` names.
   They keep working, but offboard no longer deletes them - re-register to clean up.
+
+## Virtual connector iSHARE identity
+
+A managed participant context can act as its own iSHARE party instead of inheriting the
+virtual connector's. iSHARE certificates are issued to a legal entity, so the participant
+supplies the material through the portal - a PKCS#12 bundle, or a PEM chain plus key. The
+party id is not asked for: it is the certificate's subject `serialNumber`, which is the copy
+the registry verifies anyway, or the `organizationIdentifier` that eIDAS-style certificates
+carry instead. A `client_id` in the request is checked against the `serialNumber`, overrides
+the `organizationIdentifier` (the registry may spell the id differently), and is required for
+a certificate that carries neither.
+
+| route | effect |
+|---|---|
+| `POST /api/v1/participants/me/virtual-connector-registration` | optional `ishare` block, set at registration |
+| `PUT  .../virtual-connector-registration/ishare-identity` | set it later, or rotate an expiring certificate |
+| `DELETE .../virtual-connector-registration/ishare-identity` | drop it; the context falls back to the host party |
+
+- The key and certificate go into the virtual connector's vault as
+  `ishare-key-<participant_context_id>` / `ishare-cert-<participant_context_id>`, and the
+  party id into the participant context config as `ishare.client.id`. The hub's own database
+  holds none of it, so nothing here can go stale against an out-of-band rotation: the portal
+  card reads the certificate back from the vault, which is one cheap call and carries the
+  party id in its subject `serialNumber`. Only a certificate without one costs a management
+  token and a config `GET`.
+- `api/core/ishare_material.py` validates before anything is written: RSA >= 2048, the key
+  belongs to the leaf certificate, and the certificate is currently valid. It also resolves
+  the party id from the subject `serialNumber` - the Participant Registry compares the two
+  itself and answers an unexplained `invalid_client` when they disagree.
+- The key is re-encoded as PKCS#8: the connector parses it with `PKCS8EncodedKeySpec`, so a
+  PKCS#1 (`BEGIN RSA PRIVATE KEY`) upload would load as a key and then fail to sign.
+- The chain is stored leaf-first, reordering the upload if needed - that is the `x5c` order.

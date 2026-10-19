@@ -21,6 +21,10 @@ edc.iam.sts.publickey.id=__IDENTITY_HUB_STS_PUBLIC_KEY_ID__
 edc.encryption.aes.key.alias=__IDENTITY_HUB_AES_KEY_ALIAS__
 edc.ih.api.superuser.overwrite.enabled=__IDENTITY_HUB_SUPERUSER_OVERWRITE_ENABLED__
 edc.mvd.credentials.path=app
+# Without these every inbound presentation query fails (remote @context), and counterparties
+# answer DSP with 401 "Unauthorized".
+edc.jsonld.http.enabled=true
+edc.jsonld.https.enabled=true
 
 edc.sql.schema.autocreate=true
 edc.vault.hashicorp.url=__VAULT_INTERNAL_ADDRESS__

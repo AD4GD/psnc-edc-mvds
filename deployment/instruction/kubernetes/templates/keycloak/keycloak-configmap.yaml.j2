@@ -8,9 +8,14 @@ metadata:
 data:
   KC_DB: postgres
   KC_HOSTNAME: "{{ public_scheme }}://{{ keycloak_host }}"
-  KC_HOSTNAME_ADMIN: "{{ public_scheme }}://{{ keycloak_host }}"
   KC_HOSTNAME_STRICT: "false"
   KC_HTTP_ENABLED: "true"
   KC_PROXY_HEADERS: "xforwarded"
-  KC_HEALTH_ENABLED: "true"
   KC_CACHE: local
+  # KC_HEALTH_ENABLED and KC_HOSTNAME_ADMIN stay unset: with both, the optimized 26.7 image exits with code 2.
+
+  # Realm imported on first start: the connector-side Organizations realm
+  # (data-space-users for the dashboard, federated-catalog client).
+  KC_REALM_PROFILE: participant
+  KC_REALM_DISPLAY_NAME: "{{ connector_id }}"
+  DASHBOARD_DOMAIN: "{{ public_scheme }}://{{ dashboard_host }}"

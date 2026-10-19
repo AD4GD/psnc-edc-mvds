@@ -57,12 +57,15 @@ spec:
             - name: public
               containerPort: 11001
               protocol: "TCP"
+            - name: capabilities
+              containerPort: 8087
+              protocol: "TCP"
           env:
             - name: EDC_FS_CONFIG
               value: /app/config/configuration.properties
           envFrom:
             - secretRef:
-                name: "connector-secret"
+                name: "{{ application }}-connector-secret"
                 optional: true
           volumeMounts:
             - name: config

@@ -29,6 +29,15 @@ export class AppComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     if (this.configService.isOAuthConfigured()) {
       this.oauthService.configure(this.configService.getOAuthConfig()!);
+      await this.oauthService.loadDiscoveryDocumentAndTryLogin();
+
+      if (this.oauthService.hasValidAccessToken()) {
+        const returnUrl = sessionStorage.getItem('auth_return_url');
+        if (returnUrl) {
+          sessionStorage.removeItem('auth_return_url');
+          await this.router.navigateByUrl(returnUrl);
+        }
+      }
     }
 
     const appTitle = this.titleService.getTitle();

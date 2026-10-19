@@ -1,0 +1,44 @@
+info:
+  name: Get PR token directly
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{PR_ADDRESS}}/connect/token"
+  body:
+    type: form-urlencoded
+    data:
+      - name: client_assertion_type
+        value: urn:ietf:params:oauth:client-assertion-type:jwt-bearer
+      - name: client_id
+        value: "{{ISHARE.CLIENT_ID}}"
+      - name: client_assertion
+        value: "{{ISHARE.CLIENT_ASSERTION}}"
+      - name: grant_type
+        value: client_credentials
+      - name: scope
+        value: iSHARE
+
+runtime:
+  variables:
+    - name: PR_ADDRESS
+      value: https://pr-middleware.62.3.175.232.nip.io
+    # client_id / iss / sub MUST equal the certificate serialNumber of the calling party,
+    # e.g. EU.EORI.PL7770002062 for PCSS Public Connector. The migrated 2.1 DID
+    # (did:ishare:EU.PL.NTRPL-7770002062) does NOT work — the PR answers "invalid client id".
+    - name: ISHARE.CLIENT_ID
+      value: EU.EORI.PL7770002062
+    # client_assertion = RS256 JWT. Header: x5c = [leaf, issuing CA, root].
+    # Claims: iss = sub = EU.EORI.PL7770002062, aud = did:ishare:EU.NL.NTRPL-12345678 (the PR's
+    # own party_id, from GET /capabilities), jti = unique, exp = iat + 30s. The TTL is only
+    # 30 seconds, so generate it and paste here right before sending the request:
+    #   bin/ishare/gen-assertion.sh pcss-public-connector-combined.pem EU.EORI.PL7770002062 did:ishare:EU.NL.NTRPL-12345678
+    - name: ISHARE.CLIENT_ASSERTION
+      value: PASTE_FRESH_ASSERTION_HERE
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: help init generate-secrets check-env check-shared-scripts bundle-shared-scripts render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub set-participant-key register-virtual-participant migrate-edc-v0.14.0-to-v0.17.0 pull clean
+.PHONY: help init generate-secrets check-env check-secrets check-shared-scripts bundle-shared-scripts render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 pull clean
 
 PROFILES ?=
 SERVICE ?=
@@ -9,6 +9,10 @@ LOGIN ?=
 REMOVE ?=
 CONFIRM ?=
 DRY_RUN ?=
+P12 ?=
+KEY_PEM ?=
+CERT_PEM ?=
+PARTY_ID ?=
 FORCE_SUPERUSER ?=
 KEY ?=
 REVOKE ?=
@@ -93,7 +97,11 @@ check-env: ## Check required env and compose files exist
 		exit 1; \
 	fi
 
-render: check-env check-shared-scripts ## Render connector/identity-hub config into .generated/config/
+check-secrets: check-env ## Refuse placeholder values for credentials reachable over public routes
+	@left=$$(grep -h -o -E '^(IDENTITY_HUB_SUPERUSER_KEY|KEYCLOAK_ADMIN_PASSWORD|DASHBOARD_USER_PASS|CATALOG_CLIENT_SECRET|CONNECTOR_CLIENT_SECRET|CONNECTOR_API_KEY|CONNECTOR_DB_PASSWORD|KEYCLOAK_DB_PASSWORD|IDENTITY_HUB_DB_PASSWORD)=.*CHANGE_ME' secrets/values.env | cut -d= -f1 | tr '\n' ' '); \
+	if [ -n "$$left" ]; then echo "❌ secrets/values.env still holds placeholder values: $$left- run 'make generate-secrets' or replace them (see README \"Secrets\")"; exit 1; fi
+
+render: check-secrets check-shared-scripts ## Render connector/identity-hub config into .generated/config/
 	bash $(SHARED_SCRIPTS_DIR)/render-service-config \
 		--env ./$(ENV_FILE) \
 		--secrets-dir ./secrets \
@@ -119,6 +127,7 @@ bundle-shared-scripts: ## Copy the shared scripts into ./scripts/shared for stan
 		$(SHARED_SCRIPTS_SRC)/render-service-config \
 		$(SHARED_SCRIPTS_SRC)/generate-secrets \
 		$(SHARED_SCRIPTS_SRC)/register-virtual-participant \
+		$(SHARED_SCRIPTS_SRC)/upload-ishare-identity \
 		$(SHARED_SCRIPTS_SRC)/set-participant-key ./scripts/shared/
 	@cp -R $(SHARED_SCRIPTS_SRC)/keycloak $(SHARED_SCRIPTS_SRC)/lib ./scripts/shared/
 	@mkdir -p ./config/shared
@@ -220,14 +229,27 @@ set-participant-key: render-dataspace-config ## Replace the participant signing 
 	if [ "$(DRY_RUN_REQUESTED)" = "true" ] || [ "$(DRY_RUN_REQUESTED)" = "1" ]; then args="$$args --dry-run"; fi; \
 	bash $(SHARED_SCRIPTS_DIR)/set-participant-key $$args
 
-register-virtual-participant: check-env check-shared-scripts ## Provision one tenant on a virtual connector (LOGIN=<name>, REMOVE=true to undo)
+register-virtual-participant: check-env check-shared-scripts ## Provision one tenant on a virtual connector (LOGIN=<name>, REMOVE=true to undo; P12=<file> or KEY_PEM= CERT_PEM= for its own iSHARE identity)
 	@if [ -z "$(LOGIN)" ]; then \
 		echo "Set LOGIN=<name>, e.g. make register-virtual-participant LOGIN=participant1"; \
 		exit 1; \
 	fi
 	@args="--login $(LOGIN) --env ./$(ENV_FILE) --secrets ./secrets/values.env --secrets ./secrets/vault.env"; \
 	if [ "$(REMOVE)" = "true" ] || [ "$(REMOVE)" = "1" ]; then args="$$args --remove"; fi; \
+	if [ -n "$(P12)" ]; then args="$$args --ishare-p12 $(P12)"; fi; \
+	if [ -n "$(KEY_PEM)" ]; then args="$$args --ishare-key $(KEY_PEM)"; fi; \
+	if [ -n "$(CERT_PEM)" ]; then args="$$args --ishare-cert $(CERT_PEM)"; fi; \
+	if [ -n "$(PARTY_ID)" ]; then args="$$args --ishare-client-id $(PARTY_ID)"; fi; \
 	bash $(SHARED_SCRIPTS_DIR)/register-virtual-participant $$args
+
+upload-ishare-identity: check-env check-shared-scripts ## Validate this runtime's iSHARE key + certificate chain and store them in Vault (P12=<file>, or KEY_PEM=<pem> CERT_PEM=<pem>; DRY_RUN=true only validates)
+	@args="--env ./$(ENV_FILE) --secrets ./secrets/vault.env"; \
+	if [ -n "$(P12)" ]; then args="$$args --p12 $(P12)"; fi; \
+	if [ -n "$(KEY_PEM)" ]; then args="$$args --key $(KEY_PEM)"; fi; \
+	if [ -n "$(CERT_PEM)" ]; then args="$$args --cert $(CERT_PEM)"; fi; \
+	if [ -n "$(PARTY_ID)" ]; then args="$$args --client-id $(PARTY_ID)"; fi; \
+	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
+	bash $(SHARED_SCRIPTS_DIR)/upload-ishare-identity $$args
 
 migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0 (DESTRUCTIVE; DRY_RUN=true to preview)
 	@args=""; \

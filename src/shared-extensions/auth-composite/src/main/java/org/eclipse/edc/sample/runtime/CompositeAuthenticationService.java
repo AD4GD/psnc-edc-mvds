@@ -5,9 +5,11 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import org.eclipse.edc.api.auth.spi.ApiAuthenticationProvider;
 import org.eclipse.edc.api.auth.spi.AuthenticationService;
 import org.eclipse.edc.api.auth.spi.registry.ApiAuthenticationProviderRegistry;
 import org.eclipse.edc.spi.monitor.Monitor;
@@ -18,18 +20,28 @@ public class CompositeAuthenticationService implements AuthenticationService {
 
     private final String[] compositeTypes;
     private final ApiAuthenticationProviderRegistry providerRegistry;
+    private final Map<String, ApiAuthenticationProvider> providerOverrides;
     private final Config config;
     private final Monitor monitor;
     private final ObjectMapper mapper;
 
+    /**
+     * Delegate services per included type. The configuration of this instance is fixed (one instance per web
+     * context, built during the extension {@code prepare} phase), so the delegates can be built once. Building
+     * them per request would re-create the delegated provider's JWKS source on every call, defeating its cache.
+     */
+    private final Map<String, AuthenticationService> services = new ConcurrentHashMap<>();
+
     public CompositeAuthenticationService(
         String[] compositeTypes,
         ApiAuthenticationProviderRegistry providerRegistry,
+        Map<String, ApiAuthenticationProvider> providerOverrides,
         Config config,
         Monitor monitor,
         ObjectMapper mapper) {
         this.compositeTypes = compositeTypes;
         this.providerRegistry = providerRegistry;
+        this.providerOverrides = providerOverrides;
         this.config = config;
         this.monitor = monitor;
         this.mapper = mapper;
@@ -37,15 +49,17 @@ public class CompositeAuthenticationService implements AuthenticationService {
 
     @Override
     public boolean isAuthenticated(Map<String, List<String>> headers) {
-        var providers = Arrays.stream(compositeTypes).map(x -> new Entry(x, providerRegistry.resolve(x).provide(config).getContent())).toList();
-
         var requiredAudiences = getOptionalList("audience", "dac.audience");
         var requiredRoles = getOptionalList("roles", "dac.roles");
 
-        for (var entry : providers) {
+        for (var type : compositeTypes) {
+            var service = serviceFor(type);
+            if (service == null) {
+                continue;
+            }
             try {
-                if (entry.service.isAuthenticated(headers)) {
-                    if ("delegated".equals(entry.name)) {
+                if (service.isAuthenticated(headers)) {
+                    if ("delegated".equals(type)) {
                         if (!requiredAudiences.isEmpty()) {
                             if (!checkAudiences(headers, requiredAudiences)) {
                                 monitor.warning("Audience check failed for delegated auth. Required all: " + requiredAudiences);
@@ -61,13 +75,36 @@ public class CompositeAuthenticationService implements AuthenticationService {
                         }
                     }
 
+                    monitor.debug("Request authenticated by '%s'".formatted(type));
                     return true;
                 }
+                monitor.debug("Authentication type '%s' did not authenticate the request".formatted(type));
             } catch (Exception e) {
-                monitor.debug(e.getMessage());
+                monitor.debug("Authentication type '%s' rejected the request: %s: %s"
+                    .formatted(type, e.getClass().getSimpleName(), e.getMessage()));
             }
         }
         return false;
+    }
+
+    /**
+     * Returns the delegate for the given type, building it on first use. Returns null — and logs — if the
+     * delegate cannot be built, so that the remaining types still get their chance.
+     */
+    private AuthenticationService serviceFor(String type) {
+        return services.computeIfAbsent(type, t -> {
+            var provider = providerOverrides.getOrDefault(t, providerRegistry.resolve(t));
+            if (provider == null) {
+                monitor.severe("No authentication provider registered for type '%s'".formatted(t));
+                return null;
+            }
+            var result = provider.provide(config);
+            if (result.failed()) {
+                monitor.severe("Failed to build the '%s' authentication service: %s".formatted(t, result.getFailureDetail()));
+                return null;
+            }
+            return result.getContent();
+        });
     }
 
     private List<String> getOptionalList(String primaryKey, String fallbackKey) {
@@ -205,14 +242,5 @@ public class CompositeAuthenticationService implements AuthenticationService {
             }
         }
         return null;
-    }
-
-    private static class Entry {
-        String name;
-        AuthenticationService service;
-        Entry(String name, AuthenticationService service) {
-            this.name = name;
-            this.service = service;
-        }
     }
 }

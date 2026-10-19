@@ -58,5 +58,21 @@ FC_GROUP={{ 'federated-catalog' | to_json }}
 CONNECTOR_ROLE={{ 'access-connector' | to_json }}
 CONNECTOR_CLIENT_SECRET={{ secrets.keycloak.connector_client_secret | to_json }}
 
+# iSHARE - rendered into connector.properties, ISHARE_CLIENT_ID and the vault names also read by upload-ishare-identity
+ISHARE_AUTO_INIT={{ (ishare_auto_init | default(false) | bool | string | lower) | to_json }}
+ISHARE_PR_URL={{ ishare_pr_url | default('') | to_json }}
+ISHARE_CLIENT_ID={{ ishare_client_id | default('') | to_json }}
+ISHARE_PR_ISS={{ ishare_pr_iss | default('') | to_json }}
+ISHARE_PR_AUD={{ ishare_pr_aud | default('') | to_json }}
+ISHARE_VAULT_KEY_SECRET={{ ishare_vault_key_secret | default('ishare-private-key') | to_json }}
+ISHARE_VAULT_CERT_SECRET={{ ishare_vault_cert_secret | default('ishare-certificate-chain') | to_json }}
+ISHARE_GUARD_ENABLED={{ (ishare_guard_enabled | default(false) | bool | string | lower) | to_json }}
+ISHARE_GUARD_MODE={{ ishare_guard_mode | default('audit') | to_json }}
+ISHARE_GUARD_DATASPACE_ID={{ ishare_guard_dataspace_id | default('') | to_json }}
+ISHARE_GUARD_ALLOWED_IDS={{ ishare_guard_allowed_ids | default('') | to_json }}
+CAPABILITIES_URL_DASHBOARD={{ ishare_capabilities_url_dashboard | default(public_scheme ~ '://' ~ dashboard_host, true) | to_json }}
+CAPABILITIES_URL_KEYCLOAK={{ ishare_capabilities_url_keycloak | default(public_scheme ~ '://' ~ keycloak_host, true) | to_json }}
+CAPABILITIES_URL_IDENTITYHUB={{ ishare_capabilities_url_identityhub | default(public_scheme ~ '://' ~ identity_hub_host, true) | to_json }}
+
 DATASPACE_MAX_WAIT_SECONDS={{ 120 }}
 DATASPACE_POLL_INTERVAL_SECONDS={{ 3 }}

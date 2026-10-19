@@ -135,6 +135,10 @@ DATASPACE_MAX_WAIT_SECONDS="${DATASPACE_MAX_WAIT_SECONDS:-120}"
 DATASPACE_POLL_INTERVAL_SECONDS="${DATASPACE_POLL_INTERVAL_SECONDS:-3}"
 
 PARTICIPANT_ID="$(normalize_string_value "$PARTICIPANT_ID")"
+TOKEN_VERIFIER_ALIAS="$(normalize_string_value "${CONNECTOR_PUBLIC_KEY_ID:-}")"
+if [[ -z "$TOKEN_VERIFIER_ALIAS" || "$TOKEN_VERIFIER_ALIAS" == *'${'* ]]; then
+  TOKEN_VERIFIER_ALIAS="${PARTICIPANT_ID}#key-1"
+fi
 CONNECTOR_STS_CLIENT_SECRET_ALIAS="$(normalize_string_value "$CONNECTOR_STS_CLIENT_SECRET_ALIAS")"
 IDENTITY_HUB_ADDRESS="$(normalize_string_value "$IDENTITY_HUB_ADDRESS")"
 IDENTITY_HUB_SUPERUSER_KEY="$(normalize_string_value "$IDENTITY_HUB_SUPERUSER_KEY")"
@@ -189,6 +193,8 @@ jq -n \
   --arg connector_mgmt_url "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/api/management" \
   --arg connector_dsp_url "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/api/dsp" \
   --arg is_virtual "$IS_VIRTUAL_CONNECTOR" \
+  --arg connector_capabilities_url "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/capabilities" \
+  --arg token_verifier_alias "$TOKEN_VERIFIER_ALIAS" \
   '{
     did: $did,
     participant_context_id: $participant_context_id,
@@ -205,7 +211,10 @@ jq -n \
     },
     connector: {
       management_api_url: $connector_mgmt_url,
-      dsp_url: $connector_dsp_url
+      dsp_url: $connector_dsp_url,
+      capabilities_url: $connector_capabilities_url,
+      token_signer_alias: "key-1",
+      token_verifier_alias: $token_verifier_alias
     }
   }' > "$OUT_DIR/participants/participant.json"
 

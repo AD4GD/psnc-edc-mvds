@@ -6,7 +6,6 @@ services:
       - ./.generated/docker/connector/config/configuration-provider.properties:/app/configuration.properties:ro
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
-      HEALTH_CHECK_PORT: "8190"
     user: "root"
     depends_on:
       provider-postgres:
@@ -59,7 +58,6 @@ services:
       - ../docker/identity-hub/credentials/provider:/app/credentials/provider:ro
     environment:
       EDC_FS_CONFIG: /app/configuration.properties
-      HEALTH_CHECK_PORT: "7090"
     depends_on:
       provider-connector:
         condition: service_started
@@ -101,6 +99,13 @@ services:
       KEYCLOAK_ADMIN_PASSWORD: edc
       KEYCLOAK_FRONTEND_URL: http://provider-keycloak:8080
       KC_CACHE: local
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: edc
+      # KEYCLOAK_ADMIN: admin
+      # KEYCLOAK_ADMIN_PASSWORD: edc
+      KC_REALM_PROFILE: "participant"
+      KC_REALM_DISPLAY_NAME: "Local Provider Connector"
+      DASHBOARD_DOMAIN: "http://localhost:18080"
     depends_on:
       provider-keycloak-postgres:
         condition: service_healthy

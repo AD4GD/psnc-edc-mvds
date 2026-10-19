@@ -40,6 +40,24 @@ export interface Connector {
   updated_at: string | null;
 }
 
+/** The iSHARE party a managed connector acts as; the key stays in the connector's vault. */
+export interface IShareIdentityInfo {
+  client_id: string;
+  certificate_subject?: string | null;
+  certificate_expires_at?: string | null;
+}
+
+/** Either a PKCS#12 bundle or a PEM chain + key - never both. */
+export interface IShareIdentityInput {
+  /** Omitted normally: the hub reads the party id from the certificate. */
+  client_id?: string;
+  certificate_chain_pem?: string;
+  private_key_pem?: string;
+  private_key_password?: string;
+  pkcs12_base64?: string;
+  pkcs12_password?: string;
+}
+
 export interface VirtualConnectorRegistration {
   message: string;
   connector_id: string;
@@ -52,6 +70,8 @@ export interface VirtualConnectorRegistration {
   credentials_emailed: boolean;
   credentials_emailed_to?: string | null;
   dashboard_url?: string | null;
+  /** null when the connector inherits the virtual connector's own iSHARE party. */
+  ishare?: IShareIdentityInfo | null;
 }
 
 export interface VirtualConnectorInfo {
@@ -66,6 +86,7 @@ export interface VirtualConnectorInfo {
   /** null/undefined when Keycloak could not be asked - distinct from false. */
   password_temporary?: boolean | null;
   dashboard_url?: string | null;
+  ishare?: IShareIdentityInfo | null;
 }
 
 export interface ConnectorInput {
@@ -342,13 +363,34 @@ export function useApi() {
 
   async function registerVirtualConnector(
     login: string,
-    visibleInCatalog: boolean
+    visibleInCatalog: boolean,
+    ishare?: IShareIdentityInput
   ): Promise<VirtualConnectorRegistration> {
     const res = await fetch(`${apiBaseUrl}/v1/participants/me/virtual-connector-registration`, {
       method: "POST",
       headers: authHeaders(),
-      body: JSON.stringify({ login, visible_in_catalog: visibleInCatalog }),
+      body: JSON.stringify({ login, visible_in_catalog: visibleInCatalog, ishare }),
     });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function setIshareIdentity(
+    data: IShareIdentityInput
+  ): Promise<{ message: string; ishare?: IShareIdentityInfo | null }> {
+    const res = await fetch(
+      `${apiBaseUrl}/v1/participants/me/virtual-connector-registration/ishare-identity`,
+      { method: "PUT", headers: authHeaders(), body: JSON.stringify(data) }
+    );
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function removeIshareIdentity(): Promise<{ message: string }> {
+    const res = await fetch(
+      `${apiBaseUrl}/v1/participants/me/virtual-connector-registration/ishare-identity`,
+      { method: "DELETE", headers: authHeaders() }
+    );
     if (!res.ok) throw new Error(await res.text());
     return res.json();
   }
@@ -466,6 +508,8 @@ export function useApi() {
     getVirtualConnectorRegistration,
     registerVirtualConnector,
     offboardVirtualConnector,
+    setIshareIdentity,
+    removeIshareIdentity,
     createConnector,
     updateConnector,
     deleteConnector,

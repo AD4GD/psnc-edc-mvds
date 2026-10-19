@@ -154,6 +154,40 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# The connector's data plane key pair
+# ---------------------------------------------------------------------------
+
+# The data plane signs and verifies transfer (EDR) tokens with these vault names.
+# init-identity-hub stores the DID key under them, so retiring that key deletes the
+# signer and every transfer fails to start. Nobody verifies EDR tokens against the
+# DID document, so the replacement is a pair of its own.
+SIGNER_ALIAS=$(jq -r '.connector.token_signer_alias // "key-1"' "$CONFIG_FILE")
+VERIFIER_ALIAS=$(jq -r --arg did "$DID" '.connector.token_verifier_alias // ($did + "#key-1")' "$CONFIG_FILE")
+
+dataplane_key_pair_intact() {
+    local private_pem public_pem code=0
+    private_pem=$(vault_read_secret "$VAULT_ADDR" "$VAULT_TOKEN" "$SIGNER_ALIAS") || code=$?
+    [ "$code" -ne 2 ] || fail "Could not read '${SIGNER_ALIAS}' from the vault at ${VAULT_ADDR}; refusing to replace it"
+    public_pem=$(vault_read_secret "$VAULT_ADDR" "$VAULT_TOKEN" "$VERIFIER_ALIAS") || code=$?
+    [ "$code" -ne 2 ] || fail "Could not read '${VERIFIER_ALIAS}' from the vault at ${VAULT_ADDR}; refusing to replace it"
+    [ -n "$private_pem" ] && [ -n "$public_pem" ] || return 1
+    [ "$(public_key_of "$private_pem")" = "$(printf '%s\n' "$public_pem" | openssl pkey -pubin 2>/dev/null)" ]
+}
+
+ensure_dataplane_key_pair() {
+    if dataplane_key_pair_intact; then
+        ok "Data plane token key pair '${SIGNER_ALIAS}' / '${VERIFIER_ALIAS}' is intact"
+        return 0
+    fi
+    local private_pem public_pem
+    private_pem=$(generate_private_key) || fail "Failed to generate the data plane key pair"
+    public_pem=$(public_key_of "$private_pem") || fail "Failed to derive the data plane public key"
+    vault_write_secret "$VAULT_ADDR" "$VAULT_TOKEN" "$SIGNER_ALIAS" "$private_pem"
+    vault_write_secret "$VAULT_ADDR" "$VAULT_TOKEN" "$VERIFIER_ALIAS" "$public_pem"
+    ok "Stored a new data plane token key pair as '${SIGNER_ALIAS}' / '${VERIFIER_ALIAS}'; transfers started before now have to be started again"
+}
+
+# ---------------------------------------------------------------------------
 # Apply
 # ---------------------------------------------------------------------------
 
@@ -170,6 +204,11 @@ if [ "$DRY_RUN" = true ]; then
         fi
     else
         plan "PUT ${IH_IDENTITY_URL}/v1alpha/participants/${PCID}/keypairs?makeDefault=true — ${NEW_KEY_ID}"
+    fi
+    if [ "$CURRENT_ALIAS" = "$SIGNER_ALIAS" ] || ! dataplane_key_pair_intact; then
+        plan "store a new data plane token key pair as '${SIGNER_ALIAS}' / '${VERIFIER_ALIAS}' (the connector signs transfer tokens with it)"
+    else
+        plan "keep the data plane token key pair '${SIGNER_ALIAS}' / '${VERIFIER_ALIAS}'"
     fi
     log "=========================================="
     log "  Dry run complete — nothing was changed."
@@ -223,6 +262,8 @@ if [ "$REVOKE" = true ] && [ -n "$CURRENT_KEY_ID" ]; then
     fi
     ok "Verified: ${CURRENT_KEY_ID} is gone from the DID document"
 fi
+
+ensure_dataplane_key_pair
 
 log "=========================================="
 log "  Done. New key alias: ${NEW_ALIAS}"

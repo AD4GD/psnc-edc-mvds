@@ -163,7 +163,10 @@ phase_preflight() {
     tag="$(env_from_file IMAGE_TAG)"
     case "$tag" in
         *0.9.2*|*v0.9*)
-            fail "IMAGE_TAG is '${tag}', a 0.14.0 build. Set it to main-latest (or ceads-latest/sage-latest) in ${ENV_FILE} first" ;;
+            fail "IMAGE_TAG is '${tag}', a 0.14.0 build. Set it to sage-latest in ${ENV_FILE} first" ;;
+        sage-*) ;;
+        *)
+            warn "IMAGE_TAG is '${tag:-<unset>}'. On this fork only sage-latest carries the iSHARE extensions - with any other tag the connector drops out of Participant Registry based discovery" ;;
     esac
 
     # Pull before anything destructive. An image that no longer resolves (0.14.0

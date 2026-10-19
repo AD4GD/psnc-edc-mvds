@@ -4,8 +4,10 @@
 # Dataspace Verification Script
 #
 # Verifies that a dataspace initialized by init-identity-hub is healthy:
-#   - Checks that Verifiable Credentials are stored in each Identity Hub
+#   - Checks that the participant context exists and Verifiable Credentials are stored in it
 #   - Checks that the DID document is published with valid (non-localhost) service endpoints
+#     and carries the signing key held in Vault
+#   - Checks what other participants call: the DSP endpoint and the iSHARE /capabilities token
 #
 # Uses the same config directory as init-identity-hub.
 #
@@ -119,6 +121,14 @@ http_status() {
     local url="$1" code
     code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 "$url" 2>/dev/null) || true
     printf '%s' "${code:-000}"
+}
+
+# Payload of a JWT, decoded.
+jwt_payload() {
+    local p
+    p=$(printf '%s' "$1" | cut -d. -f2 | tr '_-' '/+')
+    while [ $(( ${#p} % 4 )) -ne 0 ]; do p="${p}="; done
+    printf '%s' "$p" | base64 -d 2>/dev/null
 }
 
 # ---------------------------------------------------------------------------
@@ -350,12 +360,57 @@ verify_participant() {
             else
                 log "  ProtocolEndpoint:  ${dsp_svc}"
             fi
+
+        fi
+    fi
+
+    # ----- Check 3: what other participants call -----
+
+    local dsp_url capabilities_url
+    dsp_url=$(jq -r '.connector.dsp_url // empty' "$config_file")
+    capabilities_url=$(jq -r '.connector.capabilities_url // empty' "$config_file")
+
+    if [ -n "$dsp_url" ]; then
+        local version_url="${dsp_url%/}/${participant_context_id}/.well-known/dspace-version"
+        local version_status
+        version_status=$(http_status "$version_url")
+        if [ "$version_status" = "200" ]; then
+            ok "${name}: DSP endpoint answers (${version_url})"
+        else
+            fail_check "${name}: ${version_url} answered HTTP ${version_status} - the participant context does not resolve on the connector"
+        fi
+    fi
+
+    if [ -n "$capabilities_url" ]; then
+        local caps token payload caps_did caps_party caps_dsp
+        caps=$(curl -sk --max-time 15 "$capabilities_url" 2>/dev/null) || true
+        token=$(echo "$caps" | jq -r '.capabilities_token // empty' 2>/dev/null || true)
+        if [ -z "$token" ]; then
+            fail_check "${name}: ${capabilities_url} returned no capabilities_token - catalogs and guards of other parties cannot resolve this connector. Check the iSHARE settings and 'make upload-ishare-identity'"
+        else
+            payload=$(jwt_payload "$token")
+            caps_did=$(echo "$payload" | jq -r '.capabilities_info.participant_did // empty' 2>/dev/null || true)
+            caps_party=$(echo "$payload" | jq -r '.capabilities_info.party_id // empty' 2>/dev/null || true)
+            caps_dsp=$(echo "$payload" | jq -r '[.capabilities_info.supported_versions[]?.supported_features[]?.public[]?
+                | select(.id == "connector-dsp" or .id == "dsp") | .url] | first // empty' 2>/dev/null || true)
+            if [ "$caps_did" = "$did" ]; then
+                ok "${name}: ${capabilities_url} advertises participant_did ${caps_did} (party ${caps_party:-?})"
+            else
+                fail_check "${name}: ${capabilities_url} advertises participant_did '${caps_did}', expected '${did}' - crawlers would address the wrong DID"
+            fi
+            if [ -n "$caps_dsp" ]; then
+                ok "${name}: ${capabilities_url} advertises the DSP endpoint ${caps_dsp}"
+            else
+                fail_check "${name}: ${capabilities_url} publishes no 'connector-dsp' feature - the federated catalog skips this party"
+            fi
+            log "  capability_url to register in the Participant Registry: ${capabilities_url}"
         fi
     fi
 
     if [ -n "$participant_did_doc" ]; then
         verify_signing_key "$name" "$config_file" "$participant_context_id" "$ih_identity_url" "$ih_api_key" "$participant_did_doc"
     fi
+    verify_dataplane_key "$name" "$config_file"
 
     echo ""
 }
@@ -416,6 +471,33 @@ verify_signing_key() {
         ok "${name}: vault key '${alias}' matches ${key_id} in the DID document"
     else
         fail_check "${name}: vault key '${alias}' does NOT match ${key_id} in the DID document - counterparties reject every signature. Replace it with set-participant-key."
+    fi
+}
+
+# Only configs rendered with the connector's token aliases carry them; the others
+# describe Identity Hub contexts whose connector side this script cannot see.
+verify_dataplane_key() {
+    local name="$1" config_file="$2" signer verifier vault_addr vault_token private_pem public_pem code=0
+    signer=$(jq -r '.connector.token_signer_alias // empty' "$config_file")
+    verifier=$(jq -r '.connector.token_verifier_alias // empty' "$config_file")
+    [ -n "$signer" ] && [ -n "$verifier" ] || return 0
+    vault_addr=$(jq -r '.identity_hub.vault_address // empty' "$config_file")
+    vault_token=$(jq -r '.identity_hub.vault_token // empty' "$config_file")
+    if [ -z "$vault_addr" ] || [ -z "$vault_token" ]; then
+        warn "${name}: no vault credentials in the config, cannot check the data plane token key pair"
+        return
+    fi
+
+    private_pem=$(vault_read_secret "$vault_addr" "$vault_token" "$signer") || code=$?
+    public_pem=$(vault_read_secret "$vault_addr" "$vault_token" "$verifier") || code=$?
+    if [ "$code" -eq 2 ]; then
+        fail_check "${name}: could not read the data plane token key pair from the vault at ${vault_addr}"
+    elif [ -z "$private_pem" ] || [ -z "$public_pem" ]; then
+        fail_check "${name}: the data plane token key pair '${signer}' / '${verifier}' is incomplete - every transfer fails to start. Run set-participant-key; it stores a new pair."
+    elif [ "$(public_key_of "$private_pem")" != "$(printf '%s\n' "$public_pem" | openssl pkey -pubin 2>/dev/null)" ]; then
+        fail_check "${name}: '${signer}' and '${verifier}' are not one key pair - transfer tokens fail verification. Run set-participant-key; it stores a new pair."
+    else
+        ok "${name}: data plane token key pair '${signer}' / '${verifier}' is intact"
     fi
 }
 

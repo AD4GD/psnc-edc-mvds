@@ -11,6 +11,10 @@ shared-extensions = "1.0.0"
 psnc-auth-composite = { module = "com.psnc.mvds:auth-composite", version.ref = "shared-extensions" }
 psnc-vault-keys-seeder = { module = "com.psnc.mvds:vault-keys-seeder", version.ref = "shared-extensions" }
 psnc-dcp-impl = { module = "com.psnc.mvds:dcp-impl", version.ref = "shared-extensions" }
+psnc-ishare-core = { module = "com.psnc.mvds:ishare-core", version.ref = "shared-extensions" }
+psnc-ishare-pr = { module = "com.psnc.mvds:ishare-participant-registry", version.ref = "shared-extensions" }
+psnc-ishare-capabilities = { module = "com.psnc.mvds:ishare-capabilities", version.ref = "shared-extensions" }
+psnc-ishare-nodes = { module = "com.psnc.mvds:ishare-target-node-directory", version.ref = "shared-extensions" }
 
 # Federated catalog runtime BOMs (EDC 0.17.0) — turnkey module aggregations.
 # base: FC core/api + DSP 2025 protocol + participant context (base + classic)
