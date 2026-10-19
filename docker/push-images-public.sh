@@ -64,8 +64,13 @@ set -euo pipefail
 
 DOCKER_REPO="psncedcmvds" # username on DockerHub
 
-: "${CI_IMAGE_TAG:?CI_IMAGE_TAG is not set}"
 : "${CI_REGISTRY_DOMAIN:?CI_REGISTRY_DOMAIN is not set}"
+: "${CI_COMMIT_SHA:?CI_COMMIT_SHA is not set}"
+
+# The tag `make push` gives every image of this commit. CI_IMAGE_TAG is
+# "local-build", which is never pushed and on a shared runner may hold another
+# branch's build.
+SRC_TAG="commit-${CI_COMMIT_SHA}"
 
 GIT_TAG="${CI_COMMIT_TAG:-}"
 
@@ -142,13 +147,16 @@ echo "=================================================================="
 echo " Variant : ${VARIANT}   (from ${VARIANT_SOURCE})"
 echo " Branch  : ${CI_COMMIT_REF_NAME:-unknown}"
 echo " Unprefixed :latest : ${UNPREFIXED}"
-echo " Source  : ${CI_IMAGE_TAG}"
+echo " Source  : ${SRC_TAG}"
 echo " Tags    : ${TAGS[*]}"
 echo " Images  : ${IMAGES[*]}"
 echo " Keep    : ${KEEP} sha tag(s) of variant '${VARIANT}' per image"
 echo "=================================================================="
 
-# DockerHub login
+# The runner's DOCKER_AUTH_CONFIG takes precedence over `docker login` and its
+# credentials cannot pull from the demeter project.
+unset DOCKER_AUTH_CONFIG
+echo "${HARBOR_PASSWORD}" | docker login "${HARBOR_URL}" -u "${HARBOR_USERNAME}" --password-stdin
 echo "${DOCKERHUB_PASS}" | docker login -u "${DOCKERHUB_USER}" --password-stdin
 
 # ---------------------------------------------------------------------------
@@ -217,14 +225,8 @@ fi
 SRC_PREFIX="${CI_REGISTRY_DOMAIN}/demeter/edc-connector"
 
 for IMG in "${IMAGES[@]}"; do
-  SRC_IMAGE="${SRC_PREFIX}/${IMG}:${CI_IMAGE_TAG}"
-
-  # This job is manual, so it can run long after the build job and the local
-  # image cache may already be gone - pull first, fall back to the local copy.
-  if ! docker pull "${SRC_IMAGE}"; then
-    echo "==> Pull failed, trying the local image cache for ${SRC_IMAGE}"
-    docker image inspect "${SRC_IMAGE}" >/dev/null
-  fi
+  SRC_IMAGE="${SRC_PREFIX}/${IMG}:${SRC_TAG}"
+  docker pull "${SRC_IMAGE}"
 
   for TAG in "${TAGS[@]}"; do
     DST_IMAGE="${DOCKER_REPO}/${IMG}:${TAG}"

@@ -39,7 +39,7 @@ DEPENDS := .depends.mk
 
 # TODO FROM other other repositories should not be handled by automatic resolution
 #
-.PHONY: all explain build push show-git-commit-tag show-git-commit-sha-tag show-git-tag-tag show-git-branch-tag show-git-branch-name-tag show-git-is-clean show-tags $(BUILD_IMAGES) $(PUSH_IMAGES) $(HISTORY_IMAGES) $(RUN_IMAGES) $(CLEAN_IMAGES)
+.PHONY: all explain build push show-git-commit-tag show-push-image-names show-git-commit-sha-tag show-git-tag-tag show-git-branch-tag show-git-branch-name-tag show-git-is-clean show-tags $(BUILD_IMAGES) $(PUSH_IMAGES) $(HISTORY_IMAGES) $(RUN_IMAGES) $(CLEAN_IMAGES)
 
 .DEFAULT_GOAL := build
 
@@ -79,6 +79,9 @@ show-git-tag-tags:
 
 show-tags:
 	@echo $(ALL_TAGS)
+
+show-push-image-names:
+	@echo $(foreach image,$(PUSH_IMAGES:push-%=%),$(REGISTRY_DOMAIN)/$(REGISTRY_PROJECT)/$(REGISTRY_APPLICATION)/$(image))
 
 
 explain:
