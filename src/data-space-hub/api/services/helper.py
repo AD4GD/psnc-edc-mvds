@@ -4,10 +4,10 @@ import hmac
 from typing import Optional
 from uuid import uuid4
 
-from api.core.settings import ProjectSettings
+from api.core.settings import OnboardingSettings, ProjectSettings
 from api.exceptions.registration_service_exceptions import RecordNotFoundException, UnauthorizedException
 from api.services.clients import keycloak_service
-from fastapi import Depends, Header
+from fastapi import Depends, Header, HTTPException, status
 
 
 # ----- dependencies / helpers -----
@@ -83,6 +83,21 @@ async def get_current_or_external_participant(token: str = Depends(get_bearer_to
             status_code=403,
         )
     return participant
+
+
+async def get_onboarding_participant(token: str = Depends(get_bearer_token)):
+    """The participant for the deployment's onboarding mode.
+
+    iSHARE users never go through the local onboarding, so they get a participant on first use.
+    """
+    if OnboardingSettings.ishare:
+        return await get_current_or_external_participant(token)
+    return await get_current_participant(token)
+
+
+def require_ishare_onboarding():
+    if not OnboardingSettings.ishare:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
 
 async def require_admin_token(token: str = Depends(get_bearer_token)):

@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 
 from api.models.dto.local import KeyTypeEnum
 from pydantic import Field
@@ -107,6 +107,21 @@ class EmailServiceSettings(BaseSettings):
         "extra": "ignore",
     }
 
+class OnboardingSettings(BaseSettings):
+    mode: Literal["default", "ishare"] = Field("default", alias="ONBOARDING_MODE")
+
+    @property
+    def ishare(self) -> bool:
+        return self.mode == "ishare"
+
+    model_config = {
+        "env_file": ".env",
+        "env_file_encoding": "utf-8",
+        "case_sensitive": False,
+        "extra": "ignore",
+    }
+
+
 class FederatedCatalogSettings(BaseSettings):
     did: str = Field(..., alias="FEDERATED_CATALOG_DID")
     dsp_url: str = Field(..., alias="FEDERATED_CATALOG_DSP_URL")
@@ -117,9 +132,9 @@ class FederatedCatalogSettings(BaseSettings):
     identity_hub_api_key: str = Field(..., alias="FEDERATED_CATALOG_IDENTITY_HUB_API_KEY")
     sts_public_key_pem: str = Field(..., alias="FEDERATED_CATALOG_STS_PUBLIC_KEY_PEM")
     targets_url: str = Field(..., alias="FEDERATED_CATALOG_TARGETS_URL")
-    # False when the catalog discovers its targets itself (iSHARE Participant Registry): its
+    # None follows ONBOARDING_MODE: with iSHARE the catalog discovers its targets itself and its
     # directory is read-only, so the hub stops pushing but can still list what it resolves.
-    push_targets: bool = Field(True, alias="FEDERATED_CATALOG_PUSH_TARGETS")
+    push_targets: Optional[bool] = Field(None, alias="FEDERATED_CATALOG_PUSH_TARGETS")
 
     # used for VCs issuance on startup
     participant_context_id: str = Field("authority", alias="FEDERATED_CATALOG_PARTICIPANT_CONTEXT_ID")
@@ -231,4 +246,5 @@ KeyVaultSettings = KeyVaultSettings()
 VerifiableCredentialsSettings = VerifiableCredentialsSettings()
 EmailServiceSettings = EmailServiceSettings()
 FederatedCatalogSettings = FederatedCatalogSettings()
+OnboardingSettings = OnboardingSettings()
 VirtualConnectorSettings = VirtualConnectorSettings()

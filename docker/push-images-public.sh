@@ -132,7 +132,7 @@ KEEP="${PUBLIC_IMAGE_KEEP:-5}"
 PROTECT=" ${PUBLIC_IMAGE_PROTECT:-} "
 
 # Images to push
-read -r -a IMAGES <<<"${PUBLIC_IMAGES:-connector identity-hub consumer-backend data-dashboard federated-catalog identity-provider}"
+read -r -a IMAGES <<<"${PUBLIC_IMAGES:-connector identity-hub consumer-backend data-dashboard federated-catalog identity-provider identity-provider-ishare}"
 
 # Tags every image gets published under
 TAGS=("${VARIANT}-latest" "${VARIANT}-${SHORT_SHA}")

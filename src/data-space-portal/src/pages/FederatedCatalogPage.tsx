@@ -1,13 +1,21 @@
 import { useState, useEffect, useCallback } from "react";
 import { useApi, type FcTarget } from "../api/apiClient";
+import { useAuth } from "../auth/AuthContext";
 import { DataTable } from "../components/DataTable";
 
-/** Read-only: in SAGE the catalog resolves its targets from the iSHARE Participant Registry. */
+/** Read-only with iSHARE onboarding: the catalog resolves its targets from the Participant Registry. */
+
 export function FederatedCatalogPage() {
   const [targets, setTargets] = useState<FcTarget[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [removing, setRemoving] = useState<FcTarget | null>(null);
+  const [busy, setBusy] = useState(false);
   const api = useApi();
+  const { user } = useAuth();
+  const readOnly = user?.onboarding_mode === "ishare";
 
   const fetchTargets = useCallback(async () => {
     try {
@@ -25,6 +33,28 @@ export function FederatedCatalogPage() {
   useEffect(() => {
     fetchTargets();
   }, [fetchTargets]);
+
+  const handleRemove = async () => {
+    if (!removing) return;
+    setBusy(true);
+    setActionError("");
+    try {
+      const result = await api.deleteFcTarget(removing.id);
+      setRemoving(null);
+      setNotice(
+        result.visibility_disabled
+          ? `Removed from the catalog. Connector "${result.connector_name}" is now hidden - it stays registered in the Data Space Hub.`
+          : result.removed_from_catalog
+            ? "Removed from the catalog. No stored connector carried this DID."
+            : "The catalog had no such entry; nothing to remove.",
+      );
+      await fetchTargets();
+    } catch (err: any) {
+      setActionError(err.message || "Failed to remove the catalog entry");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const columns = [
     {
@@ -59,6 +89,10 @@ export function FederatedCatalogPage() {
             <span className="text-muted" style={{ fontSize: "0.8em" }}>
               {t.connector.participant_name}
             </span>
+            {/* The hub says hidden while the crawler still visits it - a failed sync. */}
+            {!readOnly && !t.connector.visible_in_catalog && (
+              <span className="badge badge-rejected">out of sync: hidden in hub</span>
+            )}
           </div>
         ) : (
           <span className="text-muted" style={{ fontSize: "0.85em" }}>Not registered in the hub</span>
@@ -71,15 +105,36 @@ export function FederatedCatalogPage() {
           ? t.supportedProtocols.join(", ")
           : "-",
     },
+    ...(readOnly
+      ? []
+      : [
+          {
+            header: "Actions",
+            stopPropagation: true,
+            render: (t: FcTarget) => (
+              <button className="btn btn-danger btn-sm" onClick={() => setRemoving(t)}>
+                Delete
+              </button>
+            ),
+          },
+        ]),
   ];
 
   return (
     <>
-      <p className="text-muted" style={{ fontSize: "13px", maxWidth: "80ch" }}>
-        Connectors the Federated Catalog crawls. They come from the iSHARE Participant Registry:
-        active ServiceProvider parties of this data space tagged <code>connector</code>, with a
-        capabilities URL. To add or remove one, change its Participant Registry entry.
-      </p>
+      {notice && (
+        <div className="success-banner" style={{ marginBottom: "1rem" }}>
+          {notice}
+        </div>
+      )}
+
+      {readOnly && (
+        <p className="text-muted" style={{ fontSize: "13px", maxWidth: "80ch" }}>
+          Connectors the Federated Catalog crawls. They come from the iSHARE Participant Registry:
+          active ServiceProvider parties of this data space tagged <code>connector</code>, with a
+          capabilities URL. To add or remove one, change its Participant Registry entry.
+        </p>
+      )}
 
       <DataTable
         title="Federated Catalog"
@@ -87,10 +142,55 @@ export function FederatedCatalogPage() {
         rows={targets}
         keyFn={(t) => t.id}
         loading={loading}
-        error={error}
-        emptyMessage="The catalog resolved no targets from the Participant Registry."
+        error={error || actionError}
+        emptyMessage={
+          readOnly
+            ? "The catalog resolved no targets from the Participant Registry."
+            : "No targets found in the Federated Catalog."
+        }
         onRefresh={fetchTargets}
       />
+
+      {removing && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <h3>Delete catalog entry</h3>
+            <p>
+              The catalog stops crawling{" "}
+              <code style={{ wordBreak: "break-all" }}>{removing.id}</code>, so its assets
+              disappear from every participant's catalog view.
+            </p>
+            {removing.connector ? (
+              <p>
+                Connector <strong>{removing.connector.name}</strong> (
+                {removing.connector.participant_name}) is switched to hidden in the Data Space
+                Hub. The connector, its participant and its credentials are kept
+                {removing.connector.is_virtual
+                  ? " - this is a managed connector, so only its owner can make it visible again by re-registering."
+                  : " - its owner can make it visible again from their Connectors page."}
+              </p>
+            ) : (
+              <p className="text-muted">
+                No connector in the Data Space Hub carries this DID, so only the catalog entry
+                is removed.
+              </p>
+            )}
+            {actionError && <div className="error-banner">{actionError}</div>}
+            <div className="modal-actions">
+              <button className="btn btn-danger" onClick={handleRemove} disabled={busy}>
+                {busy ? "Deleting..." : "Delete"}
+              </button>
+              <button
+                className="btn btn-secondary"
+                onClick={() => setRemoving(null)}
+                disabled={busy}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

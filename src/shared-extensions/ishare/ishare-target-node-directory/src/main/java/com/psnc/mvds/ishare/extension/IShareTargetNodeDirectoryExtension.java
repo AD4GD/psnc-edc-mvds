@@ -11,8 +11,9 @@ import org.eclipse.edc.crawler.spi.TargetNodeDirectory;
 import org.eclipse.edc.crawler.spi.TargetNodeFilter;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
-import org.eclipse.edc.runtime.metamodel.annotation.Provider;
+import org.eclipse.edc.runtime.metamodel.annotation.Provides;
 import org.eclipse.edc.runtime.metamodel.annotation.Setting;
+import org.eclipse.edc.spi.EdcException;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
@@ -23,18 +24,26 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
- * Provides the federated catalog's {@link TargetNodeDirectory} backed by the iShare Participant
- * Registry: instead of a stored list (SQL / participants file), the crawl targets are resolved
- * dynamically from the PR's {@code /parties} endpoint and each party's public iSHARE
- * {@code /capabilities} endpoint (feature id {@code connector-dsp} / {@code dsp}).
+ * Replaces the federated catalog's {@link TargetNodeDirectory} with one backed by the iShare
+ * Participant Registry when {@code psnc.fc.targets.source=ishare}: instead of a stored list (SQL /
+ * participants file), the crawl targets are resolved dynamically from the PR's {@code /parties}
+ * endpoint and each party's public iSHARE {@code /capabilities} endpoint (feature id
+ * {@code connector-dsp} / {@code dsp}). With the default {@code sql} the stored directory is left alone.
  *
  * <p>Relies on {@code ishare-core} ({@link IShareParticipantRegistryClient}) for the
  * authenticated PR access, so the usual {@code ishare.*} core settings must be configured.
  */
+@Provides({ TargetNodeDirectory.class, TargetNodeFilter.class })
 @Extension(value = IShareTargetNodeDirectoryExtension.NAME)
 public class IShareTargetNodeDirectoryExtension implements ServiceExtension {
 
     public static final String NAME = "iShare Target Node Directory Extension";
+
+    public static final String SOURCE_STORED = "sql";
+    public static final String SOURCE_ISHARE = "ishare";
+
+    @Setting(description = "Where the federated catalog takes its crawl targets from: 'sql' keeps the stored directory (SQL, or the participants file in a build without persistence), 'ishare' resolves them from the iShare Participant Registry", defaultValue = SOURCE_STORED)
+    public static final String TARGETS_SOURCE = "psnc.fc.targets.source";
 
     @Setting(description = "Minimum age in seconds before the target node list is re-fetched from the Participant Registry", defaultValue = "60")
     public static final String ISHARE_NODES_REFRESH_SECONDS = "ishare.nodes.refresh.seconds";
@@ -81,7 +90,14 @@ public class IShareTargetNodeDirectoryExtension implements ServiceExtension {
     @Inject(required = false)
     private IShareParticipantRegistryClient prClient;
 
-    private ISharePartiesNodeDirectory nodeDirectory;
+    // Injected only to be initialized after the stored directory/filter providers, so the
+    // registration below replaces theirs and not the other way round.
+    @Inject(required = false)
+    private TargetNodeDirectory storedDirectory;
+
+    @Inject(required = false)
+    private TargetNodeFilter storedFilter;
+
     private String ownPartyId;
 
     @Override
@@ -91,6 +107,16 @@ public class IShareTargetNodeDirectoryExtension implements ServiceExtension {
 
     @Override
     public void initialize(ServiceExtensionContext context) {
+        var source = context.getSetting(TARGETS_SOURCE, SOURCE_STORED).trim().toLowerCase(Locale.ROOT);
+        if (SOURCE_STORED.equals(source)) {
+            monitor.debug("Crawl targets come from the stored directory (" + TARGETS_SOURCE + "=" + SOURCE_STORED + ")");
+            return;
+        }
+        if (!SOURCE_ISHARE.equals(source)) {
+            throw new EdcException("Unknown %s '%s', expected '%s' or '%s'"
+                    .formatted(TARGETS_SOURCE, source, SOURCE_STORED, SOURCE_ISHARE));
+        }
+
         ownPartyId = context.getSetting(ISHARE_CLIENT_ID, "");
         var refreshSeconds = Long.parseLong(context.getSetting(ISHARE_NODES_REFRESH_SECONDS, "60"));
         var activeOnly = Boolean.parseBoolean(context.getSetting(ISHARE_NODES_ADHERENCE_ACTIVE_ONLY, "true"));
@@ -145,7 +171,7 @@ public class IShareTargetNodeDirectoryExtension implements ServiceExtension {
 
         var partiesFetcher = prClient == null ? null
                 : new PartiesFetcher(prClient, mapper, maxPages, serverFilters, pageSize, monitor);
-        nodeDirectory = new ISharePartiesNodeDirectory(partiesFetcher, capabilitiesResolver, didResolver, dspFeatureIds,
+        var nodeDirectory = new ISharePartiesNodeDirectory(partiesFetcher, capabilitiesResolver, didResolver, dspFeatureIds,
                 monitor, ownPartyId, refreshSeconds, protocols);
 
         if (prClient == null) {
@@ -154,19 +180,16 @@ public class IShareTargetNodeDirectoryExtension implements ServiceExtension {
             monitor.info("iShare Target Node Directory initialized (dataspace filter: '%s', server filters: %s, refresh: %ds, page size: %d, max pages: %d)"
                     .formatted(dataspaceId, serverFilters, refreshSeconds, pageSize, maxPages));
         }
-    }
 
-    @Provider
-    public TargetNodeDirectory ishareTargetNodeDirectory() {
-        return nodeDirectory;
+        context.registerService(TargetNodeDirectory.class, nodeDirectory);
+        context.registerService(TargetNodeFilter.class, skipSelfNodeFilter());
     }
 
     /**
      * The crawler must not crawl this runtime's own party entry. The directory already excludes it
      * while resolving; this filter guards against nodes from other sources as well.
      */
-    @Provider
-    public TargetNodeFilter skipSelfNodeFilter() {
+    private TargetNodeFilter skipSelfNodeFilter() {
         return node -> {
             var isSelf = !ownPartyId.isBlank() && ownPartyId.equals(node.id());
             if (isSelf) {

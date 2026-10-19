@@ -18,6 +18,7 @@ const emptyForm: ConnectorInput = {
   participant_context_id: "",
   dsp_url: "",
   identity_hub_url: "",
+  visible_in_catalog: false,
 };
 
 /**
@@ -79,10 +80,12 @@ export function ConnectorsPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [deleting, setDeleting] = useState<Connector | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   // Self-registration in the dataspace's virtual connector.
   const [vcInfo, setVcInfo] = useState<VirtualConnectorInfo | null>(null);
   const [showVcReg, setShowVcReg] = useState(false);
   const [vcLogin, setVcLogin] = useState("");
+  const [vcVisible, setVcVisible] = useState(false);
   const [vcSaving, setVcSaving] = useState(false);
   const [vcError, setVcError] = useState("");
   const [vcCopied, setVcCopied] = useState("");
@@ -101,6 +104,7 @@ export function ConnectorsPage() {
   const [confirmRemoveIshare, setConfirmRemoveIshare] = useState(false);
   const api = useApi();
   const { user } = useAuth();
+  const ishare = user?.onboarding_mode === "ishare";
 
   const fetchVcInfo = useCallback(async () => {
     try {
@@ -144,6 +148,7 @@ export function ConnectorsPage() {
       participant_context_id: c.participant_context_id,
       dsp_url: c.dsp_url ?? "",
       identity_hub_url: c.identity_hub_url ?? "",
+      visible_in_catalog: c.visible_in_catalog,
     });
     // Preserve the stored id on edit - never silently re-derive an existing context's id.
     setPcidTouched(true);
@@ -172,7 +177,7 @@ export function ConnectorsPage() {
       const payload: ConnectorInput = {
         ...form,
         participant_context_id: form.participant_context_id?.trim() || undefined,
-        dsp_url: form.dsp_url?.trim() || undefined,
+        dsp_url: form.visible_in_catalog ? form.dsp_url : (form.dsp_url?.trim() || undefined),
         identity_hub_url: form.identity_hub_url || undefined,
       };
       if (editing) {
@@ -189,12 +194,26 @@ export function ConnectorsPage() {
     }
   };
 
+  const handleToggleVisibility = async (c: Connector) => {
+    setTogglingId(c.id);
+    setActionError("");
+    try {
+      await api.updateConnector(c.id, { visible_in_catalog: !c.visible_in_catalog });
+      await fetchConnectors();
+    } catch (err: any) {
+      setActionError(err.message || "Failed to update catalog visibility");
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
   // Company name -> a valid context id: spaces become '-', drop unsupported chars.
   const slugifyCompany = (name: string) =>
     name.trim().replace(/\s+/g, "-").replace(/[^A-Za-z0-9._-]/g, "");
 
   const openVcReg = () => {
     setVcLogin(slugifyCompany(user?.participant?.name ?? ""));
+    setVcVisible(false);
     setVcWantsIshare(false);
     setVcIshare(null);
     setVcError("");
@@ -208,11 +227,11 @@ export function ConnectorsPage() {
     setVcSaving(true);
     setVcError("");
     try {
-      // Catalog visibility comes from the Participant Registry, not from the hub.
+      // With iSHARE, catalog visibility comes from the Participant Registry, not from the hub.
       const res = await api.registerVirtualConnector(
         login,
-        false,
-        (vcWantsIshare && vcIshare) || undefined,
+        ishare ? false : vcVisible,
+        (ishare && vcWantsIshare && vcIshare) || undefined,
       );
       setShowVcReg(false);
       if (res.credentials_emailed) {
@@ -332,6 +351,37 @@ export function ConnectorsPage() {
           <span className="text-muted">-</span>
         ),
     },
+    ...(ishare
+      ? []
+      : [
+          {
+            header: "Federated Catalog",
+            stopPropagation: true,
+            render: (c: Connector) =>
+              c.is_virtual ? (
+                // Managed connector - visibility is set at registration, not toggleable here.
+                c.visible_in_catalog ? (
+                  <span className="badge badge-onboarded">visible</span>
+                ) : (
+                  <span className="text-muted" style={{ fontSize: "0.85em" }}>hidden</span>
+                )
+              ) : (
+                <label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={c.visible_in_catalog}
+                    disabled={togglingId === c.id}
+                    onChange={() => handleToggleVisibility(c)}
+                  />
+                  {c.visible_in_catalog ? (
+                    <span className="badge badge-onboarded">visible</span>
+                  ) : (
+                    <span className="text-muted" style={{ fontSize: "0.85em" }}>hidden</span>
+                  )}
+                </label>
+              ),
+          },
+        ]),
     {
       header: "Actions",
       stopPropagation: true,
@@ -371,6 +421,7 @@ export function ConnectorsPage() {
               <div style={{ fontSize: "28px", lineHeight: 1 }}>☁️</div>
               <h3 style={{ margin: 0 }}>Registered in the virtual connector</h3>
               <span className="badge badge-onboarded">active</span>
+              {vcInfo.visible_in_catalog && <span className="badge badge-participant">in catalog</span>}
             </div>
             <div
               style={{
@@ -428,30 +479,34 @@ export function ConnectorsPage() {
               <span className="text-muted">DSP endpoint</span>
               <code style={{ wordBreak: "break-all" }}>{vcInfo.dsp_endpoint}</code>
 
-              <span className="text-muted">iSHARE identity</span>
-              <span style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                {vcInfo.ishare ? (
-                  <>
-                    <code>{vcInfo.ishare.client_id}</code>
-                    <CertificateValidity expiresAt={vcInfo.ishare.certificate_expires_at} />
-                    <button className="btn btn-secondary btn-sm" onClick={openIshare}>
-                      Replace certificate
-                    </button>
-                    <button className="btn btn-secondary btn-sm" onClick={() => setConfirmRemoveIshare(true)}>
-                      Remove
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-muted" style={{ fontSize: "12px" }}>
-                      Not set - the connector acts as the data space's own iSHARE party.
-                    </span>
-                    <button className="btn btn-secondary btn-sm" onClick={openIshare}>
-                      Set up
-                    </button>
+              {ishare && (
+                <>
+                  <span className="text-muted">iSHARE identity</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    {vcInfo.ishare ? (
+                      <>
+                        <code>{vcInfo.ishare.client_id}</code>
+                        <CertificateValidity expiresAt={vcInfo.ishare.certificate_expires_at} />
+                        <button className="btn btn-secondary btn-sm" onClick={openIshare}>
+                          Replace certificate
+                        </button>
+                        <button className="btn btn-secondary btn-sm" onClick={() => setConfirmRemoveIshare(true)}>
+                          Remove
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-muted" style={{ fontSize: "12px" }}>
+                          Not set - the connector acts as the data space's own iSHARE party.
+                        </span>
+                        <button className="btn btn-secondary btn-sm" onClick={openIshare}>
+                          Set up
+                        </button>
                   </>
                 )}
               </span>
+                </>
+              )}
             </div>
             {vcNotice && (
               <div className={vcNoticeError ? "error-banner" : "success-banner"} style={{ marginBottom: "12px" }}>
@@ -503,7 +558,11 @@ export function ConnectorsPage() {
         keyFn={(c) => c.id}
         loading={loading}
         error={error || actionError}
-        emptyMessage="No connectors registered yet. Add your first connector to request credentials."
+        emptyMessage={
+          ishare
+            ? "No connectors registered yet. Add your first connector to request credentials."
+            : "No connectors registered yet. Add your first connector to request credentials and appear in the federated catalog."
+        }
         onRefresh={fetchConnectors}
         headerExtra={
           <button className="btn btn-primary btn-sm" onClick={openAdd}>+ Add connector</button>
@@ -556,15 +615,45 @@ export function ConnectorsPage() {
                   placeholder="https://your-ih/api/identity (optional)"
                 />
               </div>
-              <div className="form-field">
-                <label>DSP URL</label>
-                <input
-                  type="url"
-                  value={form.dsp_url ?? ""}
-                  onChange={(e) => update("dsp_url", e.target.value)}
-                  placeholder="https://your-connector/api/dsp (optional)"
-                />
-              </div>
+              {ishare ? (
+                <div className="form-field">
+                  <label>DSP URL</label>
+                  <input
+                    type="url"
+                    value={form.dsp_url ?? ""}
+                    onChange={(e) => update("dsp_url", e.target.value)}
+                    placeholder="https://your-connector/api/dsp (optional)"
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="form-field">
+                    <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={!!form.visible_in_catalog}
+                        onChange={(e) => update("visible_in_catalog", e.target.checked)}
+                      />
+                      Visible in federated catalog
+                    </label>
+                  </div>
+                  {form.visible_in_catalog && (
+                    <div className="form-field">
+                      <label>DSP URL *</label>
+                      <input
+                        required
+                        type="url"
+                        value={form.dsp_url ?? ""}
+                        onChange={(e) => update("dsp_url", e.target.value)}
+                        placeholder="https://your-connector/api/dsp"
+                      />
+                      <small className="text-muted" style={{ fontSize: "12px" }}>
+                        Required to register the connector in the Federated Catalog.
+                      </small>
+                    </div>
+                  )}
+                </>
+              )}
               {formError && <div className="error-banner">{formError}</div>}
               <div className="modal-actions">
                 <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -589,7 +678,8 @@ export function ConnectorsPage() {
           <div className="modal">
             <h3>Delete connector</h3>
             <p>
-              This removes <strong>{deleting.name}</strong>. Issued credentials are kept.
+              This removes <strong>{deleting.name}</strong>
+              {deleting.visible_in_catalog ? " and its federated catalog entry" : ""}. Issued credentials are kept.
             </p>
             <div className="modal-actions">
               <button className="btn btn-danger" onClick={handleDelete}>Delete</button>
@@ -632,25 +722,43 @@ export function ConnectorsPage() {
                 </div>
               </div>
               <div className="form-field">
-                <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
-                  <input
-                    type="checkbox"
-                    checked={vcWantsIshare}
-                    onChange={(e) => setVcWantsIshare(e.target.checked)}
-                  />
-                  I am a party in the iSHARE Participant Registry
-                </label>
-                <small className="text-muted" style={{ fontSize: "12px" }}>
-                  Only if your organisation has its own EORI and certificate. You can add them later.
-                </small>
+                {ishare ? (
+                  <>
+                    <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={vcWantsIshare}
+                        onChange={(e) => setVcWantsIshare(e.target.checked)}
+                      />
+                      I am a party in the iSHARE Participant Registry
+                    </label>
+                    <small className="text-muted" style={{ fontSize: "12px" }}>
+                      Only if your organisation has its own EORI and certificate. You can add them later.
+                    </small>
+                  </>
+                ) : (
+                  <>
+                    <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={vcVisible}
+                        onChange={(e) => setVcVisible(e.target.checked)}
+                      />
+                      Make visible in the federated catalog
+                    </label>
+                    <small className="text-muted" style={{ fontSize: "12px", wordBreak: "break-all" }}>
+                      The DSP URL is constructed automatically - no need to enter one.
+                    </small>
+                  </>
+                )}
               </div>
-              {vcWantsIshare && <IShareIdentityForm onChange={setVcIshare} />}
+              {ishare && vcWantsIshare && <IShareIdentityForm onChange={setVcIshare} />}
               {vcError && <div className="error-banner">{vcError}</div>}
               <div className="modal-actions">
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={vcSaving || !vcLogin.trim() || (vcWantsIshare && !vcIshare)}
+                  disabled={vcSaving || !vcLogin.trim() || (ishare && vcWantsIshare && !vcIshare)}
                 >
                   {vcSaving ? "Registering..." : "Register"}
                 </button>
@@ -738,7 +846,7 @@ export function ConnectorsPage() {
             <h3>Offboard from the virtual connector</h3>
             <p>
               This permanently removes your participant context from the connector and its Identity
-              Hub, your issued credentials, and your connector login
+              Hub, your issued credentials, {ishare ? "and" : "the catalog entry, and"} your connector login
               (<code>{vcInfo?.keycloak_username}</code>). You can register again afterwards.
             </p>
             {actionError && <div className="error-banner">{actionError}</div>}

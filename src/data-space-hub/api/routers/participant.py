@@ -2,6 +2,7 @@ from typing import Annotated, List, Optional
 from uuid import UUID, uuid4
 
 from api.core.logging_config import setup_logging
+from api.core.settings import OnboardingSettings
 from api.models.dto.requests import (
     ConnectorCreateRequest,
     ConnectorUpdateRequest,
@@ -18,7 +19,12 @@ from api.models.dto.responses import (
 )
 from api.services.app import participant_service, virtual_registration_service
 from api.services.clients import async_postgres_service, federated_catalog_service
-from api.services.helper import get_bearer_token, get_current_or_external_participant, require_admin_token
+from api.services.helper import (
+    get_bearer_token,
+    get_onboarding_participant,
+    require_admin_token,
+    require_ishare_onboarding,
+)
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 
 logger = setup_logging()
@@ -64,7 +70,7 @@ async def _ensure_did_free_in_fc(did: str, exclude_connector_id=None) -> None:
     status_code=status.HTTP_200_OK,
     summary="Get own participant (with connectors)",
 )
-async def get_me_participant(participant=Depends(get_current_or_external_participant)):
+async def get_me_participant(participant=Depends(get_onboarding_participant)):
     return participant.to_dict()
 
 
@@ -73,7 +79,7 @@ async def get_me_participant(participant=Depends(get_current_or_external_partici
     status_code=status.HTTP_200_OK,
     summary="List own connectors",
 )
-async def list_my_connectors(participant=Depends(get_current_or_external_participant)):
+async def list_my_connectors(participant=Depends(get_onboarding_participant)):
     connectors = await async_postgres_service.list_connectors(participant.id)
     return [c.to_dict() for c in connectors]
 
@@ -85,7 +91,7 @@ async def list_my_connectors(participant=Depends(get_current_or_external_partici
 )
 async def create_my_connector(
     body: Annotated[ConnectorCreateRequest, Body()],
-    participant=Depends(get_current_or_external_participant),
+    participant=Depends(get_onboarding_participant),
 ):
     if body.visible_in_catalog:
         await _ensure_did_free_in_fc(body.did)
@@ -121,7 +127,7 @@ async def create_my_connector(
     response_model=VirtualConnectorInfoResponse,
     summary="Get the participant's virtual connector registration",
 )
-async def get_virtual_connector_registration(participant=Depends(get_current_or_external_participant)):
+async def get_virtual_connector_registration(participant=Depends(get_onboarding_participant)):
     """Returns the current virtual-connector registration (login, DID, connector
     password, catalog visibility) or `{registered: false}`."""
     return await virtual_registration_service.get_registration(participant)
@@ -135,12 +141,14 @@ async def get_virtual_connector_registration(participant=Depends(get_current_or_
 )
 async def register_virtual_connector(
     body: Annotated[VirtualConnectorRegistrationRequest, Body()],
-    participant=Depends(get_current_or_external_participant),
+    participant=Depends(get_onboarding_participant),
 ):
     """Provisions a participant context in the shared virtual connector and its
     Identity Hub, issues VCs, and creates a dedicated Keycloak user. The chosen
     `login` becomes the participant context id and the last segment of the DID.
     Fails if the participant is already registered (offboard first)."""
+    if body.ishare and not OnboardingSettings.ishare:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="iSHARE identities are not supported here")
     return await virtual_registration_service.register(
         participant, body.login, body.visible_in_catalog, body.ishare
     )
@@ -148,13 +156,14 @@ async def register_virtual_connector(
 
 @router.put(
     "/me/virtual-connector-registration/ishare-identity",
+    dependencies=[Depends(require_ishare_onboarding)],
     status_code=status.HTTP_200_OK,
     response_model=IShareIdentityResponse,
     summary="Set or replace the managed connector's iSHARE identity",
 )
 async def set_ishare_identity(
     body: Annotated[IShareIdentityRequest, Body()],
-    participant=Depends(get_current_or_external_participant),
+    participant=Depends(get_onboarding_participant),
 ):
     """Stores the participant's iSHARE party id and its CA-issued key and certificate.
     The material is written into the virtual connector's vault and referenced from the
@@ -165,11 +174,12 @@ async def set_ishare_identity(
 
 @router.delete(
     "/me/virtual-connector-registration/ishare-identity",
+    dependencies=[Depends(require_ishare_onboarding)],
     status_code=status.HTTP_200_OK,
     response_model=SimpleMessageResponse,
     summary="Remove the managed connector's iSHARE identity",
 )
-async def remove_ishare_identity(participant=Depends(get_current_or_external_participant)):
+async def remove_ishare_identity(participant=Depends(get_onboarding_participant)):
     """Deletes the key and certificate from the vault and drops the party id from the
     participant context config; the context falls back to the host party."""
     return await virtual_registration_service.remove_ishare_identity(participant)
@@ -181,7 +191,7 @@ async def remove_ishare_identity(participant=Depends(get_current_or_external_par
     response_model=SimpleMessageResponse,
     summary="Offboard from the dataspace's virtual connector",
 )
-async def offboard_virtual_connector(participant=Depends(get_current_or_external_participant)):
+async def offboard_virtual_connector(participant=Depends(get_onboarding_participant)):
     """Removes everything the registration created (connector + Identity Hub
     participant contexts, Keycloak user, catalog entry, issued credentials),
     freeing the login for reuse."""
@@ -196,7 +206,7 @@ async def offboard_virtual_connector(participant=Depends(get_current_or_external
 async def update_my_connector(
     connector_id: UUID,
     body: Annotated[ConnectorUpdateRequest, Body()],
-    participant=Depends(get_current_or_external_participant),
+    participant=Depends(get_onboarding_participant),
 ):
     connector = await async_postgres_service.get_connector(connector_id)
     if not connector or connector.participant_id != participant.id:
@@ -250,7 +260,7 @@ async def update_my_connector(
     status_code=status.HTTP_200_OK,
     summary="Delete a connector",
 )
-async def delete_my_connector(connector_id: UUID, participant=Depends(get_current_or_external_participant)):
+async def delete_my_connector(connector_id: UUID, participant=Depends(get_onboarding_participant)):
     connector = await async_postgres_service.get_connector(connector_id)
     if not connector or connector.participant_id != participant.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connector not found")

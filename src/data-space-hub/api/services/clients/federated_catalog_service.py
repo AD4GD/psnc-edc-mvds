@@ -1,9 +1,14 @@
 from api.core.logging_config import setup_logging
-from api.core.settings import FederatedCatalogSettings
+from api.core.settings import FederatedCatalogSettings, OnboardingSettings
 import httpx
 from fastapi import FastAPI, HTTPException
 
 logger = setup_logging()
+
+def _pushes_targets() -> bool:
+    configured = FederatedCatalogSettings.push_targets
+    return configured if configured is not None else not OnboardingSettings.ishare
+
 
 class FederatedCatalogService:
 
@@ -16,7 +21,7 @@ class FederatedCatalogService:
         The FC keys target nodes by the DID (node id doubles as the DSP
         counterPartyId), so there is exactly one entry per DID.
         """
-        if not FederatedCatalogSettings.push_targets:
+        if not _pushes_targets():
             logger.info(f"Not pushing '{did}' to the Federated Catalog: it discovers targets itself")
             return {}
         url = f"{FederatedCatalogSettings.targets_url}/v1/targets"
@@ -40,7 +45,7 @@ class FederatedCatalogService:
         literal %3A, which the FC's servlet container would percent-decode out of a path
         param. Returns False when the node was already gone (404).
         """
-        if not FederatedCatalogSettings.push_targets:
+        if not _pushes_targets():
             return False
         url = f"{FederatedCatalogSettings.targets_url}/v1/targets/delete"
         headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}

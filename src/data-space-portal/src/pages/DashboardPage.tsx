@@ -150,6 +150,16 @@ export function DashboardPage() {
                   )}
                 </span>
               </div>
+              {user.onboarding_mode !== "ishare" && (
+                <div className="detail-row">
+                  <span className="detail-label">Federated Catalog</span>
+                  <span className="detail-value">
+                    {c.visible_in_catalog
+                      ? <span className="badge badge-onboarded">visible</span>
+                      : <span className="text-muted">hidden</span>}
+                  </span>
+                </div>
+              )}
             </div>
           ))
         )}

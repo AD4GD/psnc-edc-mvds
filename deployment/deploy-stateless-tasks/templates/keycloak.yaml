@@ -49,7 +49,7 @@
 
             containers:
               - name: "{{ component }}"
-                image: "{{ registry_domain }}/{{ registry_project }}/{{ registry_application }}/identity-provider:{{ stateless_services_image_tag }}"
+                image: "{{ registry_domain }}/{{ registry_project }}/{{ registry_application }}/{{ keycloak_image_name | default('identity-provider') }}:{{ stateless_services_image_tag }}"
                 imagePullPolicy: "{{ stateless_services_image_pull_policy }}"
 
                 securityContext:

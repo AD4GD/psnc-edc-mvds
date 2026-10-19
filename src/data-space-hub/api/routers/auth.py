@@ -1,4 +1,5 @@
 from api.core.logging_config import setup_logging
+from api.core.settings import OnboardingSettings
 from api.services.clients import async_postgres_service, keycloak_service
 from api.services.helper import get_bearer_token
 from fastapi import APIRouter, Depends, status
@@ -37,9 +38,9 @@ async def get_me(token: str = Depends(get_bearer_token)):
         # Look up participant by Keycloak sub (keycloak_id column)
         participant = None
         participant_id = None
-        # A logged-in non-admin with no local participant record is treated as an
-        # external user. Currently the only external origin is the Participants
-        # Registry, so we default to that instead of inspecting the token.
+        # With iSHARE onboarding a logged-in non-admin with no local participant record is an
+        # external user: the Participants Registry is the only external origin, so the token
+        # is not inspected.
         is_external = False
         if user_id:
             try:
@@ -48,7 +49,7 @@ async def get_me(token: str = Depends(get_bearer_token)):
                     participant = p.to_dict()
                     participant_id = str(p.id)
                     is_external = bool(p.is_external)
-                elif not is_admin:
+                elif not is_admin and OnboardingSettings.ishare:
                     is_external = True
             except Exception:
                 logger.warning(f"Could not load participant for keycloak_id {user_id}")
@@ -60,6 +61,7 @@ async def get_me(token: str = Depends(get_bearer_token)):
             "preferred_username": preferred_username,
             "is_admin": is_admin,
             "is_external": is_external,
+            "onboarding_mode": OnboardingSettings.mode,
             "roles": realm_roles,
             "participant_id": participant_id,
             "participant": participant,

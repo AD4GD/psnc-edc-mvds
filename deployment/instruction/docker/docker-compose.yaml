@@ -203,7 +203,7 @@ services:
 
   keycloak:
     profiles: ["keycloak"]
-    image: ${IMAGE_REGISTRY}/identity-provider:${IMAGE_TAG}
+    image: ${IMAGE_REGISTRY}/${KEYCLOAK_IMAGE_NAME:-identity-provider}:${IMAGE_TAG}
     restart: unless-stopped
     env_file:
       - ./.generated/secrets/keycloak.env

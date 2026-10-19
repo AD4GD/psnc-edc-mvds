@@ -1,65 +1,31 @@
 #
-#    Merged Keycloak image (Data Space Hub + iSHARE Onboarding Portal).
+#    Copyright 2024 sovity GmbH
 #
-#    Single Keycloak instance hosting a shared "Organizations" realm used by
-#    both the Data Space Hub services and the iSHARE Onboarding Portal.
+#    Licensed under the Apache License, Version 2.0 (the "License");
+#    you may not use this file except in compliance with the License.
+#    You may obtain a copy of the License at
 #
-#    Custom SPI providers (from the Onboarding Portal):
-#      - portal-link-authenticated-user  (Authenticator)
-#      - eherkenning-claim-sync          (EventListener)
-#      - proposal-email-provider         (RealmResourceProvider / REST)
+#        http://www.apache.org/licenses/LICENSE-2.0
 #
-#    The legacy sovity "dat-extension" (IDS DAT mapper) and the DAPS realm
-#    have been removed.
+#    Unless required by applicable law or agreed to in writing, software
+#    distributed under the License is distributed on an "AS IS" BASIS,
+#    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#    See the License for the specific language governing permissions and
+#    limitations under the License.
+#
+#    SPDX-License-Identifier: Apache-2.0
 #
 
 ARG KC_VERSION=26.7.3
 
-# ---- Stage 1: build the Onboarding Portal Keycloak SPI provider jar ----
-FROM maven:3-eclipse-temurin-17 AS provider-builder
+FROM maven:3-eclipse-temurin-17 AS builder
 ARG KC_VERSION
-WORKDIR /home/obp-provider
-COPY ./keycloak/providers/obp/ ./
-# -D overrides the provider pom's pinned keycloak.version, so it tracks KC_VERSION
-RUN mvn -D "keycloak.version=${KC_VERSION}" clean package
 
-# ---- Stage 2: prepare Keycloak with providers, theme and realm import ----
-FROM quay.io/keycloak/keycloak:${KC_VERSION} AS builder
+WORKDIR /home/app
+COPY ./docker/identity-provider/* ./
+RUN mvn -D "version.keycloak=${KC_VERSION}" clean package
 
-ENV KC_FEATURES=scripts,preview \
-    KC_DB=postgres
-
-# custom SPI providers
-COPY --from=provider-builder /home/obp-provider/target/proposal-email-provider-*.jar /opt/keycloak/providers/
-
-# themes (custom + sovity)
-COPY ./keycloak/themes/ /opt/keycloak/themes/
-
-# entrypoint with post-start bootstrap (eHerkenning broker flow, event listener, client sync)
-COPY --chmod=0555 ./keycloak/entrypoint.sh /usr/local/bin/kc-entrypoint.sh
-
-# pre-augment the keycloak image (providers/themes registered)
-RUN /opt/keycloak/bin/kc.sh build
-
-# ---- Stage 3: runtime ----
 FROM quay.io/keycloak/keycloak:${KC_VERSION}
+COPY --from=builder /home/app/target/dat-extension.jar /opt/keycloak/providers/dat-extension.jar
 
-ENV KC_FEATURES=scripts,preview \
-    KC_DB=postgres
-
-COPY --from=builder /opt/keycloak/ /opt/keycloak/
-COPY --from=builder /usr/local/bin/kc-entrypoint.sh /usr/local/bin/kc-entrypoint.sh
-
-# realm templates: the entrypoint picks one via KC_REALM_PROFILE
-# (dataspace | participant), expands ${VAR} tokens from the environment and
-# writes the result into data/import for `start --import-realm`.
-COPY ./keycloak/realm/onboarding-realm.json /opt/keycloak/data/import-templates/onboarding-realm.json
-COPY ./keycloak/realm/participant-realm.json /opt/keycloak/data/import-templates/participant-realm.json
-
-USER root
-RUN mkdir -p /opt/keycloak/data/import && \
-    chmod -R a+rX /opt/keycloak/data/import-templates && \
-    chmod -R a+rwX /opt/keycloak/data/import
-USER 1000
-
-ENTRYPOINT ["/usr/local/bin/kc-entrypoint.sh"]
+CMD ["start", "--http-enabled=true"]

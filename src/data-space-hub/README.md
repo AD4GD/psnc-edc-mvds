@@ -32,6 +32,17 @@ offboard route).
 - Entries with no matching connector are dropped from the catalog alone; `404` only when
   neither the catalog nor the DB knows the DID.
 
+## Onboarding mode
+
+`ONBOARDING_MODE` picks how participants come in; the default is `default`.
+
+| | `default` | `ishare` |
+| --- | --- | --- |
+| participant | must be onboarded here first | created on first use for any signed-in user (the Participants Registry has already vetted them) |
+| `/auth/me` | `is_external` is false without a participant record | `is_external` is true; `onboarding_mode` tells the portal which flow to show |
+| `.../virtual-connector-registration/ishare-identity` | 404, and `register` rejects the `ishare` block | available |
+| push to the Federated Catalog | yes, unless `FEDERATED_CATALOG_PUSH_TARGETS=false` | no, unless `FEDERATED_CATALOG_PUSH_TARGETS=true` |
+
 ## Virtual connector key naming
 Two different identifiers, do not merge them (`api/services/clients/virtual_connector_service.py`):
 

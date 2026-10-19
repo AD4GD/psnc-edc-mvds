@@ -87,6 +87,7 @@ federatedcatalog_configmap__05_defaults:
   ISHARE_PR_AUD: did:ishare:EU.NL.NTRPL-12345678
   ISHARE_VAULT_KEY_SECRET: ishare-private-key
   ISHARE_VAULT_CERT_SECRET: ishare-certificate-chain
+  PSNC_FC_TARGETS_SOURCE: ishare
   ISHARE_AUTO_INIT: true
   ISHARE_CAPABILITIES_TEMPLATE: capabilities-template-fc.json
   ISHARE_CAPABILITIES_TOKEN_VALIDITY: 30

@@ -626,3 +626,6 @@ routes:
     host: "{{ mail_service_address | regex_replace('^https?://', '') }}"
     service: "{{ application }}-mailservice"
     target_port: receiver
+
+# Keycloak with the Onboarding Portal providers and the shared Organizations realm
+keycloak_image_name: identity-provider-ishare

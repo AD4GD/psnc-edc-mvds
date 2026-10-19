@@ -151,6 +151,8 @@ ishare.capabilities.token.validity=30
 # request fail with 401. A party whose DID cannot be resolved is skipped (no DCP handshake possible).
 # On PR failure the last successfully resolved list is kept. insert/remove via the
 # /api/targets management API are no-ops (the PR is the single source of truth).
+# Off unless selected: 'sql' (default) leaves the stored directory in place.
+psnc.fc.targets.source=ishare
 # Only parties holding an agreement for this dataspace id (client-side filter, empty = all):
 ishare.nodes.dataspace.id=EU.DS.GND.SAGE
 # Minimum age in seconds before re-fetching from the PR (default 60):
@@ -189,7 +191,7 @@ ishare.guard.dataspace.id=EU.DS.GND.SAGE
 # compared exactly with the identity above, so an EORI never matches:
 ishare.guard.allowed.ids=did:web:fc-ih%3A7103:piotr
 # Defaults:
-# ishare.guard.enabled=true
+# ishare.guard.enabled=true when iShare Core is configured, false otherwise
 # ishare.guard.refresh.seconds=300
 # ishare.guard.did.feature.ids=identity-hub-did
 # ishare.guard.adherence.active.only=true
@@ -211,6 +213,9 @@ Claim mapping:
 There is **no** `ishare.capabilities.hostname` and **no** `ishare.party.id`: the participant identity is the single `ishare.client.id`, and feature URLs are built from the incoming request's host.
 
 ## REST API
+
+The endpoints are off by default: they return a live PR token without authentication. Set
+`ishare.pr.api.enabled=true` to expose them.
 
 After starting the stack with docker compose, the API is exposed on the host using these ports:
 

@@ -10,6 +10,7 @@ interface UserInfo {
   preferred_username: string;
   is_admin: boolean;
   is_external: boolean;
+  onboarding_mode: "default" | "ishare";
   roles: string[];
   participant_id: string | null;
   participant: Participant | null;

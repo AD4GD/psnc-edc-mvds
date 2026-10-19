@@ -42,7 +42,7 @@ public class IShareDataspaceGuardExtension implements ServiceExtension {
 
     public static final String NAME = "iShare Dataspace Guard Extension";
 
-    @Setting(description = "Enable the dataspace membership guard on incoming DSP requests", defaultValue = "true")
+    @Setting(description = "Enable the dataspace membership guard on incoming DSP requests. Default: on when iShare Core is configured, off otherwise", defaultValue = "")
     public static final String GUARD_ENABLED = "ishare.guard.enabled";
 
     @Setting(description = "Guard mode: 'enforce' rejects non-members, 'audit' only logs would-be denials", defaultValue = "audit")
@@ -96,9 +96,9 @@ public class IShareDataspaceGuardExtension implements ServiceExtension {
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-        enabled = Boolean.parseBoolean(context.getSetting(GUARD_ENABLED, "true"));
+        enabled = context.getSetting(GUARD_ENABLED, Boolean.toString(prClient != null)).trim().equalsIgnoreCase("true");
         if (!enabled) {
-            monitor.info("iShare Dataspace Guard is disabled (" + GUARD_ENABLED + "=false)");
+            monitor.info("iShare Dataspace Guard is disabled (" + GUARD_ENABLED + " is false or iShare Core is not configured)");
             return;
         }
 

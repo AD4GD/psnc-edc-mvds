@@ -5,6 +5,7 @@ set -eu
 # start, so the same image serves both Keycloak roles:
 #   dataspace   - shared Organizations realm for DSH + Onboarding Portal (default)
 #   participant - participant Organizations realm (data-space-users, federated-catalog)
+#   none        - import nothing, the realm is managed elsewhere
 # KC_IMPORT_FILE, when set, overrides the profile with an explicit template path.
 KC_REALM_PROFILE="${KC_REALM_PROFILE:-dataspace}"
 TEMPLATE_DIR="/opt/keycloak/data/import-templates"
@@ -13,8 +14,9 @@ IMPORT_DIR="/opt/keycloak/data/import"
 case "$KC_REALM_PROFILE" in
   dataspace)   PROFILE_TEMPLATE="$TEMPLATE_DIR/onboarding-realm.json" ;;
   participant) PROFILE_TEMPLATE="$TEMPLATE_DIR/participant-realm.json" ;;
+  none)        PROFILE_TEMPLATE="" ;;
   *)
-    echo "[kc-entrypoint] unknown KC_REALM_PROFILE '$KC_REALM_PROFILE' (expected: dataspace | participant)" >&2
+    echo "[kc-entrypoint] unknown KC_REALM_PROFILE '$KC_REALM_PROFILE' (expected: dataspace | participant | none)" >&2
     exit 1
     ;;
 esac
@@ -22,10 +24,10 @@ esac
 IMP="${KC_IMPORT_FILE:-$PROFILE_TEMPLATE}"
 
 echo "[kc-entrypoint] realm profile: $KC_REALM_PROFILE, import template: $IMP"
-if [ ! -f "$IMP" ]; then
+if [ -n "$IMP" ] && [ ! -f "$IMP" ]; then
   echo "[kc-entrypoint] MISSING: $IMP" >&2
 fi
-if [ ! -r "$IMP" ]; then
+if [ -n "$IMP" ] && [ ! -r "$IMP" ]; then
   echo "[kc-entrypoint] NOT READABLE: $IMP" >&2
   ls -l "$IMP" || true
 fi
@@ -51,6 +53,7 @@ fi
 materialize_realm_import() {
   SRC="$IMP"
   DST="/tmp/realm-export.materialized.json"
+  [ -n "$SRC" ] || return 0
   [ -f "$SRC" ] || { echo "[kc-entrypoint] realm import source missing, skipping materialization" >&2; return 0; }
   cp "$SRC" "$DST"
   # iterate over the unique ${VAR} tokens actually present in the file

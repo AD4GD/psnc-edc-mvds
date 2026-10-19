@@ -184,7 +184,7 @@ services:
       "
 
   data-space-keycloak:
-    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-provider:${IMAGE_TAG}
+    image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-provider-ishare:${IMAGE_TAG}
     restart: always
     environment:
       KC_DB: postgres
