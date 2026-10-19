@@ -21,3 +21,51 @@ Do not comment:
 Length: one or two lines. A docstring is one line unless there is a real quirk to
 record. If an explanation needs a paragraph, it belongs in the module's README, with
 the comment pointing there.
+
+## Jira
+
+Jira is at https://support.pcss.pl, REST API v2, project `DEM` (demeter). The token is in
+`~/.config/jira-pat` (send as `Authorization: Bearer`). Never print it or put it in the repo.
+
+Not every piece of work gets a ticket: it depends on what the work is. Create one for a change
+that is delivered (feature, fix, improvement, maintenance); skip it for questions, analysis and
+throwaway experiments. When unsure, ask.
+
+Creating an issue:
+
+- type by the nature of the work (`issuetype.name`); `Zadanie` is the default, about 85% of DEM:
+  `Zadanie` (general task), `Błąd w programie` (bug), `Nowa funkcja` (new capability),
+  `Ulepszenie` (improving something that exists), `Epika` (groups other issues), `Maintenance`
+  (upkeep); `Access`, `Agreement` and `Test` are for other purposes
+- component, usually `edc-connector`; others: `edc-ui`, `dpi-enabler`, `dpi-enabler-ui`,
+  `demeter-sso`, `pipelines`, `benchmarking`, `grlc`, `sta`, `semantic-annotation`,
+  `pollination-ui`
+- priority `Wysoki` unless told otherwise; set it by id (`{"id": "2"}`), the name is rejected
+- summary and description in English, description in Jira wiki markup
+- CC (`customfield_10838`, multi-user picker, set as `[{"name": "<user>"}]`) is not the watcher
+  list. Mateusz (`mswiercz`) and Daniel (`dparkhanovich`) must both be on the issue: when Mateusz
+  creates it Daniel goes into CC, when Daniel creates it Mateusz goes into CC
+- when Mateusz asks to start work, move it to "W toku"
+
+Changing status: `GET /issue/{key}/transitions?expand=transitions.fields` first. Transition ids
+differ per current status, so pick by name, never by remembered id.
+`POST /issue/{key}/transitions`:
+
+| to | transition | body |
+| --- | --- | --- |
+| W toku | `Start Progress` (from Do zrobienia) | `{"transition": {"id": "<id>"}}` |
+| In tests | `Pass to tests` | also `"fields": {"resolution": {"name": "Gotowe"}}` |
+| In Review | `Pass to review` | also the resolution |
+| Zamknięte | `Close` | also the resolution |
+| Do zrobienia | `Stop Progress` | none |
+
+The resolution is required by those three transitions. Allowed names: `Gotowe`, `Won't Do`,
+`Duplikat`, `Nie można odtworzyć`, `Not A Bug`. Use `Gotowe` for finished work and ask before
+any other. Other statuses: `Suspended`, `Needs Explanation`.
+
+Branches:
+
+- name `DEM-<number>_<Short_Name>`
+- usually cut from `origin/develop` with no upstream set (a stray `git push` must not land on develop)
+- occasionally several tickets share one branch, or the base is not develop; Mateusz says so
+  when that is the case, so do not assume
