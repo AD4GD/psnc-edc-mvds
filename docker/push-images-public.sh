@@ -4,62 +4,49 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 # Publish images to public DockerHub (https://hub.docker.com/u/psncedcmvds)
 #
-# This script is intentionally branch-agnostic: everything that differs between
-# branches comes in as CI variables, so the file merges cleanly between
-# develop / CEADS-related / DEM-579_PR-extension and any future variant.
+# develop serves every project now, so the tag an image is published under is
+# chosen when the job is run, not derived from the branch:
 #
-# No branch name appears anywhere in this script or in .gitlab-ci.yml. The
-# branch -> variant mapping lives in ONE GitLab CI/CD project variable, so it
-# applies to every branch and every pipeline at once and never has to be merged
-# between branches.
+#   <tag>-latest         moving pointer to the newest build of that project
+#   <tag>-<short-sha>    immutable, always published, use it to pin
+#   <tag>-<git-tag>      only on tag pipelines
+#   <tag>-<extra-tag>    optional, from PUBLIC_IMAGE_EXTRA_TAG
+#   latest / <git-tag>   only when PUBLIC_IMAGE_MOVE_LATEST=true
 #
-# Input variables (project CI/CD variables, or typed into the "Run job" form of
-# the manual "Publish images to public DockerHub" job):
+# The bare tags are what the deployment instructions and the k8s vars still
+# reference, so they move only on request - never as a side effect of picking a
+# tag that happens to be spelled "main".
 #
-#   PUBLIC_IMAGE_VARIANT_MAP   semicolon separated <ref>=<variant> pairs, e.g.
-#                              "develop=main;master=main;@tag=main;
-#                               CEADS-related=ceads;DEM-579_PR-extension=sage"
-#                              Looked up by branch name; the literal key "@tag"
-#                              matches tag pipelines (which have no branch).
-#                              Git forbids spaces in ref names and CI/CD variables
-#                              cannot contain spaces, so semicolon is used.
-#   PUBLIC_IMAGE_VARIANT       optional explicit override, wins over the map.
-#                              Type it into the manual job to publish from a
-#                              branch that is not mapped (use a fresh variant
-#                              name - it gets its own tag namespace and its own
-#                              retention window, so it cannot disturb others).
-#   PUBLIC_IMAGE_UNPREFIXED_VARIANT
-#                              optional, the ONE variant that additionally owns
-#                              the bare :latest (and bare :<git-tag> on tag
-#                              pipelines), for backwards compatibility with the
-#                              deployment instructions. Set it to "main".
-#                              The bare tags are only written when the variant
-#                              was resolved FROM THE MAP - typing
-#                              PUBLIC_IMAGE_VARIANT=main by hand on a feature
-#                              branch can never move the bare :latest.
-#   PUBLIC_IMAGES            optional, space separated override of the image
-#                            list below (useful when a variant ships a subset)
-#   PUBLIC_IMAGE_KEEP        optional, default 5 - how many <variant>-<sha> tags
-#                            to keep per image PER VARIANT; 0 disables pruning
-#   PUBLIC_IMAGE_PROTECT     optional, space separated tags that are never
-#                            pruned (e.g. a sha tag a production deployment
-#                            is currently pinned to)
+# Input variables (CI/CD variables, or the job inputs of the manual
+# "Publish images to public DockerHub" job in .gitlab-ci.yml):
 #
-# Resulting tag scheme, per image:
-#
-#   <variant>-latest         moving pointer to the newest build of the variant
-#   <variant>-<short-sha>    immutable, always published, use it to pin
-#   <variant>-<git-tag>      only on tag pipelines
-#   latest / <git-tag>       only for PUBLIC_IMAGE_UNPREFIXED_VARIANT (mainline)
+#   PUBLIC_IMAGE_VARIANT       tag prefix to publish: main, ceads or sage.
+#                              Required - an empty tag is refused.
+#   PUBLIC_IMAGE_CUSTOM_VARIANT
+#                              optional free-form override, wins over
+#                              PUBLIC_IMAGE_VARIANT. For a one-off publish under
+#                              a tag that is not in the list (e.g. an issue key);
+#                              it gets its own tag namespace and retention window.
+#   PUBLIC_IMAGE_MOVE_LATEST   optional "true" - also move the bare :latest and,
+#                              on tag pipelines, the bare :<git-tag>.
+#   PUBLIC_IMAGE_EXTRA_TAG     optional additional "<variant>-<extra>" tag, e.g.
+#                              a release version.
+#   PUBLIC_IMAGES              optional, space separated override of the image
+#                              list below (useful when a variant ships a subset)
+#   PUBLIC_IMAGE_KEEP          optional, default 5 - how many <variant>-<sha>
+#                              tags to keep per image PER VARIANT; 0 disables
+#   PUBLIC_IMAGE_PROTECT       optional, space separated tags that are never
+#                              pruned (e.g. a sha tag a production deployment
+#                              is currently pinned to)
 #
 # Note: DockerHub tags cannot contain "/" and repository names are exactly
 # <namespace>/<repo>, so "sage/connector" is not an option - the "<variant>-"
-# tag prefix is what keeps the variants apart.
+# tag prefix is what keeps the projects apart.
 #
-# Retention: pruning counts tags PER VARIANT, so a busy variant can never push
-# a quiet variant's tags out of the retention window. It only ever considers
-# tags matching ^<variant>-<hex sha>$ - moving tags (<variant>-latest, latest)
-# and release tags (<variant>-v1.2.3, v1.2.3) are never touched.
+# Retention: pruning counts tags PER VARIANT, so a busy project can never push
+# a quiet project's tags out of the retention window. It only ever considers
+# tags matching ^<variant>-<hex sha>$ - moving tags (<variant>-latest, latest),
+# extra tags and release tags (<variant>-v1.2.3, v1.2.3) are never touched.
 # ---------------------------------------------------------------------------
 
 DOCKER_REPO="psncedcmvds" # username on DockerHub
@@ -74,58 +61,47 @@ SRC_TAG="commit-${CI_COMMIT_SHA}"
 
 GIT_TAG="${CI_COMMIT_TAG:-}"
 
-# Tag pipelines have no branch, so they are looked up under the literal "@tag".
-MAP_KEY="${CI_COMMIT_BRANCH:-}"
-[ -z "${MAP_KEY}" ] && [ -n "${GIT_TAG}" ] && MAP_KEY="@tag"
-
-map_lookup() {
-  local pair
-  IFS=';' read -ra pairs <<< "${PUBLIC_IMAGE_VARIANT_MAP:-}"
-  for pair in "${pairs[@]}"; do
-    case "${pair}" in
-      "$1="*)
-        printf '%s' "${pair#*=}"
-        return 0
-        ;;
-    esac
-  done
-  return 1
-}
-
-# An explicitly supplied variant wins; otherwise resolve the ref through the map.
-# Tracking WHERE the variant came from is what keeps the bare :latest safe below.
-if [ -n "${PUBLIC_IMAGE_VARIANT:-}" ]; then
+# A free-form value wins over the selection; an empty result is refused so a
+# publish always has a destination.
+if [ -n "${PUBLIC_IMAGE_CUSTOM_VARIANT:-}" ]; then
+  VARIANT="${PUBLIC_IMAGE_CUSTOM_VARIANT}"
+  VARIANT_SOURCE="PUBLIC_IMAGE_CUSTOM_VARIANT"
+elif [ -n "${PUBLIC_IMAGE_VARIANT:-}" ]; then
   VARIANT="${PUBLIC_IMAGE_VARIANT}"
-  VARIANT_SOURCE="explicit override"
-elif VARIANT="$(map_lookup "${MAP_KEY}")"; then
-  VARIANT_SOURCE="PUBLIC_IMAGE_VARIANT_MAP[${MAP_KEY}]"
+  VARIANT_SOURCE="PUBLIC_IMAGE_VARIANT"
 else
   echo "=================================================================="
   echo " PUBLISHING BLOCKED"
   echo "------------------------------------------------------------------"
-  echo " Cannot determine which image variant to publish for '${MAP_KEY:-unknown ref}'."
+  echo " No image tag selected."
   echo ""
-  echo " Either add the ref to the PUBLIC_IMAGE_VARIANT_MAP project variable"
-  echo " (Settings > CI/CD > Variables), e.g. append:"
-  echo "     ${MAP_KEY:-<branch>}=<variant>"
-  echo ""
-  echo " or re-run this manual job with PUBLIC_IMAGE_VARIANT set to a variant"
-  echo " name for a one-off publish. Pick a NEW name (e.g. the issue key) so it"
-  echo " gets its own tag namespace and cannot overwrite another branch."
-  echo ""
-  echo " Current map: ${PUBLIC_IMAGE_VARIANT_MAP:-<empty>}"
+  echo " Pick a tag in the job inputs (main, ceads, sage), or set"
+  echo " PUBLIC_IMAGE_VARIANT, or type a one-off tag in"
+  echo " PUBLIC_IMAGE_CUSTOM_VARIANT."
   echo "=================================================================="
   exit 1
 fi
 
-# The bare :latest / :<git-tag> belong to exactly one variant, and only when that
-# variant was resolved from the map - so a hand-typed variant never moves them.
-UNPREFIXED=false
-if [ -n "${PUBLIC_IMAGE_UNPREFIXED_VARIANT:-}" ] &&
-  [ "${VARIANT}" = "${PUBLIC_IMAGE_UNPREFIXED_VARIANT}" ] &&
-  [ "${VARIANT_SOURCE}" != "explicit override" ]; then
-  UNPREFIXED=true
+# Docker tag charset; also keeps the value safe in the retention regex below.
+if ! printf '%s' "${VARIANT}" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'; then
+  echo "=================================================================="
+  echo " PUBLISHING BLOCKED"
+  echo "------------------------------------------------------------------"
+  echo " '${VARIANT}' is not a valid Docker tag."
+  echo " Use letters, digits, '_', '.', '-' (max 128 characters)."
+  echo "=================================================================="
+  exit 1
 fi
+
+EXTRA_TAG="${PUBLIC_IMAGE_EXTRA_TAG:-}"
+if [ -n "${EXTRA_TAG}" ] &&
+  ! printf '%s' "${EXTRA_TAG}" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'; then
+  echo " PUBLISHING BLOCKED: '${EXTRA_TAG}' is not a valid Docker tag."
+  exit 1
+fi
+
+MOVE_LATEST=false
+[ "${PUBLIC_IMAGE_MOVE_LATEST:-false}" = "true" ] && MOVE_LATEST=true
 
 SHORT_SHA="${CI_COMMIT_SHORT_SHA:-$(git rev-parse --short HEAD)}"
 KEEP="${PUBLIC_IMAGE_KEEP:-5}"
@@ -137,16 +113,27 @@ read -r -a IMAGES <<<"${PUBLIC_IMAGES:-connector identity-hub consumer-backend d
 # Tags every image gets published under
 TAGS=("${VARIANT}-latest" "${VARIANT}-${SHORT_SHA}")
 [ -n "${GIT_TAG}" ] && TAGS+=("${VARIANT}-${GIT_TAG}")
+[ -n "${EXTRA_TAG}" ] && TAGS+=("${VARIANT}-${EXTRA_TAG}")
 
-if [ "${UNPREFIXED}" = "true" ]; then
+if [ "${MOVE_LATEST}" = "true" ]; then
   TAGS+=("latest")
   [ -n "${GIT_TAG}" ] && TAGS+=("${GIT_TAG}")
 fi
 
+# extra_tag may repeat latest/sha; push each tag once.
+declare -A seen=()
+UNIQUE=()
+for TAG in "${TAGS[@]}"; do
+  [ -n "${seen[${TAG}]:-}" ] && continue
+  seen["${TAG}"]=1
+  UNIQUE+=("${TAG}")
+done
+TAGS=("${UNIQUE[@]}")
+
 echo "=================================================================="
 echo " Variant : ${VARIANT}   (from ${VARIANT_SOURCE})"
 echo " Branch  : ${CI_COMMIT_REF_NAME:-unknown}"
-echo " Unprefixed :latest : ${UNPREFIXED}"
+echo " Move bare tags : ${MOVE_LATEST}"
 echo " Source  : ${SRC_TAG}"
 echo " Tags    : ${TAGS[*]}"
 echo " Images  : ${IMAGES[*]}"
@@ -190,6 +177,9 @@ hub_tags() {
 prune_image() {
   local img="$1" line tag deleted=0
   local -a stale=()
+  local variant_re
+
+  variant_re="$(printf '%s' "${VARIANT}" | sed 's/[][\.^$*+?(){}|]/\\&/g')"
 
   # ISO-8601 sorts lexicographically, so "sort -r" above already ordered the
   # tags newest first; keep the first ${KEEP}, drop whatever comes after.
@@ -197,7 +187,7 @@ prune_image() {
     tag="${line#*$'\t'}"
     [[ "${PROTECT}" == *" ${tag} "* ]] && continue
     stale+=("${tag}")
-  done < <(hub_tags "${img}" | grep -E "$(printf '\t%s-[0-9a-f]{7,40}$' "${VARIANT}")" | tail -n "+$((KEEP + 1))")
+  done < <(hub_tags "${img}" | grep -E "$(printf '\t%s-[0-9a-f]{7,40}$' "${variant_re}")" | tail -n "+$((KEEP + 1))")
 
   for tag in ${stale[@]+"${stale[@]}"}; do
     if curl -sf -X DELETE -H "Authorization: JWT ${HUB_TOKEN}" \

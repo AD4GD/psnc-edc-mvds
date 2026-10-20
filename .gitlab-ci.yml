@@ -49,41 +49,29 @@ Upload images:
 # ---------------------------------------------------------------------------
 # Public DockerHub publishing
 #
-# Several long-lived branches are maintained in parallel and each produces a
-# DIFFERENT flavour of the same images. So that one branch can never overwrite
-# another one's images, every ref maps to a "variant" and all of its tags are
-# prefixed with it: <variant>-latest, <variant>-<sha>, <variant>-<git-tag>.
+# develop serves every project now, so the DockerHub tag is not derived from the
+# branch: whoever publishes picks the tag when starting the job. The chosen tag
+# is a prefix on every published tag, so one project can never overwrite
+# another one's images:
 #
-# DELIBERATELY no branch names here. The ref -> variant mapping lives in the
-# PUBLIC_IMAGE_VARIANT_MAP project variable (Settings > CI/CD > Variables), so
-# it applies to every branch and every pipeline at once. Keeping it in this file
-# would mean each branch carries its own copy - which both diverges until merged
-# and reintroduces the merge conflicts this setup exists to remove.
+#   <tag>-latest         moving pointer to the newest build of that project
+#   <tag>-<sha>          immutable, always published, use it to pin
+#   <tag>-<git-tag>      only on tag pipelines
+#   <tag>-<extra-tag>    optional, from the extra_tag input
+#   latest / <git-tag>   only when the move_latest input is ticked
 #
-# Expected project variables (NOT "Protected" - they must be readable on the
-# unprotected feature branches too):
+# The tag list (main, ceads, sage) matches the deployment profiles. GitLab job
+# inputs validate the value server-side, so the options are literal YAML - they
+# cannot be fed from a CI/CD variable. For a tag that is not in the list use
+# custom_variant, which takes a free-form value and wins over variant.
 #
-#   PUBLIC_IMAGE_VARIANT_MAP = develop=main;master=main;@tag=main;
-#                              CEADS-related=ceads;DEM-579_PR-extension=sage
-#   PUBLIC_IMAGE_UNPREFIXED_VARIANT = main
-#
-# "@tag" is the lookup key for tag pipelines, which have no branch name. Only
-# PUBLIC_IMAGE_UNPREFIXED_VARIANT writes the bare :latest / :<git-tag>, which
-# the deployment instructions and the k8s vars still reference.
-#
-# Adding a variant is now a one-line edit of a project variable - no commit, no
-# merge into the other branches.
-#
-# The job is MANUAL on EVERY ref. Unmapped branches are not blocked: click the
-# button with PUBLIC_IMAGE_VARIANT set (Run job > Variables) for a one-off
-# publish. Give it a fresh name, e.g. the issue key - it gets its own tag
-# namespace and its own retention window. A hand-typed variant can never move
-# the bare :latest, even when it is spelled "main". With no variant and no map
-# entry the job fails fast and prints what to set.
+# The job is MANUAL on every ref. Inputs are shown on the job form (open the job
+# name, not the play button). The script refuses an empty or malformed tag, so a
+# publish always has a destination.
 #
 # Retention: the script keeps the 5 newest <variant>-<sha> tags per image and
 # deletes older ones through the DockerHub API. The count is applied PER
-# VARIANT, so a busy branch can never prune a quiet branch's tags, and only
+# VARIANT, so a busy project can never prune a quiet project's tags, and only
 # <variant>-<sha> tags are ever considered - moving and release tags are safe.
 # Tune with PUBLIC_IMAGE_KEEP (0 disables), pin a build with
 # PUBLIC_IMAGE_PROTECT. Deleting requires DOCKERHUB_PASS to be an access token
@@ -91,9 +79,28 @@ Upload images:
 #
 # Requires at least one successful deploy in this pipeline. `needs` would require
 # all of them, so every deploy leaves a marker artifact and this job checks it.
+#
+# Job inputs need GitLab 18.10+ and GitLab Runner 18.9+.
 # ---------------------------------------------------------------------------
 Publish images to public DockerHub:
   stage: publish
+  inputs:
+    variant:
+      default: main
+      description: "DockerHub tag prefix to publish (the project's image tag)."
+      options: [main, ceads, sage]
+    custom_variant:
+      default: ""
+      description: "Free-form tag prefix; overrides variant when not empty."
+      regex: '^([A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?$'
+    move_latest:
+      type: boolean
+      default: false
+      description: "Also move the bare :latest (and :<git-tag> on tag pipelines)."
+    extra_tag:
+      default: ""
+      description: "Extra <variant>-<extra_tag> tag to publish, e.g. a release version."
+      regex: '^([A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?$'
   dependencies:
     - Deploy to main project (not active)
     - Deploy to atos-psnc integration (not active)
@@ -113,6 +120,11 @@ Publish images to public DockerHub:
       fi
     - apt update
     - apt install -y curl jq
+    - |
+      export PUBLIC_IMAGE_VARIANT='${{ job.inputs.variant }}'
+      export PUBLIC_IMAGE_CUSTOM_VARIANT='${{ job.inputs.custom_variant }}'
+      export PUBLIC_IMAGE_MOVE_LATEST='${{ job.inputs.move_latest }}'
+      export PUBLIC_IMAGE_EXTRA_TAG='${{ job.inputs.extra_tag }}'
     - cd ${CI_PROJECT_DIR}/docker
     - ./push-images-public.sh
   rules:
