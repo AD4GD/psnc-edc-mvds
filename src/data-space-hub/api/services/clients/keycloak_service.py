@@ -310,7 +310,9 @@ class KeycloakService:
             "lastName": "virtual-connector",
             "enabled": True,
             "emailVerified": True,
-            "attributes": {"participant_context_id": [participant_context_id]},
+            # edc_role is mapped to the token's "role" claim, without which the EDC management API
+            # rejects every tenant request.
+            "attributes": {"participant_context_id": [participant_context_id], "edc_role": ["participant"]},
             # Password only - the profile is set above, so Keycloak skips UPDATE_PROFILE.
             "requiredActions": ["UPDATE_PASSWORD"],
         }

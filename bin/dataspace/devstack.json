@@ -1,0 +1,67 @@
+{
+  "hub_url": "http://dsh.localhost",
+  "mailpit_url": "http://mailpit.localhost",
+  "keycloak": {
+    "url": "http://dsh.keycloak.localhost",
+    "admin_user": "admin",
+    "admin_password": "edc",
+    "dataspace_realm": "dataspace",
+    "cli_client_id": "dataspace-cli",
+    "virtual_connector_realm": "Organizations"
+  },
+  "admin": {
+    "username": "admin",
+    "email": "admin@example.com",
+    "password": "edc"
+  },
+  "password": "edc",
+  "dataprocessor_claims": {
+    "region": "eu",
+    "purpose": "research"
+  },
+  "participants": [
+    {
+      "name": "Provider",
+      "full_name": "Provider Organisation",
+      "VAT_number": "PL0000000001",
+      "email": "provider@example.com",
+      "location": {"country": "PL", "city": "Poznan", "postal_code": "61-139", "street": "Jana Pawla II", "building_number": "10"},
+      "connector": {
+        "name": "provider-connector",
+        "did": "did:web:provider.ih.localhost:anonymous",
+        "participant_context_id": "anonymous",
+        "dsp_url": "http://provider.connector.localhost/api/dsp",
+        "identity_hub_url": "http://provider.ih.localhost/api/identity",
+        "identity_hub_api_key": "c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=",
+        "visible_in_catalog": true
+      }
+    },
+    {
+      "name": "Consumer",
+      "full_name": "Consumer Organisation",
+      "VAT_number": "PL0000000002",
+      "email": "consumer@example.com",
+      "location": {"country": "PL", "city": "Poznan", "postal_code": "61-139", "street": "Jana Pawla II", "building_number": "10"},
+      "connector": {
+        "name": "consumer-connector",
+        "did": "did:web:consumer.ih.localhost:anonymous",
+        "participant_context_id": "anonymous",
+        "dsp_url": "http://consumer.connector.localhost/api/dsp",
+        "identity_hub_url": "http://consumer.ih.localhost/api/identity",
+        "identity_hub_api_key": "c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=",
+        "visible_in_catalog": true
+      }
+    },
+    {
+      "name": "PSNC",
+      "full_name": "Poznan Supercomputing and Networking Center",
+      "VAT_number": "PL0000000003",
+      "email": "psnc@example.com",
+      "location": {"country": "PL", "city": "Poznan", "postal_code": "61-139", "street": "Jana Pawla II", "building_number": "10"},
+      "virtual_connector": {
+        "login": "psnc",
+        "visible_in_catalog": true
+      }
+    }
+  ]
+}

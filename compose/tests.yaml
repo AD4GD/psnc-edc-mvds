@@ -108,8 +108,8 @@ services:
       - "4000:4000"
     environment:
       S3_ENDPOINT_URL: "http://storage:9000"
-      S3_ACCESS_KEY: rustfs-admin
-      S3_SECRET_KEY: rustfs
+      S3_ACCESS_KEY: edc
+      S3_SECRET_KEY: edc
       S3_BUCKET: downloads
       S3_DEFAULT_PREFIX: edc-transfers
       S3_DEFAULT_FOLDER: anonymous
@@ -120,8 +120,8 @@ services:
     image: rustfs/rustfs:${RUSTFS_IMAGE_TAG:-1.0.0-alpha.85}
     environment:
       - HOSTNAME=storage
-      - RUSTFS_ACCESS_KEY=rustfs-admin
-      - RUSTFS_SECRET_KEY=rustfs
+      - RUSTFS_ACCESS_KEY=edc
+      - RUSTFS_SECRET_KEY=edc
       - RUSTFS_CONSOLE_ENABLE=true
     ports:
       - "9000:9000"
@@ -162,10 +162,10 @@ services:
   integration-tests:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/integration-tests:${IMAGE_TAG}
     environment:
-      - STORAGE_ACCESS_KEY=rustfs-admin
-      - STORAGE_SECRET_KEY=rustfs
-      - AWS_ACCESS_KEY_ID=rustfs-admin
-      - AWS_SECRET_ACCESS_KEY=rustfs
+      - STORAGE_ACCESS_KEY=edc
+      - STORAGE_SECRET_KEY=edc
+      - AWS_ACCESS_KEY_ID=edc
+      - AWS_SECRET_ACCESS_KEY=edc
       - AWS_DEFAULT_REGION=us-east-1
       - AWS_EC2_METADATA_DISABLED=true
       - S3_ENDPOINT_URL=http://storage:9000

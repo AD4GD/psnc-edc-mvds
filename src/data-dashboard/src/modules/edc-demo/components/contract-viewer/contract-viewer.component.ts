@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, Inject, OnDestroy, OnInit } from '@angular/core';
 import {
   ContractAgreementService,
-  MIME_TO_EXTENSION,
+  fileExtensionFor,
   QUERY_LIMIT,
   TransferProcessService
 } from "../../../management-api-client";
@@ -400,41 +400,6 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
     }
   }
 
-  private getFileExtensionFromUrl(urlString: string): string | null {
-    try {
-      const url = new URL(urlString);
-      const pathname = url.pathname;
-      const lastDot = pathname.lastIndexOf('.');
-      if (lastDot > 0) {
-        return pathname.substring(lastDot);
-      }
-    } catch (e) {
-      console.log('[Download] Failed to parse URL for extension:', e);
-    }
-    return null;
-  }
-
-  private determineFileExtension(contentType: string | null, endpointUrl?: string): string {
-    // Priority 1: Check MIME_TO_EXTENSION mapping (excluding application/octet-stream)
-    if (contentType && contentType !== 'application/octet-stream' && MIME_TO_EXTENSION[contentType]) {
-      console.log('[Download] Using extension from Content-Type:', contentType);
-      return MIME_TO_EXTENSION[contentType];
-    }
-
-    // Priority 2: Try to extract extension from endpoint URL
-    if (endpointUrl) {
-      const urlExtension = this.getFileExtensionFromUrl(endpointUrl);
-      if (urlExtension) {
-        console.log('[Download] Using extension from endpoint URL:', urlExtension);
-        return urlExtension;
-      }
-    }
-
-    // Unknown or octet-stream content is binary, not JSON.
-    console.log('[Download] Using .bin for unknown/octet-stream content');
-    return '.bin';
-  }
-
   private saveFileToDownloads = async (data: Response, transfer: TransferProcess, endpointUrl?: string) => {
     try {
       const contentType = data.headers.get('Content-Type');
@@ -446,7 +411,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       const a = document.createElement('a');
       a.href = url;
       
-      const extension = this.determineFileExtension(contentType, endpointUrl);
+      const extension = await fileExtensionFor(contentType, blob, endpointUrl);
       a.download = `${transfer.assetId}${extension}`;
     
       document.body.appendChild(a);

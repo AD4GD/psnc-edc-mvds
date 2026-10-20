@@ -221,6 +221,11 @@ verify_participant() {
     local name
     name=$(basename "$config_file" .json)
 
+    if [ "$(jq -r '.bootstrap_only // false' "$config_file")" = "true" ]; then
+        log "--- Skipping ${name}: bootstrap only, no participant context to verify ---"
+        return
+    fi
+
     log "--- Verifying participant: ${name} ---"
 
     # Read participant config

@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     USE_CREDENTIALS: bool = Field(True, alias="USE_CREDENTIALS")
     VALIDATE_CERTS: bool = Field(True, alias="VALIDATE_CERTS")
     TEMPLATE_FOLDER: str = Field("", alias="TEMPLATE_FOLDER")
+    RATE_LIMIT: str = Field("5/minute", alias="RATE_LIMIT")
 
     class Config:
         env_file = ".env"

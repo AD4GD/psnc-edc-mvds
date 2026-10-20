@@ -277,9 +277,11 @@ components:
         multi-tenancy it will be one key per participant. The source of the value changes, the shape of
         the request does not, so that migration will not be a breaking change.
 
-        On the callback route the key is carried by the connector: the client sets `authKey: X-Api-Key`
-        and `authCodeId` in `callbackAddresses[]` when composing the transfer request. Details and the
-        fallback if the connector cannot deliver the header: `docs/transfer-contract.md`.
+        On the callback route the key is carried by the connector: the client sets
+        `edc:authKey: X-Api-Key` and `edc:authCodeId` in `callbackAddresses[]` when composing the
+        transfer request - prefixed, because the management context does not define the bare terms and
+        JSON-LD expansion drops them. Details and the fallback if the connector cannot deliver the
+        header: `docs/transfer-contract.md`.
 
   parameters:
     TransferProcessId:

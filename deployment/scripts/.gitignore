@@ -1,0 +1,4 @@
+# Environment configs carry API keys and vault tokens; only the localhost ones are shared.
+/config/*
+!/config/devstack/
+!/config/init-identity-hub.example/

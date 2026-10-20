@@ -10,6 +10,7 @@ src/**/bin/
 *.class
 .gradle/
 /bin/secrets/*.env
+/bin/.venv/
 compose/.generated/
 
 

@@ -3,7 +3,7 @@ This service is used for sending emails to users or participants among data spac
 
 ### Security
 Access to service is restricted and only clients using specific api-key can take actions via requests. \
-`slowapi library` allows to limit 5 requests from single IP address per minute to ensure stability and availability of the system in case of DOS.
+`slowapi library` allows to limit 5 requests from single IP address per minute (`RATE_LIMIT`, e.g. `5/minute`) to ensure stability and availability of the system in case of DOS.
 
 ### Actions
 POST endpoint is available at "/email". If client has proper api-key and provides legitimate credentials to his email-client. The email will be automatically sent.

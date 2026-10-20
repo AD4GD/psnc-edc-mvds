@@ -11,7 +11,7 @@ import {
     TransferProcess,
     TransferProcessInput
 } from '../../../management-api-client/model';
-import { MIME_TO_EXTENSION, TransferProcessService } from '../../../management-api-client';
+import { fileExtensionFor, TransferProcessService } from '../../../management-api-client';
 import { EdrService } from 'src/modules/management-api-client/api/edr.service';
 import { PublicService } from 'src/modules/management-api-client/api/public.service';
 import { AppConfigService } from 'src/modules/app/app-config.service';
@@ -642,42 +642,6 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         }
     }
 
-    private getFileExtensionFromUrl(urlString: string): string | null {
-        try {
-            const url = new URL(urlString);
-            const pathname = url.pathname;
-            const lastDot = pathname.lastIndexOf('.');
-            if (lastDot > 0) {
-                return pathname.substring(lastDot);
-            }
-        } catch (e) {
-            console.log('[Download] Failed to parse URL for extension:', e);
-        }
-        return null;
-    }
-
-    private determineFileExtension(contentType: string | null, endpointUrl?: string): string {
-        // Priority 1: Check MIME_TO_EXTENSION mapping (excluding application/octet-stream)
-        if (contentType && contentType !== 'application/octet-stream' && MIME_TO_EXTENSION[contentType]) {
-            console.log('[Download] Using extension from Content-Type:', contentType);
-            return MIME_TO_EXTENSION[contentType];
-        }
-
-        // Priority 2: Try to extract extension from endpoint URL
-        if (endpointUrl) {
-            const urlExtension = this.getFileExtensionFromUrl(endpointUrl);
-            if (urlExtension) {
-                console.log('[Download] Using extension from endpoint URL:', urlExtension);
-                return urlExtension;
-            }
-        }
-
-        // Unknown or octet-stream content is binary, not JSON - a .json default
-        // stamps a wrong extension on the file.
-        console.log('[Download] Using .bin for unknown/octet-stream content');
-        return '.bin';
-    }
-
     private saveFileToDownloads = async (data: Response, transfer: TransferProcess, endpointUrl?: string) => {
         try {
             const contentType = data.headers.get('Content-Type');
@@ -706,7 +670,7 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             const a = document.createElement('a');
             a.href = url;
 
-            const extension = this.determineFileExtension(contentType, endpointUrl);
+            const extension = await fileExtensionFor(contentType, blob, endpointUrl);
             a.download = `${transfer.assetId}${extension}`;
 
             console.log('[Download] Initiating browser download:', a.download);

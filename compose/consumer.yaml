@@ -74,6 +74,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    volumes:
+      - 'consumer-keycloak-postgresql:/bitnami/postgresql'
 
   consumer-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
@@ -89,6 +91,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    volumes:
+      - 'consumer-postgresql:/bitnami/postgresql'
 
   consumer-ih-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
@@ -104,6 +108,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    volumes:
+      - 'consumer-ih-postgresql:/bitnami/postgresql'
 
   consumer-ih-vault:
     image: hashicorp/vault:1.16

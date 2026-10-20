@@ -34,11 +34,15 @@ Build images
 Run the images locally
 1. `cd ./bin`
 2. `./devstack up` (restart single service e.g. after rebuild `./devstack up -d --force-recreate <service-name>`)
+3. `./configure-dataspace` (Keycloak realms, identity hubs and onboarding of the demo participants, safe to re-run - see [bin/README.md](bin/README.md))
+4. `./smoke-tests` (optional: publishes an asset, waits for the Federated Catalog and negotiates and transfers it - see [tests/smoke](tests/smoke))
 
 First `./devstack up` run will require to enter `REPO_DIR` (path to the project) and `REGISTRY_DOMAIN` (docker container registry domain).
 
 ## Tests
 Currently there are implemented integration tests but no unit tests. Integration tests are run everytime during pipeline phase. They check operability of services and the connection between them. Components can also be manually tested via Jupyter notebooks located in `/src/notebooks`.
+
+End-to-end smoke tests against a configured data space live in [`/tests/smoke`](tests/smoke) (`bin/smoke-tests` runs them against the devstack).
 
 ## Deploy
 Deployment is managed via Ansible playbooks located in `/deployment`. For instructions on how to deploy the solution on your own infrastructure, refer to the `/deployment/instructions` directory.

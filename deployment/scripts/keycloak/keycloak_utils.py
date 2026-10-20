@@ -29,11 +29,14 @@ def wait_for_keycloak(url : str):
     exit(1)
 
 def get_connection(base : str, user : str, password : str) -> KeycloakOpenIDConnection:
+    # user_realm_name pins the login to master: without it python-keycloak authenticates in
+    # whatever realm change_current_realm last selected, e.g. as that realm's own "admin".
     return KeycloakOpenIDConnection(
         server_url=base + ("/" if not base.endswith("/") else ""),
         username=user,
         password=password,
         realm_name="master",
+        user_realm_name="master",
         verify=True
     )
 
@@ -48,6 +51,7 @@ def get_admin(base: str = None, user: str = None, password: str = None, connecti
         username=user,
         password=password,
         realm_name="master",
+        user_realm_name="master",
         verify=True
     )
 
@@ -105,16 +109,19 @@ def ensure_idp_mapper(kc: KeycloakAdmin, realm: str, idp_alias: str, name: str,
     })
 
 def ensure_client(kc: KeycloakAdmin, realm: str, client_def: dict) -> str:
+    """Create the client, or update an existing one to match client_def."""
     kc.change_current_realm(realm)
     cid = client_def.get("clientId")
-    print(f"Creating client '{cid}' in realm '{realm}'...")
     found_id = kc.get_client_id(cid)
     if found_id is None:
+        print(f"Creating client '{cid}' in realm '{realm}'...")
         return kc.create_client(client_def)
-    else:
-        print(found_id)
-        client_def["id"] = found_id
-        return kc.create_client(client_def, skip_exists=True)
+
+    print(f"Updating client '{cid}' in realm '{realm}'...")
+    current = kc.get_client(found_id)
+    attributes = {**(current.get("attributes") or {}), **client_def.get("attributes", {})}
+    kc.update_client(found_id, {**current, **client_def, "attributes": attributes})
+    return found_id
 
 def ensure_client_role(kc: KeycloakAdmin, realm: str, client_uuid: str, role_name: str):
     kc.change_current_realm(realm)
@@ -219,3 +226,120 @@ def ensure_realm_default_groups(kc: KeycloakAdmin, realm: str, group_paths: List
 
     current["defaultGroups"] = sorted(existing | desired)
     kc.update_realm(realm, current)
+
+
+def update_user_attributes(kc: KeycloakAdmin, realm: str, user_id: str, attributes: Dict[str, List[str]]) -> None:
+    """Merge attributes into an existing user.
+
+    The whole representation is sent back: Keycloak 26 clears the profile fields a PUT leaves
+    out, and a user without them is refused sign-in with "Account is not fully set up".
+    """
+    kc.change_current_realm(realm)
+    user = kc.get_user(user_id)
+    user["attributes"] = {**(user.get("attributes") or {}), **attributes}
+    kc.update_user(user_id, user)
+
+
+def ensure_declared_user_attributes(kc: KeycloakAdmin, realm: str, names: List[str]) -> None:
+    """Declare attributes in the realm's user profile.
+
+    Keycloak 24+ silently drops undeclared ("unmanaged") user attributes, so without this they
+    are never stored and never reach a token.
+    """
+    kc.change_current_realm(realm)
+    profile = kc.get_realm_users_profile()
+    declared = {a["name"] for a in profile.get("attributes", [])}
+    missing = [n for n in names if n not in declared]
+    if not missing:
+        return
+    print(f"Declaring user profile attributes {missing} in realm '{realm}'...")
+    for name in missing:
+        profile.setdefault("attributes", []).append({
+            "name": name,
+            "displayName": name,
+            "permissions": {"view": ["admin"], "edit": ["admin"]},
+            "multivalued": False,
+        })
+    kc.update_realm_users_profile(profile)
+
+
+def ensure_default_client_scope(kc: KeycloakAdmin, realm: str, client_uuid: str, scope_name: str) -> None:
+    """Attach a client scope, created if missing, whose name lands in the token's scope claim."""
+    kc.change_current_realm(realm)
+    scope = kc.get_client_scope_by_name(scope_name)
+    scope_id = scope["id"] if scope else kc.create_client_scope({
+        "name": scope_name,
+        "protocol": "openid-connect",
+        "attributes": {"include.in.token.scope": "true", "display.on.consent.screen": "false"},
+    })
+    attached = {s["name"] for s in kc.get_client_default_client_scopes(client_uuid)}
+    if scope_name in attached:
+        return
+    # Keycloak ignores adding a default scope the client already has as optional, and an
+    # optional one only reaches tokens that request it (register-virtual-participant does not).
+    if any(s["id"] == scope_id for s in kc.get_client_optional_client_scopes(client_uuid)):
+        print(f"Client scope '{scope_name}' is optional, making it default...")
+        kc.delete_client_optional_client_scope(client_uuid, scope_id)
+    print(f"Adding default client scope '{scope_name}'...")
+    kc.add_client_default_client_scope(client_uuid, scope_id, {})
+
+
+def user_attribute_mapper(attribute: str, claim: str = None) -> dict:
+    claim = claim or attribute
+    return {
+        "name": claim,
+        "protocol": "openid-connect",
+        "protocolMapper": "oidc-usermodel-attribute-mapper",
+        "consentRequired": False,
+        "config": {
+            "user.attribute": attribute,
+            "claim.name": claim,
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true",
+            "multivalued": "false",
+        },
+    }
+
+
+def audience_mapper(audience: str) -> dict:
+    return {
+        "name": f"audience-{audience}",
+        "protocol": "openid-connect",
+        "protocolMapper": "oidc-audience-mapper",
+        "consentRequired": False,
+        "config": {
+            "included.client.audience": audience,
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+        },
+    }
+
+
+def ensure_protocol_mapper(kc: KeycloakAdmin, realm: str, client_uuid: str, mapper: dict) -> None:
+    """Add the mapper to the client, or update the client's mapper of the same name."""
+    kc.change_current_realm(realm)
+    existing = next((m for m in kc.get_mappers_from_client(client_uuid) if m["name"] == mapper["name"]), None)
+    # Keycloak cannot change a mapper's type in place (e.g. a former hard-coded "role" claim).
+    if existing is not None and existing.get("protocolMapper") != mapper["protocolMapper"]:
+        kc.remove_client_mapper(client_uuid, existing["id"])
+        existing = None
+    if existing is None:
+        print(f"Adding protocol mapper '{mapper['name']}'...")
+        kc.add_mapper_to_client(client_uuid, mapper)
+    else:
+        kc.update_client_mapper(client_uuid, existing["id"], {**mapper, "id": existing["id"]})
+
+
+def ensure_realm_roles(kc: KeycloakAdmin, realm: str, names: List[str]) -> None:
+    kc.change_current_realm(realm)
+    for name in names:
+        kc.create_realm_role({"name": name}, skip_exists=True)
+
+
+def assign_realm_roles(kc: KeycloakAdmin, realm: str, user_id: str, names: List[str]) -> None:
+    kc.change_current_realm(realm)
+    kc.assign_realm_roles(user_id, [kc.get_realm_role(name) for name in names])

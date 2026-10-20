@@ -1,7 +1,8 @@
 #!/bin/bash
 
-source "compose.defaults"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+source "$SCRIPT_DIR/compose.defaults"
 
 load_env_file() {
   local file="$1"
@@ -13,15 +14,15 @@ load_env_file() {
   fi
 }
 
-if [[ -f "$SCRIPT_DIR/.env.secrets" ]]
+if [[ -f "$BIN_DIR/.env.secrets" ]]
 then
-  load_env_file "$SCRIPT_DIR/.env.secrets"
+  load_env_file "$BIN_DIR/.env.secrets"
 fi
 
-if [[ -d "$SCRIPT_DIR/secrets" ]]
+if [[ -d "$BIN_DIR/secrets" ]]
 then
   shopt -s nullglob
-  for env_file in "$SCRIPT_DIR"/secrets/*.env
+  for env_file in "$BIN_DIR"/secrets/*.env
   do
     load_env_file "$env_file"
   done
@@ -33,7 +34,7 @@ fi
 
 export COMPOSE_HTTP_TIMEOUT=3000
 
-cd ../compose/
+cd "$BIN_DIR/../compose/"
 set -e
 
 if [[ ! -e .env && -z ${DISABLE_COMPOSE_AUTO_DOT_ENV_CREATION:+x} ]]
