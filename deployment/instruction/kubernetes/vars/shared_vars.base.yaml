@@ -12,16 +12,12 @@ generated_config_dir: "./.generated/config"
 
 # Images
 image_registry: "docker.io/psncedcmvds"
-# Per-variant tags: main-latest (or latest), ceads-latest, sage-latest.
-# sage-latest is the default for this fork: the only build with the iSHARE extensions.
-# Every build is also published as "<variant>-<short-commit-sha>" - use it to pin a build.
-image_tag: "sage-latest"
+# image_tag and keycloak_image come from the profile (make init PROFILE=<default|ceads|sage>).
 image_pull_policy: "IfNotPresent"
 image_pull_secret_name: ""
 
 connector_image: "{{ image_registry }}/connector:{{ image_tag }}"
 dashboard_image: "{{ image_registry }}/data-dashboard:{{ image_tag }}"
-keycloak_image: "{{ image_registry }}/identity-provider-ishare:{{ image_tag }}"
 identity_hub_image: "{{ image_registry }}/identity-hub:{{ image_tag }}"
 consumer_backend_image: "{{ image_registry }}/consumer-backend:{{ image_tag }}"
 vault_image: "hashicorp/vault:2.1.0"
@@ -49,46 +45,10 @@ keyvault_host: "vault.example.org"
 # ingress controllers use their own annotation in ingress_annotations.
 route_ip_whitelist: ""
 
-# Data Space settings - the SAGE dataspace (production)
-# edc.trusted.issuers: must be the Data Space Hub's issuer DID, or every credential is rejected.
-issuer_did: "did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl"
-federated_catalog_address: "https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl"
-data_space_hub_address: "https://data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl"
-
+# Data space settings: issuer_did, federated_catalog_address and data_space_hub_address come from the profile.
 dataspace_profile: "http-dsp-profile-2025-1"
 
-# --- iSHARE integration (required: SAGE discovers and admits connectors through the PR) ---
-# Rendered into the connector ConfigMap. Needs the sage-latest image, a CA-signed certificate,
-# a PR registration, and the key + cert chain stored in Vault (make upload-ishare-identity).
-# See README "iSHARE integration".
-ishare_auto_init: true
-ishare_pr_url: "https://pr-middleware.gdds.eu"
-# This participant's iSHARE identity as registered in the PR: the EORI carried by the leaf
-# certificate (subject serialNumber/organizationIdentifier). NOT the iSHARE 2.1 did:ishare form —
-# the PR keys its client registry on the pre-migration party_id and answers "invalid client id".
-ishare_client_id: "EU.EORI.CHANGE_ME"
-ishare_pr_iss: "EU.EORI.CHANGE_ME"
-# The PR's own party_id (token audience), NOT inferred from the URL. Read it from
-# GET <ishare_pr_url>/capabilities -> capabilities_token -> capabilities_info.party_id
-ishare_pr_aud: "did:ishare:EU.NL.NTRPL-12345678"
-# Vault secret names, written by make upload-ishare-identity.
-ishare_vault_key_secret: "ishare-private-key"
-ishare_vault_cert_secret: "ishare-certificate-chain"
-# Dataspace guard — membership check on incoming DSP requests (catalog, negotiation, transfer).
-# mode: audit = log would-be denials but allow; enforce = reject non-members. Start with audit.
-ishare_guard_enabled: true
-ishare_guard_mode: "audit"
-# Only parties holding an agreement for this dataspace count as members (empty = any registered party).
-ishare_guard_dataspace_id: "EU.DS.GND.SAGE"
-# Static allowlist - bridge while PR registrations are incomplete. Comma-separated DIDs, each exactly
-# the calling connector's edc.participant.id: the guard compares the caller's DID, so EORIs never match.
-# Before switching to enforce, allow the SAGE federated catalog so it can keep crawling you:
-# did:web:federated-catalog-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:authority
-ishare_guard_allowed_ids: ""
-# Capabilities URL overrides (optional — uncomment to override auto-derived values)
-# ishare_capabilities_url_dashboard: ""
-# ishare_capabilities_url_keycloak: ""
-# ishare_capabilities_url_identityhub: ""
+# iSHARE settings (ishare_*) come from a profile that enables it.
 
 # Connector identity (single place to manage per new connector)
 # 1) Set connector_id for each connector instance.

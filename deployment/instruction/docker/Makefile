@@ -3,6 +3,9 @@
 .PHONY: help init generate-secrets check-env check-secrets check-shared-scripts bundle-shared-scripts render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 pull clean
 
 PROFILES ?=
+# Data space profile (profiles/<name>/): default, ceads or sage. Picked by "make init".
+PROFILE ?=
+FORCE ?=
 SERVICE ?=
 PARTICIPANT ?=
 LOGIN ?=
@@ -40,6 +43,9 @@ SHARED_SCRIPTS_DIR ?= $(firstword $(wildcard $(SHARED_SCRIPTS_SRC)) $(wildcard .
 KEYCLOAK_SCRIPTS_DIR = $(SHARED_SCRIPTS_DIR)/keycloak
 # Connector/Identity Hub property templates, shared with the kubernetes instruction.
 SHARED_CONFIG_DIR ?= $(firstword $(wildcard $(SHARED_CONFIG_SRC)) $(wildcard ./config/shared))
+PROFILES_SRC ?= ../profiles
+PROFILES_DIR ?= $(firstword $(wildcard $(PROFILES_SRC)) $(wildcard ./profiles))
+ISHARE_ENABLED := $(shell [ -f $(ENV_FILE) ] && awk -F= '/^ISHARE_ENABLED=/{v=$$2} END{gsub(/"/,"",v); print v}' $(ENV_FILE))
 
 # Extra goals, absorbed by the "%:" rule above, so both of these work:
 #   make init-identity-hub dry-run
@@ -62,12 +68,22 @@ help: ## Show help (profiles from .env: COMPOSE_PROFILES)
 	@echo 'Targets:'
 	@grep -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
-init: ## Create .env and the secrets/ files from their examples
-	@if [ ! -f $(ENV_FILE) ]; then \
-		cp $(ENV_EXAMPLE) $(ENV_FILE); \
-		echo "✓ Created $(ENV_FILE) from $(ENV_EXAMPLE)"; \
-	else \
+init: ## Create .env (PROFILE=default|ceads|sage, FORCE=true to replace an existing one) and the secrets/ files
+	@profile="$(or $(PROFILE),default)"; \
+	src="$(PROFILES_DIR)/$$profile/profile.env"; \
+	if [ -f $(ENV_FILE) ] && [ -z "$(PROFILE)" ]; then \
 		echo "✓ $(ENV_FILE) already exists"; \
+	elif [ -f $(ENV_FILE) ] && [ "$(FORCE)" != "true" ]; then \
+		echo "❌ $(ENV_FILE) already exists; PROFILE=$(PROFILE) would replace it. Re-run with FORCE=true."; \
+		exit 1; \
+	elif [ ! -f "$$src" ]; then \
+		echo "❌ Unknown profile '$$profile' (no $$src). Available: $$(ls $(PROFILES_DIR) 2>/dev/null | tr '\n' ' ')"; \
+		exit 1; \
+	else \
+		cat $(ENV_EXAMPLE) > $(ENV_FILE); \
+		printf '\n' >> $(ENV_FILE); \
+		cat "$$src" >> $(ENV_FILE); \
+		echo "✓ Created $(ENV_FILE) from $(ENV_EXAMPLE) and profile '$$profile'"; \
 	fi
 	@for f in values vault; do \
 		if [ ! -f secrets/$$f.env ]; then \
@@ -132,7 +148,9 @@ bundle-shared-scripts: ## Copy the shared scripts into ./scripts/shared for stan
 	@cp -R $(SHARED_SCRIPTS_SRC)/keycloak $(SHARED_SCRIPTS_SRC)/lib ./scripts/shared/
 	@mkdir -p ./config/shared
 	@cp $(SHARED_CONFIG_SRC)/*.template $(SHARED_CONFIG_SRC)/secrets.env.example ./config/shared/
-	@echo "✓ Copied shared scripts into ./scripts/shared and config templates into ./config/shared"
+	@mkdir -p ./profiles
+	@cp -R $(PROFILES_SRC)/. ./profiles/
+	@echo "✓ Copied shared scripts into ./scripts/shared, config templates into ./config/shared and profiles into ./profiles"
 
 render-dataspace-config: check-env check-shared-scripts ## Render init/verify dataspace config JSON from .env into .generated
 	bash $(SHARED_SCRIPTS_DIR)/render-dataspace-config \
@@ -243,7 +261,8 @@ register-virtual-participant: check-env check-shared-scripts ## Provision one te
 	bash $(SHARED_SCRIPTS_DIR)/register-virtual-participant $$args
 
 upload-ishare-identity: check-env check-shared-scripts ## Validate this runtime's iSHARE key + certificate chain and store them in Vault (P12=<file>, or KEY_PEM=<pem> CERT_PEM=<pem>; DRY_RUN=true only validates)
-	@args="--env ./$(ENV_FILE) --secrets ./secrets/vault.env"; \
+	@[ "$(ISHARE_ENABLED)" = "true" ] || { echo "❌ iSHARE is off in this .env (ISHARE_ENABLED is not true); use a profile that enables it, e.g. make init PROFILE=sage FORCE=true"; exit 1; }; \
+	args="--env ./$(ENV_FILE) --secrets ./secrets/vault.env"; \
 	if [ -n "$(P12)" ]; then args="$$args --p12 $(P12)"; fi; \
 	if [ -n "$(KEY_PEM)" ]; then args="$$args --key $(KEY_PEM)"; fi; \
 	if [ -n "$(CERT_PEM)" ]; then args="$$args --cert $(CERT_PEM)"; fi; \

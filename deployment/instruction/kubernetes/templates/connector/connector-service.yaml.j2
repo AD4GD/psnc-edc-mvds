@@ -34,6 +34,8 @@ spec:
     - name: public
       port: 11001
       targetPort: public
+{% if ishare_enabled | default(false) | bool %}
     - name: capabilities
       port: 8087
       targetPort: capabilities
+{% endif %}

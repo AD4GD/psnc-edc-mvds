@@ -11,8 +11,10 @@
 - {group: connector, name: connector-catalog, host: "{{ connector_host }}", path: /api/catalog, service: "{{ connector }}", port: catalog}
 - {group: connector, name: connector-version, host: "{{ connector_host }}", path: /api/version, service: "{{ connector }}", port: version}
 - {group: connector, name: connector-api, host: "{{ connector_host }}", path: /api, service: "{{ connector }}", port: api}
+{% if ishare_enabled | default(false) | bool %}
 {# Public: other parties' catalog crawlers and dataspace guards resolve this connector's participant_did here. #}
 - {group: connector, name: connector-capabilities, host: "{{ connector_host }}", path: /capabilities, service: "{{ connector }}", port: capabilities}
+{% endif %}
 - {group: dashboard, name: dashboard, host: "{{ dashboard_host }}", path: /, service: "{{ application }}-dashboard", port: www}
 {% if enable_identity_provider | bool %}
 - {group: keycloak, name: keycloak, host: "{{ keycloak_host }}", path: /, service: "{{ application }}-keycloak", port: keycloak-http}

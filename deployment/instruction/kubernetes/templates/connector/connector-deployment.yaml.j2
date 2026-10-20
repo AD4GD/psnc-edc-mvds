@@ -57,9 +57,11 @@ spec:
             - name: public
               containerPort: 11001
               protocol: "TCP"
+{% if ishare_enabled | default(false) | bool %}
             - name: capabilities
               containerPort: 8087
               protocol: "TCP"
+{% endif %}
           env:
             - name: EDC_FS_CONFIG
               value: /app/config/configuration.properties

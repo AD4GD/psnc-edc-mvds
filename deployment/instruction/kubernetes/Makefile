@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: help init generate-secrets check-env check-shared-scripts bundle-shared-scripts deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
+.PHONY: help init shared-vars check-vars generate-secrets check-env check-shared-scripts bundle-shared-scripts deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
 
 ANSIBLE_PLAYBOOK ?= ansible-playbook
 ANSIBLE_ARGS ?=
@@ -21,6 +21,9 @@ PARTY_ID ?=
 FORCE_SUPERUSER ?= false
 KEY ?=
 REVOKE ?=
+# Data space profile (profiles/<name>/): default, ceads or sage. Picked by "make init".
+PROFILE ?=
+FORCE ?=
 
 PYTHON_VENV ?= ./venv
 PYTHON_BIN := $(PYTHON_VENV)/bin/python
@@ -38,6 +41,8 @@ SHARED_SCRIPTS_DIR ?= $(firstword $(wildcard $(SHARED_SCRIPTS_SRC)) $(wildcard .
 KEYCLOAK_SCRIPTS_DIR = $(SHARED_SCRIPTS_DIR)/keycloak
 # Connector/Identity Hub property templates, shared with the docker instruction.
 SHARED_CONFIG_DIR ?= $(firstword $(wildcard $(SHARED_CONFIG_SRC)) $(wildcard ./config/shared))
+PROFILES_SRC ?= ../profiles
+PROFILES_DIR ?= $(firstword $(wildcard $(PROFILES_SRC)) $(wildcard ./profiles))
 # deploy.yaml re-imports deploy-env.yaml, so every playbook run needs the paths.
 ANSIBLE = $(ANSIBLE_PLAYBOOK) $(ANSIBLE_ARGS) \
 	-e shared_scripts_dir=$(abspath $(SHARED_SCRIPTS_DIR)) \
@@ -62,12 +67,36 @@ help: ## Show available targets
 	@echo 'Targets:'
 	@grep -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
-init: deploy-env ## Render .env, the service properties and secrets/vault.secrets
+init: shared-vars deploy-env ## Create vars/shared_vars.yaml from a profile (PROFILE=default|ceads|sage), then render .env, the service properties and secrets/vault.secrets
+
+shared-vars: ## Create vars/shared_vars.yaml from shared_vars.base.yaml + a profile (FORCE=true replaces an existing file)
+	@profile="$(or $(PROFILE),default)"; \
+	src="$(PROFILES_DIR)/$$profile/shared_vars.yaml"; \
+	if [ -f vars/shared_vars.yaml ] && [ -z "$(PROFILE)" ]; then \
+		echo "✓ vars/shared_vars.yaml already exists"; \
+	elif [ -f vars/shared_vars.yaml ] && [ "$(FORCE)" != "true" ]; then \
+		echo "❌ vars/shared_vars.yaml already exists; PROFILE=$(PROFILE) would replace it. Re-run with FORCE=true."; \
+		exit 1; \
+	elif [ ! -f "$$src" ]; then \
+		echo "❌ Unknown profile '$$profile' (no $$src). Available: $$(ls $(PROFILES_DIR) 2>/dev/null | tr '\n' ' ')"; \
+		exit 1; \
+	else \
+		cat vars/shared_vars.base.yaml > vars/shared_vars.yaml; \
+		printf '\n' >> vars/shared_vars.yaml; \
+		cat "$$src" >> vars/shared_vars.yaml; \
+		echo "✓ Created vars/shared_vars.yaml from shared_vars.base.yaml and profile '$$profile'"; \
+	fi
+
+check-vars: ## Ensure vars/shared_vars.yaml exists
+	@if [ ! -f vars/shared_vars.yaml ]; then \
+		echo "Missing vars/shared_vars.yaml. Run 'make init PROFILE=<default|ceads|sage>' first."; \
+		exit 1; \
+	fi
 
 generate-secrets: check-shared-scripts ## Fill every "change-me-..." in vars/secrets.yaml (values already set are kept)
 	@bash $(SHARED_SCRIPTS_DIR)/generate-secrets vars/secrets.yaml
 
-deploy-env: check-shared-scripts ## Render environment files from vars/*.yaml
+deploy-env: check-shared-scripts check-vars ## Render environment files from vars/*.yaml
 	$(ANSIBLE) deploy-env.yaml
 
 check-env: ## Ensure generated env files exist
@@ -153,7 +182,9 @@ bundle-shared-scripts: ## Copy the shared scripts into ./scripts/shared for stan
 	@cp -R $(SHARED_SCRIPTS_SRC)/keycloak $(SHARED_SCRIPTS_SRC)/lib ./scripts/shared/
 	@mkdir -p ./config/shared
 	@cp $(SHARED_CONFIG_SRC)/*.template $(SHARED_CONFIG_SRC)/secrets.env.example ./config/shared/
-	@echo "Copied shared scripts into ./scripts/shared and config templates into ./config/shared"
+	@mkdir -p ./profiles
+	@cp -R $(PROFILES_SRC)/. ./profiles/
+	@echo "Copied shared scripts into ./scripts/shared, config templates into ./config/shared and profiles into ./profiles"
 
 render-dataspace-config: check-env check-shared-scripts ## Render dataspace JSON config based on generated env files
 	bash $(SHARED_SCRIPTS_DIR)/render-dataspace-config \
@@ -196,7 +227,8 @@ register-virtual-participant: check-env check-shared-scripts ## Provision one te
 	bash $(SHARED_SCRIPTS_DIR)/register-virtual-participant $$args
 
 upload-ishare-identity: check-env check-shared-scripts ## Validate this runtime's iSHARE key + certificate chain and store them in Vault (P12=<file>, or KEY_PEM=<pem> CERT_PEM=<pem>; DRY_RUN=true only validates)
-	@args="--env ./$(ENV_FILE) --secrets $(VAULT_SECRETS_FILE)"; \
+	@grep -q '^ISHARE_ENABLED="true"' $(ENV_FILE) || { echo "❌ iSHARE is off in this deployment (ishare_enabled is not true); use a profile that enables it, e.g. make init PROFILE=sage FORCE=true"; exit 1; }; \
+	args="--env ./$(ENV_FILE) --secrets $(VAULT_SECRETS_FILE)"; \
 	if [ -n "$(P12)" ]; then args="$$args --p12 $(P12)"; fi; \
 	if [ -n "$(KEY_PEM)" ]; then args="$$args --key $(KEY_PEM)"; fi; \
 	if [ -n "$(CERT_PEM)" ]; then args="$$args --cert $(CERT_PEM)"; fi; \

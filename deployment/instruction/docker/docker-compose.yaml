@@ -148,7 +148,9 @@ services:
 
       # iSHARE Satellite /capabilities endpoint (own web context on 8087). Public so other parties'
       # federated-catalog crawlers and dataspace guards can resolve this connector's participant_did.
-      - "traefik.http.routers.connector-capabilities.rule=Host(`${CONNECTOR_HOST}`) && PathPrefix(`/capabilities`)"
+      # Only the iSHARE profile serves it (CAPABILITIES_ROUTE_PATH=/capabilities); without it the path
+      # is a placeholder nothing calls.
+      - "traefik.http.routers.connector-capabilities.rule=Host(`${CONNECTOR_HOST}`) && PathPrefix(`${CAPABILITIES_ROUTE_PATH:-/capabilities-disabled}`)"
       - "traefik.http.routers.connector-capabilities.entrypoints=websecure"
       - "traefik.http.routers.connector-capabilities.tls.certresolver=letsencrypt"
       - "traefik.http.routers.connector-capabilities.service=connector-capabilities"

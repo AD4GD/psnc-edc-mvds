@@ -1,0 +1,46 @@
+# Profile: sage - The SAGE data space (production). Connectors are discovered and admitted through the iSHARE Participant Registry.
+# Merged with vars/shared_vars.base.yaml into vars/shared_vars.yaml by "make init PROFILE=sage".
+# Per-variant tags: main-latest, ceads-latest, sage-latest; every build is also published as
+# "<variant>-<short-commit-sha>" - use it to pin a build.
+image_tag: "sage-latest"
+keycloak_image: "{{ image_registry }}/identity-provider-ishare:{{ image_tag }}"
+
+# edc.trusted.issuers: must be the Data Space Hub's issuer DID, or every credential is rejected.
+issuer_did: "did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl"
+federated_catalog_address: "https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl"
+data_space_hub_address: "https://data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl"
+
+ishare_enabled: true
+
+# --- iSHARE integration (required: SAGE discovers and admits connectors through the PR) ---
+# Rendered into the connector ConfigMap. Needs the sage-latest image, a CA-signed certificate,
+# a PR registration, and the key + cert chain stored in Vault (make upload-ishare-identity).
+# See README "iSHARE integration".
+ishare_auto_init: true
+ishare_pr_url: "https://pr-middleware.gdds.eu"
+# This participant's iSHARE identity as registered in the PR: the EORI carried by the leaf
+# certificate (subject serialNumber/organizationIdentifier). NOT the iSHARE 2.1 did:ishare form —
+# the PR keys its client registry on the pre-migration party_id and answers "invalid client id".
+ishare_client_id: "EU.EORI.CHANGE_ME"
+ishare_pr_iss: "EU.EORI.CHANGE_ME"
+# The PR's own party_id (token audience), NOT inferred from the URL. Read it from
+# GET <ishare_pr_url>/capabilities -> capabilities_token -> capabilities_info.party_id
+ishare_pr_aud: "did:ishare:EU.NL.NTRPL-12345678"
+# Vault secret names, written by make upload-ishare-identity.
+ishare_vault_key_secret: "ishare-private-key"
+ishare_vault_cert_secret: "ishare-certificate-chain"
+# Dataspace guard — membership check on incoming DSP requests (catalog, negotiation, transfer).
+# mode: audit = log would-be denials but allow; enforce = reject non-members. Start with audit.
+ishare_guard_enabled: true
+ishare_guard_mode: "audit"
+# Only parties holding an agreement for this dataspace count as members (empty = any registered party).
+ishare_guard_dataspace_id: "EU.DS.GND.SAGE"
+# Static allowlist - bridge while PR registrations are incomplete. Comma-separated DIDs, each exactly
+# the calling connector's edc.participant.id: the guard compares the caller's DID, so EORIs never match.
+# Before switching to enforce, allow the SAGE federated catalog so it can keep crawling you:
+# did:web:federated-catalog-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:authority
+ishare_guard_allowed_ids: ""
+# Capabilities URL overrides (optional — uncomment to override auto-derived values)
+# ishare_capabilities_url_dashboard: ""
+# ishare_capabilities_url_keycloak: ""
+# ishare_capabilities_url_identityhub: ""

@@ -1,0 +1,13 @@
+# Profile: default - Mainline build, no iSHARE. Fill in the three data space addresses.
+# Merged with vars/shared_vars.base.yaml into vars/shared_vars.yaml by "make init PROFILE=default".
+# Per-variant tags: main-latest, ceads-latest, sage-latest; every build is also published as
+# "<variant>-<short-commit-sha>" - use it to pin a build.
+image_tag: "main-latest"
+keycloak_image: "{{ image_registry }}/identity-provider:{{ image_tag }}"
+
+# edc.trusted.issuers: must be the Data Space Hub's issuer DID, or every credential is rejected.
+issuer_did: "<issuer-did>"
+federated_catalog_address: "https://federated-catalog.example.org"
+data_space_hub_address: "https://data-space-hub.example.org"
+
+ishare_enabled: false

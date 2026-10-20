@@ -1,0 +1,13 @@
+# Profile: ceads - The CEADS data space (production). No iSHARE.
+# Merged with vars/shared_vars.base.yaml into vars/shared_vars.yaml by "make init PROFILE=ceads".
+# Per-variant tags: main-latest, ceads-latest, sage-latest; every build is also published as
+# "<variant>-<short-commit-sha>" - use it to pin a build.
+image_tag: "ceads-latest"
+keycloak_image: "{{ image_registry }}/identity-provider:{{ image_tag }}"
+
+# edc.trusted.issuers: must be the Data Space Hub's issuer DID, or every credential is rejected.
+issuer_did: "did:web:data-space-hub-ceads-data-space.apps.bst2.paas.psnc.pl"
+federated_catalog_address: "https://federated-catalog-ceads-data-space.apps.bst2.paas.psnc.pl"
+data_space_hub_address: "https://data-space-hub-ceads-data-space.apps.bst2.paas.psnc.pl"
+
+ishare_enabled: false

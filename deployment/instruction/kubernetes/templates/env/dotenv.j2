@@ -59,6 +59,7 @@ CONNECTOR_ROLE={{ 'access-connector' | to_json }}
 CONNECTOR_CLIENT_SECRET={{ secrets.keycloak.connector_client_secret | to_json }}
 
 # iSHARE - rendered into connector.properties, ISHARE_CLIENT_ID and the vault names also read by upload-ishare-identity
+ISHARE_ENABLED={{ (ishare_enabled | default(false) | bool | string | lower) | to_json }}
 ISHARE_AUTO_INIT={{ (ishare_auto_init | default(false) | bool | string | lower) | to_json }}
 ISHARE_PR_URL={{ ishare_pr_url | default('') | to_json }}
 ISHARE_CLIENT_ID={{ ishare_client_id | default('') | to_json }}
