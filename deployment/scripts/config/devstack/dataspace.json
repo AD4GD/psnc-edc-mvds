@@ -1,0 +1,9 @@
+{
+  "data_space_hub": {
+    "url": "http://dsh.localhost"
+  },
+  "timeouts": {
+    "max_wait_seconds": 300,
+    "poll_interval_seconds": 3
+  }
+}

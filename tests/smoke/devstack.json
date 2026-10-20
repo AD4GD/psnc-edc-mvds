@@ -1,0 +1,45 @@
+{
+  "federated_catalog_url": "http://fc.localhost/api/catalog",
+  "asset_base_url": "http://data-source:5000/data",
+  "timeouts": {
+    "catalog_seconds": 300,
+    "negotiation_seconds": 120,
+    "transfer_seconds": 120
+  },
+  "participants": {
+    "provider": {
+      "did": "did:web:provider.ih.localhost:anonymous",
+      "participant_context_id": "anonymous",
+      "management_url": "http://provider.connector.localhost/api/management",
+      "token": {
+        "url": "http://provider.keycloak.localhost/realms/Organizations/protocol/openid-connect/token",
+        "client_id": "data-space-users",
+        "username": "psnc",
+        "password": "edc"
+      }
+    },
+    "consumer": {
+      "did": "did:web:consumer.ih.localhost:anonymous",
+      "participant_context_id": "anonymous",
+      "management_url": "http://consumer.connector.localhost/api/management",
+      "token": {
+        "url": "http://consumer.keycloak.localhost/realms/Organizations/protocol/openid-connect/token",
+        "client_id": "data-space-users",
+        "username": "psnc",
+        "password": "edc"
+      }
+    },
+    "psnc": {
+      "did": "did:web:virtual.ih.localhost:psnc",
+      "participant_context_id": "psnc",
+      "virtual": true,
+      "management_url": "http://virtual.connector.localhost/api/management",
+      "token": {
+        "url": "http://dsh.keycloak.localhost/realms/Organizations/protocol/openid-connect/token",
+        "client_id": "data-space-users",
+        "username": "psnc",
+        "password": "edc"
+      }
+    }
+  }
+}

@@ -7,7 +7,8 @@ set -euo pipefail
 # Usage: ./configure-keycloak [dataspace|provider|consumer|virtual ...]   (default: all)
 # Each env file lists the scripts to run in KEYCLOAK_SCRIPTS.
 
-SCRIPTS_DIR="$(cd "$(dirname "$0")/../deployment/scripts/keycloak" && pwd)"
+BIN_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPTS_DIR="$(cd "$BIN_DIR/../deployment/scripts/keycloak" && pwd)"
 VENV="$SCRIPTS_DIR/venv"
 
 if [ ! -x "$VENV/bin/python" ]; then
@@ -31,7 +32,8 @@ for target in "${targets[@]}"; do
         set +a
         cd "$SCRIPTS_DIR"
         for script in $KEYCLOAK_SCRIPTS; do
-            "$VENV/bin/python" "$script"
+            # dataspace/sitecustomize.py resolves the *.localhost names for Python
+            PYTHONPATH="$BIN_DIR/dataspace" "$VENV/bin/python" "$script"
         done
     )
 done

@@ -1,5 +1,7 @@
 """Pure naming rules: path segments, content type, extension, object key."""
+import codecs
 import datetime
+import json
 import mimetypes
 import posixpath
 import re
@@ -30,11 +32,11 @@ def resolve_requester_folder(s3_config: dict, requester_hint: str = None) -> str
     return sanitize_path_segment(configured_default_folder, fallback="default")
 
 
-def detect_content_type(headers, first_bytes: bytes) -> str:
-    """Content type from the provider header, else magic detection on `first_bytes`.
+def detect_content_type(headers, first_bytes: bytes, complete: bool = False) -> str:
+    """Content type from the provider header, else detection on `first_bytes`.
 
-    Detection sees only the peeked head, never the whole file - that is what keeps
-    the pass-through from buffering.
+    Detection sees only the peeked head (the whole body when `complete`), never the
+    whole file - that is what keeps the pass-through from buffering.
     """
     content_type_header = headers.get("content-type")
     content_type = content_type_header if (content_type_header and content_type_header != "application/octet-stream") else None
@@ -43,12 +45,40 @@ def detect_content_type(headers, first_bytes: bytes) -> str:
         kind = filetype.guess(first_bytes)
         content_type = kind.mime if kind else None
 
+    # Magic numbers only name binary formats; JSON and other text are told apart here.
+    if not content_type:
+        content_type = text_content_type(first_bytes, complete)
+
     # Never fall back to JSON: unnameable bytes are a binary payload, and a wrong
     # .json extension follows the object all the way to the user.
     if not content_type:
         content_type = "application/octet-stream"
 
     return content_type
+
+
+def text_content_type(head: bytes, complete: bool):
+    """application/json or text/plain when `head` is UTF-8 text, None for binary."""
+    try:
+        # final=False: a multi-byte character cut off at the end of the head is not an error
+        text = codecs.getincrementaldecoder("utf-8-sig")().decode(head, final=False)
+    except UnicodeDecodeError:
+        return None
+    stripped = text.lstrip()
+    if not stripped or "\x00" in text:
+        return None
+    # A truncated head cannot be parsed, so only a complete body has to be valid JSON.
+    if stripped[0] in "{[" and (not complete or _is_json(text)):
+        return "application/json"
+    return "text/plain"
+
+
+def _is_json(text: str) -> bool:
+    try:
+        json.loads(text)
+    except ValueError:
+        return False
+    return True
 
 
 def extension_for(content_type: str) -> str:

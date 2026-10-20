@@ -160,7 +160,7 @@ variables:
     value: data-space-users
     description: ""
   - name: VIRTUAL_CONNECTOR_USERNAME
-    value: provisioner
+    value: superuser
     description: ""
   - name: VIRTUAL_CONNECTOR_PASSWORD
     value: edc

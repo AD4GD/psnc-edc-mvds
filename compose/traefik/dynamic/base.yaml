@@ -5,6 +5,7 @@ http:
   routers:
     # ── Mail / storage / portal ────────────────────────────────────────────
     mail:             { rule: "Host(`mail.localhost`)", service: mail }
+    mailpit:          { rule: "Host(`mailpit.localhost`)", service: mailpit }
     portal:           { rule: "Host(`portal.localhost`)", service: portal }
     consumer-backend: { rule: "Host(`consumer.backend.localhost`)", service: consumer-backend }
     storage-api:      { rule: "Host(`storage.localhost`) && PathPrefix(`/api`)", service: storage-api }
@@ -38,6 +39,7 @@ http:
 
   services:
     mail:             { loadBalancer: { servers: [{ url: "http://mail-service:5555" }] } }
+    mailpit:          { loadBalancer: { servers: [{ url: "http://mailpit:8025" }] } }
     portal:           { loadBalancer: { servers: [{ url: "http://data-space-portal:80" }] } }
     consumer-backend: { loadBalancer: { servers: [{ url: "http://consumer-backend:4000" }] } }
     storage-api:      { loadBalancer: { servers: [{ url: "http://storage:9000" }] } }

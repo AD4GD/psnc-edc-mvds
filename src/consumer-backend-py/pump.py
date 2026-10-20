@@ -246,7 +246,7 @@ async def pump_transfer_once(
         # File smaller than the peek window: the whole stream is already queued,
         # so detection and the upload start only after the read finished.
         if uploader is None:
-            content_type = detect_content_type(response_headers, first_bytes)
+            content_type = detect_content_type(response_headers, first_bytes, complete=True)
             object_key = build_object_key(
                 s3_config, asset_id, requester_folder, transfer_process_id,
                 extension_for(content_type),

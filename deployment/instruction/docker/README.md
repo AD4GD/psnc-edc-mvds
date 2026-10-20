@@ -633,8 +633,11 @@ of that up in realm `Organizations`:
 | the dashboard sign-in (`DASHBOARD_USER_NAME` in `.env`, `DASHBOARD_USER_PASS` in `secrets/values.env`) as **provisioner** of the seed context | it administers the connector; `make register-virtual-participant` signs in with it |
 
 Run `make configure-keycloak-full` before adding tenants, and again after switching an existing
-deployment to virtual mode. For an ordinary (single-tenant) connector the same command puts a
-fixed `role=participant` and `participant_context_id=$PARTICIPANT_CONTEXT_ID` into every token.
+deployment to virtual mode. An ordinary (single-tenant) connector gets the same attributes,
+mappers and scopes, and the command gives the dashboard user
+`participant_context_id=$PARTICIPANT_CONTEXT_ID` and `edc_role=$DASHBOARD_USER_ROLE` (default
+`participant`); set both attributes in Keycloak on every other user that should reach the
+management API.
 
 Then one command per tenant:
 

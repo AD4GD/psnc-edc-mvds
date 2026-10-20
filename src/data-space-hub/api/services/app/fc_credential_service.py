@@ -47,12 +47,18 @@ class ParticipantContextMissing(Exception):
 class FederatedCatalogCredentialService:
     async def list_credentials(self) -> List[dict]:
         """Credentials the catalog's Identity Hub currently holds."""
-        url = (
+        context_url = (
             f"{FCS.identity_hub_identity_url.rstrip('/')}"
-            f"/v1alpha/participants/{FCS.participant_context_id}/credentials"
+            f"/v1alpha/participants/{FCS.participant_context_id}"
         )
+        headers = {"x-api-key": FCS.identity_hub_api_key}
         async with httpx.AsyncClient(timeout=10) as client:
-            r = await client.get(url, headers={"x-api-key": FCS.identity_hub_api_key})
+            # The credentials listing answers 200 [] for a context that does not exist, so
+            # only the context itself tells a missing one from one without credentials.
+            context = await client.get(context_url, headers=headers)
+            if context.status_code == 404:
+                raise ParticipantContextMissing(FCS.participant_context_id)
+            r = await client.get(f"{context_url}/credentials", headers=headers)
 
         if r.status_code == 404:
             raise ParticipantContextMissing(FCS.participant_context_id)

@@ -46,7 +46,7 @@ app.add_middleware(
 
 
 @app.post("/email", response_model=SendEmailResponse, summary="Send email from request body")
-@limiter.limit("5/minute")
+@limiter.limit(MailSettings.RATE_LIMIT)
 @limiter.limit("500/hour")
 async def send_email(body: SendEmailRequest, request: Request, api_key: str = Depends(verify_api_key)) -> JSONResponse:
     message = MessageSchema(subject=body.subject, recipients=body.recipients, body=body.body, subtype=body.body_type)

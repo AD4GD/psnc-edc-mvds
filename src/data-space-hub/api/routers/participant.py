@@ -16,7 +16,7 @@ from api.models.dto.responses import (
 )
 from api.services.app import participant_service, virtual_registration_service
 from api.services.clients import async_postgres_service, federated_catalog_service
-from api.services.helper import get_bearer_token, get_current_participant, require_admin_token
+from api.services.helper import get_bearer_token, get_current_participant, require_admin_or_self, require_admin_token
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 
 logger = setup_logging()
@@ -243,25 +243,26 @@ async def delete_my_connector(connector_id: UUID, participant=Depends(get_curren
 )
 async def offboard_self(
     reason: Optional[str] = Query(None, description="Optional reason for leaving"),
+    participant=Depends(get_current_participant),
     token: str = Depends(get_bearer_token),
 ):
     """
     Authenticated participant removes their own organization.
     Deletes their Keycloak account, participant record, and sends a confirmation email.
     """
-    return await participant_service.offboard_self(token, reason=reason or "")
+    return await participant_service.offboard_self(token, participant, reason=reason or "")
 
 
 @router.get(
     "/{participant_id}",
     response_model=ParticipantResponse,
     status_code=status.HTTP_200_OK,
-    summary="Get participant by id (admin or authorized)",
+    summary="Get participant by id (admin or self)",
     responses={status.HTTP_204_NO_CONTENT: {"message": "No participant found"}},
 )
-async def get_participant(participant_id: UUID, token: str = Depends(get_bearer_token)):
+async def get_participant(participant_id: UUID, token: str = Depends(require_admin_or_self)):
     """
-    Return participant. Admins allowed; non-admins allowed only if authorized for this participant.
+    Return participant. Admins allowed; non-admins only for their own participant.
     """
     return await participant_service.get_participant(token, participant_id=participant_id)
 
@@ -270,15 +271,15 @@ async def get_participant(participant_id: UUID, token: str = Depends(get_bearer_
     "/{participant_id}",
     response_model=SimpleMessageResponse,
     status_code=status.HTTP_200_OK,
-    summary="Update participant by id (admin or authorized)",
+    summary="Update participant by id (admin or self)",
 )
 async def update_participant(
     participant_id: UUID,
     participant: Annotated[ParticipantUpdateRequest, Body()],
-    token: str = Depends(get_bearer_token),
+    token: str = Depends(require_admin_or_self),
 ):
     """
-    Admins allowed; non-admins allowed only if keycloak_service.authorized_for_participant returns True.
+    Admins allowed; non-admins only for their own participant.
     """
     return await participant_service.update_participant(token, participant_id, participant)
 

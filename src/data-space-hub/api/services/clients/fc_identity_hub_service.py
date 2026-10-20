@@ -7,8 +7,8 @@ deployment/scripts/init-identity-hub by hand. This mirrors that script's phases 
 the catalog alone, so the hub - the dataspace authority - provisions it itself.
 
 Every step is idempotent, because this runs on every hub start: an existing AES key
-is left alone, bootstrap answers `already_exists`, and a duplicate participant
-context comes back as 409.
+and signing key are left alone, bootstrap answers `already_exists`, and a duplicate
+participant context comes back as 409.
 """
 import base64
 import os
@@ -16,12 +16,16 @@ import os
 import httpx
 from api.core.logging_config import setup_logging
 from api.core.settings import FederatedCatalogSettings as FCS
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import HTTPException
 
 logger = setup_logging()
 
 _TIMEOUT = 15
 _AES_KEY_BYTES = 32
+# The vault name the catalog's Identity Hub signs its tokens with (edc.iam.sts.privatekey.alias).
+_SIGNING_KEY_ALIAS = "key-1"
 
 
 def _fail(key: str, message: str) -> HTTPException:
@@ -35,7 +39,8 @@ class FederatedCatalogIdentityHubService:
         """Bring the catalog's Identity Hub to the point where VCs can be pushed."""
         await self._ensure_aes_key()
         api_key = await self._bootstrap_super_user()
-        await self._create_participant_context(api_key)
+        public_key_pem = await self._ensure_signing_key()
+        await self._create_participant_context(api_key, public_key_pem)
 
     async def _ensure_aes_key(self) -> None:
         """Seed the Identity Hub's encryption key, but only when the vault has none:
@@ -64,6 +69,42 @@ class FederatedCatalogIdentityHubService:
                             f"Vault responded {created.status_code} seeding '{FCS.aes_key_alias}': {created.text}")
             logger.info(f"Seeded Federated Catalog AES key '{FCS.aes_key_alias}'")
 
+    async def _ensure_signing_key(self) -> str:
+        """Mirrors init-identity-hub's signing key: reuse the private key already in the
+        vault, else generate a P-256 pair into it. Returns the public key to publish."""
+        if not (FCS.vault_url and FCS.vault_token):
+            logger.info("Federated Catalog vault not configured - publishing the configured public key")
+            return FCS.normalized_sts_public_key_pem
+
+        url = f"{FCS.vault_url.rstrip('/')}/v1/{FCS.vault_secret_mount}/data/{_SIGNING_KEY_ALIAS}"
+        headers = {"X-Vault-Token": FCS.vault_token, "Content-Type": "application/json"}
+
+        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+            existing = await client.get(url, headers=headers)
+            if existing.status_code == 200:
+                private_pem = existing.json()["data"]["data"]["content"]
+                private_key = serialization.load_pem_private_key(private_pem.encode(), password=None)
+                logger.info(f"Federated Catalog signing key '{_SIGNING_KEY_ALIAS}' already present")
+            elif existing.status_code == 404:
+                private_key = ec.generate_private_key(ec.SECP256R1())
+                private_pem = private_key.private_bytes(
+                    serialization.Encoding.PEM,
+                    serialization.PrivateFormat.TraditionalOpenSSL,
+                    serialization.NoEncryption(),
+                ).decode()
+                created = await client.post(url, headers=headers, json={"data": {"content": private_pem}})
+                if created.status_code not in (200, 204):
+                    raise _fail("fc_signing_key_error",
+                                f"Vault responded {created.status_code} storing '{_SIGNING_KEY_ALIAS}': {created.text}")
+                logger.info(f"Generated Federated Catalog signing key '{_SIGNING_KEY_ALIAS}'")
+            else:
+                raise _fail("fc_signing_key_error",
+                            f"Vault responded {existing.status_code} reading '{_SIGNING_KEY_ALIAS}': {existing.text}")
+
+        return private_key.public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+        ).decode()
+
     async def _bootstrap_super_user(self) -> str:
         """Create the Identity Hub super-user and return the API key to create the
         participant context with. A freshly created hub reports its key here; that key
@@ -89,7 +130,7 @@ class FederatedCatalogIdentityHubService:
         logger.info("Federated Catalog Identity Hub super-user already exists")
         return FCS.identity_hub_api_key
 
-    async def _create_participant_context(self, api_key: str) -> None:
+    async def _create_participant_context(self, api_key: str, public_key_pem: str) -> None:
         """Mirrors init-identity-hub phase 3. `keyId` is a DID URL (verifiers reject a
         `kid` that is not one); `privateKeyAlias` is the vault name of the signing key
         the Identity Hub is configured to use."""
@@ -115,8 +156,8 @@ class FederatedCatalogIdentityHubService:
             "keys": [
                 {
                     "keyId": f"{FCS.did}#key-1",
-                    "privateKeyAlias": "key-1",
-                    "publicKeyPem": FCS.normalized_sts_public_key_pem,
+                    "privateKeyAlias": _SIGNING_KEY_ALIAS,
+                    "publicKeyPem": public_key_pem,
                 }
             ],
             "additionalProperties": {"clientSecret": FCS.sts_client_secret_alias},

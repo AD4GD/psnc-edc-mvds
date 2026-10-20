@@ -20,8 +20,11 @@
 # connector.management_api_url + connector.dsp_url. "participant_context_id" is
 # optional - when omitted it defaults to the last segment of the DID
 # (e.g. did:web:virtual.ih.localhost:testuser -> "testuser").
+# identity_hub.vault_token_env may name an environment variable holding the Vault
+# token instead of an inline identity_hub.vault_token. "bootstrap_only": true
+# entries only need the identity_hub block.
 #
-# See config/init-identity-hub.example/ for reference.
+# See config/init-identity-hub.example/ and config/devstack/ for reference.
 #
 
 set -euo pipefail
@@ -215,7 +218,7 @@ provision_signing_key() {
     local name="$1" vault_addr="$2" vault_token="$3" private_alias="$4" public_alias="$5"
 
     if [ -z "$vault_addr" ] || [ -z "$vault_token" ]; then
-        fail "${name}: identity_hub.vault_address and identity_hub.vault_token are required to provision the signing key"
+        fail "${name}: identity_hub.vault_address and identity_hub.vault_token (or vault_token_env) are required to provision the signing key"
     fi
 
     local existing_private existing_public
@@ -271,6 +274,24 @@ ih_api_key_of() {
     jq -r '.identity_hub.api_key' "$config_file"
 }
 
+# Inline identity_hub.vault_token, or the environment variable named by
+# identity_hub.vault_token_env, which keeps the token out of the config file.
+vault_token_of() {
+    local config_file="$1" token_env
+    token_env=$(jq -r '.identity_hub.vault_token_env // empty' "$config_file")
+    if [ -n "$token_env" ]; then
+        printf '%s' "${!token_env:-}"
+    else
+        jq -r '.identity_hub.vault_token // empty' "$config_file"
+    fi
+}
+
+# A bootstrap-only entry is a shared Identity Hub whose participant contexts are created
+# elsewhere (the virtual connector's, by the data space hub): AES key and super-user only.
+is_bootstrap_only() {
+    [ "$(jq -r '.bootstrap_only // false' "$1")" = "true" ]
+}
+
 # ---------------------------------------------------------------------------
 # Resolve participant config files respecting --participant filter
 # ---------------------------------------------------------------------------
@@ -324,7 +345,7 @@ phase_bootstrap_identity_hubs() {
     while IFS= read -r config_file; do
         local vault_addr vault_token aes_alias vault_key existing_aes
         vault_addr=$(jq -r '.identity_hub.vault_address // empty' "$config_file")
-        vault_token=$(jq -r '.identity_hub.vault_token // empty' "$config_file")
+        vault_token=$(vault_token_of "$config_file")
         aes_alias=$(jq -r '.identity_hub.aes_key_alias // empty' "$config_file")
         [ -n "$vault_addr" ] && [ -n "$vault_token" ] && [ -n "$aes_alias" ] || continue
 
@@ -446,7 +467,7 @@ process_participant() {
 
     local vault_addr vault_token private_key_alias key_id
     vault_addr=$(jq -r '.identity_hub.vault_address // empty' "$config_file")
-    vault_token=$(jq -r '.identity_hub.vault_token // empty' "$config_file")
+    vault_token=$(vault_token_of "$config_file")
     # Must match edc.iam.sts.privatekey.alias on the connector and the Identity Hub.
     private_key_alias=$(jq -r '.identity_hub.private_key_alias // "key-1"' "$config_file")
     key_id="${did}#key-1"
@@ -557,6 +578,10 @@ phase_create_participants() {
     fi
 
     while IFS= read -r config_file; do
+        if is_bootstrap_only "$config_file"; then
+            log "Skipping $(basename "$config_file" .json): bootstrap only"
+            continue
+        fi
         process_participant "$config_file"
     done <<< "$files"
 
@@ -653,6 +678,7 @@ phase_issue_vcs() {
     fi
 
     while IFS= read -r config_file; do
+        is_bootstrap_only "$config_file" && continue
         issue_vc_for_participant "$config_file"
     done <<< "$files"
 

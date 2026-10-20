@@ -2,7 +2,7 @@ import base64
 import hashlib
 import hmac
 from typing import Optional
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from api.core.settings import ProjectSettings
 from api.exceptions.registration_service_exceptions import RecordNotFoundException, UnauthorizedException
@@ -66,6 +66,17 @@ async def require_admin_token(token: str = Depends(get_bearer_token)):
         keycloak_service.require_admin(token)
     except ValueError as exc:
         raise UnauthorizedException(message=str(exc), action="require admin role")
+    return token
+
+
+async def require_admin_or_self(participant_id: UUID, token: str = Depends(get_bearer_token)) -> str:
+    """Dependency allowing admins, or the participant whose id is the route's `participant_id` path parameter."""
+    try:
+        keycloak_service.require_admin(token)
+    except ValueError:
+        participant = await get_current_participant(token)
+        if participant.id != participant_id:
+            raise UnauthorizedException(message="Not authorized for this participant", action="access participant")
     return token
 
 
