@@ -2,6 +2,7 @@ import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
 import { LocationStrategy } from '@angular/common';
 import { AuthConfig } from 'angular-oauth2-oidc';
+import { BrandConfig } from './brand';
 
 export interface AppConfig {
   managementApiUrl: string;
@@ -20,6 +21,22 @@ export interface AppConfig {
   connectorId?: string;
   // if true -> use management api v5, if not use v3/v4
   isVirtualConnector?: boolean;
+  // data space branding, see brand.ts
+  brand?: Partial<BrandConfig> & { id: string };
+}
+
+function mergeDeep<T>(base: T, override: Partial<T> | undefined): T {
+  if (!override) {
+    return base;
+  }
+  const out: any = Array.isArray(base) ? [...base] : { ...base };
+  for (const [key, value] of Object.entries(override)) {
+    const current = out[key];
+    out[key] = value && typeof value === 'object' && !Array.isArray(value) && current && typeof current === 'object'
+      ? mergeDeep(current, value as any)
+      : value;
+  }
+  return out;
 }
 
 @Injectable({
@@ -28,6 +45,7 @@ export interface AppConfig {
 export class AppConfigService {
   config?: AppConfig;
   authConfig?: AuthConfig;
+  brand?: BrandConfig;
 
   constructor(
     private http: HttpClient,
@@ -40,8 +58,9 @@ export class AppConfigService {
     return this.http
       .get<AppConfig>(appConfigUrl)
       .toPromise()
-      .then(data => {
+      .then(async data => {
         this.config = data;
+        await this.loadBrand(data?.brand);
         if (data?.oauthIssuer !== undefined && data?.oauthClientId !== undefined) {
           let requireHttps = false;
           if (data.oauthIssuer.includes("https")) {
@@ -71,6 +90,24 @@ export class AppConfigService {
           };
         }
       });
+  }
+
+  private async loadBrand(selected: AppConfig['brand']): Promise<void> {
+    if (!selected?.id) {
+      return;
+    }
+    const url = this.locationStrategy.prepareExternalUrl(`assets/brand/${selected.id}/brand.json`);
+    try {
+      const defaults = await this.http.get<BrandConfig>(url).toPromise();
+      this.brand = mergeDeep(defaults as BrandConfig, selected);
+    } catch (err) {
+      console.warn(`Brand '${selected.id}' has no ${url}; using the app.config.json block as is`, err);
+      this.brand = selected as BrandConfig;
+    }
+  }
+
+  getBrand(): BrandConfig | undefined {
+    return this.brand;
   }
 
   getConfig(): AppConfig | undefined {

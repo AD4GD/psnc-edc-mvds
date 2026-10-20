@@ -1,20 +1,26 @@
 @import './theme.scss';
 
-// ---- SAGE Green Deal Data Space brand palette ----
-:root {
-  --sage-green: #35a04a;          // brand green (from the SAGE mark)
-  --sage-green-bright: #7bc043;   // lime accent for headings / links
-  --sage-teal: #12b886;           // top-bar gradient
-  --sage-teal-dark: #0b7a5e;
+// ---- Brand palettes ----
+// The body gets `brand-<id>` from the brand block of app.config.json (see modules/app/brand.ts).
+// A new brand adds its own block here, and a folder under assets/brand/.
+.brand-sage,
+.brand-ceads {
+  --brand-green: #35a04a;
+  --brand-green-bright: #7bc043;  // lime accent for headings / links
+  --brand-teal: #12b886;          // top-bar gradient
+  --brand-teal-dark: #0b7a5e;
 
-  --sage-bg: #0b100d;             // app background (near-black, green tinted)
-  --sage-bg-elevated: #10171300;
-  --sage-surface: #121b16;        // cards
-  --sage-surface-2: #0d1410;      // sidebar / deep surface
-  --sage-border: #223029;
+  --brand-bg: #0b100d;            // app background (near-black, green tinted)
+  --brand-surface: #121b16;       // cards
+  --brand-surface-2: #0d1410;     // sidebar / deep surface
+  --brand-border: #223029;
 
-  --sage-text: #e7ede9;
-  --sage-text-muted: #93a49a;
+  --brand-text: #e7ede9;
+  --brand-text-muted: #93a49a;
+}
+
+.brand-ceads {
+  --brand-teal: #14a58a;
 }
 
 html, body {

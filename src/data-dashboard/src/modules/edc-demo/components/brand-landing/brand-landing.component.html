@@ -1,0 +1,76 @@
+<div class="landing">
+
+  <section class="hero">
+    <div class="hero-content">
+      <h1>
+        {{landing.heading}}
+        <ng-container *ngIf="landing.headingAccent">
+          <br/><span class="accent">{{landing.headingAccent}}</span> {{landing.headingSuffix}}
+        </ng-container>
+      </h1>
+      <p class="hero-lead" *ngIf="landing.lead">{{landing.lead}}</p>
+      <p class="hero-intro">{{landing.intro}}</p>
+      <p class="hero-body" *ngIf="landing.body">{{landing.body}}</p>
+
+      <div class="hero-actions">
+        <a *ngIf="landing.links.about as link" mat-flat-button class="btn-primary" [href]="link.url" target="_blank" rel="noopener">
+          <mat-icon>{{link.icon ?? 'open_in_new'}}</mat-icon> {{link.label}}
+        </a>
+        <a *ngIf="landing.links.documentation as link" mat-stroked-button class="btn-ghost" [href]="link.url" target="_blank" rel="noopener">
+          <mat-icon>{{link.icon ?? 'menu_book'}}</mat-icon> {{link.label}}
+        </a>
+        <a *ngIf="landing.links.onboarding as link" mat-stroked-button class="btn-ghost" [href]="link.url" target="_blank" rel="noopener">
+          <mat-icon>{{link.icon ?? 'groups'}}</mat-icon> {{link.label}}
+        </a>
+      </div>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <img [src]="landing.heroImage" alt=""/>
+    </div>
+  </section>
+
+  <div class="columns">
+    <section class="panel">
+      <h2>{{landing.capabilitiesTitle}}</h2>
+      <a class="capability" *ngFor="let cap of landing.capabilities" [routerLink]="[cap.link]">
+        <mat-icon>{{cap.icon}}</mat-icon>
+        <span>{{cap.label}}</span>
+        <mat-icon class="chevron">chevron_right</mat-icon>
+      </a>
+    </section>
+
+    <section class="panel">
+      <h2>{{landing.prioritiesTitle}}</h2>
+      <div class="priorities" [style.--priority-cols]="landing.priorityColumns ?? 2">
+        <div class="priority" *ngFor="let p of landing.priorities">
+          <div class="priority-icon" [ngClass]="'tone-' + p.tone">
+            <mat-icon>{{p.icon}}</mat-icon>
+          </div>
+          <div class="priority-title" [ngClass]="'tone-' + p.tone">{{p.title}}</div>
+          <div class="priority-desc">{{p.description}}</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="learn-more">
+    <div class="learn-icon"><mat-icon>public</mat-icon></div>
+    <div class="learn-text">
+      <div class="learn-title">{{landing.learnMore.title}}</div>
+      <div class="learn-body">{{landing.learnMore.body}}</div>
+    </div>
+    <a *ngIf="landing.links.website as link" mat-stroked-button class="btn-ghost" [href]="link.url" target="_blank" rel="noopener">
+      <mat-icon>{{link.icon ?? 'open_in_new'}}</mat-icon> {{link.label}}
+    </a>
+  </section>
+
+  <footer class="landing-footer">
+    <img class="footer-mark" [src]="brand.logo" alt=""/>
+    <div class="footer-text">
+      <div class="footer-title">{{landing.footer.title}}</div>
+      <div class="footer-body">{{landing.footer.body}}</div>
+    </div>
+    <a *ngIf="landing.links.website as link" class="footer-link" [href]="link.url" target="_blank" rel="noopener">{{hostOf(link.url)}}</a>
+  </footer>
+</div>

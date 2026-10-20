@@ -6,6 +6,8 @@ import { routes } from '../../app-routing.module';
 import { Title } from '@angular/platform-browser';
 import { OAuthService } from 'angular-oauth2-oidc';
 import { AuthSessionService } from '../../auth/auth-session.service';
+import { AppConfigService } from '../../app-config.service';
+import { BrandConfig } from '../../brand';
 
 @Component({
   selector: 'app-navigation',
@@ -20,13 +22,17 @@ export class NavigationComponent {
       shareReplay()
     );
 
-  routes = routes.filter(route => !route.data?.hideNav);
+  readonly brand: BrandConfig | undefined = this.configService.getBrand();
+
+  // A brand with a landing page shows it as Home, so the stock page leaves the menu.
+  routes = routes.filter(route => !route.data?.hideNav && !(route.path === 'introduction' && this.brand?.landing));
 
   constructor(
     public titleService: Title,
     private breakpointObserver: BreakpointObserver,
     private oauthService: OAuthService,
     private authSession: AuthSessionService,
+    private configService: AppConfigService,
   ) {
   }
   

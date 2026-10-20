@@ -71,3 +71,26 @@ export default defineConfig([
   },
 ])
 ```
+
+
+## Branding
+
+One image serves every data space; the look comes from configuration. `public/app.config.json`
+selects a brand:
+
+```json
+{ "apiBaseUrl": "...", "brand": { "id": "sage" } }
+```
+
+The brand's defaults live in the image, in `public/brand/<id>/brand.json` next to its logo, favicon
+and hero image (`sage`, `ceads`). Any field set in the `brand` block of `app.config.json` overrides
+the default. Without a `brand` the portal is the stock one.
+
+With a brand, `main.tsx` puts `branded` and `brand-<id>` on the body: `src/brand.css` is the dark
+skin, and the `.brand-<id>` palette is in `src/index.css`. A brand with a `landing` block replaces
+the stock home page. `logoShape` is `mark` (square emblem plus the name) or `wordmark` (a wide
+logo that carries the name).
+
+To add a data space: create `public/brand/<id>/` with `brand.json` and the images, add a
+`.brand-<id>` palette to `index.css`, and set `"brand": { "id": "<id>" }` in its config. The
+connector dashboard (`src/data-dashboard`) uses the same ids, so one `<id>` brands both.

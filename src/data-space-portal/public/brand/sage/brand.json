@@ -1,0 +1,83 @@
+{
+  "id": "sage",
+  "name": "SAGE",
+  "subtitle": "Data Space Portal",
+  "documentTitle": "SAGE Data Space Portal",
+  "logo": "/brand/sage/logo.png",
+  "logoShape": "mark",
+  "favicon": "/brand/sage/favicon.png",
+  "landing": {
+    "headingAccent": "SAGE",
+    "lead": "This portal is your gateway to the SAGE Green Deal Data Space.",
+    "intro": "SAGE — the Data Space for a Sustainable Green Europe — builds a federated, secure and interoperable ecosystem that enables environmental data sharing and reuse to accelerate the European Green Deal.",
+    "body": "Register your organisation, get onboarded as a participant, and manage the credentials your connectors need to exchange data securely under your own policies.",
+    "heroImage": "/brand/sage/logo.png",
+    "prioritiesTitle": "SAGE focuses on key Green Deal priorities",
+    "priorityColumns": 2,
+    "links": {
+      "about": {
+        "label": "About SAGE",
+        "url": "https://www.greendealdata.eu/",
+        "icon": "eco"
+      },
+      "documentation": {
+        "label": "Documentation",
+        "url": "https://frameworks.greendealdata.eu",
+        "icon": "menu_book"
+      },
+      "website": {
+        "label": "greendealdata.eu",
+        "url": "https://www.greendealdata.eu/",
+        "icon": "open_in_new"
+      }
+    },
+    "learnMore": {
+      "title": "Learn more about SAGE",
+      "body": "Visit the SAGE website for the latest news, resources and ways to get involved."
+    },
+    "footer": {
+      "title": "SAGE — The Data Space for a Sustainable Green Europe",
+      "body": "Building a trusted, federated and interoperable Green Deal Data Space for secure environmental data sharing across Europe."
+    },
+    "priorities": [
+      {
+        "icon": "eco",
+        "title": "Biodiversity",
+        "description": "Protecting and restoring nature and ecosystems.",
+        "tone": "green"
+      },
+      {
+        "icon": "public",
+        "title": "Climate Adaptation",
+        "description": "Building resilience to climate change impacts.",
+        "tone": "teal"
+      },
+      {
+        "icon": "autorenew",
+        "title": "Circular Economy",
+        "description": "Promoting resource efficiency and reuse.",
+        "tone": "lime"
+      },
+      {
+        "icon": "water_drop",
+        "title": "Zero Pollution",
+        "description": "Reducing pollution for a healthier environment.",
+        "tone": "blue"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Register",
+        "description": "Submit your organisation's details and confirm your email address."
+      },
+      {
+        "title": "Get onboarded",
+        "description": "A data space operator reviews your request and issues your participant identity."
+      },
+      {
+        "title": "Connect",
+        "description": "Request credentials for your connector and start exchanging environmental data."
+      }
+    ]
+  }
+}

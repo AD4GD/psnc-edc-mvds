@@ -40,21 +40,48 @@ export class AppComponent implements OnInit {
       }
     }
 
+    this.applyBrand();
+
     const appTitle = this.titleService.getTitle();
+    const brandTitle = this.configService.getBrand()?.landing?.routeTitle;
+    const resolveTitle = (): string => {
+      let child = this.activatedRoute.firstChild;
+      while (child?.firstChild) {
+        child = child.firstChild;
+      }
+      const data = child?.snapshot.data;
+      return (data?.['brandTitle'] && brandTitle) || data?.['title'] || appTitle;
+    };
+
     this.router
       .events
       .pipe(
         filter(event => event instanceof NavigationEnd),
-        map(() => {
-          const child = this.activatedRoute.firstChild;
-          if (child?.snapshot.data['title']) {
-            return child.snapshot.data['title'];
-          }
-          return appTitle;
-        })
+        map(() => resolveTitle())
       ).subscribe((title: string) => {
         this.titleService.setTitle(title);
     });
+
+    // The first NavigationEnd (initial load, post-login redirect) fires before we subscribe.
+    this.titleService.setTitle(resolveTitle());
+  }
+
+  private applyBrand(): void {
+    const brand = this.configService.getBrand();
+    if (!brand) {
+      return;
+    }
+    document.body.classList.add(`brand-${brand.id}`);
+    if (brand.documentTitle) {
+      this.titleService.setTitle(brand.documentTitle);
+    }
+    if (brand.favicon) {
+      const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+      if (icon) {
+        icon.type = 'image/png';
+        icon.href = brand.favicon;
+      }
+    }
   }
 
   themeClass(): string | undefined {

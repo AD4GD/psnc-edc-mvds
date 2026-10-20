@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useApi, type Connector, type IssuedVc } from "../api/apiClient";
 import { ihStateLabel, type IhCredentialResource } from "../api/identityHubClient";
 import { DataTable } from "../components/DataTable";
+import { useAuth } from "../auth/AuthContext";
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
@@ -13,6 +14,8 @@ const REGIONS = ["eu", "us", "apac"];
 const PURPOSES = ["research", "commercial", "education"];
 
 export function RequestVcPage() {
+  const { user } = useAuth();
+  const ishare = user?.onboarding_mode === "ishare";
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [connectorsLoading, setConnectorsLoading] = useState(true);
   const [selectedConnectorId, setSelectedConnectorId] = useState("");
@@ -289,6 +292,7 @@ export function RequestVcPage() {
               >
                 <div className="connector-name">
                   🔌 {c.name}
+                  {!ishare && c.visible_in_catalog && <span className="badge badge-onboarded">in catalog</span>}
                 </div>
                 <div className="connector-meta"><code>{c.did}</code></div>
                 <div className="connector-meta">Context ID: {c.participant_context_id}</div>

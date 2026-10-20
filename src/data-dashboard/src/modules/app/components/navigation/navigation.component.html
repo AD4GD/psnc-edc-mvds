@@ -1,15 +1,17 @@
-<mat-sidenav-container class="sidenav-container">
+<mat-sidenav-container class="sidenav-container" [class.branded]="!!brand">
   <mat-sidenav #drawer class="sidenav" fixedInViewport
       [attr.role]="(isHandset$ | async) ? 'dialog' : 'navigation'"
       [mode]="(isHandset$ | async) ? 'over' : 'side'"
       [opened]="(isHandset$ | async) === false">
-    <a class="brand" routerLink="/" (click)="closeIfHandset(drawer)">
-      <img class="brand-mark" src="assets/brand/sage-mark-green.png" alt="SAGE"/>
-      <span class="brand-text">
-        <span class="brand-name">SAGE</span>
-        <span class="brand-sub">Data Space</span>
+    <a *ngIf="brand; else stockHeader" class="brand" [class.brand-wordmark]="brand.logoShape === 'wordmark'"
+       routerLink="/" (click)="closeIfHandset(drawer)">
+      <img class="brand-logo" [src]="brand.logo" [alt]="brand.name ?? ''"/>
+      <span class="brand-text" *ngIf="brand.logoShape !== 'wordmark'">
+        <span class="brand-name">{{brand.name}}</span>
+        <span class="brand-sub" *ngIf="brand.subtitle">{{brand.subtitle}}</span>
       </span>
     </a>
+    <ng-template #stockHeader><mat-toolbar>EDC Data Dashboard</mat-toolbar></ng-template>
     <mat-nav-list>
       <a mat-list-item *ngFor="let route of routes" [routerLink]="[route.path]"
          routerLinkActive="active-link" (click)="closeIfHandset(drawer)">
@@ -28,7 +30,7 @@
         *ngIf="isHandset$ | async">
         <mat-icon aria-label="Side nav toggle icon">menu</mat-icon>
       </button>
-      <img class="toolbar-mark" src="assets/brand/sage-mark-green.png" alt=""/>
+      <img *ngIf="brand?.logoShape === 'mark'" class="toolbar-mark" [src]="brand?.logo" alt=""/>
       <span class="toolbar-title">{{titleService.getTitle()}}</span>
       <span class="spacer"></span>
 

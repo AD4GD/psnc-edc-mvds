@@ -1,0 +1,113 @@
+{
+  "id": "ceads",
+  "name": "CEADS",
+  "documentTitle": "CEADS Data Space",
+  "logo": "assets/brand/ceads/logo.png",
+  "logoShape": "wordmark",
+  "favicon": "assets/brand/ceads/logo.png",
+  "landing": {
+    "routeTitle": "Empowering agricultural data for a sustainable Europe",
+    "heading": "You're connected to the",
+    "headingAccent": "CEADS",
+    "headingSuffix": "Data Space",
+    "intro": "CEADS (Common European Agricultural Data Space) enables trusted access, sharing and reuse of agricultural data across Europe to support innovation, sustainability and food security.",
+    "body": "This connector gives you secure access to the CEADS ecosystem, where data is shared under clear policies and full control remains with data providers.",
+    "heroImage": "assets/brand/ceads/hero.svg",
+    "capabilitiesTitle": "What you can do with this connector",
+    "prioritiesTitle": "CEADS supports key priorities",
+    "priorityColumns": 5,
+    "links": {
+      "about": {
+        "label": "About CEADS",
+        "url": "https://ceads.eu",
+        "icon": "open_in_new"
+      },
+      "documentation": {
+        "label": "Documentation",
+        "url": "https://ceads.eu/how-ceads-works",
+        "icon": "menu_book"
+      },
+      "onboarding": {
+        "label": "Onboarding",
+        "url": "https://ceads.eu/call",
+        "icon": "groups"
+      },
+      "website": {
+        "label": "Visit ceads.eu",
+        "url": "https://ceads.eu"
+      }
+    },
+    "learnMore": {
+      "title": "Learn more about CEADS",
+      "body": "Visit the CEADS website for news, resources and ways to get involved."
+    },
+    "footer": {
+      "title": "CEADS — Common European Agricultural Data Space",
+      "body": "Building a trusted, interoperable and secure data space for agriculture and rural communities across Europe."
+    },
+    "capabilities": [
+      {
+        "icon": "search",
+        "label": "Browse agricultural datasets and services",
+        "link": "/browse-catalog"
+      },
+      {
+        "icon": "handshake",
+        "label": "Negotiate access under provider-defined policies",
+        "link": "/browse-catalog"
+      },
+      {
+        "icon": "download",
+        "label": "Transfer data securely between participants",
+        "link": "/transfer-history"
+      },
+      {
+        "icon": "upload",
+        "label": "Publish and manage your own assets",
+        "link": "/my-assets"
+      },
+      {
+        "icon": "assignment",
+        "label": "Monitor contracts and transfer history",
+        "link": "/contracts"
+      },
+      {
+        "icon": "policy",
+        "label": "Apply and manage policies for your assets",
+        "link": "/policies"
+      }
+    ],
+    "priorities": [
+      {
+        "icon": "eco",
+        "title": "Sustainability",
+        "description": "Promoting sustainable farming and efficient resource use.",
+        "tone": "green"
+      },
+      {
+        "icon": "auto_graph",
+        "title": "Innovation",
+        "description": "Enabling data-driven innovation and new business opportunities.",
+        "tone": "green"
+      },
+      {
+        "icon": "verified_user",
+        "title": "Data Sovereignty",
+        "description": "Keeping control of data with clear policies and trusted exchange.",
+        "tone": "teal"
+      },
+      {
+        "icon": "groups",
+        "title": "Collaboration",
+        "description": "Bringing together stakeholders across the agri-food value chain.",
+        "tone": "blue"
+      },
+      {
+        "icon": "public",
+        "title": "Interoperability",
+        "description": "Ensuring data can be easily discovered, combined and reused.",
+        "tone": "blue"
+      }
+    ]
+  }
+}

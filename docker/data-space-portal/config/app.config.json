@@ -3,5 +3,8 @@
   "isProduction": false,
   "keycloakUrl": "http://dsh.keycloak.localhost",
   "keycloakRealm": "Onboarding",
-  "keycloakClientId": "data-space-users"
+  "keycloakClientId": "data-space-users",
+  "brand": {
+    "id": "sage"
+  }
 }

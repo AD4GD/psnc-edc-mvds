@@ -25,6 +25,7 @@ import {
   ContractDefinitionViewerComponent
 } from './components/contract-definition-viewer/contract-definition-viewer.component';
 import {IntroductionComponent} from './components/introduction/introduction.component';
+import {BrandLandingComponent} from './components/brand-landing/brand-landing.component';
 import {RouterModule} from '@angular/router';
 import {
   ContractDefinitionEditorDialog
@@ -95,6 +96,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
     AssetViewerComponent,
     AssetEditorDialog,
     IntroductionComponent,
+    BrandLandingComponent,
     ContractDefinitionEditorDialog,
     CatalogBrowserTransferDialog,
     ContractViewerComponent,

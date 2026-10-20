@@ -1,0 +1,107 @@
+{
+  "id": "sage",
+  "name": "SAGE",
+  "subtitle": "Data Space",
+  "documentTitle": "SAGE Data Space",
+  "logo": "assets/brand/sage/mark.png",
+  "logoShape": "mark",
+  "favicon": "assets/brand/sage/mark.png",
+  "landing": {
+    "routeTitle": "Connecting data, empowering a sustainable Europe",
+    "heading": "Welcome to the SAGE Data Space Connector",
+    "lead": "This portal is your gateway to the SAGE Green Deal Data Space.",
+    "intro": "Discover, access and exchange environmental data securely and in a trusted way across organizations and borders.",
+    "body": "SAGE — the Data Space for a Sustainable Green Europe — builds a federated, secure and interoperable ecosystem that enables data sharing and reuse to accelerate the European Green Deal.",
+    "heroImage": "assets/brand/sage/mark.png",
+    "capabilitiesTitle": "What you can do with this connector",
+    "prioritiesTitle": "SAGE focuses on key Green Deal priorities",
+    "priorityColumns": 2,
+    "links": {
+      "about": {
+        "label": "About SAGE",
+        "url": "https://www.greendealdata.eu/",
+        "icon": "eco"
+      },
+      "documentation": {
+        "label": "Documentation",
+        "url": "https://frameworks.greendealdata.eu",
+        "icon": "menu_book"
+      },
+      "onboarding": {
+        "label": "Onboarding",
+        "url": "https://onboarding-portal.gdds.eu",
+        "icon": "groups"
+      },
+      "website": {
+        "label": "greendealdata.eu",
+        "url": "https://www.greendealdata.eu/"
+      }
+    },
+    "learnMore": {
+      "title": "Learn more about SAGE",
+      "body": "Visit the SAGE website for the latest news, resources and ways to get involved."
+    },
+    "footer": {
+      "title": "SAGE — The Data Space for a Sustainable Green Europe",
+      "body": "Building a trusted, federated and interoperable Green Deal Data Space for secure environmental data sharing across Europe."
+    },
+    "capabilities": [
+      {
+        "icon": "search",
+        "label": "Browse available datasets and services",
+        "link": "/browse-catalog"
+      },
+      {
+        "icon": "handshake",
+        "label": "Negotiate access under provider-defined policies",
+        "link": "/browse-catalog"
+      },
+      {
+        "icon": "download",
+        "label": "Transfer data securely between participants",
+        "link": "/transfer-history"
+      },
+      {
+        "icon": "upload",
+        "label": "Publish and manage your own assets",
+        "link": "/my-assets"
+      },
+      {
+        "icon": "assignment",
+        "label": "Monitor contracts and transfer history",
+        "link": "/contracts"
+      },
+      {
+        "icon": "policy",
+        "label": "Apply and manage policies for your assets",
+        "link": "/policies"
+      }
+    ],
+    "priorities": [
+      {
+        "icon": "eco",
+        "title": "Biodiversity",
+        "description": "Protecting and restoring nature and ecosystems.",
+        "tone": "green"
+      },
+      {
+        "icon": "public",
+        "title": "Climate Adaptation",
+        "description": "Building resilience to climate change impacts.",
+        "tone": "teal"
+      },
+      {
+        "icon": "autorenew",
+        "title": "Circular Economy",
+        "description": "Promoting resource efficiency and reuse.",
+        "tone": "lime"
+      },
+      {
+        "icon": "water_drop",
+        "title": "Zero Pollution",
+        "description": "Reducing pollution for a healthier environment.",
+        "tone": "blue"
+      }
+    ]
+  }
+}

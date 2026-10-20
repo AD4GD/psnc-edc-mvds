@@ -13,13 +13,22 @@ import {PolicyViewComponent} from "../edc-demo/components/policy-view/policy-vie
 import {ContractViewerComponent} from "../edc-demo/components/contract-viewer/contract-viewer.component";
 import { OfferDetailsComponent } from '../edc-demo/components/offer-details/offer-details.component';
 import { authGuard } from './auth/auth.guard';
+import { landingGuard } from './auth/landing.guard';
 
 export const routes: Routes = [
   {
     path: '',
     component: IntroductionComponent,
-    data: {title: 'Connecting data, empowering a sustainable Europe', hideNav: true},
+    // The landing page of a brand is public; without one this redirects to 'introduction'.
+    data: {title: 'Getting Started', brandTitle: true, hideNav: true},
+    canActivate: [landingGuard],
     pathMatch: 'full',
+  },
+  {
+    path: 'introduction',
+    component: IntroductionComponent,
+    data: {title: 'Getting Started', icon: 'info_outline', brandTitle: true},
+    canActivate: [authGuard],
   },
   {
     path: 'browse-catalog',

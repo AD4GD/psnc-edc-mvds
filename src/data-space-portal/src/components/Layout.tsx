@@ -1,45 +1,67 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { useConfig } from "../config/ConfigContext";
 
 const navClass = ({ isActive }: { isActive: boolean }) => (isActive ? "nav-link active" : "nav-link");
 
+// Menu icons come with a brand; the stock portal shows text only.
+function NavIcon({ name }: { name: string }) {
+  return useConfig().brand ? <span className="material-icons">{name}</span> : null;
+}
+
 export function Layout() {
   const { authenticated, user, login, logout } = useAuth();
+  const { brand } = useConfig();
 
   return (
     <div className="app-layout">
       <aside className="sidebar">
         <div className="sidebar-header">
-          <NavLink to="/" className="brand">
-            <img
-              className="brand-mark"
-              src="/logo.png"
-              alt="SAGE"
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = "none";
-              }}
-            />
-            <span className="brand-text">
-              <span className="brand-name">SAGE</span>
-              <span className="brand-sub">Data Space Portal</span>
-            </span>
-          </NavLink>
+          {brand ? (
+            <NavLink to="/" className={`brand${brand.logoShape === "wordmark" ? " brand-wordmark" : ""}`}>
+              <img
+                className="brand-mark"
+                src={brand.logo}
+                alt={brand.name}
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = "none";
+                }}
+              />
+              {brand.logoShape !== "wordmark" && (
+                <span className="brand-text">
+                  <span className="brand-name">{brand.name}</span>
+                  {brand.subtitle && <span className="brand-sub">{brand.subtitle}</span>}
+                </span>
+              )}
+            </NavLink>
+          ) : (
+            <>
+              <img
+                src="/logo.png"
+                alt="Logo"
+                style={{ height: 32, marginBottom: 8, display: "block" }}
+                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+              />
+              <h2>Data Space</h2>
+              <span className="sidebar-subtitle">Portal</span>
+            </>
+          )}
         </div>
 
         <nav className="sidebar-nav">
           <NavLink to="/" className={navClass} end>
-            <span className="material-icons">home</span>
+            <NavIcon name="home" />
             Home
           </NavLink>
 
           {!authenticated && (
             <>
               <NavLink to="/register" className={navClass}>
-                <span className="material-icons">how_to_reg</span>
+                <NavIcon name="how_to_reg" />
                 Register
               </NavLink>
               <button className="nav-link nav-btn" onClick={login}>
-                <span className="material-icons">login</span>
+                <NavIcon name="login" />
                 Login
               </button>
             </>
@@ -51,15 +73,15 @@ export function Layout() {
                 <>
                   <div className="nav-section">Participant</div>
                   <NavLink to="/dashboard" className={navClass}>
-                    <span className="material-icons">dashboard</span>
+                    <NavIcon name="dashboard" />
                     Overview
                   </NavLink>
                   <NavLink to="/connectors" className={navClass}>
-                    <span className="material-icons">hub</span>
+                    <NavIcon name="hub" />
                     Connectors
                   </NavLink>
                   <NavLink to="/request-vc" className={navClass}>
-                    <span className="material-icons">badge</span>
+                    <NavIcon name="badge" />
                     Verifiable Credentials
                   </NavLink>
                 </>
@@ -68,20 +90,20 @@ export function Layout() {
               {user?.is_admin && (
                 <>
                   <NavLink to="/dashboard" className={navClass}>
-                    <span className="material-icons">dashboard</span>
+                    <NavIcon name="dashboard" />
                     Dashboard
                   </NavLink>
                   <div className="nav-section">Admin</div>
                   <NavLink to="/admin/registrations" className={navClass}>
-                    <span className="material-icons">assignment_turned_in</span>
+                    <NavIcon name="assignment_turned_in" />
                     Registrations
                   </NavLink>
                   <NavLink to="/admin/participants" className={navClass}>
-                    <span className="material-icons">groups</span>
+                    <NavIcon name="groups" />
                     Participants
                   </NavLink>
                   <NavLink to="/admin/federated-catalog" className={navClass}>
-                    <span className="material-icons">travel_explore</span>
+                    <NavIcon name="travel_explore" />
                     Federated Catalog
                   </NavLink>
                 </>
@@ -98,7 +120,7 @@ export function Layout() {
                 <span className="badge badge-external">Participants Registry User</span>
               )}
               <button className="nav-link nav-btn logout-btn" onClick={logout}>
-                <span className="material-icons">exit_to_app</span>
+                <NavIcon name="exit_to_app" />
                 Logout
               </button>
             </div>

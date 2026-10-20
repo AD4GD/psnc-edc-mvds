@@ -244,6 +244,8 @@ ceadspublicdashboard_app_config_obj:
   managementApiUrl: "/api/management"
   catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-4"
+  brand:
+    id: ceads
   deploymentMode: "production"
   backendUrl: "https://ceads-public-backend-ceads-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
   # ceads-public is the VIRTUAL connector: participants authenticate against the
@@ -257,6 +259,8 @@ edwindashboard_app_config_obj:
   managementApiUrl: "/api/management"
   catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-3"
+  brand:
+    id: ceads
   deploymentMode: "production"
   backendUrl: "https://ceads-public-backend-ceads-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
   oauthIssuer: "https://edwin-keycloak-ceads-data-space.apps.bst2.paas.psnc.pl/realms/Organizations"
@@ -268,6 +272,8 @@ dataspaceportal_app_config_obj:
   keycloakUrl: "https://data-space-keycloak-ceads-data-space.apps.bst2.paas.psnc.pl"
   keycloakRealm: "dataspace"
   keycloakClientId: "data-space-users"
+  brand:
+    id: ceads
 
 # ROUTES
 routes:

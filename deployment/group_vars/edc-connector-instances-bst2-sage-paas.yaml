@@ -248,6 +248,8 @@ sagepublicdashboard_app_config_obj:
   managementApiUrl: "/api/management"
   catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-4"
+  brand:
+    id: sage
   deploymentMode: "production"
   backendUrl: "https://sage-public-backend-sage-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
   # sage-public is the VIRTUAL connector: participants authenticate against the
@@ -261,6 +263,8 @@ edwindashboard_app_config_obj:
   managementApiUrl: "/api/management"
   catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-3"
+  brand:
+    id: sage
   deploymentMode: "production"
   backendUrl: "https://sage-public-backend-sage-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
   oauthIssuer: "https://edwin-keycloak-sage-data-space.apps.bst2.paas.psnc.pl/realms/Organizations"
@@ -272,6 +276,8 @@ dataspaceportal_app_config_obj:
   keycloakUrl: "https://data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl"
   keycloakRealm: "Onboarding"
   keycloakClientId: "data-space-users"
+  brand:
+    id: sage
 
 # ROUTES
 routes:
