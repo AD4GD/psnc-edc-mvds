@@ -121,11 +121,11 @@ if [ "${MOVE_LATEST}" = "true" ]; then
 fi
 
 # extra_tag may repeat latest/sha; push each tag once.
-declare -A seen=()
 UNIQUE=()
 for TAG in "${TAGS[@]}"; do
-  [ -n "${seen[${TAG}]:-}" ] && continue
-  seen["${TAG}"]=1
+  case " ${UNIQUE[*]:-} " in
+    *" ${TAG} "*) continue ;;
+  esac
   UNIQUE+=("${TAG}")
 done
 TAGS=("${UNIQUE[@]}")
