@@ -31,10 +31,13 @@ case "${part}" in
 esac
 
 if [ -z "${from}" ]; then
-  # Newest version-bearing tag, including the historical vX.Y.Z-dcp names.
-  # The suffix is dropped, so "next-version.sh minor" on v0.10.0-dcp gives
-  # v0.11.0. For a pre-release base pass --from explicitly.
-  from="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' | head -1)" || from=""
+  # Newest version-bearing tag, including the historical vX.Y.Z-dcp names but
+  # not -rc/-alpha/-beta pre-releases. The suffix is dropped, so
+  # "next-version.sh minor" on v0.10.0-dcp gives v0.11.0.
+  from="$(git tag --list 'v*' --sort=-v:refname \
+    | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
+    | grep -Ev '^v[0-9]+\.[0-9]+\.[0-9]+-(rc|alpha|beta)([.-]|$)' \
+    | head -1)" || from=""
 fi
 
 # Accept the old vX.Y.Z-dcp spelling and strip the suffix.
