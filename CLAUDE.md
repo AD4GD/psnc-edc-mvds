@@ -81,3 +81,7 @@ Releases:
   never move `latest` by hand.
 - Tags must be annotated and match `vMAJOR.MINOR.PATCH`; pre-releases use `vX.Y.Z-rc.N`.
 - A release tag must point to a commit that was built on `develop` and passed staging.
+- `latest` moves only forward on a stable `vX.Y.Z` release. A pre-release or a backport is
+  published under its own version and `sha-` tag but must not move `latest`.
+- The pipeline publishes only `vX.Y.Z` tags and branch `sha-` builds; do not create other tags to
+  publish images.
