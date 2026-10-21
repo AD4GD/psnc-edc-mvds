@@ -54,8 +54,8 @@ same for all of them.
 | `vX.Y.Z` | no | release pipeline | production, release notes |
 | `latest` | yes | stable release pipeline | convenience; never pin production to it |
 
-`latest` moves **only** when a stable `vX.Y.Z` tag is pushed. A branch build or a pre-release
-(`vX.Y.Z-rc.1`) never moves it.
+`latest` moves **only forward** when a stable `vX.Y.Z` tag is pushed. A branch build, a
+pre-release (`vX.Y.Z-rc.1`) or a backport of an older version never moves it.
 
 ### Release flow
 
@@ -65,24 +65,26 @@ same for all of them.
 3. Deploy the commit you intend to release to staging (manual job in the same pipeline) and test
    it. The deployment pins that commit in the inventory, so staging and the release use the same
    code.
-4. Create an annotated tag on the commit that passed staging and push it:
+4. Create and push the annotated tag with the release helper:
 
    ```bash
-   git switch develop
-   git pull --ff-only
-   git tag -a v0.11.0 -m "v0.11.0"
-   git push origin v0.11.0
+   scripts/release.sh tag v0.11.0 --staging-ok
    ```
 
-   The tag must be on a commit that was built on `develop`. If the change was merged with a
-   squash, tag the merge commit on `develop`, not the original feature-branch commit.
+   The helper checks that the working tree is clean, the branch is `develop`, the commit is on
+   `origin/develop`, the version is newer than the newest tag and the current pipeline passed, then
+   pushes the tag. If `develop` moved on after the tested commit, pass `--allow-older`. If the change
+   was merged with a squash, tag the merge commit on `develop`, not the original feature-branch
+   commit. A tag created outside the helper is still checked: the publish job repeats the ancestry
+   check against `origin/develop` when that ref is available, so a tag created in the UI on an
+   unmerged commit is refused.
 
 5. The tag pipeline promotes the image from Harbor without rebuilding it. It publishes, for every
    image:
 
    - `v0.11.0` (the git tag),
    - `sha-<short-commit-sha>` (immutable),
-   - `latest` (stable releases only),
+   - `latest` (only for the newest stable release; not for pre-releases or backports),
 
    and then creates the GitLab release under `Deployments > Releases`.
 
@@ -114,10 +116,10 @@ Pre-releases use `vX.Y.Z-rc.N` and do not move `latest`.
 
 ### Manual publishing
 
-The "Publish images to public DockerHub" job is manual on branches (and on non-release tags). It
-publishes only `sha-<short-commit-sha>`; it never moves `latest`. On a `vX.Y.Z` tag the job runs
-automatically. It reuses the image built on `develop`; if that image is no longer in Harbor, the
-job fails rather than publishing a different build.
+The "Publish images to public DockerHub" job is manual on branches. It publishes only
+`sha-<short-commit-sha>`; it never moves `latest`. On a `vX.Y.Z` tag the job runs automatically.
+It reuses the image built on `develop`; if that image is no longer in Harbor, the job fails rather
+than publishing a different build. Other tags are not published.
 
 ### Retention and rollback
 
@@ -128,7 +130,8 @@ full tag names that must never be deleted.
 
 Rollback means deploying the previous `vX.Y.Z` or `sha-<short-commit-sha>` tag; it does not mean
 moving `latest` back. If a release is broken, publish a patch release (`vX.Y.Z+1`), which moves
-`latest` forward.
+`latest` forward. A stable tag older than the newest stable tag (a backport) is published with its
+own version and `sha-` tags, but `latest` is left untouched.
 
 ### Automation
 

@@ -9,12 +9,12 @@ set -euo pipefail
 #
 #   sha-<short-sha>   every publish; immutable, use it to pin or roll back
 #   <git-tag>         release pipelines, e.g. v0.11.0; immutable
-#   latest            stable release pipelines only; moving
+#   latest            newest stable release only; moving
 #
 # A branch publish gets only sha-<short-sha>. On a release pipeline the image
 # built and tested on develop is promoted as is - Build images does not run for
-# tags. `latest` moves only for stable vX.Y.Z tags, so a feature branch or a
-# pre-release can never become "latest".
+# tags. `latest` moves only forward on stable vX.Y.Z tags, so a feature branch,
+# a pre-release or a backport can never become "latest".
 #
 # Inputs:
 #   PUBLIC_IMAGES            optional, space separated override of the image list
@@ -62,6 +62,38 @@ if [ -n "${GIT_TAG}" ] && ! is_docker_tag "${GIT_TAG}"; then
   exit 1
 fi
 
+# A release tag must point at a commit merged to develop. The release script
+# enforces this; repeat it here for tags created in the UI. Skip the check on a
+# shallow clone or when origin/develop is not available.
+if [ -n "${GIT_TAG}" ] &&
+  [ ! -f "$(git rev-parse --git-dir)/shallow" ] &&
+  git rev-parse -q --verify refs/remotes/origin/develop >/dev/null; then
+  if ! git merge-base --is-ancestor HEAD refs/remotes/origin/develop; then
+    echo " PUBLISHING BLOCKED: ${GIT_TAG} is not on origin/develop."
+    echo " Release tags must point to a commit merged to develop."
+    exit 1
+  fi
+fi
+
+# `latest` is a moving pointer to the newest stable release. A backport (a
+# stable tag older than the newest stable tag) still gets its immutable tags,
+# but must not move `latest` backwards.
+MOVE_LATEST=false
+if [ -n "${GIT_TAG}" ] && is_release_tag "${GIT_TAG}"; then
+  MOVE_LATEST=true
+  previous="$(git tag --list 'v*' --sort=-v:refname \
+    | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+    | grep -F -v -x "${GIT_TAG}" \
+    | head -1)" || previous=""
+  if [ -n "${previous}" ]; then
+    highest="$(printf '%s\n%s\n' "${previous}" "${GIT_TAG}" | sort -V | tail -1)"
+    if [ "${highest}" != "${GIT_TAG}" ]; then
+      MOVE_LATEST=false
+      echo " WARNING: ${GIT_TAG} is older than ${previous}; latest will not move."
+    fi
+  fi
+fi
+
 # Images to push
 read -r -a IMAGES <<<"${PUBLIC_IMAGES:-connector identity-hub consumer-backend data-dashboard federated-catalog identity-provider identity-provider-ishare}"
 
@@ -69,7 +101,7 @@ read -r -a IMAGES <<<"${PUBLIC_IMAGES:-connector identity-hub consumer-backend d
 TAGS=("sha-${SHORT_SHA}")
 if [ -n "${GIT_TAG}" ]; then
   TAGS+=("${GIT_TAG}")
-  is_release_tag "${GIT_TAG}" && TAGS+=("latest")
+  [ "${MOVE_LATEST}" = "true" ] && TAGS+=("latest")
 fi
 
 # A git tag may coincide with a derived tag; push each tag once.
@@ -85,6 +117,7 @@ TAGS=("${UNIQUE[@]}")
 echo "=================================================================="
 echo " Ref     : ${CI_COMMIT_REF_NAME:-unknown}"
 echo " Release : ${GIT_TAG:-<none>}"
+echo " Latest  : ${MOVE_LATEST}"
 echo " Source  : ${SRC_TAG}"
 echo " Tags    : ${TAGS[*]}"
 echo " Images  : ${IMAGES[*]}"

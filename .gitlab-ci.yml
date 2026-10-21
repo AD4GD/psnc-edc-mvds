@@ -61,18 +61,20 @@ Upload images:
 #
 #   sha-<short-sha>   every publish; immutable, use it to pin or roll back
 #   <git-tag>         release pipelines (vX.Y.Z), immutable
-#   latest            stable release pipelines only, moving
+#   latest            newest stable release only, moving
 #
 # A branch publish gets sha-<short-sha>. On a release pipeline (vX.Y.Z) the
 # image built and tested on develop is promoted as is: Build images does not
 # run for tags, so the published image is the tested one.
 #
-# `latest` moves only for stable releases (vX.Y.Z, no -rc/-beta suffix), so a
-# feature branch or a pre-release can never become the public "latest".
+# `latest` moves only forward for stable releases (vX.Y.Z, no -rc/-beta suffix),
+# so a feature branch, a pre-release or a backport can never become the public
+# "latest".
 #
 # The job is MANUAL on branches and automatic on release tags. On a branch it
 # still waits for a successful deploy in the same pipeline as before; on a tag
-# the tag itself is the statement that the commit passed staging.
+# the tag itself is the statement that the commit passed staging. Other tags
+# are not published: the job only exists on branches and vX.Y.Z tags.
 #
 # Retention: the script keeps the 5 newest sha-<hex> tags per image and deletes
 # older ones through the DockerHub API. Release tags and latest are never
@@ -106,9 +108,12 @@ Publish images to public DockerHub:
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
-    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/'
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/'
       when: on_success
-    - when: manual
+    - if: '$CI_COMMIT_TAG'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+      when: manual
       allow_failure: true
 
 # The release is created only after the images above were published. GitLab
@@ -119,7 +124,7 @@ Release:
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
-    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/'
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/'
   script:
     - echo "Creating release ${CI_COMMIT_TAG}"
   release:
