@@ -10,23 +10,21 @@ set -euo pipefail
 #   sha-<short-sha>   every publish; immutable, use it to pin or roll back
 #   <git-tag>         release pipelines, e.g. v0.11.0; immutable
 #   latest            stable release pipelines only; moving
-#   <extra-tag>       optional, from PUBLIC_IMAGE_EXTRA_TAG
 #
-# A branch publish gets only sha-<short-sha> (and extra_tag, if set). On a
-# release pipeline the image built and tested on develop is promoted as is -
-# Build images does not run for tags. `latest` moves only for stable vX.Y.Z
-# tags, so a feature branch or a pre-release can never become "latest".
+# A branch publish gets only sha-<short-sha>. On a release pipeline the image
+# built and tested on develop is promoted as is - Build images does not run for
+# tags. `latest` moves only for stable vX.Y.Z tags, so a feature branch or a
+# pre-release can never become "latest".
 #
 # Inputs:
-#   PUBLIC_IMAGE_EXTRA_TAG   optional additional Docker tag
 #   PUBLIC_IMAGES            optional, space separated override of the image list
 #   PUBLIC_IMAGE_KEEP        optional, default 5 - how many sha-<hex> tags to
 #                            keep per image; 0 disables pruning
 #   PUBLIC_IMAGE_PROTECT     optional, space separated tags that are never
 #                            pruned (e.g. a sha tag a deployment is pinned to)
 #
-# Retention: only sha-<hex> tags are pruned. Release tags, latest and extra
-# tags are never touched.
+# Retention: only sha-<hex> tags are pruned. Release tags and latest are never
+# touched.
 # ---------------------------------------------------------------------------
 
 DOCKER_REPO="psncedcmvds" # username on DockerHub
@@ -40,7 +38,6 @@ DOCKER_REPO="psncedcmvds" # username on DockerHub
 SRC_TAG="commit-${CI_COMMIT_SHA}"
 
 GIT_TAG="${CI_COMMIT_TAG:-}"
-EXTRA_TAG="${PUBLIC_IMAGE_EXTRA_TAG:-}"
 SHORT_SHA="${CI_COMMIT_SHORT_SHA:-$(git rev-parse --short HEAD)}"
 KEEP="${PUBLIC_IMAGE_KEEP:-5}"
 PROTECT=" ${PUBLIC_IMAGE_PROTECT:-} "
@@ -65,11 +62,6 @@ if [ -n "${GIT_TAG}" ] && ! is_docker_tag "${GIT_TAG}"; then
   exit 1
 fi
 
-if [ -n "${EXTRA_TAG}" ] && ! is_docker_tag "${EXTRA_TAG}"; then
-  echo " PUBLISHING BLOCKED: '${EXTRA_TAG}' is not a valid Docker tag."
-  exit 1
-fi
-
 # Images to push
 read -r -a IMAGES <<<"${PUBLIC_IMAGES:-connector identity-hub consumer-backend data-dashboard federated-catalog identity-provider identity-provider-ishare}"
 
@@ -79,9 +71,8 @@ if [ -n "${GIT_TAG}" ]; then
   TAGS+=("${GIT_TAG}")
   is_release_tag "${GIT_TAG}" && TAGS+=("latest")
 fi
-[ -n "${EXTRA_TAG}" ] && TAGS+=("${EXTRA_TAG}")
 
-# extra_tag may repeat a derived tag; push each tag once.
+# A git tag may coincide with a derived tag; push each tag once.
 UNIQUE=()
 for TAG in "${TAGS[@]}"; do
   case " ${UNIQUE[*]:-} " in

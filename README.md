@@ -53,10 +53,9 @@ same for all of them.
 | `sha-<short-commit-sha>` | no | every publish | pin a build, roll back |
 | `vX.Y.Z` | no | release pipeline | production, release notes |
 | `latest` | yes | stable release pipeline | convenience; never pin production to it |
-| `<extra-tag>` | no | manual publish with `extra_tag` | one-off, e.g. a release candidate |
 
-`latest` moves **only** when a stable `vX.Y.Z` tag is pushed. A branch build, a pre-release
-(`vX.Y.Z-rc.1`) or a manual `extra_tag` never moves it.
+`latest` moves **only** when a stable `vX.Y.Z` tag is pushed. A branch build or a pre-release
+(`vX.Y.Z-rc.1`) never moves it.
 
 ### Release flow
 
@@ -116,15 +115,14 @@ Pre-releases use `vX.Y.Z-rc.N` and do not move `latest`.
 ### Manual publishing
 
 The "Publish images to public DockerHub" job is manual on branches (and on non-release tags). It
-publishes `sha-<short-commit-sha>` plus an optional `extra_tag`; it never moves `latest`. On a
-`vX.Y.Z` tag the job runs automatically. It reuses the image built on `develop`; if that image is
-no longer in Harbor, the job fails rather than publishing a different build. To set `extra_tag`,
-open the job page and use the form; the play button runs with the default (empty) value.
+publishes only `sha-<short-commit-sha>`; it never moves `latest`. On a `vX.Y.Z` tag the job runs
+automatically. It reuses the image built on `develop`; if that image is no longer in Harbor, the
+job fails rather than publishing a different build.
 
 ### Retention and rollback
 
 Retention keeps the 5 newest `sha-<hex>` tags per image and deletes older ones through the
-DockerHub API. Release tags, `latest` and `extra_tag` are never pruned. Set `PUBLIC_IMAGE_KEEP` to
+DockerHub API. Release tags and `latest` are never pruned. Set `PUBLIC_IMAGE_KEEP` to
 change the number (`0` disables pruning) and `PUBLIC_IMAGE_PROTECT` to a space-separated list of
 full tag names that must never be deleted.
 
@@ -166,9 +164,6 @@ status) and `write_repository` (push the tag). Do not use an admin token.
 The `Release` job uses the official `registry.gitlab.com/gitlab-org/release-cli` image. If the
 runner cannot pull from gitlab.com, mirror that image in the internal registry and update the
 `Release` job's `image` in `.gitlab-ci.yml`.
-
-The `extra_tag` field on the publish job is a GitLab job input, so the instance needs GitLab 18.10+
-and GitLab Runner 18.9+.
 
 Release tags must be protected in GitLab (`Settings > Repository > Protected tags`, pattern `v*`,
 Maintainers only). A tag pipeline needs the protected CI/CD variables with the Harbor and DockerHub

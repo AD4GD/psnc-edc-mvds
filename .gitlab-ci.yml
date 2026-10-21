@@ -62,11 +62,10 @@ Upload images:
 #   sha-<short-sha>   every publish; immutable, use it to pin or roll back
 #   <git-tag>         release pipelines (vX.Y.Z), immutable
 #   latest            stable release pipelines only, moving
-#   <extra-tag>       optional, from the extra_tag input
 #
-# A branch publish gets sha-<short-sha> (and extra_tag, if set). On a release
-# pipeline (vX.Y.Z) the image built and tested on develop is promoted as is:
-# Build images does not run for tags, so the published image is the tested one.
+# A branch publish gets sha-<short-sha>. On a release pipeline (vX.Y.Z) the
+# image built and tested on develop is promoted as is: Build images does not
+# run for tags, so the published image is the tested one.
 #
 # `latest` moves only for stable releases (vX.Y.Z, no -rc/-beta suffix), so a
 # feature branch or a pre-release can never become the public "latest".
@@ -76,20 +75,13 @@ Upload images:
 # the tag itself is the statement that the commit passed staging.
 #
 # Retention: the script keeps the 5 newest sha-<hex> tags per image and deletes
-# older ones through the DockerHub API. Release tags, latest and extra tags are
-# never pruned. Tune with PUBLIC_IMAGE_KEEP (0 disables), pin a build with
+# older ones through the DockerHub API. Release tags and latest are never
+# pruned. Tune with PUBLIC_IMAGE_KEEP (0 disables), pin a build with
 # PUBLIC_IMAGE_PROTECT. Deleting requires DOCKERHUB_PASS to be an access token
 # with delete permission; without it the cleanup only warns.
-#
-# Job inputs need GitLab 18.10+ and GitLab Runner 18.9+.
 # ---------------------------------------------------------------------------
 Publish images to public DockerHub:
   stage: publish
-  inputs:
-    extra_tag:
-      default: ""
-      description: "Optional extra Docker tag to publish next to sha-<commit> (and vX.Y.Z + latest on a release)."
-      regex: '^([A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?$'
   dependencies:
     - Deploy to main project (not active)
     - Deploy to atos-psnc integration (not active)
@@ -109,8 +101,6 @@ Publish images to public DockerHub:
       fi
     - apt update
     - apt install -y curl jq
-    - |
-      export PUBLIC_IMAGE_EXTRA_TAG='${{ job.inputs.extra_tag }}'
     - cd ${CI_PROJECT_DIR}/docker
     - ./push-images-public.sh
   rules:
