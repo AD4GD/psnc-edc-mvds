@@ -69,3 +69,15 @@ Branches:
 - usually cut from `origin/develop` with no upstream set (a stray `git push` must not land on develop)
 - occasionally several tickets share one branch, or the base is not develop; Mateusz says so
   when that is the case, so do not assume
+
+Releases:
+
+- The full flow (tag scheme, staging, publishing, rollback) is in `README.md`, section
+  "Releases and image tags". Read it before touching tags.
+- `scripts/next-version.sh` and `scripts/release.sh check|tag|status` are the only supported way to
+  create a release tag. `check`, `next-version` and `status` are read-only.
+- Creating or pushing a tag is a public, irreversible action: do it only when the user explicitly
+  asks for that version. Never tag unmerged or unpushed commits, never force-push or delete tags,
+  never move `latest` by hand.
+- Tags must be annotated and match `vMAJOR.MINOR.PATCH`; pre-releases use `vX.Y.Z-rc.N`.
+- A release tag must point to a commit that was built on `develop` and passed staging.

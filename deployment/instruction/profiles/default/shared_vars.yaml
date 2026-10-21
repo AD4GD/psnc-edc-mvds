@@ -1,8 +1,8 @@
-# Profile: default - Mainline build, no iSHARE. Fill in the three data space addresses.
+# Profile: default - Default image tag (latest), no iSHARE. Fill in the three data space addresses.
 # Merged with vars/shared_vars.base.yaml into vars/shared_vars.yaml by "make init PROFILE=default".
-# Per-variant tags: main-latest, ceads-latest, sage-latest; every build is also published as
-# "<variant>-<short-commit-sha>" - use it to pin a build.
-image_tag: "main-latest"
+# Every build is published as sha-<short-commit-sha>; a release adds vX.Y.Z and moves latest.
+# Pin a version here to freeze a deployment.
+image_tag: "latest"
 keycloak_image: "{{ image_registry }}/identity-provider:{{ image_tag }}"
 
 # edc.trusted.issuers: must be the Data Space Hub's issuer DID, or every credential is rejected.

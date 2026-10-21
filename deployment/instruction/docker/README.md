@@ -15,14 +15,14 @@ Recommended platform is Linux on amd64/x86_64 architecture. It does not cover VM
 ### Profiles
 
 The connector, Identity Hub and dashboard are the same for every data space. What differs is the
-data space's addresses, the image variant and, for SAGE, the iSHARE integration. A profile
+data space's addresses, the image tag and, for SAGE, the iSHARE integration. A profile
 (`../profiles/<name>/`) carries those values and `make init PROFILE=<name>` writes them into `.env`:
 
 | Profile | Data space | Image tag | iSHARE |
 | --- | --- | --- | --- |
-| `default` | any: you fill in the data space addresses | `main-latest` | no |
-| `ceads` | CEADS | `ceads-latest` | no |
-| `sage` | SAGE | `sage-latest` | yes, see [profiles/sage/README.md](../profiles/sage/README.md) |
+| `default` | any: you fill in the data space addresses | `latest` | no |
+| `ceads` | CEADS | `latest` | no |
+| `sage` | SAGE | `latest` | yes, see [profiles/sage/README.md](../profiles/sage/README.md) |
 
 Without `PROFILE`, `make init` uses `default`. To switch an existing deployment to another
 profile run `make init PROFILE=<name> FORCE=true`: it replaces `.env`, so re-apply your own edits afterwards.
@@ -54,14 +54,12 @@ published as `psncedcmvds/*:<tag>`; the profile you pick in `make init` sets the
 
 | Tag | EDC version | Notes |
 | --- | --- | --- |
-| `latest`, `main-latest` | v0.17.0 | same as `v0.10.0-dcp` (profile `default`) |
-| `sage-latest` | v0.17.0 | `v0.10.0-dcp` plus the SAGE iSHARE extensions (profile `sage`) |
-| `ceads-latest` | v0.17.0 | same as `v0.10.0-dcp` with custom modifications for the CEADS project (profile `ceads`) |
+| `latest` | v0.17.0 | newest stable release; all profiles use it by default |
 | `v0.10.0-dcp` | v0.17.0 | adds virtual connector support |
 | `v0.9.2-dcp` | v0.14.0 | previous major version |
 
-The profile sets `IMAGE_TAG` in `.env`; change it there to pin a build. Every build is also
-published immutably as `<variant>-<short-commit-sha>`.
+The profile sets `IMAGE_TAG` in `.env`; change it there to pin a build. Every publish also gets
+an immutable `sha-<short-commit-sha>` tag; use that, or a release tag such as `v0.11.0`, to pin one.
 
 ### Migration
 
@@ -76,9 +74,8 @@ Using the updated instruction do the following steps:
    config templates, and it refuses to run against the 0.14.0 ones.
 2. `make init PROFILE=<name>` - creates `.env`, `secrets/values.env` and `secrets/vault.env` if
    they are missing; an existing `.env` is left alone (see [Profiles](#profiles))
-3. Set `IMAGE_TAG` in `.env` to your profile's tag (see [Version](#version)); a `.env` carried
-   over from 0.14.0 still names the old one. For SAGE that is `sage-latest`: without it the
-   connector has no iSHARE extensions and drops out of the data space's PR-based discovery.
+3. Set `IMAGE_TAG` in `.env` to `latest` (or a version tag, see [Version](#version)); a `.env`
+   carried over from 0.14.0 still names the old one.
 4. `make migrate-edc-v0.14.0-to-v0.17.0 DRY_RUN=true` to preview, then the same without
    `DRY_RUN` to apply
 
@@ -274,7 +271,8 @@ At minimum, verify and set:
     of `PARTICIPANT_ID`.
 
 - Images:
-  - `IMAGE_TAG` - tag for connector dashboard, keycloak, identity-hub, consumer-backend (see `.env.example` for the per-variant tags)
+  - `IMAGE_TAG` - tag for connector dashboard, keycloak, identity-hub, consumer-backend (the
+    profile sets it; the default is `latest`)
 
 Do not keep placeholders from `.env.example` in production. These two values must be provided by Data Space owners.
 

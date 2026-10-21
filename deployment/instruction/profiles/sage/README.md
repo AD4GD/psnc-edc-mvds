@@ -5,7 +5,7 @@ Registry (PR), so this is the only profile that enables the iSHARE integration.
 
 | Setting | Value |
 | --- | --- |
-| Image tag | `sage-latest` (the build that bundles the iSHARE extensions) |
+| Image tag | `latest` (same image as the other profiles; this profile enables iSHARE) |
 | Keycloak image | `identity-provider-ishare` |
 | iSHARE | enabled (`ISHARE_ENABLED=true` / `ishare_enabled: true`) |
 

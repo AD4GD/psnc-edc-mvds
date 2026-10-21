@@ -6,9 +6,9 @@ A profile carries what differs between data spaces; the deployment instructions 
 
 | Profile | Data space | Image tag | iSHARE |
 | --- | --- | --- | --- |
-| [default](default/README.md) | any (fill in the addresses) | `main-latest` | no |
-| [ceads](ceads/README.md) | CEADS | `ceads-latest` | no |
-| [sage](sage/README.md) | SAGE | `sage-latest` | yes |
+| [default](default/README.md) | any (fill in the addresses) | `latest` | no |
+| [ceads](ceads/README.md) | CEADS | `latest` | no |
+| [sage](sage/README.md) | SAGE | `latest` | yes |
 
 Each profile directory holds:
 

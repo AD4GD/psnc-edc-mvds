@@ -4,49 +4,29 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 # Publish images to public DockerHub (https://hub.docker.com/u/psncedcmvds)
 #
-# develop serves every project now, so the tag an image is published under is
-# chosen when the job is run, not derived from the branch:
+# One image set serves every project; differences come from configuration and
+# deployment profiles. The published tags are derived from the git ref:
 #
-#   <tag>-latest         moving pointer to the newest build of that project
-#   <tag>-<short-sha>    immutable, always published, use it to pin
-#   <tag>-<git-tag>      only on tag pipelines
-#   <tag>-<extra-tag>    optional, from PUBLIC_IMAGE_EXTRA_TAG
-#   latest / <git-tag>   only when PUBLIC_IMAGE_MOVE_LATEST=true
+#   sha-<short-sha>   every publish; immutable, use it to pin or roll back
+#   <git-tag>         release pipelines, e.g. v0.11.0; immutable
+#   latest            stable release pipelines only; moving
+#   <extra-tag>       optional, from PUBLIC_IMAGE_EXTRA_TAG
 #
-# The bare tags are what the deployment instructions and the k8s vars still
-# reference, so they move only on request - never as a side effect of picking a
-# tag that happens to be spelled "main".
+# A branch publish gets only sha-<short-sha> (and extra_tag, if set). On a
+# release pipeline the image built and tested on develop is promoted as is -
+# Build images does not run for tags. `latest` moves only for stable vX.Y.Z
+# tags, so a feature branch or a pre-release can never become "latest".
 #
-# Input variables (CI/CD variables, or the job inputs of the manual
-# "Publish images to public DockerHub" job in .gitlab-ci.yml):
+# Inputs:
+#   PUBLIC_IMAGE_EXTRA_TAG   optional additional Docker tag
+#   PUBLIC_IMAGES            optional, space separated override of the image list
+#   PUBLIC_IMAGE_KEEP        optional, default 5 - how many sha-<hex> tags to
+#                            keep per image; 0 disables pruning
+#   PUBLIC_IMAGE_PROTECT     optional, space separated tags that are never
+#                            pruned (e.g. a sha tag a deployment is pinned to)
 #
-#   PUBLIC_IMAGE_VARIANT       tag prefix to publish: main, ceads or sage.
-#                              Required - an empty tag is refused.
-#   PUBLIC_IMAGE_CUSTOM_VARIANT
-#                              optional free-form override, wins over
-#                              PUBLIC_IMAGE_VARIANT. For a one-off publish under
-#                              a tag that is not in the list (e.g. an issue key);
-#                              it gets its own tag namespace and retention window.
-#   PUBLIC_IMAGE_MOVE_LATEST   optional "true" - also move the bare :latest and,
-#                              on tag pipelines, the bare :<git-tag>.
-#   PUBLIC_IMAGE_EXTRA_TAG     optional additional "<variant>-<extra>" tag, e.g.
-#                              a release version.
-#   PUBLIC_IMAGES              optional, space separated override of the image
-#                              list below (useful when a variant ships a subset)
-#   PUBLIC_IMAGE_KEEP          optional, default 5 - how many <variant>-<sha>
-#                              tags to keep per image PER VARIANT; 0 disables
-#   PUBLIC_IMAGE_PROTECT       optional, space separated tags that are never
-#                              pruned (e.g. a sha tag a production deployment
-#                              is currently pinned to)
-#
-# Note: DockerHub tags cannot contain "/" and repository names are exactly
-# <namespace>/<repo>, so "sage/connector" is not an option - the "<variant>-"
-# tag prefix is what keeps the projects apart.
-#
-# Retention: pruning counts tags PER VARIANT, so a busy project can never push
-# a quiet project's tags out of the retention window. It only ever considers
-# tags matching ^<variant>-<hex sha>$ - moving tags (<variant>-latest, latest),
-# extra tags and release tags (<variant>-v1.2.3, v1.2.3) are never touched.
+# Retention: only sha-<hex> tags are pruned. Release tags, latest and extra
+# tags are never touched.
 # ---------------------------------------------------------------------------
 
 DOCKER_REPO="psncedcmvds" # username on DockerHub
@@ -60,67 +40,48 @@ DOCKER_REPO="psncedcmvds" # username on DockerHub
 SRC_TAG="commit-${CI_COMMIT_SHA}"
 
 GIT_TAG="${CI_COMMIT_TAG:-}"
-
-# A free-form value wins over the selection; an empty result is refused so a
-# publish always has a destination.
-if [ -n "${PUBLIC_IMAGE_CUSTOM_VARIANT:-}" ]; then
-  VARIANT="${PUBLIC_IMAGE_CUSTOM_VARIANT}"
-  VARIANT_SOURCE="PUBLIC_IMAGE_CUSTOM_VARIANT"
-elif [ -n "${PUBLIC_IMAGE_VARIANT:-}" ]; then
-  VARIANT="${PUBLIC_IMAGE_VARIANT}"
-  VARIANT_SOURCE="PUBLIC_IMAGE_VARIANT"
-else
-  echo "=================================================================="
-  echo " PUBLISHING BLOCKED"
-  echo "------------------------------------------------------------------"
-  echo " No image tag selected."
-  echo ""
-  echo " Pick a tag in the job inputs (main, ceads, sage), or set"
-  echo " PUBLIC_IMAGE_VARIANT, or type a one-off tag in"
-  echo " PUBLIC_IMAGE_CUSTOM_VARIANT."
-  echo "=================================================================="
-  exit 1
-fi
-
-# Docker tag charset; also keeps the value safe in the retention regex below.
-if ! printf '%s' "${VARIANT}" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'; then
-  echo "=================================================================="
-  echo " PUBLISHING BLOCKED"
-  echo "------------------------------------------------------------------"
-  echo " '${VARIANT}' is not a valid Docker tag."
-  echo " Use letters, digits, '_', '.', '-' (max 128 characters)."
-  echo "=================================================================="
-  exit 1
-fi
-
 EXTRA_TAG="${PUBLIC_IMAGE_EXTRA_TAG:-}"
-if [ -n "${EXTRA_TAG}" ] &&
-  ! printf '%s' "${EXTRA_TAG}" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'; then
-  echo " PUBLISHING BLOCKED: '${EXTRA_TAG}' is not a valid Docker tag."
-  exit 1
-fi
-
-MOVE_LATEST=false
-[ "${PUBLIC_IMAGE_MOVE_LATEST:-false}" = "true" ] && MOVE_LATEST=true
-
 SHORT_SHA="${CI_COMMIT_SHORT_SHA:-$(git rev-parse --short HEAD)}"
 KEEP="${PUBLIC_IMAGE_KEEP:-5}"
 PROTECT=" ${PUBLIC_IMAGE_PROTECT:-} "
+
+case "${KEEP}" in
+  ''|*[!0-9]*)
+    echo " PUBLISHING BLOCKED: PUBLIC_IMAGE_KEEP must be a non-negative integer."
+    exit 1
+    ;;
+esac
+
+is_docker_tag() {
+  printf '%s' "$1" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'
+}
+
+is_release_tag() {
+  printf '%s' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+}
+
+if [ -n "${GIT_TAG}" ] && ! is_docker_tag "${GIT_TAG}"; then
+  echo " PUBLISHING BLOCKED: git tag '${GIT_TAG}' is not a valid Docker tag."
+  exit 1
+fi
+
+if [ -n "${EXTRA_TAG}" ] && ! is_docker_tag "${EXTRA_TAG}"; then
+  echo " PUBLISHING BLOCKED: '${EXTRA_TAG}' is not a valid Docker tag."
+  exit 1
+fi
 
 # Images to push
 read -r -a IMAGES <<<"${PUBLIC_IMAGES:-connector identity-hub consumer-backend data-dashboard federated-catalog identity-provider identity-provider-ishare}"
 
 # Tags every image gets published under
-TAGS=("${VARIANT}-latest" "${VARIANT}-${SHORT_SHA}")
-[ -n "${GIT_TAG}" ] && TAGS+=("${VARIANT}-${GIT_TAG}")
-[ -n "${EXTRA_TAG}" ] && TAGS+=("${VARIANT}-${EXTRA_TAG}")
-
-if [ "${MOVE_LATEST}" = "true" ]; then
-  TAGS+=("latest")
-  [ -n "${GIT_TAG}" ] && TAGS+=("${GIT_TAG}")
+TAGS=("sha-${SHORT_SHA}")
+if [ -n "${GIT_TAG}" ]; then
+  TAGS+=("${GIT_TAG}")
+  is_release_tag "${GIT_TAG}" && TAGS+=("latest")
 fi
+[ -n "${EXTRA_TAG}" ] && TAGS+=("${EXTRA_TAG}")
 
-# extra_tag may repeat latest/sha; push each tag once.
+# extra_tag may repeat a derived tag; push each tag once.
 UNIQUE=()
 for TAG in "${TAGS[@]}"; do
   case " ${UNIQUE[*]:-} " in
@@ -131,13 +92,12 @@ done
 TAGS=("${UNIQUE[@]}")
 
 echo "=================================================================="
-echo " Variant : ${VARIANT}   (from ${VARIANT_SOURCE})"
-echo " Branch  : ${CI_COMMIT_REF_NAME:-unknown}"
-echo " Move bare tags : ${MOVE_LATEST}"
+echo " Ref     : ${CI_COMMIT_REF_NAME:-unknown}"
+echo " Release : ${GIT_TAG:-<none>}"
 echo " Source  : ${SRC_TAG}"
 echo " Tags    : ${TAGS[*]}"
 echo " Images  : ${IMAGES[*]}"
-echo " Keep    : ${KEEP} sha tag(s) of variant '${VARIANT}' per image"
+echo " Keep    : ${KEEP} sha tag(s) per image"
 echo "=================================================================="
 
 # The runner's DOCKER_AUTH_CONFIG takes precedence over `docker login` and its
@@ -166,7 +126,7 @@ hub_login() {
 
 # Every tag of a repository, newest first, as "<last_updated>\t<name>".
 hub_tags() {
-  local img="$1" url="${HUB_API}/repositories/${DOCKER_REPO}/$1/tags?page_size=100" resp
+  local url="${HUB_API}/repositories/${DOCKER_REPO}/$1/tags?page_size=100" resp
   while [ -n "${url}" ]; do
     resp=$(curl -sf -H "Authorization: JWT ${HUB_TOKEN}" "${url}") || return 1
     jq -r '.results[] | [.last_updated, .name] | @tsv' <<<"${resp}"
@@ -177,9 +137,6 @@ hub_tags() {
 prune_image() {
   local img="$1" line tag deleted=0
   local -a stale=()
-  local variant_re
-
-  variant_re="$(printf '%s' "${VARIANT}" | sed 's/[][\.^$*+?(){}|]/\\&/g')"
 
   # ISO-8601 sorts lexicographically, so "sort -r" above already ordered the
   # tags newest first; keep the first ${KEEP}, drop whatever comes after.
@@ -187,7 +144,7 @@ prune_image() {
     tag="${line#*$'\t'}"
     [[ "${PROTECT}" == *" ${tag} "* ]] && continue
     stale+=("${tag}")
-  done < <(hub_tags "${img}" | grep -E "$(printf '\t%s-[0-9a-f]{7,40}$' "${variant_re}")" | tail -n "+$((KEEP + 1))")
+  done < <(hub_tags "${img}" | grep -E "$(printf '\tsha-[0-9a-f]{7,40}$')" | tail -n "+$((KEEP + 1))")
 
   for tag in ${stale[@]+"${stale[@]}"}; do
     if curl -sf -X DELETE -H "Authorization: JWT ${HUB_TOKEN}" \
@@ -199,7 +156,7 @@ prune_image() {
     fi
   done
 
-  echo "==> Retention for ${img}: kept ${KEEP} newest '${VARIANT}-<sha>' tag(s), deleted ${deleted}"
+  echo "==> Retention for ${img}: kept ${KEEP} newest 'sha-<hex>' tag(s), deleted ${deleted}"
 }
 
 if [ "${KEEP}" -gt 0 ]; then
@@ -216,7 +173,13 @@ SRC_PREFIX="${CI_REGISTRY_DOMAIN}/demeter/edc-connector"
 
 for IMG in "${IMAGES[@]}"; do
   SRC_IMAGE="${SRC_PREFIX}/${IMG}:${SRC_TAG}"
-  docker pull "${SRC_IMAGE}"
+  if ! docker pull "${SRC_IMAGE}"; then
+    echo "=================================================================="
+    echo " PUBLISHING BLOCKED: ${SRC_IMAGE} is not in Harbor."
+    echo " The image is built on develop; tag a commit that has been built."
+    echo "=================================================================="
+    exit 1
+  fi
 
   for TAG in "${TAGS[@]}"; do
     DST_IMAGE="${DOCKER_REPO}/${IMG}:${TAG}"

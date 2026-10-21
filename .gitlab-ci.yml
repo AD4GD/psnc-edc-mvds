@@ -16,6 +16,7 @@ stages:
   - deploy-staging
   - deploy
   - publish
+  - release
 
 Build images:
   stage: build
@@ -25,6 +26,9 @@ Build images:
     - devlab_build_images
   rules:
     - if: '$SKIP_BUILD == "true"'
+      when: never
+    # Release pipelines promote the image already built and tested on develop.
+    - if: '$CI_COMMIT_TAG'
       when: never
     - when: on_success
       variables:
@@ -41,6 +45,8 @@ Upload images:
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
+    - if: '$CI_COMMIT_TAG'
+      when: never
     - when: manual
       allow_failure: true
       variables:
@@ -49,57 +55,40 @@ Upload images:
 # ---------------------------------------------------------------------------
 # Public DockerHub publishing
 #
-# develop serves every project now, so the DockerHub tag is not derived from the
-# branch: whoever publishes picks the tag when starting the job. The chosen tag
-# is a prefix on every published tag, so one project can never overwrite
-# another one's images:
+# One image set serves every project; differences come from configuration and
+# deployment profiles. The tag is therefore derived from the git ref, not from
+# the branch or a per-project choice:
 #
-#   <tag>-latest         moving pointer to the newest build of that project
-#   <tag>-<sha>          immutable, always published, use it to pin
-#   <tag>-<git-tag>      only on tag pipelines
-#   <tag>-<extra-tag>    optional, from the extra_tag input
-#   latest / <git-tag>   only when the move_latest input is ticked
+#   sha-<short-sha>   every publish; immutable, use it to pin or roll back
+#   <git-tag>         release pipelines (vX.Y.Z), immutable
+#   latest            stable release pipelines only, moving
+#   <extra-tag>       optional, from the extra_tag input
 #
-# The tag list (main, ceads, sage) matches the deployment profiles. GitLab job
-# inputs validate the value server-side, so the options are literal YAML - they
-# cannot be fed from a CI/CD variable. For a tag that is not in the list use
-# custom_variant, which takes a free-form value and wins over variant.
+# A branch publish gets sha-<short-sha> (and extra_tag, if set). On a release
+# pipeline (vX.Y.Z) the image built and tested on develop is promoted as is:
+# Build images does not run for tags, so the published image is the tested one.
 #
-# The job is MANUAL on every ref. Inputs are shown on the job form (open the job
-# name, not the play button). The script refuses an empty or malformed tag, so a
-# publish always has a destination.
+# `latest` moves only for stable releases (vX.Y.Z, no -rc/-beta suffix), so a
+# feature branch or a pre-release can never become the public "latest".
 #
-# Retention: the script keeps the 5 newest <variant>-<sha> tags per image and
-# deletes older ones through the DockerHub API. The count is applied PER
-# VARIANT, so a busy project can never prune a quiet project's tags, and only
-# <variant>-<sha> tags are ever considered - moving and release tags are safe.
-# Tune with PUBLIC_IMAGE_KEEP (0 disables), pin a build with
+# The job is MANUAL on branches and automatic on release tags. On a branch it
+# still waits for a successful deploy in the same pipeline as before; on a tag
+# the tag itself is the statement that the commit passed staging.
+#
+# Retention: the script keeps the 5 newest sha-<hex> tags per image and deletes
+# older ones through the DockerHub API. Release tags, latest and extra tags are
+# never pruned. Tune with PUBLIC_IMAGE_KEEP (0 disables), pin a build with
 # PUBLIC_IMAGE_PROTECT. Deleting requires DOCKERHUB_PASS to be an access token
 # with delete permission; without it the cleanup only warns.
-#
-# Requires at least one successful deploy in this pipeline. `needs` would require
-# all of them, so every deploy leaves a marker artifact and this job checks it.
 #
 # Job inputs need GitLab 18.10+ and GitLab Runner 18.9+.
 # ---------------------------------------------------------------------------
 Publish images to public DockerHub:
   stage: publish
   inputs:
-    variant:
-      default: main
-      description: "DockerHub tag prefix to publish (the project's image tag)."
-      options: [main, ceads, sage]
-    custom_variant:
-      default: ""
-      description: "Free-form tag prefix; overrides variant when not empty."
-      regex: '^([A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?$'
-    move_latest:
-      type: boolean
-      default: false
-      description: "Also move the bare :latest (and :<git-tag> on tag pipelines)."
     extra_tag:
       default: ""
-      description: "Extra <variant>-<extra_tag> tag to publish, e.g. a release version."
+      description: "Optional extra Docker tag to publish next to sha-<commit> (and vX.Y.Z + latest on a release)."
       regex: '^([A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?$'
   dependencies:
     - Deploy to main project (not active)
@@ -111,7 +100,7 @@ Publish images to public DockerHub:
     - Deploy to ceads-bst2-dcp (staging)
   script:
     - |
-      if [ ! -f "$DEPLOY_MARKER" ]; then
+      if [ -z "${CI_COMMIT_TAG:-}" ] && [ ! -f "$DEPLOY_MARKER" ]; then
         echo "=================================================================="
         echo " PUBLISHING BLOCKED: no deploy has succeeded in this pipeline."
         echo " Run any deploy job first, then retry."
@@ -121,17 +110,32 @@ Publish images to public DockerHub:
     - apt update
     - apt install -y curl jq
     - |
-      export PUBLIC_IMAGE_VARIANT='${{ job.inputs.variant }}'
-      export PUBLIC_IMAGE_CUSTOM_VARIANT='${{ job.inputs.custom_variant }}'
-      export PUBLIC_IMAGE_MOVE_LATEST='${{ job.inputs.move_latest }}'
       export PUBLIC_IMAGE_EXTRA_TAG='${{ job.inputs.extra_tag }}'
     - cd ${CI_PROJECT_DIR}/docker
     - ./push-images-public.sh
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/'
+      when: on_success
     - when: manual
       allow_failure: true
+
+# The release is created only after the images above were published. GitLab
+# creates it from the git tag and records it under Deployments > Releases.
+Release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: '$SKIP_BUILD == "true"'
+      when: never
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/'
+  script:
+    - echo "Creating release ${CI_COMMIT_TAG}"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: "Release $CI_COMMIT_TAG"
+    description: "Images: psncedcmvds/*:${CI_COMMIT_TAG}, :sha-${CI_COMMIT_SHORT_SHA}, and :latest for stable releases."
 
 # ---------------------------------------------------------------------------
 # Deployment

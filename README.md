@@ -40,6 +40,134 @@ First `./devstack up` run will require to enter `REPO_DIR` (path to the project)
 ## Tests
 Currently there are implemented integration tests but no unit tests. Integration tests are run everytime during pipeline phase. They check operability of services and the connection between them. Components can also be manually tested via Jupyter notebooks located in `/src/notebooks`.
 
+## Releases and image tags
+
+One image set serves every data space. Differences between the default, CEADS and SAGE deployments
+come from configuration and the deployment profiles, not from separate builds. The published tags
+are therefore the same for all of them.
+
+| Tag | Moves? | Created on | Use |
+| --- | --- | --- | --- |
+| `sha-<short-commit-sha>` | no | every publish | pin a build, roll back |
+| `vX.Y.Z` | no | release pipeline | production, release notes |
+| `latest` | yes | stable release pipeline | convenience; never pin production to it |
+| `<extra-tag>` | no | manual publish with `extra_tag` | one-off, e.g. a release candidate |
+
+`latest` moves **only** when a stable `vX.Y.Z` tag is pushed. A branch build, a pre-release
+(`vX.Y.Z-rc.1`) or a manual `extra_tag` never moves it.
+
+### Release flow
+
+1. Work on a `DEM-<number>_<Short_Name>` branch and open a merge request to `develop`.
+2. Merge to `develop`. The pipeline builds the images and pushes them to Harbor as
+   `commit-<full-sha>`; nothing is published to DockerHub automatically.
+3. Deploy the commit you intend to release to staging (manual job in the same pipeline) and test
+   it. The deployment pins that commit in the inventory, so staging and the release use the same
+   code.
+4. Create an annotated tag on the commit that passed staging and push it:
+
+   ```bash
+   git switch develop
+   git pull --ff-only
+   git tag -a v0.11.0 -m "v0.11.0"
+   git push origin v0.11.0
+   ```
+
+   The tag must be on a commit that was built on `develop`. If the change was merged with a
+   squash, tag the merge commit on `develop`, not the original feature-branch commit.
+
+5. The tag pipeline promotes the image from Harbor without rebuilding it. It publishes, for every
+   image:
+
+   - `v0.11.0` (the git tag),
+   - `sha-<short-commit-sha>` (immutable),
+   - `latest` (stable releases only),
+
+   and then creates the GitLab release under `Deployments > Releases`.
+
+6. Deploy production with the version tag (`image_tag: v0.11.0` in Kubernetes, `IMAGE_TAG=v0.11.0`
+   in Docker), or with the `sha-<short-commit-sha>` tag. Do not deploy `latest`. The internal CI
+   deploy buttons pin `commit-<sha>` automatically; the version tag is for deployments that pull
+   the public images from DockerHub.
+
+Profiles default to `latest`, so a fresh `make init` follows the newest stable release. Change
+`IMAGE_TAG` in `profile.env` or `image_tag` in `shared_vars.yaml` to pin a specific version or
+build. Until `v0.11.0` is released, `latest` still points at the last image published under the old
+scheme.
+
+### Version numbers
+
+The image tag is the PCSS version, independent of the EDC version. EDC is recorded in the release
+notes and deployment docs; it is not part of the tag.
+
+Use SemVer `vMAJOR.MINOR.PATCH`:
+
+- **MAJOR** - incompatible deployment/config change: renamed profile variables, incompatible config
+  schema, an EDC upgrade that requires manual configuration changes.
+- **MINOR** - backwards-compatible feature, new option or profile, an EDC upgrade that needs no
+  config changes.
+- **PATCH** - bug fixes, documentation, dependency bumps.
+
+`v0.11.0` is reserved for the first release of the single-branch layout; it is not tagged yet.
+Pre-releases use `vX.Y.Z-rc.N` and do not move `latest`.
+
+### Manual publishing
+
+The "Publish images to public DockerHub" job is manual on branches (and on non-release tags). It
+publishes `sha-<short-commit-sha>` plus an optional `extra_tag`; it never moves `latest`. On a
+`vX.Y.Z` tag the job runs automatically. It reuses the image built on `develop`; if that image is
+no longer in Harbor, the job fails rather than publishing a different build.
+
+### Retention and rollback
+
+Retention keeps the 5 newest `sha-<hex>` tags per image and deletes older ones through the
+DockerHub API. Release tags, `latest` and `extra_tag` are never pruned. Set `PUBLIC_IMAGE_KEEP` to
+change the number (`0` disables pruning) and `PUBLIC_IMAGE_PROTECT` to a space-separated list of
+full tag names that must never be deleted.
+
+Rollback means deploying the previous `vX.Y.Z` or `sha-<short-commit-sha>` tag; it does not mean
+moving `latest` back. If a release is broken, publish a patch release (`vX.Y.Z+1`), which moves
+`latest` forward.
+
+### Automation
+
+`scripts/next-version.sh` prints the next version from the latest `v*` tag:
+
+```bash
+scripts/next-version.sh patch   # v0.11.0 -> v0.11.1
+scripts/next-version.sh minor   # v0.11.0 -> v0.12.0
+scripts/next-version.sh major   # v0.11.0 -> v1.0.0
+```
+
+It reads the newest version tag; the historical `-dcp` suffix is ignored, so today
+`scripts/next-version.sh minor` prints `v0.11.0` (from `v0.10.0-dcp`).
+
+`scripts/release.sh` checks the preconditions, creates and pushes the tag, and can wait for the
+tag pipeline:
+
+```bash
+scripts/release.sh check v0.11.0
+scripts/release.sh tag v0.11.0 --staging-ok
+scripts/release.sh status v0.11.0
+```
+
+It refuses a dirty working tree, a branch other than `develop`, an unpushed commit, a commit that is
+not the tip of `develop` (unless `--allow-older` is passed), an existing tag, a version that is not
+newer than the newest tag, a malformed version and (when `--staging-ok` is missing) tagging without
+an explicit confirmation that staging passed.
+
+For the API checks and the tag push the script reads `GITLAB_TOKEN` from the environment or from
+`~/.config/gitlab-pat`. Use a token with the minimum scopes: `read_api` (pipeline and release
+status) and `write_repository` (push the tag). Do not use an admin token.
+
+The `Release` job uses the official `registry.gitlab.com/gitlab-org/release-cli` image. If the
+runner cannot pull from gitlab.com, mirror that image in the internal registry and update the
+`Release` job's `image` in `.gitlab-ci.yml`.
+
+Release tags must be protected in GitLab (`Settings > Repository > Protected tags`, pattern `v*`,
+Maintainers only). A tag pipeline needs the protected CI/CD variables with the Harbor and DockerHub
+credentials, so an unprotected tag would fail to publish anyway.
+
 ## Deploy
 Deployment is managed via Ansible playbooks located in `/deployment`. For instructions on how to deploy the solution on your own infrastructure, refer to the `/deployment/instructions` directory.
 

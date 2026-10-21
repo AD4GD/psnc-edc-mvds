@@ -29,7 +29,7 @@ Prerequisites:
 
 1. A CA-signed certificate (iSHARE rejects self-signed) and a party registration approved in
    the PR, see [Participant Registry registration](#participant-registry-registration).
-2. `image_tag: sage-latest` (the image that bundles the extensions).
+2. `image_tag: latest` (the same image as the other profiles; this profile enables iSHARE).
 3. The private key and certificate chain stored in Vault. The CA issues them as a `.p12` bundle
    with a password: the iSHARE test CA through
    [EJBCA enrollment](https://ca7.isharetest.net:8442/ejbca/ra/enrollmakenewrequest.xhtml),

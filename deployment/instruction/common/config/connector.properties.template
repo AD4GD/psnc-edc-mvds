@@ -93,8 +93,8 @@ edc.iam.dcp.scopes.dataprocessor.type=default
 edc.iam.dcp.scopes.dataprocessor.value=org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
 
 # --- iSHARE integration (participant registry + capabilities + dataspace guard) ---
-# Active only in the connector image that bundles the iSHARE extensions (IMAGE_TAG=sage-latest).
-# With ishare.auto.init=false and ishare.guard.enabled=false the extensions stay dormant (no PR calls).
+# Every connector image bundles the iSHARE extensions. With ishare.auto.init=false and
+# ishare.guard.enabled=false they stay dormant (no PR calls).
 # See README "iSHARE integration" for the prerequisites (CA cert, PR registration, Vault secrets).
 ishare.auto.init=__ISHARE_AUTO_INIT__
 ishare.pr.url=__ISHARE_PR_URL__

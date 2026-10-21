@@ -1,8 +1,8 @@
 # Profile: sage - The SAGE data space (production). Connectors are discovered and admitted through the iSHARE Participant Registry.
 # Merged with vars/shared_vars.base.yaml into vars/shared_vars.yaml by "make init PROFILE=sage".
-# Per-variant tags: main-latest, ceads-latest, sage-latest; every build is also published as
-# "<variant>-<short-commit-sha>" - use it to pin a build.
-image_tag: "sage-latest"
+# Every build is published as sha-<short-commit-sha>; a release adds vX.Y.Z and moves latest.
+# Pin a version here to freeze a deployment.
+image_tag: "latest"
 keycloak_image: "{{ image_registry }}/identity-provider-ishare:{{ image_tag }}"
 
 # edc.trusted.issuers: must be the Data Space Hub's issuer DID, or every credential is rejected.
@@ -13,8 +13,8 @@ data_space_hub_address: "https://data-space-hub-sage-data-space.apps.bst2.paas.p
 ishare_enabled: true
 
 # --- iSHARE integration (required: SAGE discovers and admits connectors through the PR) ---
-# Rendered into the connector ConfigMap. Needs the sage-latest image, a CA-signed certificate,
-# a PR registration, and the key + cert chain stored in Vault (make upload-ishare-identity).
+# Rendered into the connector ConfigMap. Needs a CA-signed certificate, a PR registration, and
+# the key + cert chain stored in Vault (make upload-ishare-identity).
 # See README "iSHARE integration".
 ishare_auto_init: true
 ishare_pr_url: "https://pr-middleware.gdds.eu"
