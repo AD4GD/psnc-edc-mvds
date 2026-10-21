@@ -116,7 +116,8 @@ Pre-releases use `vX.Y.Z-rc.N` and do not move `latest`.
 The "Publish images to public DockerHub" job is manual on branches (and on non-release tags). It
 publishes `sha-<short-commit-sha>` plus an optional `extra_tag`; it never moves `latest`. On a
 `vX.Y.Z` tag the job runs automatically. It reuses the image built on `develop`; if that image is
-no longer in Harbor, the job fails rather than publishing a different build.
+no longer in Harbor, the job fails rather than publishing a different build. To set `extra_tag`,
+open the job page and use the form; the play button runs with the default (empty) value.
 
 ### Retention and rollback
 
