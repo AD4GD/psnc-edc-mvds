@@ -165,6 +165,9 @@ The `Release` job uses the official `registry.gitlab.com/gitlab-org/release-cli`
 runner cannot pull from gitlab.com, mirror that image in the internal registry and update the
 `Release` job's `image` in `.gitlab-ci.yml`.
 
+The `extra_tag` field on the publish job is a GitLab job input, so the instance needs GitLab 18.10+
+and GitLab Runner 18.9+.
+
 Release tags must be protected in GitLab (`Settings > Repository > Protected tags`, pattern `v*`,
 Maintainers only). A tag pipeline needs the protected CI/CD variables with the Harbor and DockerHub
 credentials, so an unprotected tag would fail to publish anyway.
