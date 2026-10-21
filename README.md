@@ -42,9 +42,11 @@ Currently there are implemented integration tests but no unit tests. Integration
 
 ## Releases and image tags
 
-One image set serves every data space. Differences between the default, CEADS and SAGE deployments
-come from configuration and the deployment profiles, not from separate builds. The published tags
-are therefore the same for all of them.
+One image set serves every data space. The connector, dashboard, Identity Hub and consumer backend
+are the same images; differences between the default, CEADS and SAGE deployments come from
+configuration and the deployment profiles, not from separate builds. (SAGE additionally selects the
+iSHARE-enabled Keycloak image, which is a separate component.) The published tags are therefore the
+same for all of them.
 
 | Tag | Moves? | Created on | Use |
 | --- | --- | --- | --- |
