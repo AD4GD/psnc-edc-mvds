@@ -1,4 +1,22 @@
 #!/bin/bash
+set -euo pipefail
+
+COMPOSE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/compose"
 export COMPOSE_PROJECT_NAME_SCRIPT=devstack
-exec ./compose -f traefik.yaml -f base.yaml -f consumer.yaml -f provider.yaml \
-  -f virtual.yaml -f .generated/traefik-aliases.yaml "$@"
+COMPOSE_FILES=(-f traefik.yaml -f base.yaml -f consumer.yaml -f provider.yaml
+  -f virtual.yaml -f .generated/traefik-aliases.yaml)
+
+# lib/compose renders the service configs from the vault tokens in bin/secrets, and
+# vault-unseal is what writes those tokens on a fresh stack, so it has to run first.
+case "${1:-}" in
+  up|start)
+    "$COMPOSE" "${COMPOSE_FILES[@]}" run --rm vault-unseal
+    ;;
+  restart)
+    # A restarted vault comes back sealed.
+    "$COMPOSE" "${COMPOSE_FILES[@]}" "$@"
+    exec "$COMPOSE" "${COMPOSE_FILES[@]}" run --rm vault-unseal
+    ;;
+esac
+
+exec "$COMPOSE" "${COMPOSE_FILES[@]}" "$@"

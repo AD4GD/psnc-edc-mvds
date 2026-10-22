@@ -1,0 +1,194 @@
+#!/bin/bash
+#
+# Configures the devstack data space after ./devstack up -d, and brings an existing one back
+# in line. Every phase is idempotent:
+#   keycloak    realms, clients and users of the dsh, provider and consumer Keycloaks
+#   identity    Identity Hub AES keys, super-users, signing keys and participant contexts (init-identity-hub)
+#   onboarding  portal onboarding and VCs of the demo participants in dataspace/devstack.json
+#   verify      verify-identity-hub
+#
+# Usage: ./configure-dataspace [--skip-onboarding] [--only keycloak|identity|onboarding|verify]
+#
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+KEYCLOAK_SCRIPTS="$REPO_ROOT/deployment/scripts/keycloak"
+DATASPACE_CONFIG="$REPO_ROOT/deployment/scripts/config/devstack"
+SEED_CONFIG="$SCRIPT_DIR/dataspace/devstack.json"
+VIRTUAL_CONNECTOR_CONFIG="$REPO_ROOT/docker/connector/config/configuration-virtual.properties"
+VENV="$SCRIPT_DIR/.venv"
+WAIT_SECONDS=300
+
+usage() {
+    sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+}
+
+ONLY=""
+SKIP_ONBOARDING=false
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --only) ONLY="${2:-}"; shift 2 ;;
+        --skip-onboarding) SKIP_ONBOARDING=true; shift ;;
+        -h|--help) usage ;;
+        *) echo "Unknown option: $1"; usage ;;
+    esac
+done
+case "$ONLY" in
+    ""|keycloak|identity|onboarding|verify) ;;
+    *) usage ;;
+esac
+
+log() { echo "[configure-dataspace] $*"; }
+
+http_ok() { [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$1")" = "200" ]; }
+
+wait_for() {
+    local name="$1" url="$2" elapsed=0
+    if http_ok "$url"; then
+        log "${name} is up"
+        return
+    fi
+    log "Waiting for ${name} at ${url} (up to ${WAIT_SECONDS}s)..."
+    until http_ok "$url"; do
+        if [ "$elapsed" -ge "$WAIT_SECONDS" ]; then
+            log "FAIL: ${name} did not answer at ${url} within ${WAIT_SECONDS}s"
+            exit 1
+        fi
+        if [ "$elapsed" -gt 0 ] && [ $((elapsed % 30)) -eq 0 ]; then
+            log "Still waiting for ${name} (${elapsed}s)"
+        fi
+        sleep 3
+        elapsed=$((elapsed + 3))
+    done
+    log "${name} is up after ${elapsed}s"
+}
+
+load_secrets() {
+    local env_file
+    shopt -s nullglob
+    for env_file in "$SCRIPT_DIR"/secrets/*.env; do
+        set -a
+        # shellcheck source=/dev/null
+        source "$env_file"
+        set +a
+    done
+    shopt -u nullglob
+}
+
+ensure_venv() {
+    if [ ! -x "$VENV/bin/python" ]; then
+        log "Creating Python virtualenv ${VENV}"
+        python3 -m venv "$VENV"
+    fi
+    log "Installing Python dependencies"
+    "$VENV/bin/pip" install --quiet --disable-pip-version-check -r "$KEYCLOAK_SCRIPTS/requirements.txt"
+}
+
+# Python on this host cannot resolve the *.localhost names the devstack is routed under;
+# dataspace/sitecustomize.py maps them to loopback.
+run_python() {
+    PYTHONPATH="$SCRIPT_DIR/dataspace" "$VENV/bin/python" "$@"
+}
+
+seed_setting() { jq -r "$1" "$SEED_CONFIG"; }
+
+phase_keycloak() {
+    local owner
+    for owner in dsh provider consumer; do
+        wait_for "${owner} Keycloak" "http://${owner}.keycloak.localhost/realms/master"
+    done
+    "$SCRIPT_DIR/configure-keycloak"
+}
+
+phase_identity() {
+    local token_var
+    for token_var in PROVIDER_VAULT_TOKEN CONSUMER_VAULT_TOKEN VIRTUAL_VAULT_TOKEN FC_VAULT_TOKEN; do
+        if [ -z "${!token_var:-}" ]; then
+            log "FAIL: ${token_var} is missing from bin/secrets - start the stack with ./devstack up -d first"
+            exit 1
+        fi
+    done
+    log "=== Identity hubs ==="
+    bash "$REPO_ROOT/deployment/scripts/init-identity-hub" --config "$DATASPACE_CONFIG" --skip-vc
+    ensure_virtual_transfer_proxy_key
+}
+
+# EDC 0.17's data plane signs and verifies EDR tokens with one global key pair, never a
+# tenant's, and the bootstrap-only virtual-ih has no participant whose key could serve.
+ensure_virtual_transfer_proxy_key() {
+    (
+        LOG_TAG=configure-dataspace
+        # shellcheck source=../deployment/scripts/lib/common.sh
+        source "$REPO_ROOT/deployment/scripts/lib/common.sh"
+        local vault=http://virtual.vault.localhost private_alias public_alias private_pem
+        private_alias=$(sed -n 's/^edc\.transfer\.proxy\.token\.signer\.privatekey\.alias=//p' "$VIRTUAL_CONNECTOR_CONFIG")
+        public_alias=$(sed -n 's/^edc\.transfer\.proxy\.token\.verifier\.publickey\.alias=//p' "$VIRTUAL_CONNECTOR_CONFIG")
+        private_pem=$(vault_read_existing "$vault" "$VIRTUAL_VAULT_TOKEN" "$private_alias")
+        if [ -n "$private_pem" ] && [ -n "$(vault_read_existing "$vault" "$VIRTUAL_VAULT_TOKEN" "$public_alias")" ]; then
+            ok "virtual connector transfer-proxy key pair already in its vault"
+            return
+        fi
+        [ -n "$private_pem" ] || private_pem=$(generate_private_key)
+        vault_write_secret "$vault" "$VIRTUAL_VAULT_TOKEN" "$private_alias" "$private_pem"
+        vault_write_secret "$vault" "$VIRTUAL_VAULT_TOKEN" "$public_alias" "$(public_key_of "$private_pem")"
+        ok "virtual connector transfer-proxy key pair stored as '${private_alias}' / '${public_alias}'"
+    )
+}
+
+phase_onboarding() {
+    # A connector visible in the catalog is registered as a Federated Catalog target, and a
+    # virtual registration creates the tenant in the virtual connector: both must be up.
+    wait_for "Federated Catalog" "http://fc.localhost/api/check/health"
+    wait_for "virtual connector" "http://virtual.connector.localhost/api/check/health"
+    log "=== Onboarding the demo participants ==="
+    run_python "$SCRIPT_DIR/dataspace/seed_onboarding.py" --config "$SEED_CONFIG"
+}
+
+phase_verify() {
+    log "=== Verification ==="
+    bash "$REPO_ROOT/deployment/scripts/verify-identity-hub" --config "$DATASPACE_CONFIG"
+}
+
+print_summary() {
+    local password
+    password=$(seed_setting .password)
+    cat <<EOF
+
+The data space is configured.
+  Portal      http://portal.localhost
+                admin: $(seed_setting .admin.username) / $(seed_setting .admin.password)
+                participants: $(seed_setting '[.participants[].email] | join(", ")') / ${password}
+  Dashboards  http://provider.dashboard.localhost, http://consumer.dashboard.localhost: psnc / edc
+              http://virtual.dashboard.localhost: superuser / edc (provisioner),
+                $(seed_setting '[.participants[].virtual_connector.login // empty] | join(", ")') / ${password}
+  Mail        http://mailpit.localhost
+  Storage     http://storage.localhost (RustFS console): edc / edc
+  Keycloaks   http://{dsh,provider,consumer}.keycloak.localhost: admin / edc
+EOF
+}
+
+selected() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
+
+load_secrets
+if selected onboarding; then
+    ensure_venv
+fi
+if selected keycloak; then
+    phase_keycloak
+fi
+if selected identity; then
+    phase_identity
+fi
+if [ "$SKIP_ONBOARDING" = false ]; then
+    if selected onboarding; then
+        phase_onboarding
+    fi
+    if selected verify; then
+        phase_verify
+    fi
+fi
+if [ -z "$ONLY" ]; then
+    print_summary
+fi

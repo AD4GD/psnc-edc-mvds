@@ -1,0 +1,9 @@
+{
+  "bootstrap_only": true,
+  "identity_hub": {
+    "base_url": "http://fc.ih.localhost",
+    "vault_address": "http://fc.vault.localhost",
+    "vault_token_env": "FC_VAULT_TOKEN",
+    "aes_key_alias": "ih-aes-key"
+  }
+}

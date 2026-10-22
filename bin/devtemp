@@ -1,3 +1,0 @@
-#!/bin/bash
-export COMPOSE_PROJECT_NAME_SCRIPT=devstack
-exec ./compose -f umstemp.yaml "$@"

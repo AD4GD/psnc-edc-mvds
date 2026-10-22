@@ -28,6 +28,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    volumes:
+      - 'provider-postgresql:/bitnami/postgresql'
 
   data-source:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/data-source:${IMAGE_TAG}
@@ -79,6 +81,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    volumes:
+      - 'provider-ih-postgresql:/bitnami/postgresql'
 
   provider-keycloak:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-provider:${IMAGE_TAG}
@@ -123,6 +127,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    volumes:
+      - 'provider-keycloak-postgresql:/bitnami/postgresql'
 
   provider-ih-vault:
     image: hashicorp/vault:1.16

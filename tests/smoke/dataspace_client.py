@@ -1,0 +1,246 @@
+"""Minimal EDC 0.17 management / Federated Catalog client for the smoke tests.
+
+The request shapes follow src/notebooks/dataspace_apis.py, which documents why each field is
+there. A single-tenant connector serves /v3, a virtual one /v5beta/participants/{context}.
+"""
+
+import json
+import time
+from urllib.parse import quote
+
+import requests
+
+MANAGEMENT_CONTEXT = ["https://w3id.org/edc/connector/management/v2"]
+ODRL_CONTEXT = "http://www.w3.org/ns/odrl.jsonld"
+EDC_NS = "https://w3id.org/edc/v0.0.1/ns/"
+DCAT_NS = "http://www.w3.org/ns/dcat#"
+ODRL_NS = "http://www.w3.org/ns/odrl/2/"
+DSPACE_NS = "https://w3id.org/dspace/2025/1/"
+DSP_PROTOCOL = "dataspace-protocol-http:2025-1"
+DSP_VERSION_PATH = "2025-1"
+# A policy needs at least one permission and one prohibition; the dashboard fills an empty one with this.
+UNCONSTRAINED_USE = [{"action": "use"}]
+
+_NS_PREFIX = {DCAT_NS: "dcat:", ODRL_NS: "odrl:", DSPACE_NS: "dspace:", EDC_NS: "edc:"}
+
+
+class DataspaceError(AssertionError):
+    pass
+
+
+def as_list(value) -> list:
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def jsonld_value(raw):
+    if isinstance(raw, list):
+        raw = raw[0] if raw else None
+    if isinstance(raw, dict):
+        if "@value" in raw:
+            return raw["@value"]
+        if "@id" in raw and len(raw) == 1:
+            return raw["@id"]
+    return raw
+
+
+def jsonld_get(item, term: str, *namespaces: str):
+    """A term in bare, compacted or expanded form - responses mix all three."""
+    if not isinstance(item, dict):
+        return None
+    if term in item:
+        return item[term]
+    for namespace in namespaces or (EDC_NS,):
+        for key in (f"{_NS_PREFIX.get(namespace, '')}{term}", f"{namespace}{term}"):
+            if key in item:
+                return item[key]
+    return None
+
+
+def with_dsp_version(address: str) -> str:
+    """Catalog originators come without the protocol-version segment DSP calls need."""
+    address = address.rstrip("/")
+    return address if address.endswith(f"/{DSP_VERSION_PATH}") else f"{address}/{DSP_VERSION_PATH}"
+
+
+def rules(permission=None, prohibition=None, obligation=None) -> dict:
+    """ODRL rule lists as the v5beta API accepts them: it validates the raw JSON against a
+    schema that rejects empty lists and prefixed terms, while v3 accepts both."""
+    lists = {"permission": permission, "prohibition": prohibition, "obligation": obligation}
+    return {key: bare_odrl(value) for key, value in lists.items() if value}
+
+
+def bare_odrl(value):
+    """The catalog's compacted ODRL ("odrl:action": {"@id": "odrl:use"}) in bare form ("action": "use")."""
+    if isinstance(value, list):
+        return [bare_odrl(item) for item in value]
+    if isinstance(value, dict):
+        if set(value) == {"@id"}:
+            return bare_odrl(value["@id"])
+        return {bare_odrl(key): bare_odrl(item) for key, item in value.items()}
+    if isinstance(value, str):
+        for prefix in ("odrl:", ODRL_NS):
+            if value.startswith(prefix):
+                return value[len(prefix):]
+    return value
+
+
+def poll(description: str, attempt, timeout: float, interval: float = 3):
+    """Call attempt() until it returns something truthy, or fail after timeout seconds."""
+    deadline = time.time() + timeout
+    while True:
+        result = attempt()
+        if result:
+            return result
+        if time.time() > deadline:
+            raise DataspaceError(f"timed out after {timeout:.0f}s waiting for {description}")
+        time.sleep(interval)
+
+
+class Participant:
+    """One participant's management API, authenticated with its Keycloak password grant."""
+
+    def __init__(self, name: str, config: dict):
+        self.name = name
+        self.did = config["did"]
+        self.context_id = config["participant_context_id"]
+        self.virtual = config.get("virtual", False)
+        self._token_config = config["token"]
+        self._token = None
+        self._token_expires = 0.0
+        base = config["management_url"].rstrip("/")
+        self.management = (f"{base}/v5beta/participants/{quote(self.context_id, safe='')}"
+                           if self.virtual else f"{base}/v3")
+        # EDRs are served under /v3 only, for virtual tenants too (as the dashboard reads them)
+        self.edrs = f"{base}/v3/edrs"
+
+    def _headers(self) -> dict:
+        if time.time() > self._token_expires:
+            t = self._token_config
+            r = requests.post(t["url"], timeout=15, data={
+                "grant_type": "password", "client_id": t["client_id"],
+                "username": t["username"], "password": t["password"],
+            })
+            if not r.ok:
+                raise DataspaceError(f"{self.name}: token request failed: HTTP {r.status_code} {r.text}")
+            body = r.json()
+            self._token = body["access_token"]
+            self._token_expires = time.time() + body.get("expires_in", 60) - 20
+        return {"Authorization": f"Bearer {self._token}", "Content-Type": "application/json"}
+
+    def call(self, method: str, path: str, body: dict = None, expect=(200, 201, 204), base: str = None):
+        r = requests.request(method, f"{base or self.management}{path}", headers=self._headers(),
+                             data=json.dumps(body) if body is not None else None, timeout=30)
+        if r.status_code not in expect:
+            raise DataspaceError(f"{self.name}: {method} {path} -> HTTP {r.status_code}: {r.text[:500]}")
+        return r.json() if r.content else None
+
+    # --- provider side ---
+
+    def publish(self, asset_id: str, base_url: str):
+        """Asset + unconstrained "use" policy + contract definition, so the asset shows up in catalogs."""
+        self.call("POST", "/assets", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "Asset", "@id": asset_id,
+            "properties": {"name": asset_id, "contenttype": "application/json"},
+            "dataAddress": {"type": "HttpData", "baseUrl": base_url,
+                            "proxyPath": "true", "proxyQueryParams": "true"},
+        })
+        self.call("POST", "/policydefinitions", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "PolicyDefinition", "@id": f"{asset_id}-policy",
+            "policy": {"@context": ODRL_CONTEXT, "@type": "Set",
+                       **rules(permission=UNCONSTRAINED_USE, prohibition=UNCONSTRAINED_USE)},
+        })
+        self.call("POST", "/contractdefinitions", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "ContractDefinition", "@id": f"{asset_id}-contract",
+            "accessPolicyId": f"{asset_id}-policy", "contractPolicyId": f"{asset_id}-policy",
+            "assetsSelector": [{"@type": "Criterion", "operandLeft": f"{EDC_NS}id",
+                                "operator": "in", "operandRight": [asset_id]}],
+        })
+
+    def unpublish(self, asset_id: str):
+        """Take the offer out of the catalog; the asset stays because agreements reference it."""
+        self.call("DELETE", f"/contractdefinitions/{quote(asset_id + '-contract', safe='')}", expect=(200, 204, 404))
+
+    # --- consumer side ---
+
+    def negotiate(self, offer: dict, timeout: float) -> str:
+        """Negotiate a catalog offer and return the contract agreement id."""
+        negotiation = self.call("POST", "/contractnegotiations", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "ContractRequest",
+            "counterPartyAddress": offer["counter_party_address"], "protocol": DSP_PROTOCOL,
+            "policy": {
+                "@context": ODRL_CONTEXT, "@id": offer["offer_id"], "@type": "Offer",
+                "assigner": offer["provider_id"], "target": offer["asset_id"],
+                **rules(offer["permission"], offer["prohibition"], offer["obligation"]),
+            },
+        })
+        negotiation_id = negotiation["@id"]
+
+        def finished():
+            current = self.call("GET", f"/contractnegotiations/{negotiation_id}")
+            state = jsonld_value(jsonld_get(current, "state"))
+            if state in ("TERMINATED", "ERROR"):
+                raise DataspaceError(f"{self.name}: negotiation {state}: "
+                                     f"{jsonld_value(jsonld_get(current, 'errorDetail'))}")
+            return current if state in ("FINALIZED", "VERIFIED") else None
+
+        agreed = poll(f"{self.name}'s negotiation {negotiation_id}", finished, timeout)
+        return jsonld_value(jsonld_get(agreed, "contractAgreementId"))
+
+    def pull(self, provider_address: str, agreement_id: str, timeout: float) -> dict:
+        """Start a consumer-pull transfer and return its EDR (endpoint + authorization)."""
+        transfer = self.call("POST", "/transferprocesses", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "TransferRequest",
+            "counterPartyAddress": provider_address, "contractId": agreement_id,
+            "protocol": DSP_PROTOCOL, "transferType": "HttpData-PULL", "callbackAddresses": [],
+        })
+        transfer_id = transfer["@id"]
+
+        def started():
+            current = self.call("GET", f"/transferprocesses/{transfer_id}")
+            state = jsonld_value(jsonld_get(current, "state"))
+            if state in ("TERMINATED", "ERROR"):
+                raise DataspaceError(f"{self.name}: transfer {state}: "
+                                     f"{jsonld_value(jsonld_get(current, 'errorDetail'))}")
+            return state == "STARTED"
+
+        poll(f"{self.name}'s transfer {transfer_id}", started, timeout)
+        edr = self.call("GET", f"/{transfer_id}/dataaddress", base=self.edrs)
+        return {key: jsonld_value(jsonld_get(edr, key)) for key in ("endpoint", "authorization")}
+
+
+class FederatedCatalog:
+    def __init__(self, catalog_url: str):
+        self.url = f"{catalog_url.rstrip('/')}/v4/catalogs/request"
+
+    def find_offer(self, asset_id: str, timeout: float) -> dict:
+        """Wait until a crawl has picked the asset up and return what negotiating it needs."""
+        def lookup():
+            r = requests.post(self.url, timeout=30, headers={"Content-Type": "application/json"}, data=json.dumps(
+                {"@context": MANAGEMENT_CONTEXT, "@type": "QuerySpec", "offset": 0, "limit": 1000}))
+            return offer_in(r.json(), asset_id) if r.ok else None
+
+        return poll(f"'{asset_id}' in the Federated Catalog", lookup, timeout, interval=5)
+
+
+def offer_in(catalogs, asset_id: str):
+    for catalog in as_list(catalogs):
+        for dataset in as_list(jsonld_get(catalog, "dataset", DCAT_NS)):
+            if not isinstance(dataset, dict) or dataset.get("@id") != asset_id:
+                continue
+            policies = as_list(jsonld_get(dataset, "hasPolicy", ODRL_NS))
+            originator = jsonld_value(jsonld_get(catalog, "originator"))
+            if not policies or not originator:
+                continue
+            policy = policies[0]
+            return {
+                "asset_id": asset_id,
+                "offer_id": policy["@id"],
+                "provider_id": jsonld_value(jsonld_get(catalog, "participantId", DSPACE_NS, EDC_NS)),
+                "counter_party_address": with_dsp_version(originator),
+                "permission": as_list(jsonld_get(policy, "permission", ODRL_NS)),
+                "prohibition": as_list(jsonld_get(policy, "prohibition", ODRL_NS)),
+                "obligation": as_list(jsonld_get(policy, "obligation", ODRL_NS)),
+            }
+    return None

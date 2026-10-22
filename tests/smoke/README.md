@@ -1,0 +1,52 @@
+# Smoke tests
+
+End-to-end checks against a running, configured data space. They exercise the real services
+over HTTP; nothing is mocked.
+
+| test | checks |
+|---|---|
+| `test_management_api_accepts_participant_token` | each participant's Keycloak token is accepted by its management API |
+| `test_offer_negotiate_and_pull[<provider>-><consumer>]` | the provider publishes an asset with an open policy, the Federated Catalog crawls it, the consumer negotiates it and pulls data through the provider's data plane |
+
+The pairs are provider -> consumer, provider -> psnc and psnc -> consumer; psnc is a tenant
+of the virtual connector, so both kinds of connector are covered on both sides. The asset
+proxies to data-source's `/data/{path}` echo endpoint, so a pulled response proves the data
+went through the provider's data plane.
+
+## Running
+
+Against the devstack, after `./devstack up -d` and `./configure-dataspace`:
+
+```bash
+cd bin
+./smoke-tests                      # all tests
+./smoke-tests -k "psnc"            # a subset; any pytest argument works
+./smoke-tests --junitxml=smoke.xml # JUnit report, e.g. for a pipeline
+```
+
+A catalog crawl runs every 60 s, so a full run takes a few minutes.
+
+## Other environments
+
+The stack under test is described by [devstack.json](devstack.json): service URLs, the
+participants and the Keycloak logins their management APIs accept. Point `SMOKE_CONFIG` at
+another file with the same shape to test a different stack.
+
+In a pipeline the tests can run from a container attached to the stack's network: the
+`*.localhost` names there are aliases of the Traefik container, so devstack.json works
+unchanged, e.g.
+
+```bash
+docker run --rm --network <project>_default -v "$PWD:/repo" -w /repo python:3.13-slim \
+  sh -c "pip install -q -r tests/smoke/requirements.txt && python -m pytest tests/smoke --junitxml=smoke.xml"
+```
+
+On the host the runner loads `bin/dataspace/sitecustomize.py`, because glibc does not resolve
+`*.localhost` without nss-myhostname.
+
+## Adding a test
+
+Keep each test independent of earlier runs against the same stack: derive ids from the
+`run_id` fixture and take participants and URLs from the `settings` / `participants`
+fixtures rather than hard-coding them. `dataspace_client.py` holds the EDC request shapes;
+`src/notebooks/dataspace_apis.py` documents why each field is needed.

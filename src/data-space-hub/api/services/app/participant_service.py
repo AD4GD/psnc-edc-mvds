@@ -116,22 +116,6 @@ class ParticipantService:
 
     @classmethod
     async def get_participant(cls, token: str, participant_id: str):
-        # try:
-        #     keycloak_service.decode_jwt_payload(token)
-        #     if not (
-        #         keycloak_service.token_has_realm_role(token, "admin")
-        #         or keycloak_service.authorized_for_participant(token, participant_id)
-        #     ):
-        #         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
-        # except HTTPException:
-        #     raise
-        # except Exception:
-        #     # fallback to introspection
-        #     try:
-        #         keycloak_service.introspect_token(token)
-        #     except Exception:
-        #         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-
         participant = None
         participant = await async_postgres_service.get_participant(participant_id)
         if not participant:
@@ -227,19 +211,8 @@ class ParticipantService:
         return SimpleMessageResponse(message=f"Participant '{participant_name}' has been offboarded")
 
     @classmethod
-    async def offboard_self(cls, token: str, reason: str = "") -> SimpleMessageResponse:
-        """
-        Self-offboarding: the authenticated participant removes their own organization.
-        Resolves the participant via the Keycloak 'sub' stored in keycloak_id column.
-        """
-        keycloak_id = keycloak_service.get_keycloak_id_from_token(token)
-        if not keycloak_id:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Could not resolve identity from token")
-
-        participant = await async_postgres_service.get_participant_by_keycloak_id(keycloak_id)
-        if not participant:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No participant linked to your account")
-
+    async def offboard_self(cls, token: str, participant, reason: str = "") -> SimpleMessageResponse:
+        """Self-offboarding of `participant`, resolved by get_current_participant, which has already introspected `token`."""
         participant_email = participant.email
         participant_name = participant.full_name or participant.name
 

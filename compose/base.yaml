@@ -3,6 +3,20 @@ services:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/mail-service:${IMAGE_TAG}
     volumes:
       - ../docker/mail-service/config/configuration.properties:/app/.env:ro
+    # Overrides the SMTP account baked into the image: local mail lands in Mailpit
+    # (http://mailpit.localhost). The seeder sends ~10 mails in a burst, above the default limit.
+    environment:
+      MAIL_SERVER: mailpit
+      MAIL_PORT: "1025"
+      MAIL_STARTTLS: "false"
+      MAIL_SSL_TLS: "false"
+      USE_CREDENTIALS: "false"
+      VALIDATE_CERTS: "false"
+      RATE_LIMIT: 100/minute
+    depends_on:
+      - mailpit
+  mailpit:
+    image: axllent/mailpit:v1.31
   federated-catalog:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/federated-catalog:${IMAGE_TAG}
     entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
@@ -21,6 +35,8 @@ services:
         condition: service_started
       fc-ih:
         condition: service_started
+      vault-unseal:
+        condition: service_completed_successfully
   fc-ih:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/identity-hub:${IMAGE_TAG}
     entrypoint: ["sh", "-c", "exec java $JVM_ARGS -jar /app/app.jar --log-level=DEBUG"]
@@ -173,7 +189,7 @@ services:
       FC_VAULT_ADDR: http://fc-ih-vault:8200
       VIRTUAL_VAULT_ADDR: http://virtual-vault:8200
     volumes:
-      - ../bin/vault-init-unseal.sh:/work/vault-init-unseal.sh:ro
+      - ../bin/lib/vault-init-unseal.sh:/work/vault-init-unseal.sh:ro
       - ../compose/vaults.json:/work/vaults.json:ro
       - ../bin/secrets:/work/secrets
     entrypoint: /bin/sh
@@ -247,8 +263,8 @@ services:
     image: ${REGISTRY_DOMAIN}/${REGISTRY_PROJECT}/${REGISTRY_APPLICATION}/consumer-backend:${IMAGE_TAG}
     environment:
       S3_ENDPOINT_URL: "http://storage.localhost"
-      S3_ACCESS_KEY: rustfs-admin
-      S3_SECRET_KEY: rustfs
+      S3_ACCESS_KEY: edc
+      S3_SECRET_KEY: edc
       S3_BUCKET: downloads
       S3_DEFAULT_PREFIX: edc-transfers
       S3_DEFAULT_FOLDER: anonymous
@@ -265,8 +281,8 @@ services:
     image: rustfs/rustfs:${RUSTFS_IMAGE_TAG:-1.0.0-alpha.85}
     environment:
       - HOSTNAME=storage
-      - RUSTFS_ACCESS_KEY=rustfs-admin
-      - RUSTFS_SECRET_KEY=rustfs
+      - RUSTFS_ACCESS_KEY=edc
+      - RUSTFS_SECRET_KEY=edc
       - RUSTFS_CONSOLE_ENABLE=true
     restart: unless-stopped
     volumes:

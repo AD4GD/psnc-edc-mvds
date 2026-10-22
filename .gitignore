@@ -10,6 +10,7 @@ src/**/bin/
 *.class
 .gradle/
 /bin/secrets/*.env
+/bin/.venv/
 compose/.generated/
 
 # local checkouts of external repos (must never be committed as gitlinks)

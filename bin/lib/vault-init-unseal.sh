@@ -2,10 +2,14 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# The vault-unseal container mounts vaults.json and secrets/ next to the script (/work);
+# on the host the script sits in bin/lib.
 if [[ -f "$SCRIPT_DIR/vaults.json" ]]; then
+    BASE_DIR="$SCRIPT_DIR"
     DEFAULT_VAULTS_CONFIG_FILE="$SCRIPT_DIR/vaults.json"
 else
-    DEFAULT_VAULTS_CONFIG_FILE="$SCRIPT_DIR/../compose/vaults.json"
+    BASE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+    DEFAULT_VAULTS_CONFIG_FILE="$SCRIPT_DIR/../../compose/vaults.json"
 fi
 readonly VAULTS_CONFIG_FILE="${VAULTS_CONFIG_FILE:-$DEFAULT_VAULTS_CONFIG_FILE}"
 
@@ -47,7 +51,7 @@ normalize_env_file_path() {
     if [[ "$env_file" = /* ]]; then
         echo "$env_file"
     else
-        echo "$SCRIPT_DIR/$env_file"
+        echo "$BASE_DIR/$env_file"
     fi
 }
 
@@ -217,24 +221,29 @@ init_unseal() {
         echo "Vault $name is initialized and already unsealed." >&2
     fi
 
-    if [ "$name" == "CONSUMER" ]; then
-        seed_callback_api_key "$addr" "$env_file" "$token_env"
-    fi
+    # Every connector can run storage transfers from its dashboard, and the connector
+    # reads the key the callback carries from its own vault.
+    case "$name" in
+        CONSUMER|PROVIDER|VIRTUAL)
+            seed_callback_api_key "$name" "$addr" "$env_file" "$token_env"
+            ;;
+    esac
 }
 
 # Seeds in the vault under secret/consumer-callback-api-key. The value must equal
 # EDC_API_KEY on consumer-backend (= CONNECTOR_API_KEY).
 seed_callback_api_key() {
-    local addr="$1"
-    local env_file="$2"
-    local token_env="$3"
+    local name="$1"
+    local addr="$2"
+    local env_file="$3"
+    local token_env="$4"
     local key="consumer-callback-api-key"
     local value="${CONSUMER_CALLBACK_API_KEY:-password}"
 
     local token
     token="$(get_env_value "$env_file" "$token_env")"
     if [ -z "$token" ]; then
-        echo "Vault CONSUMER: missing $token_env in $env_file - skipping callback key seed" >&2
+        echo "Vault $name: missing $token_env in $env_file - skipping callback key seed" >&2
         return 0
     fi
 
@@ -243,7 +252,7 @@ seed_callback_api_key() {
         | jq -r 'if .data then .data.data.content else "" end')
 
     if [ -n "$existing" ] && [ "$existing" == "$value" ]; then
-        echo "Vault CONSUMER: callback api key '$key' already present and current." >&2
+        echo "Vault $name: callback api key '$key' already present and current." >&2
         return 0
     fi
 
@@ -251,11 +260,11 @@ seed_callback_api_key() {
         -H "X-Vault-Token: $token" \
         -H "Content-Type: application/json" \
         -d "{\"data\":{\"content\":\"$value\"}}" >/dev/null; then
-        echo "Vault CONSUMER: failed to seed callback api key '$key'" >&2
+        echo "Vault $name: failed to seed callback api key '$key'" >&2
         return 1
     fi
 
-    echo "Vault CONSUMER: seeded callback api key '$key'." >&2
+    echo "Vault $name: seeded callback api key '$key'." >&2
 }
 
 # ----- Main script flow -----
