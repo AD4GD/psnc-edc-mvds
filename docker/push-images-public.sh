@@ -63,11 +63,16 @@ if [ -n "${GIT_TAG}" ] && ! is_docker_tag "${GIT_TAG}"; then
 fi
 
 # A release tag must point at a commit merged to develop. The release script
-# enforces this; repeat it here for tags created in the UI. Skip the check on a
-# shallow clone or when origin/develop is not available.
-if [ -n "${GIT_TAG}" ] &&
-  [ ! -f "$(git rev-parse --git-dir)/shallow" ] &&
-  git rev-parse -q --verify refs/remotes/origin/develop >/dev/null; then
+# enforces this; repeat it here for tags created in the UI. Fail closed: a shallow
+# clone or a missing origin/develop must not turn the check into a silent pass
+# (the job sets GIT_DEPTH=0).
+if [ -n "${GIT_TAG}" ]; then
+  if [ -f "$(git rev-parse --git-dir)/shallow" ] ||
+    ! git rev-parse -q --verify refs/remotes/origin/develop >/dev/null; then
+    echo " PUBLISHING BLOCKED: cannot check that ${GIT_TAG} is on origin/develop"
+    echo " (shallow clone or no origin/develop). The job needs GIT_DEPTH=0."
+    exit 1
+  fi
   if ! git merge-base --is-ancestor HEAD refs/remotes/origin/develop; then
     echo " PUBLISHING BLOCKED: ${GIT_TAG} is not on origin/develop."
     echo " Release tags must point to a commit merged to develop."

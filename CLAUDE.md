@@ -85,3 +85,26 @@ Releases:
   published under its own version and `sha-` tag but must not move `latest`.
 - The pipeline publishes only `vX.Y.Z` tags and branch `sha-` builds; do not create other tags to
   publish images.
+
+## Confluence
+
+Docs are at https://docs.psnc.pl, space `edcconnector` (Confluence REST API,
+`/rest/api/content`). The token is in `~/.config/confluence-pat` (send as `Authorization: Bearer`).
+Never print it or put it in the repo.
+
+- The CI/CD, tagging and release page is "Deployment" (page id `196281603`). The repo README
+  ("Releases and image tags") is the source of truth; the page summarizes it and links to it.
+- Edit only when asked. Fetch the page with `expand=body.storage,version` right before the update
+  and send `version.number + 1`; if the version moved, re-read instead of overwriting.
+- Change only the sections that concern the change; leave the rest of the page as is.
+- Write in English, in Confluence storage format.
+
+## Git and GitLab
+
+- Push with the user's own git credentials. There is no GitLab token: read the API through the
+  logged-in browser session, or set `GITLAB_TOKEN` (`read_api`) in the environment if one is given.
+- Do not commit or push unless asked; propose the commit message instead. A merge or a push to the
+  branch of an open merge request is done only when the user asks for it.
+- Merge `origin/develop` into a branch that carries merged project history; do not rebase it, that
+  rewrites commits other branches still contain.
+- The release description (changelog) is edited in GitLab under Deployments > Releases, on request.
