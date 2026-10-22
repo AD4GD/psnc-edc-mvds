@@ -8,11 +8,11 @@ set -euo pipefail
 #   scripts/release.sh tag    v0.11.0 --staging-ok [--wait] [--dry-run]
 #   scripts/release.sh status v0.11.0
 #
-# GITLAB_TOKEN is read from the environment or ~/.config/gitlab-pat. The token
-# needs write_repository (push the tag) and read_api (pipeline/release status).
+# The tag is pushed with your own git credentials; no token is needed for that.
+# Pipeline and release status come from the GitLab API and need GITLAB_TOKEN
+# (read_api) in the environment; without it those checks are skipped with a warning.
 
 GITLAB_URL="${GITLAB_URL:-https://gitlab.pcss.pl}"
-TOKEN_FILE="${GITLAB_TOKEN_FILE:-${HOME}/.config/gitlab-pat}"
 WAIT_SECONDS="${RELEASE_WAIT_SECONDS:-1800}"
 POLL_SECONDS="${RELEASE_POLL_SECONDS:-15}"
 
@@ -27,16 +27,6 @@ usage:
   scripts/release.sh status <vX.Y.Z>
 EOF
   exit 2
-}
-
-load_token() {
-  if [ -n "${GITLAB_TOKEN:-}" ]; then
-    return 0
-  fi
-  if [ -f "${TOKEN_FILE}" ]; then
-    GITLAB_TOKEN="$(tr -d '[:space:]' < "${TOKEN_FILE}")"
-    export GITLAB_TOKEN
-  fi
 }
 
 project_path() {
@@ -157,25 +147,7 @@ run_check() {
 }
 
 push_tag() {
-  local version="$1"
-  if [ -n "${GITLAB_TOKEN:-}" ]; then
-    local askpass
-    askpass="$(mktemp "${TMPDIR:-/tmp}/git-askpass.XXXXXX")"
-    trap "rm -f '${askpass}'" EXIT
-    cat > "${askpass}" <<'EOF'
-#!/bin/sh
-case "$1" in
-  *Username*) echo oauth2 ;;
-  *) echo "$GITLAB_TOKEN" ;;
-esac
-EOF
-    chmod 700 "${askpass}"
-    GIT_ASKPASS="${askpass}" GIT_TERMINAL_PROMPT=0 git push origin "${version}"
-    rm -f "${askpass}"
-    trap - EXIT
-  else
-    git push origin "${version}"
-  fi
+  git push origin "$1"
 }
 
 wait_for_pipeline() {
@@ -239,7 +211,7 @@ cmd_tag() {
   info "pushed ${version}"
 
   if [ "${wait}" = "true" ]; then
-    [ -n "${GITLAB_TOKEN:-}" ] || die "--wait needs GITLAB_TOKEN"
+    [ -n "${GITLAB_TOKEN:-}" ] || die "--wait needs GITLAB_TOKEN (read_api) in the environment"
     wait_for_pipeline "${version}"
   else
     info "tag pipeline: ${GITLAB_URL%/}/${PROJECT_PATH}/-/pipelines?ref=${version}"
@@ -271,7 +243,6 @@ shift || true
 
 PROJECT_PATH="$(project_path)"
 PROJECT_ENC="$(printf '%s' "${PROJECT_PATH}" | sed 's|/|%2F|g')"
-load_token
 
 case "${COMMAND}" in
   check) cmd_check "$@" ;;

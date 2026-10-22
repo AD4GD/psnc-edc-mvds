@@ -166,9 +166,10 @@ not the tip of `develop` (unless `--allow-older` is passed), an existing tag, a 
 newer than the newest tag, a malformed version and (when `--staging-ok` is missing) tagging without
 an explicit confirmation that staging passed.
 
-For the API checks and the tag push the script reads `GITLAB_TOKEN` from the environment or from
-`~/.config/gitlab-pat`. Use a token with the minimum scopes: `read_api` (pipeline and release
-status) and `write_repository` (push the tag). Do not use an admin token.
+The tag is pushed with your own git credentials, so no token is needed for that. The pipeline and
+release checks use the GitLab API and read `GITLAB_TOKEN` (scope `read_api`) from the environment.
+Without it they are skipped with a warning and `--wait` is unavailable, so check the pipeline of the
+commit in GitLab before tagging.
 
 The `Release` job uses the official `registry.gitlab.com/gitlab-org/release-cli` image. If the
 runner cannot pull from gitlab.com, mirror that image in the internal registry and update the
