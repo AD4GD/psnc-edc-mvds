@@ -7,7 +7,6 @@ variables:
     value: "false"
     options: ["false", "true"]
     description: "Skip image build + upload and go straight to the deploy buttons (config-only changes)."
-  DEPLOY_MARKER: .deployed
 
 stages:
   - build
@@ -71,10 +70,11 @@ Upload images:
 # so a feature branch, a pre-release or a backport can never become the public
 # "latest".
 #
-# The job is MANUAL on branches and automatic on release tags. On a branch it
-# still waits for a successful deploy in the same pipeline as before; on a tag
-# the tag itself is the statement that the commit passed staging. Other tags
-# are not published: the job only exists on branches and vX.Y.Z tags.
+# The job is automatic on release tags: the tag itself is the statement that the
+# commit passed staging. On a branch it is MANUAL and asks for confirmation, then
+# publishes only sha-<short-sha> (never a version tag or latest). It needs no
+# deploy, only the image in Harbor (see Upload images). Other tags are not
+# published: the job only exists on branches and vX.Y.Z tags.
 #
 # Retention: the script keeps the 5 newest sha-<hex> tags per image and deletes
 # older ones through the DockerHub API. Release tags and latest are never
@@ -84,23 +84,8 @@ Upload images:
 # ---------------------------------------------------------------------------
 Publish images to public DockerHub:
   stage: publish
-  dependencies:
-    - Deploy to main project (not active)
-    - Deploy to atos-psnc integration (not active)
-    - Deploy to pcss-bst2-dcp
-    - Deploy to sage-bst2-dcp
-    - Deploy to ceads-bst2-dcp
-    - Deploy to sage-bst2-dcp (staging)
-    - Deploy to ceads-bst2-dcp (staging)
+  manual_confirmation: "No release tag: this publishes only sha-<short-sha> to public DockerHub; latest does not move. Continue?"
   script:
-    - |
-      if [ -z "${CI_COMMIT_TAG:-}" ] && [ ! -f "$DEPLOY_MARKER" ]; then
-        echo "=================================================================="
-        echo " PUBLISHING BLOCKED: no deploy has succeeded in this pipeline."
-        echo " Run any deploy job first, then retry."
-        echo "=================================================================="
-        exit 1
-      fi
     - apt update
     - apt install -y curl jq
     - cd ${CI_PROJECT_DIR}/docker
@@ -175,10 +160,6 @@ Release:
     ULIMIT_NOFILE: "16384:16384"
   script:
     - devlab_update_inventory
-    - touch "$DEPLOY_MARKER"
-  artifacts:
-    paths:
-      - $DEPLOY_MARKER
   # Production and staging targets for the same tenant push to the SAME inventory
   # repository (they differ only by inventory_hostname), so two people clicking
   # both buttons at once would race two git pushes into one repo. Serialise per

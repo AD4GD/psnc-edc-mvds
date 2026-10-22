@@ -64,8 +64,8 @@ pre-release (`vX.Y.Z-rc.1`) or a backport of an older version never moves it.
 ### Release flow
 
 1. Work on a `DEM-<number>_<Short_Name>` branch and open a merge request to `develop`.
-2. Merge to `develop`. The pipeline builds the images and pushes them to Harbor as
-   `commit-<full-sha>`; nothing is published to DockerHub automatically.
+2. Merge to `develop`. The pipeline builds the images; they reach Harbor as `commit-<full-sha>`
+   when "Upload images" or any deploy job runs. Nothing is published to DockerHub automatically.
 3. Deploy the commit you intend to release to staging (manual job in the same pipeline) and test
    it. The deployment pins that commit in the inventory, so staging and the release use the same
    code.
@@ -120,10 +120,12 @@ Pre-releases use `vX.Y.Z-rc.N` and do not move `latest`.
 
 ### Manual publishing
 
-The "Publish images to public DockerHub" job is manual on branches. It publishes only
-`sha-<short-commit-sha>`; it never moves `latest`. On a `vX.Y.Z` tag the job runs automatically.
-It reuses the image built on `develop`; if that image is no longer in Harbor, the job fails rather
-than publishing a different build. Other tags are not published.
+The "Publish images to public DockerHub" job is manual on branches and asks for confirmation,
+because there is no release tag. It publishes only `sha-<short-commit-sha>`; it never moves
+`latest`. It needs no deploy, only the image in Harbor: run "Upload images" first (any deploy job
+uploads it too). If the image is missing, the job fails rather than publishing a different build.
+On a `vX.Y.Z` tag the job runs automatically and reuses the image built on `develop`. Other tags are
+not published.
 
 ### Retention and rollback
 
