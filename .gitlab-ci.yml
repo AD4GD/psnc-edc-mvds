@@ -84,6 +84,9 @@ Upload images:
 # ---------------------------------------------------------------------------
 Publish images to public DockerHub:
   stage: publish
+  variables:
+    # The project default depth of 20 is shallow, which silently skips the checks on tags and ancestry.
+    GIT_DEPTH: "0"
   manual_confirmation: "No release tag: this publishes only sha-<short-sha> to public DockerHub; latest does not move. Continue?"
   script:
     - apt update
