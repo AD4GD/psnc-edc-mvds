@@ -108,8 +108,13 @@ Never print it or put it in the repo.
 
 ## Git and GitLab
 
-- Push with the user's own git credentials. There is no GitLab token: read the API through the
-  logged-in browser session, or set `GITLAB_TOKEN` (`read_api`) in the environment if one is given.
+- Push with the user's own git credentials; they do not work for the API.
+- The API (`https://gitlab.pcss.pl/api/v4`, project id `1573`) is reached with a project access
+  token in `~/.config/gitlab-pat` (send as `PRIVATE-TOKEN`; Developer role, scope `api`). Never
+  print it or put it in the repo. It cannot merge to `develop` or push to it.
+- Read through the API freely. Write (MR description, comments) only when asked, and for an MR
+  description show the new text first: the `## Release` section in it decides a public release.
+  Never merge, close, or delete a branch, tag or release through the API.
 - Do not commit or push unless asked; propose the commit message instead. A merge or a push to the
   branch of an open merge request is done only when the user asks for it.
 - Merge `origin/develop` into a branch that carries merged project history; do not rebase it, that
