@@ -10,4 +10,6 @@ issuer_did: "CHANGE_ME_ISSUER_DID"
 federated_catalog_address: "CHANGE_ME_FEDERATED_CATALOG_URL"
 data_space_hub_address: "CHANGE_ME_DATASPACE_HUB_URL"
 
+dashboard_brand: ""
+
 ishare_enabled: false

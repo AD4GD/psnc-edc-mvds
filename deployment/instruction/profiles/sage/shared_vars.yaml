@@ -10,6 +10,8 @@ issuer_did: "did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl"
 federated_catalog_address: "https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl"
 data_space_hub_address: "https://data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl"
 
+dashboard_brand: "sage"
+
 ishare_enabled: true
 
 # --- iSHARE integration (required: SAGE discovers and admits connectors through the PR) ---

@@ -34,6 +34,16 @@ else
   IS_VIRTUAL_CONNECTOR_JSON=false
 fi
 
+# The brand is a folder under assets/brand/ in the image; without one the stock look stays.
+BRAND_JSON=""
+if [[ -n "${DASHBOARD_BRAND_ID:-}" ]]; then
+  if [[ ! "$DASHBOARD_BRAND_ID" =~ ^[a-z0-9-]+$ ]]; then
+    echo "DASHBOARD_BRAND_ID must be a brand id such as sage or ceads, got '$DASHBOARD_BRAND_ID'" >&2
+    exit 1
+  fi
+  BRAND_JSON=$',\n  "brand": { "id": "'"$DASHBOARD_BRAND_ID"'" }'
+fi
+
 # Render app.config.json
 # The API URLs are same-origin paths: the browser calls the dashboard, whose nginx
 # proxies to the connector over the internal network.
@@ -47,7 +57,7 @@ cat > "$CONFIG_FILE" << EOF
   "oauthIssuer": "${PUBLIC_SCHEME}://${KEYCLOAK_HOST}/realms/Organizations",
   "oauthClientId": "${OAUTH_CLIENT_ID}",
   "connectorId": "${CONNECTOR_ID}",
-  "isVirtualConnector": ${IS_VIRTUAL_CONNECTOR_JSON}
+  "isVirtualConnector": ${IS_VIRTUAL_CONNECTOR_JSON}${BRAND_JSON}
 }
 EOF
 

@@ -8,6 +8,7 @@ Registry (PR), so this is the only profile that enables the iSHARE integration.
 | Image tag | `latest` (same image as the other profiles; this profile enables iSHARE) |
 | Keycloak image | `identity-provider-ishare` |
 | iSHARE | enabled (`ISHARE_ENABLED=true` / `ishare_enabled: true`) |
+| Dashboard brand | `sage` (`DASHBOARD_BRAND_ID` / `dashboard_brand`) |
 
 Apply it with `make init PROFILE=sage` in [docker](../../docker/README.md) or
 [kubernetes](../../kubernetes/README.md). The steps that only SAGE needs:
