@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: help init generate-secrets check-env check-secrets check-shared-scripts bundle-shared-scripts render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 pull clean
+.PHONY: help init generate-secrets check-env check-profile check-secrets check-shared-scripts bundle-shared-scripts render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 pull clean
 
 PROFILES ?=
 # Data space profile (profiles/<name>/): default, ceads or sage. Picked by "make init".
@@ -117,7 +117,11 @@ check-secrets: check-env ## Refuse placeholder values for credentials reachable 
 	@left=$$(grep -h -o -E '^(IDENTITY_HUB_SUPERUSER_KEY|KEYCLOAK_ADMIN_PASSWORD|DASHBOARD_USER_PASS|CATALOG_CLIENT_SECRET|CONNECTOR_CLIENT_SECRET|CONNECTOR_API_KEY|CONNECTOR_DB_PASSWORD|KEYCLOAK_DB_PASSWORD|IDENTITY_HUB_DB_PASSWORD)=.*CHANGE_ME' secrets/values.env | cut -d= -f1 | tr '\n' ' '); \
 	if [ -n "$$left" ]; then echo "❌ secrets/values.env still holds placeholder values: $$left- run 'make generate-secrets' or replace them (see README \"Secrets\")"; exit 1; fi
 
-render: check-secrets check-shared-scripts ## Render connector/identity-hub config into .generated/config/
+check-profile: check-env ## Refuse CHANGE_ME values left in .env by the profile
+	@left=$$(grep -E '^[A-Za-z0-9_]+=.*CHANGE_ME' $(ENV_FILE) | cut -d= -f1 | tr '\n' ' '); \
+	if [ -n "$$left" ]; then echo "❌ $(ENV_FILE) still holds CHANGE_ME values: $$left- fill them in (see the profile's README: profiles/<name>/README.md)"; exit 1; fi
+
+render: check-profile check-secrets check-shared-scripts ## Render connector/identity-hub config into .generated/config/
 	bash $(SHARED_SCRIPTS_DIR)/render-service-config \
 		--env ./$(ENV_FILE) \
 		--secrets-dir ./secrets \

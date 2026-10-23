@@ -6,8 +6,8 @@ image_tag: "latest"
 keycloak_image: "{{ image_registry }}/identity-provider:{{ image_tag }}"
 
 # edc.trusted.issuers: must be the Data Space Hub's issuer DID, or every credential is rejected.
-issuer_did: "<issuer-did>"
-federated_catalog_address: "https://federated-catalog.example.org"
-data_space_hub_address: "https://data-space-hub.example.org"
+issuer_did: "CHANGE_ME_ISSUER_DID"
+federated_catalog_address: "CHANGE_ME_FEDERATED_CATALOG_URL"
+data_space_hub_address: "CHANGE_ME_DATASPACE_HUB_URL"
 
 ishare_enabled: false

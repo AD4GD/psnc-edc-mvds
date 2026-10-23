@@ -73,8 +73,8 @@ names. Delete the old Secrets by hand once the new deployment works.
 If you already have an EDC v0.14.0 connector deployed, using the updated instruction do the
 following steps:
 
-1. `make init PROFILE=<name>` - creates `vars/shared_vars.yaml` from a profile if it is missing,
-   then renders the `env` files (see [Profiles](#profiles))
+1. `make init PROFILE=<name>` - creates `vars/shared_vars.yaml` from a profile if it is missing
+   (see [Profiles](#profiles))
 2. Fill in settings in `vars/shared_vars.yaml`.
 3. Check `image_tag` in `vars/shared_vars.yaml`: a file carried over from
    0.14.0 still names the old tag. Use `latest` (or a version tag, see [Version](#version)).
@@ -203,8 +203,8 @@ kubectl -n "$NS" get secret dockerhub-creds
 
 ## Typical flow
 
-1. `make init PROFILE=<name>` - creates `vars/shared_vars.yaml` from a profile if it is missing,
-   then renders the `env` files (see [Profiles](#profiles))
+1. `make init PROFILE=<name>` - creates `vars/shared_vars.yaml` from a profile if it is missing
+   (see [Profiles](#profiles))
 2. Fill in settings in `vars/shared_vars.yaml`: `k8s_namespace`,
    `connector_id` and the `hosts` section. The data space values come from the profile, see
    [Provided by the dataspace](#provided-by-the-dataspace). With the `sage` profile also your

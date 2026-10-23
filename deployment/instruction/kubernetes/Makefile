@@ -67,7 +67,7 @@ help: ## Show available targets
 	@echo 'Targets:'
 	@grep -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
-init: shared-vars deploy-env ## Create vars/shared_vars.yaml from a profile (PROFILE=default|ceads|sage), then render .env, the service properties and secrets/vault.secrets
+init: shared-vars ## Create vars/shared_vars.yaml from a profile (PROFILE=default|ceads|sage); next: fill it in, make generate-secrets, make deploy-env
 
 shared-vars: ## Create vars/shared_vars.yaml from shared_vars.base.yaml + a profile (FORCE=true replaces an existing file)
 	@profile="$(or $(PROFILE),default)"; \

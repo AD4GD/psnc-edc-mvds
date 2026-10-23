@@ -7,6 +7,15 @@
     - vars/secrets.yaml
 
   tasks:
+    - name: Refuse data space placeholders
+      vars:
+        placeholders: "{{ lookup('ansible.builtin.file', 'vars/shared_vars.yaml') | regex_findall('(?m)^([A-Za-z0-9_]+):[^#\\n]*CHANGE_ME') }}"
+      ansible.builtin.assert:
+        that:
+          - placeholders | length == 0
+        fail_msg: "vars/shared_vars.yaml still holds CHANGE_ME values: {{ placeholders | join(', ') }}. Fill them in - see the profile's README (profiles/<name>/README.md)."
+        quiet: true
+
     # The identity API and Keycloak are public routes, so a value from the template is a known password.
     - name: Refuse template secrets
       vars:
