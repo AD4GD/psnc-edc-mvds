@@ -25,7 +25,6 @@ http:
     fc-catalog:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/catalog`)", service: fc-catalog }
     fc-version:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/version`)", service: fc-version }
     fc-targets:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/targets`)", service: fc-targets }
-    fc-capabilities: { rule: "Host(`fc.localhost`) && PathPrefix(`/capabilities`)", service: fc-capabilities }
     fc-public:   { rule: "Host(`fc.localhost`) && PathPrefix(`/api/public`)", service: fc-public }
 
     # ── Federated Catalog Identity Hub ────────────────────────────────────
@@ -56,7 +55,6 @@ http:
     fc-catalog:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8294" }] } }
     fc-version:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8295" }] } }
     fc-targets:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8296" }] } }
-    fc-capabilities: { loadBalancer: { servers: [{ url: "http://federated-catalog:8297" }] } }
     fc-public:   { loadBalancer: { servers: [{ url: "http://federated-catalog:13001" }] } }
 
     fc-ih-api:         { loadBalancer: { servers: [{ url: "http://fc-ih:7080" }] } }
