@@ -71,8 +71,8 @@ the merge. Nobody creates release tags by hand.
    section the merge releases nothing.
 4. Merge. `develop` uses fast-forward merges, so the merged commit is the commit you tested and
    its image is the one already in Harbor. If the branch is behind `develop`, merge `develop` into
-   it, test again and merge. The approver re-reads the Release section at merge time: editing a
-   description does not reset approvals.
+   it, test again and merge. Approval is optional and does not block the merge, so ask a colleague
+   to read the MR and its Release section before it is merged: whoever merges, releases.
 5. The pipeline on `develop` runs `Plan release`, which finds the merged MR, validates the section
    and computes the next version from the newest `vX.Y.Z` tag. Then the `Release` job starts a child
    pipeline that
@@ -161,8 +161,9 @@ forward. Releases only come from merges to `develop`: there are no pre-releases 
 
 The pipeline relies on these settings:
 
-- `Settings > Merge requests`: merge method `Fast-forward merge`; one required approval,
-  not by the author.
+- `Settings > Merge requests`: merge method `Fast-forward merge`.
+- `Settings > Repository > Protected branches`: `develop` accepts no direct push; merging is
+  limited to the roles allowed to release. Approvals are optional and not enforced.
 - `Settings > Repository > Protected tags`: `v*`, allowed to create for the roles that merge to
   `develop`, because the release job creates the tag as the user who merged. Protection stops
   anyone moving or deleting a published tag.
