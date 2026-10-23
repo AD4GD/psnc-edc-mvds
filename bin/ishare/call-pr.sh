@@ -3,7 +3,7 @@
 # Usage: [PEM=...] [CLIENT_ID=...] [AUD=...] [PR=...] ./call-pr.sh [/endpoint]
 set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-PR="${PR:-https://pr-middleware.62.3.175.232.nip.io}"
+PR="${PR:-https://pr-middleware.gdds.eu}"
 PEM="${PEM:-pcss-combined.pem}"
 CLIENT_ID="${CLIENT_ID:-EU.EORI.PL12345678}"
 AUD="${AUD:-did:ishare:EU.NL.NTRPL-12345678}"

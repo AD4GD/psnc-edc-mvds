@@ -6,7 +6,7 @@ PEM="${1:?need pem file}"
 CLIENT_ID="${2:?need client_id}"
 # aud = partyId of the server you call (app-mw-config.yaml), NOT your own client_id
 AUD="${3:-did:ishare:EU.NL.NTRPL-12345678}"
-PR_URL="${4:-https://pr-middleware.62.3.175.232.nip.io}"
+PR_URL="${4:-https://pr-middleware.gdds.eu}"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 openssl pkey -in "$PEM" -out "$TMP/key.pem" 2>/dev/null

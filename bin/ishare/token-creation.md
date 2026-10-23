@@ -134,7 +134,7 @@ all certificates from the combined PEM, builds the `x5c` array (DER → base64),
 | `combined.pem` | — | Private key + certificate chain (section 1.3) |
 | `client_id` | — | `serialNumber` from the certificate, e.g. `EU.EORI.PL12345678` |
 | `aud` | `client_id` | EORI of the server you are calling (section 3.2) |
-| `pr_url` | `https://pr-middleware.62.3.175.232.nip.io` | PR address |
+| `pr_url` | `https://pr-middleware.gdds.eu` | PR address |
 
 ### Usage:
 
@@ -197,7 +197,7 @@ print(json.dumps(json.loads(base64.urlsafe_b64decode(p)), indent=2))'
 
 `aud` in the client_assertion must be the **identifier of the server** you are sending the request to
 (not your own), and it must match that server's own `partyId` **character for character**. For our PR
-(`pr-middleware.62.3.175.232.nip.io`) that is `did:ishare:EU.NL.NTRPL-12345678`, as set by `PARTY_ID`
+(`pr-middleware.gdds.eu`) that is `did:ishare:EU.NL.NTRPL-12345678`, as set by `PARTY_ID`
 in `.env` and rendered into `partyId` in `app-mw-config.yaml`.
 
 Whenever `PARTY_ID` changes form, every caller's `aud` must change with it — there is no normalisation
@@ -284,19 +284,19 @@ TOKEN=$(./get-pr-token.sh combined.pem EU.EORI.PL12345678 2>/dev/null \
 
 # Participant list
 curl -s -H "Authorization: Bearer $TOKEN" \
-  "https://pr-middleware.62.3.175.232.nip.io/parties" | head -c 2000
+  "https://pr-middleware.gdds.eu/parties" | head -c 2000
 
 # Single participant
 curl -s -H "Authorization: Bearer $TOKEN" \
-  "https://pr-middleware.62.3.175.232.nip.io/parties/EU.EORI.PL7770002062" | head -c 2000
+  "https://pr-middleware.gdds.eu/parties/EU.EORI.PL7770002062" | head -c 2000
 
 # Trusted List
 curl -s -H "Authorization: Bearer $TOKEN" \
-  "https://pr-middleware.62.3.175.232.nip.io/trusted_list" | head -c 2000
+  "https://pr-middleware.gdds.eu/trusted_list" | head -c 2000
 
 # Dataspaces
 curl -s -H "Authorization: Bearer $TOKEN" \
-  "https://pr-middleware.62.3.175.232.nip.io/dataspaces" | head -c 2000
+  "https://pr-middleware.gdds.eu/dataspaces" | head -c 2000
 ```
 
 The PR responses for `/parties`, `/trusted_list` and `/dataspaces` are wrapped in a JWT (the `*_token`

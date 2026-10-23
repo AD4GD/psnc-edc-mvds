@@ -23,7 +23,7 @@ http:
 runtime:
   variables:
     - name: PR_ADDRESS
-      value: https://pr-middleware.62.3.175.232.nip.io
+      value: https://pr-middleware.gdds.eu
     # client_id / iss / sub MUST equal the certificate serialNumber of the calling party,
     # e.g. EU.EORI.PL7770002062 for PCSS Public Connector. The migrated 2.1 DID
     # (did:ishare:EU.PL.NTRPL-7770002062) does NOT work — the PR answers "invalid client id".
