@@ -72,19 +72,26 @@ Branches:
 
 Releases:
 
-- The full flow (tag scheme, staging, publishing, rollback) is in `README.md`, section
-  "Releases and image tags". Read it before touching tags.
-- `scripts/next-version.sh` and `scripts/release.sh check|tag|status` are the only supported way to
-  create a release tag. `check`, `next-version` and `status` are read-only.
-- Creating or pushing a tag is a public, irreversible action: do it only when the user explicitly
-  asks for that version. Never tag unmerged or unpushed commits, never force-push or delete tags,
-  never move `latest` by hand.
-- Tags must be annotated and match `vMAJOR.MINOR.PATCH`; pre-releases use `vX.Y.Z-rc.N`.
-- A release tag must point to a commit that was built on `develop` and passed staging.
-- `latest` moves only forward on a stable `vX.Y.Z` release. A pre-release or a backport is
-  published under its own version and `sha-` tag but must not move `latest`.
-- The pipeline publishes only `vX.Y.Z` tags and branch `sha-` builds; do not create other tags to
-  publish images.
+- A release is made by the pipeline that runs on `develop` after a merge, from the `## Release`
+  section of the MR description. The full flow, format and GitLab settings are in `README.md`,
+  section "Releases and image tags". Read it before touching a release or an MR description.
+- Never create, push, move or delete a tag, and never move `latest`. The pipeline is the only way
+  to make a release. `bin/release/release.sh check|status` and `bin/release/next-version.sh` are
+  read-only.
+- Add or change the `## Release` section only when the user asks. Merging with it publishes a
+  public, irreversible release.
+- The section has `v: PATCH|MINOR|MAJOR`, `Upgrade notes:` (required for MINOR and MAJOR) and
+  `Description:` (release notes, Markdown). Without the section the merge releases nothing.
+- Pick the keyword by one question: must the deployer do anything besides pulling the new images
+  and running `up`? No: `PATCH` (fixes, backwards-compatible features, docs, dependency bumps, an
+  EDC patch update). Yes, because configuration, a profile or a migration changes and there is no
+  backwards compatibility: `MINOR`, and write what to change in `Upgrade notes:`. A new EDC line
+  (0.17 to 0.18, 1.0): `MAJOR`. Ask when unsure; a version cannot be taken back.
+- The version is computed from the newest `vX.Y.Z` tag when the pipeline runs; never write a
+  version number in the MR. There are no pre-releases and no backports.
+- `develop` merges are fast-forward: test the branch on staging, with `develop` merged into it,
+  before merging.
+- `sha-<short-sha>` tags go to DockerHub only through the manual, confirmed publish job.
 
 ## Confluence
 
@@ -107,4 +114,5 @@ Never print it or put it in the repo.
   branch of an open merge request is done only when the user asks for it.
 - Merge `origin/develop` into a branch that carries merged project history; do not rebase it, that
   rewrites commits other branches still contain.
-- The release description (changelog) is edited in GitLab under Deployments > Releases, on request.
+- The release notes come from the MR description; a published release is edited in GitLab under
+  Deployments > Releases, on request.

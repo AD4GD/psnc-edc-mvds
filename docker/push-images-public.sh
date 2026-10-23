@@ -2,21 +2,17 @@
 set -euo pipefail
 
 # ---------------------------------------------------------------------------
-# Publish images to public DockerHub (https://hub.docker.com/u/psncedcmvds)
+# Publishes this commit's images from Harbor to public DockerHub
+# (https://hub.docker.com/u/psncedcmvds). One image set serves every project.
 #
-# One image set serves every project; differences come from configuration and
-# deployment profiles. The published tags are derived from the git ref:
+#   RELEASE_VERSION=vX.Y.Z   release: vX.Y.Z and latest on DockerHub, vX.Y.Z on Harbor
+#   RELEASE_VERSION unset    manual publish: sha-<short-sha> only, then retention
 #
-#   sha-<short-sha>   every publish; immutable, use it to pin or roll back
-#   <git-tag>         release pipelines, e.g. v0.11.0; immutable
-#   latest            newest stable release only; moving
-#
-# A branch publish gets only sha-<short-sha>. On a release pipeline the image
-# built and tested on develop is promoted as is - Build images does not run for
-# tags. `latest` moves only forward on stable vX.Y.Z tags, so a feature branch,
-# a pre-release or a backport can never become "latest".
+# The image built and tested on the branch is promoted as is; a missing image
+# fails the job instead of publishing a different build.
 #
 # Inputs:
+#   RELEASE_VERSION          set by the release pipeline, see bin/release/plan-release.py
 #   PUBLIC_IMAGES            optional, space separated override of the image list
 #   PUBLIC_IMAGE_KEEP        optional, default 5 - how many sha-<hex> tags to
 #                            keep per image; 0 disables pruning
@@ -37,7 +33,7 @@ DOCKER_REPO="psncedcmvds" # username on DockerHub
 # branch's build.
 SRC_TAG="commit-${CI_COMMIT_SHA}"
 
-GIT_TAG="${CI_COMMIT_TAG:-}"
+VERSION="${RELEASE_VERSION:-}"
 SHORT_SHA="${CI_COMMIT_SHORT_SHA:-$(git rev-parse --short HEAD)}"
 KEEP="${PUBLIC_IMAGE_KEEP:-5}"
 PROTECT=" ${PUBLIC_IMAGE_PROTECT:-} "
@@ -49,84 +45,46 @@ case "${KEEP}" in
     ;;
 esac
 
-is_docker_tag() {
-  printf '%s' "$1" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'
-}
-
-is_release_tag() {
-  printf '%s' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
-}
-
-if [ -n "${GIT_TAG}" ] && ! is_docker_tag "${GIT_TAG}"; then
-  echo " PUBLISHING BLOCKED: git tag '${GIT_TAG}' is not a valid Docker tag."
+block() {
+  echo "=================================================================="
+  echo " PUBLISHING BLOCKED: $*"
+  echo "=================================================================="
   exit 1
-fi
+}
 
-# A release tag must point at a commit merged to develop. The release script
-# enforces this; repeat it here for tags created in the UI. Fail closed: a shallow
-# clone or a missing origin/develop must not turn the check into a silent pass
-# (the job sets GIT_DEPTH=0).
-if [ -n "${GIT_TAG}" ]; then
-  if [ -f "$(git rev-parse --git-dir)/shallow" ] ||
-    ! git rev-parse -q --verify refs/remotes/origin/develop >/dev/null; then
-    echo " PUBLISHING BLOCKED: cannot check that ${GIT_TAG} is on origin/develop"
-    echo " (shallow clone or no origin/develop). The job needs GIT_DEPTH=0."
-    exit 1
+# Release versions are immutable and `latest` only moves forward. The pipeline
+# computes the version from the newest tag, so these fail only when two release
+# pipelines raced. Fail closed on a shallow clone: the checks need every tag.
+check_release_version() {
+  printf '%s' "${VERSION}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' ||
+    block "RELEASE_VERSION '${VERSION}' is not vMAJOR.MINOR.PATCH."
+  [ ! -f "$(git rev-parse --git-dir)/shallow" ] || block "shallow clone; the job needs GIT_DEPTH=0."
+  git fetch --tags origin >/dev/null 2>&1 || block "cannot fetch tags from origin."
+  git rev-parse -q --verify "refs/tags/${VERSION}" >/dev/null && block "tag ${VERSION} already exists."
+  local newest
+  newest="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)" || newest=""
+  if [ -n "${newest}" ] && [ "$(printf '%s\n%s\n' "${newest}" "${VERSION}" | sort -V | tail -1)" != "${VERSION}" ]; then
+    block "${VERSION} is older than the newest release ${newest}; latest must not move backwards."
   fi
-  if ! git merge-base --is-ancestor HEAD refs/remotes/origin/develop; then
-    echo " PUBLISHING BLOCKED: ${GIT_TAG} is not on origin/develop."
-    echo " Release tags must point to a commit merged to develop."
-    exit 1
-  fi
-fi
+}
 
-# `latest` is a moving pointer to the newest stable release. A backport (a
-# stable tag older than the newest stable tag) still gets its immutable tags,
-# but must not move `latest` backwards.
-MOVE_LATEST=false
-if [ -n "${GIT_TAG}" ] && is_release_tag "${GIT_TAG}"; then
-  MOVE_LATEST=true
-  previous="$(git tag --list 'v*' --sort=-v:refname \
-    | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
-    | grep -F -v -x "${GIT_TAG}" \
-    | head -1)" || previous=""
-  if [ -n "${previous}" ]; then
-    highest="$(printf '%s\n%s\n' "${previous}" "${GIT_TAG}" | sort -V | tail -1)"
-    if [ "${highest}" != "${GIT_TAG}" ]; then
-      MOVE_LATEST=false
-      echo " WARNING: ${GIT_TAG} is older than ${previous}; latest will not move."
-    fi
-  fi
-fi
+[ -z "${VERSION}" ] || check_release_version
 
 # Images to push
 read -r -a IMAGES <<<"${PUBLIC_IMAGES:-connector identity-hub consumer-backend data-dashboard federated-catalog identity-provider identity-provider-ishare}"
 
-# Tags every image gets published under
-TAGS=("sha-${SHORT_SHA}")
-if [ -n "${GIT_TAG}" ]; then
-  TAGS+=("${GIT_TAG}")
-  [ "${MOVE_LATEST}" = "true" ] && TAGS+=("latest")
+if [ -n "${VERSION}" ]; then
+  TAGS=("${VERSION}" "latest")
+else
+  TAGS=("sha-${SHORT_SHA}")
 fi
 
-# A git tag may coincide with a derived tag; push each tag once.
-UNIQUE=()
-for TAG in "${TAGS[@]}"; do
-  case " ${UNIQUE[*]:-} " in
-    *" ${TAG} "*) continue ;;
-  esac
-  UNIQUE+=("${TAG}")
-done
-TAGS=("${UNIQUE[@]}")
-
 echo "=================================================================="
-echo " Ref     : ${CI_COMMIT_REF_NAME:-unknown}"
-echo " Release : ${GIT_TAG:-<none>}"
-echo " Latest  : ${MOVE_LATEST}"
+echo " Release : ${VERSION:-<none>}"
 echo " Source  : ${SRC_TAG}"
 echo " Tags    : ${TAGS[*]}"
 echo " Images  : ${IMAGES[*]}"
-echo " Keep    : ${KEEP} sha tag(s) per image"
+[ -n "${VERSION}" ] || echo " Keep    : ${KEEP} sha tag(s) per image"
 echo "=================================================================="
 
 # The runner's DOCKER_AUTH_CONFIG takes precedence over `docker login` and its
@@ -188,6 +146,10 @@ prune_image() {
   echo "==> Retention for ${img}: kept ${KEEP} newest 'sha-<hex>' tag(s), deleted ${deleted}"
 }
 
+if [ -n "${VERSION}" ]; then
+  KEEP=0
+fi
+
 if [ "${KEEP}" -gt 0 ]; then
   if hub_login; then
     echo "==> Logged in to the DockerHub API, retention enabled"
@@ -202,13 +164,7 @@ SRC_PREFIX="${CI_REGISTRY_DOMAIN}/demeter/edc-connector"
 
 for IMG in "${IMAGES[@]}"; do
   SRC_IMAGE="${SRC_PREFIX}/${IMG}:${SRC_TAG}"
-  if ! docker pull "${SRC_IMAGE}"; then
-    echo "=================================================================="
-    echo " PUBLISHING BLOCKED: ${SRC_IMAGE} is not in Harbor."
-    echo " The image is built on develop; tag a commit that has been built."
-    echo "=================================================================="
-    exit 1
-  fi
+  docker pull "${SRC_IMAGE}" || block "${SRC_IMAGE} is not in Harbor. Build and upload this commit first (Upload images)."
 
   for TAG in "${TAGS[@]}"; do
     DST_IMAGE="${DOCKER_REPO}/${IMG}:${TAG}"
@@ -218,9 +174,17 @@ for IMG in "${IMAGES[@]}"; do
     docker push "${DST_IMAGE}"
   done
 
+  if [ -n "${VERSION}" ]; then
+    echo "==> Pushing ${SRC_PREFIX}/${IMG}:${VERSION} to Harbor..."
+    docker tag "${SRC_IMAGE}" "${SRC_PREFIX}/${IMG}:${VERSION}"
+    docker push "${SRC_PREFIX}/${IMG}:${VERSION}"
+  fi
+
   # Prune only after this image published successfully, so a failed push never
   # deletes the older builds it was supposed to replace.
-  [ "${KEEP}" -gt 0 ] && prune_image "${IMG}"
+  if [ "${KEEP}" -gt 0 ]; then
+    prune_image "${IMG}"
+  fi
 done
 
 echo "All sent to DockerHub."

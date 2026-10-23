@@ -1,6 +1,13 @@
 default:
   image: registry.paas.psnc.pl/devlab/gitlab-runner:v1
 
+# Tags are created by the release job below; a tag pipeline would only repeat it.
+workflow:
+  rules:
+    - if: '$CI_COMMIT_TAG'
+      when: never
+    - when: always
+
 variables:
   GIT_STRATEGY: clone
   SKIP_BUILD:
@@ -26,9 +33,6 @@ Build images:
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
-    # Release pipelines promote the image already built and tested on develop.
-    - if: '$CI_COMMIT_TAG'
-      when: never
     - when: on_success
       variables:
         REGISTRY_PROJECT: "demeter"
@@ -44,50 +48,38 @@ Upload images:
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
-    - if: '$CI_COMMIT_TAG'
-      when: never
     - when: manual
       allow_failure: true
       variables:
         REGISTRY_PROJECT: "demeter"
 
 # ---------------------------------------------------------------------------
-# Public DockerHub publishing
+# Releases and public DockerHub
 #
-# One image set serves every project; differences come from configuration and
-# deployment profiles. The tag is therefore derived from the git ref, not from
-# the branch or a per-project choice:
+# One image set serves every project. A release is requested in the merge request
+# description (a "## Release" section, see README.md, "Releases and image tags") and
+# made by the pipeline that runs on develop after the merge:
 #
-#   sha-<short-sha>   every publish; immutable, use it to pin or roll back
-#   <git-tag>         release pipelines (vX.Y.Z), immutable
-#   latest            newest stable release only, moving
+#   Plan release  finds the merged MR, validates the section, computes the version
+#   Release       child pipeline: publishes vX.Y.Z and latest to DockerHub, vX.Y.Z to
+#                 Harbor, then creates the tag and the GitLab release
 #
-# A branch publish gets sha-<short-sha>. On a release pipeline (vX.Y.Z) the
-# image built and tested on develop is promoted as is: Build images does not
-# run for tags, so the published image is the tested one.
+# A merge without the section releases nothing. The image promoted is the one built
+# for the merged commit (commit-<sha> in Harbor); it is never rebuilt for a release.
 #
-# `latest` moves only forward for stable releases (vX.Y.Z, no -rc/-beta suffix),
-# so a feature branch, a pre-release or a backport can never become the public
-# "latest".
+# Branches can publish sha-<short-sha> by hand (manual, confirmed); it never moves
+# latest. Retention keeps the 5 newest sha-<hex> tags per image and deletes older
+# ones through the DockerHub API. Release tags and latest are never pruned. Tune with
+# PUBLIC_IMAGE_KEEP (0 disables), pin a build with PUBLIC_IMAGE_PROTECT. Deleting
+# requires DOCKERHUB_PASS to be an access token with delete permission; without it the
+# cleanup only warns.
 #
-# The job is automatic on release tags: the tag itself is the statement that the
-# commit passed staging. On a branch it is MANUAL and asks for confirmation, then
-# publishes only sha-<short-sha> (never a version tag or latest). It needs no
-# deploy, only the image in Harbor (see Upload images). Other tags are not
-# published: the job only exists on branches and vX.Y.Z tags.
-#
-# Retention: the script keeps the 5 newest sha-<hex> tags per image and deletes
-# older ones through the DockerHub API. Release tags and latest are never
-# pruned. Tune with PUBLIC_IMAGE_KEEP (0 disables), pin a build with
-# PUBLIC_IMAGE_PROTECT. Deleting requires DOCKERHUB_PASS to be an access token
-# with delete permission; without it the cleanup only warns.
+# Reading the MR uses CI_JOB_TOKEN. If the instance refuses it, set RELEASE_API_TOKEN
+# (a read_api project access token, protected variable).
 # ---------------------------------------------------------------------------
 Publish images to public DockerHub:
   stage: publish
-  variables:
-    # The project default depth of 20 is shallow, which silently skips the checks on tags and ancestry.
-    GIT_DEPTH: "0"
-  manual_confirmation: "No release tag: this publishes only sha-<short-sha> to public DockerHub; latest does not move. Continue?"
+  manual_confirmation: "This publishes only sha-<short-sha> to public DockerHub; no release is made and latest does not move. Continue?"
   script:
     - apt update
     - apt install -y curl jq
@@ -96,29 +88,62 @@ Publish images to public DockerHub:
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
-    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/'
-      when: on_success
-    - if: '$CI_COMMIT_TAG'
-      when: never
-    - if: '$CI_COMMIT_BRANCH'
-      when: manual
+    - when: manual
       allow_failure: true
 
-# The release is created only after the images above were published. GitLab
-# creates it from the git tag and records it under Deployments > Releases.
-Release:
-  stage: release
-  image: registry.gitlab.com/gitlab-org/release-cli:latest
+# Advisory: editing an MR description does not rerun pipelines, so retry this job to
+# see the current section. The authoritative check is Plan release after the merge.
+Check release section:
+  stage: publish
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - apt update
+    - apt install -y python3
+    - bin/release/plan-release.py check
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH'
+
+Plan release:
+  stage: publish
+  variables:
+    GIT_DEPTH: "0"
+  needs:
+    - job: Build images
+      artifacts: false
+      optional: true
+  script:
+    - apt update
+    - apt install -y python3
+    - bin/release/plan-release.py plan --out release
+  artifacts:
+    paths:
+      - release/
+    expire_in: 1 week
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
-    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/'
-  script:
-    - echo "Creating release ${CI_COMMIT_TAG}"
-  release:
-    tag_name: $CI_COMMIT_TAG
-    name: "Release $CI_COMMIT_TAG"
-    description: "Images: psncedcmvds/*:${CI_COMMIT_TAG}, :sha-${CI_COMMIT_SHORT_SHA}, and :latest for stable releases."
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+# strategy: depend keeps the resource group locked until the child pipeline ends,
+# so two merges cannot release at once.
+Release:
+  stage: release
+  needs:
+    - Plan release
+  variables:
+    PARENT_PIPELINE_ID: $CI_PIPELINE_ID
+  trigger:
+    include:
+      - artifact: release/child.yml
+        job: Plan release
+    strategy: depend
+  resource_group: release
+  rules:
+    - if: '$SKIP_BUILD == "true"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
 # ---------------------------------------------------------------------------
 # Deployment

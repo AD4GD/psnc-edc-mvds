@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Release helper: preflight, annotated tag, push, pipeline/release status.
+# Read-only release helper. Tags are created by the develop pipeline, never by hand.
 # See README.md, section "Releases and image tags".
 #
-#   scripts/release.sh check  v0.11.0
-#   scripts/release.sh tag    v0.11.0 --staging-ok [--wait] [--dry-run]
-#   scripts/release.sh status v0.11.0
+#   bin/release/release.sh check  v0.11.0
+#   bin/release/release.sh status v0.11.0
 #
-# The tag is pushed with your own git credentials; no token is needed for that.
 # Pipeline and release status come from the GitLab API and need GITLAB_TOKEN
 # (read_api) in the environment; without it those checks are skipped with a warning.
 
 GITLAB_URL="${GITLAB_URL:-https://gitlab.pcss.pl}"
-WAIT_SECONDS="${RELEASE_WAIT_SECONDS:-1800}"
-POLL_SECONDS="${RELEASE_POLL_SECONDS:-15}"
 
 die() { echo "error: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
@@ -22,9 +18,8 @@ info() { echo "==> $*"; }
 usage() {
   cat >&2 <<'EOF'
 usage:
-  scripts/release.sh check  <vX.Y.Z> [--allow-branch] [--allow-older] [--skip-pipeline]
-  scripts/release.sh tag    <vX.Y.Z> --staging-ok [--allow-older] [--wait] [--dry-run]
-  scripts/release.sh status <vX.Y.Z>
+  bin/release/release.sh check  <vX.Y.Z> [--allow-branch] [--allow-older] [--skip-pipeline]
+  bin/release/release.sh status <vX.Y.Z>
 EOF
   exit 2
 }
@@ -146,27 +141,6 @@ run_check() {
   check_harbor "${sha}"
 }
 
-push_tag() {
-  git push origin "$1"
-}
-
-wait_for_pipeline() {
-  local version="$1" deadline status body
-  deadline=$(( $(date +%s) + WAIT_SECONDS ))
-  while :; do
-    body="$(pipeline_for "$(git rev-parse "${version}^{commit}")" "${version}")" || body=""
-    status="$(printf '%s' "${body}" | json_first_field status 2>/dev/null || true)"
-    case "${status}" in
-      success) info "tag pipeline: success"; return 0 ;;
-      failed|canceled) die "tag pipeline: ${status}" ;;
-      "") info "waiting for the tag pipeline to appear..." ;;
-      *) info "tag pipeline: ${status}" ;;
-    esac
-    [ "$(date +%s)" -lt "${deadline}" ] || die "timed out waiting for the tag pipeline"
-    sleep "${POLL_SECONDS}"
-  done
-}
-
 cmd_check() {
   local version="" allow_branch=false skip_pipeline=false allow_older=false
   while [ "$#" -gt 0 ]; do
@@ -181,41 +155,6 @@ cmd_check() {
   [ -n "${version}" ] || usage
   run_check "${version}" "${allow_branch}" "${skip_pipeline}" "${allow_older}"
   info "OK: ${version} can be tagged"
-}
-
-cmd_tag() {
-  local version="" staging_ok=false wait=false dry_run=false allow_older=false
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      --staging-ok) staging_ok=true; shift ;;
-      --allow-older) allow_older=true; shift ;;
-      --wait) wait=true; shift ;;
-      --dry-run) dry_run=true; shift ;;
-      -*) usage ;;
-      *) [ -z "${version}" ] || usage; version="$1"; shift ;;
-    esac
-  done
-  [ -n "${version}" ] || usage
-  [ "${staging_ok}" = "true" ] || die "pass --staging-ok after testing this commit on staging"
-  run_check "${version}" false false "${allow_older}"
-
-  if [ "${dry_run}" = "true" ]; then
-    info "dry run: git tag -a ${version} -m \"${version}\""
-    info "dry run: git push origin ${version}"
-    return 0
-  fi
-
-  git tag -a "${version}" -m "${version}"
-  info "created annotated tag ${version} on $(git rev-parse --short HEAD)"
-  push_tag "${version}"
-  info "pushed ${version}"
-
-  if [ "${wait}" = "true" ]; then
-    [ -n "${GITLAB_TOKEN:-}" ] || die "--wait needs GITLAB_TOKEN (read_api) in the environment"
-    wait_for_pipeline "${version}"
-  else
-    info "tag pipeline: ${GITLAB_URL%/}/${PROJECT_PATH}/-/pipelines?ref=${version}"
-  fi
 }
 
 cmd_status() {
@@ -246,7 +185,6 @@ PROJECT_ENC="$(printf '%s' "${PROJECT_PATH}" | sed 's|/|%2F|g')"
 
 case "${COMMAND}" in
   check) cmd_check "$@" ;;
-  tag) cmd_tag "$@" ;;
   status) cmd_status "${1:-}" ;;
   *) usage ;;
 esac

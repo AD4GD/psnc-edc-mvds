@@ -52,132 +52,125 @@ configuration and the deployment profiles, not from separate builds. (SAGE addit
 iSHARE-enabled Keycloak image, which is a separate component.) The published tags are therefore the
 same for all of them.
 
-| Tag | Moves? | Created on | Use |
+| Tag | Where | Created | Use |
 | --- | --- | --- | --- |
-| `sha-<short-commit-sha>` | no | every publish | pin a build, roll back |
-| `vX.Y.Z` | no | release pipeline | production, release notes |
-| `latest` | yes | stable release pipeline | convenience; never pin production to it |
+| `commit-<full-sha>` | Harbor | when a build is uploaded or deployed | internal deploys |
+| `vX.Y.Z` | Harbor, DockerHub | release pipeline | production, release notes |
+| `latest` | DockerHub | release pipeline | convenience; never pin production to it |
+| `sha-<short-sha>` | DockerHub | manual job only | pin a one-off build |
 
-`latest` moves **only forward** when a stable `vX.Y.Z` tag is pushed. A branch build, a
-pre-release (`vX.Y.Z-rc.1`) or a backport of an older version never moves it.
+A release is requested in the merge request and made by the pipeline that runs on `develop` after
+the merge. Nobody creates release tags by hand.
 
 ### Release flow
 
 1. Work on a `DEM-<number>_<Short_Name>` branch and open a merge request to `develop`.
-2. Merge to `develop`. The pipeline builds the images; they reach Harbor as `commit-<full-sha>`
-   when "Upload images" or any deploy job runs. Nothing is published to DockerHub automatically.
-3. Deploy the commit you intend to release to staging (manual job in the same pipeline) and test
-   it. The deployment pins that commit in the inventory, so staging and the release use the same
-   code.
-4. Create and push the annotated tag with the release helper:
-
-   ```bash
-   scripts/release.sh tag v0.11.0 --staging-ok
-   ```
-
-   The helper checks that the working tree is clean, the branch is `develop`, the commit is on
-   `origin/develop`, the version is newer than the newest tag and the current pipeline passed, then
-   pushes the tag. If `develop` moved on after the tested commit, pass `--allow-older`. If the change
-   was merged with a squash, tag the merge commit on `develop`, not the original feature-branch
-   commit. A tag created outside the helper is still checked: the publish job repeats the ancestry
-   check against `origin/develop` when that ref is available, so a tag created in the UI on an
-   unmerged commit is refused.
-
-5. The tag pipeline promotes the image from Harbor without rebuilding it. It publishes, for every
-   image:
-
-   - `v0.11.0` (the git tag),
-   - `sha-<short-commit-sha>` (immutable),
-   - `latest` (only for the newest stable release; not for pre-releases or backports),
-
-   and then creates the GitLab release under `Deployments > Releases`.
-
+2. Deploy the branch to staging (manual job in the branch pipeline) and test it. The images reach
+   Harbor as `commit-<full-sha>` when a deploy or "Upload images" runs.
+3. When it works, add a `## Release` section to the MR description (format below). Without the
+   section the merge releases nothing.
+4. Merge. `develop` uses fast-forward merges, so the merged commit is the commit you tested and
+   its image is the one already in Harbor. If the branch is behind `develop`, merge `develop` into
+   it, test again and merge. The approver re-reads the Release section at merge time: editing a
+   description does not reset approvals.
+5. The pipeline on `develop` runs `Plan release`, which finds the merged MR, validates the section
+   and computes the next version from the newest `vX.Y.Z` tag. Then the `Release` job starts a child
+   pipeline that
+   - checks the version is free and newer than every existing release,
+   - publishes `vX.Y.Z` and `latest` to DockerHub and `vX.Y.Z` to Harbor, without rebuilding,
+   - creates the annotated tag on the merged commit and the GitLab release (`Deployments > Releases`)
+     with the MR's description as notes.
+   The tag is created last, so a failed publish leaves no tag and the job can be retried.
 6. Deploy production with the version tag (`image_tag: v0.11.0` in Kubernetes, `IMAGE_TAG=v0.11.0`
-   in Docker), or with the `sha-<short-commit-sha>` tag. Do not deploy `latest`. The internal CI
-   deploy buttons pin `commit-<sha>` automatically; the version tag is for deployments that pull
-   the public images from DockerHub.
+   in Docker). Do not deploy `latest`. The internal CI deploy buttons pin `commit-<sha>`
+   automatically; the version tag is for deployments that pull the public images from DockerHub.
 
-Profiles default to `latest`, so a fresh `make init` follows the newest stable release. Change
-`IMAGE_TAG` in `profile.env` or `image_tag` in `shared_vars.yaml` to pin a specific version or
-build. Until `v0.11.0` is released, `latest` still points at the last image published under the old
-scheme.
+Profiles default to `latest`, so a fresh `make init` follows the newest release. Change `IMAGE_TAG`
+in `profile.env` or `image_tag` in `shared_vars.yaml` to pin a specific version or build.
+
+### The Release section
+
+```markdown
+## Release
+v: PATCH
+Upgrade notes: (required for MINOR and MAJOR)
+Description:
+Release notes in Markdown, as many lines as needed.
+```
+
+- `v:` is `PATCH`, `MINOR` or `MAJOR`, in any case. Anything else fails the pipeline.
+- `Upgrade notes:` says what the deployer must change. It is required for `MINOR` and `MAJOR`.
+- `Description:` is required and becomes the release notes.
+- The section ends at the next level 1-2 heading. HTML comments are ignored, so the MR template
+  (`.gitlab/merge_request_templates/Default.md`) can carry the format without releasing anything.
+
+The version is computed when the pipeline runs, not when the MR is written, so two MRs that both ask
+for `PATCH` do not collide.
+
+If the section is malformed, `Plan release` fails after the merge. Fix the MR description and retry
+that job; it reads the description again and the release job follows. The `Check release section`
+job in the branch pipeline previews the section before the merge; retry it after editing the
+description, because an edit does not start a new pipeline.
 
 ### Version numbers
 
 The image tag is the PCSS version, independent of the EDC version. EDC is recorded in the release
-notes and deployment docs; it is not part of the tag.
+notes and deployment docs; it is not part of the tag. Use `vMAJOR.MINOR.PATCH`, chosen by one
+question: **does the deployer have to do anything besides pulling the new images and running `up`?**
 
-Use SemVer `vMAJOR.MINOR.PATCH`:
+| Keyword | Meaning | Deployer |
+| --- | --- | --- |
+| `PATCH` | Drop-in: fixes, backwards-compatible features, documentation, dependency bumps, an EDC patch update with no config change. A redeploy is needed to get it, but no deployment change. | pull and `up` |
+| `MINOR` | Breaking, no backwards compatibility: changed or renamed configuration, a migration, a changed profile. | reads the upgrade notes, changes the deployment |
+| `MAJOR` | Tied to the EDC version: moving to a new EDC line (for example 0.17 to 0.18 or 1.0). Usually breaking too, and may need coordination with other participants. | plans the upgrade |
 
-- **MAJOR** - incompatible deployment/config change: renamed profile variables, incompatible config
-  schema, an EDC upgrade that requires manual configuration changes.
-- **MINOR** - backwards-compatible feature, new option or profile, an EDC upgrade that needs no
-  config changes.
-- **PATCH** - bug fixes, documentation, dependency bumps.
+While the major version is 0, `MINOR` is the one that breaks, as SemVer allows for 0.y.z.
 
-`v0.11.0` is reserved for the first release of the single-branch layout; it is not tagged yet.
-Pre-releases use `vX.Y.Z-rc.N` and do not move `latest`.
+### Manual publishing of a sha tag
 
-### Manual publishing
-
-The "Publish images to public DockerHub" job is manual on branches and asks for confirmation,
-because there is no release tag. It publishes only `sha-<short-commit-sha>`; it never moves
-`latest`. It needs no deploy, only the image in Harbor: run "Upload images" first (any deploy job
-uploads it too). If the image is missing, the job fails rather than publishing a different build.
-On a `vX.Y.Z` tag the job runs automatically and reuses the image built on `develop`. Other tags are
-not published.
-
-### Retention and rollback
+"Publish images to public DockerHub" is a manual job on branches and asks for confirmation. It
+publishes only `sha-<short-sha>`; it never makes a release or moves `latest`. It needs no deploy,
+only the image in Harbor: run "Upload images" first (any deploy job uploads it too). If the image
+is missing, the job fails rather than publishing a different build.
 
 Retention keeps the 5 newest `sha-<hex>` tags per image and deletes older ones through the
-DockerHub API. Release tags and `latest` are never pruned. Set `PUBLIC_IMAGE_KEEP` to
-change the number (`0` disables pruning) and `PUBLIC_IMAGE_PROTECT` to a space-separated list of
-full tag names that must never be deleted.
+DockerHub API. Release tags and `latest` are never pruned. Set `PUBLIC_IMAGE_KEEP` to change the
+number (`0` disables pruning) and `PUBLIC_IMAGE_PROTECT` to a space-separated list of full tag
+names that must never be deleted.
 
-Rollback means deploying the previous `vX.Y.Z` or `sha-<short-commit-sha>` tag; it does not mean
-moving `latest` back. If a release is broken, publish a patch release (`vX.Y.Z+1`), which moves
-`latest` forward. A stable tag older than the newest stable tag (a backport) is published with its
-own version and `sha-` tags, but `latest` is left untouched.
+### Rollback
 
-### Automation
+Rollback means deploying the previous `vX.Y.Z` tag; it does not mean moving `latest` back. If a
+release is broken, merge a fix with a `## Release` section; the next version moves `latest`
+forward. Releases only come from merges to `develop`: there are no pre-releases and no backports.
 
-`scripts/next-version.sh` prints the next version from the latest `v*` tag:
+### Tools and GitLab settings
 
-```bash
-scripts/next-version.sh patch   # v0.11.0 -> v0.11.1
-scripts/next-version.sh minor   # v0.11.0 -> v0.12.0
-scripts/next-version.sh major   # v0.11.0 -> v1.0.0
-```
+`bin/release` holds the release tooling:
 
-It reads the newest version tag; the historical `-dcp` suffix is ignored, so today
-`scripts/next-version.sh minor` prints `v0.11.0` (from `v0.10.0-dcp`).
+- `plan-release.py` parses the Release section and plans the release (`plan`, `check`, `parse`);
+  `test_plan_release.py` tests it (`python3 -m unittest` in that directory).
+- `next-version.sh patch|minor|major` prints the next version from the newest `vX.Y.Z` tag. The
+  historical `-dcp` suffix is ignored, so while `v0.10.0-dcp` is the newest tag, `minor` prints
+  `v0.11.0`, the first release of the single-branch layout.
+- `release.sh check|status` is read-only: `check` validates a version against the tags and the
+  pipeline, `status` shows the tag, its pipeline and its release. It never creates a tag. The
+  pipeline and release checks read `GITLAB_TOKEN` (scope `read_api`) from the environment and are
+  skipped with a warning without it.
+- `release-pipeline.yml` and `skip-pipeline.yml` are the child pipelines `plan-release.py` picks.
 
-`scripts/release.sh` checks the preconditions, creates and pushes the tag, and can wait for the
-tag pipeline:
+The pipeline relies on these settings:
 
-```bash
-scripts/release.sh check v0.11.0
-scripts/release.sh tag v0.11.0 --staging-ok
-scripts/release.sh status v0.11.0
-```
-
-It refuses a dirty working tree, a branch other than `develop`, an unpushed commit, a commit that is
-not the tip of `develop` (unless `--allow-older` is passed), an existing tag, a version that is not
-newer than the newest tag, a malformed version and (when `--staging-ok` is missing) tagging without
-an explicit confirmation that staging passed.
-
-The tag is pushed with your own git credentials, so no token is needed for that. The pipeline and
-release checks use the GitLab API and read `GITLAB_TOKEN` (scope `read_api`) from the environment.
-Without it they are skipped with a warning and `--wait` is unavailable, so check the pipeline of the
-commit in GitLab before tagging.
-
-The `Release` job uses the official `registry.gitlab.com/gitlab-org/release-cli` image. If the
-runner cannot pull from gitlab.com, mirror that image in the internal registry and update the
-`Release` job's `image` in `.gitlab-ci.yml`.
-
-Release tags must be protected in GitLab (`Settings > Repository > Protected tags`, pattern `v*`,
-Maintainers only). A tag pipeline needs the protected CI/CD variables with the Harbor and DockerHub
-credentials, so an unprotected tag would fail to publish anyway.
+- `Settings > Merge requests`: merge method `Fast-forward merge`; one required approval,
+  not by the author.
+- `Settings > Repository > Protected tags`: `v*`, allowed to create for the roles that merge to
+  `develop`, because the release job creates the tag as the user who merged. Protection stops
+  anyone moving or deleting a published tag.
+- `Plan release` reads the MR with `CI_JOB_TOKEN`. If the instance refuses it, set the protected
+  variable `RELEASE_API_TOKEN` to a project access token with `read_api`.
+- The `Release` job uses the official `registry.gitlab.com/gitlab-org/release-cli` image. If the
+  runner cannot pull from gitlab.com, mirror it in the internal registry and update `image` in
+  `bin/release/release-pipeline.yml`.
 
 ## Deploy
 Deployment is managed via Ansible playbooks located in `/deployment`. For instructions on how to deploy the solution on your own infrastructure, refer to the `/deployment/instructions` directory.

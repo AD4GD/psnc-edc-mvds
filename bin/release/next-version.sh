@@ -4,9 +4,9 @@ set -euo pipefail
 # Prints the next PCSS version, based on the newest version-bearing git tag
 # (vX.Y.Z, or the historical vX.Y.Z-dcp; the suffix is dropped).
 #
-#   scripts/next-version.sh patch   # v0.11.0 -> v0.11.1
-#   scripts/next-version.sh minor   # v0.11.0 -> v0.12.0
-#   scripts/next-version.sh major   # v0.11.0 -> v1.0.0
+#   bin/release/next-version.sh patch   # v0.11.0 -> v0.11.1
+#   bin/release/next-version.sh minor   # v0.11.0 -> v0.12.0
+#   bin/release/next-version.sh major   # v0.11.0 -> v1.0.0
 
 usage() {
   echo "usage: $0 {major|minor|patch} [--from <vX.Y.Z>]" >&2
