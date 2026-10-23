@@ -65,6 +65,11 @@ UNSEAL_ONLY="${VAULT_UNSEAL_ONLY:-false}"
 echo "Using namespace: ${NAMESPACE}"
 echo "Using Vault StatefulSet: ${VAULT_STS_NAME}"
 
+# kubectl wait fails at once on a pod the StatefulSet has not created yet (right after deploy-vault).
+for _ in $(seq 1 60); do
+  kubectl -n "$NAMESPACE" get "pod/${VAULT_POD_NAME}" >/dev/null 2>&1 && break
+  sleep 2
+done
 kubectl -n "$NAMESPACE" wait --for=condition=Ready "pod/${VAULT_POD_NAME}" --timeout=240s >/dev/null
 
 vault_exec() {

@@ -37,14 +37,12 @@ spec:
             - name: keycloak-https
               containerPort: 8443
               protocol: "TCP"
-            # Keycloak 25+ serves /health on the management port, not on 8080.
-            - name: management
-              containerPort: 9000
-              protocol: "TCP"
+          # /health/ready needs KC_HEALTH_ENABLED, which the optimized 26.7 image rejects together with
+          # KC_HOSTNAME_ADMIN (see the configmap), so readiness asks for a realm instead.
           readinessProbe:
             httpGet:
-              path: /health/ready
-              port: management
+              path: /realms/master
+              port: keycloak-http
             initialDelaySeconds: 20
             periodSeconds: {{ readiness_probe_period }}
           envFrom:

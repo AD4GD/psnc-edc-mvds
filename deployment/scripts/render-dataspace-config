@@ -194,6 +194,7 @@ jq -n \
   --arg connector_dsp_url "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/api/dsp" \
   --arg is_virtual "$IS_VIRTUAL_CONNECTOR" \
   --arg connector_capabilities_url "${PUBLIC_SCHEME}://${CONNECTOR_HOST}/capabilities" \
+  --arg ishare_enabled "${ISHARE_ENABLED:-false}" \
   --arg token_verifier_alias "$TOKEN_VERIFIER_ALIAS" \
   '{
     did: $did,
@@ -212,7 +213,7 @@ jq -n \
     connector: {
       management_api_url: $connector_mgmt_url,
       dsp_url: $connector_dsp_url,
-      capabilities_url: $connector_capabilities_url,
+      capabilities_url: (if $ishare_enabled == "true" then $connector_capabilities_url else null end),
       token_signer_alias: "key-1",
       token_verifier_alias: $token_verifier_alias
     }
