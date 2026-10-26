@@ -71,7 +71,9 @@ check_release_version() {
 [ -z "${VERSION}" ] || check_release_version
 
 # Images to push
-read -r -a IMAGES <<<"${PUBLIC_IMAGES:-connector identity-hub consumer-backend data-dashboard federated-catalog identity-provider identity-provider-ishare}"
+read -r -a IMAGES <<<"${PUBLIC_IMAGES:-connector identity-hub consumer-backend data-dashboard federated-catalog identity-provider}"
+# Runs only on the SAGE shared node, which pulls from Harbor; never published to DockerHub.
+read -r -a HARBOR_ONLY_IMAGES <<<"${HARBOR_ONLY_IMAGES:-identity-provider-ishare}"
 
 if [ -n "${VERSION}" ]; then
   TAGS=("${VERSION}" "latest")
@@ -186,5 +188,15 @@ for IMG in "${IMAGES[@]}"; do
     prune_image "${IMG}"
   fi
 done
+
+if [ -n "${VERSION}" ]; then
+  for IMG in ${HARBOR_ONLY_IMAGES[@]+"${HARBOR_ONLY_IMAGES[@]}"}; do
+    SRC_IMAGE="${SRC_PREFIX}/${IMG}:${SRC_TAG}"
+    docker pull "${SRC_IMAGE}" || block "${SRC_IMAGE} is not in Harbor. Build and upload this commit first (Upload images)."
+    echo "==> Pushing ${SRC_PREFIX}/${IMG}:${VERSION} to Harbor (not published to DockerHub)..."
+    docker tag "${SRC_IMAGE}" "${SRC_PREFIX}/${IMG}:${VERSION}"
+    docker push "${SRC_PREFIX}/${IMG}:${VERSION}"
+  done
+fi
 
 echo "All sent to DockerHub."
