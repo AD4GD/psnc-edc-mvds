@@ -44,3 +44,9 @@ mat-card-header, mat-card-title {
     flex-direction: row !important;
   }
 }
+
+// tooltips with a full DID or a list of them, one per line
+.long-text-tooltip .mdc-tooltip__surface {
+  max-width: none;
+  white-space: pre-line;
+}

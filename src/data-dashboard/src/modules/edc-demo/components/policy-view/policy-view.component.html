@@ -48,13 +48,21 @@
         <mat-list dense>
           <mat-list-item>
             <mat-icon matListItemIcon>trip_origin</mat-icon>
-            <div matListItemTitle>{{policyDef.policy.assigner || 'This connector'}}</div>
-            <div matListItemLine>Assigner</div>
+            <div matListItemTitle>Assigner</div>
+            <div matListItemLine
+                 #assignerLine
+                 [matTooltip]="utilService.shouldShowTooltip(assignerLine, policyDef.policy.assigner) ? policyDef.policy.assigner : ''"
+                 matTooltipPosition="below"
+                 matTooltipClass="long-text-tooltip">
+              {{policyDef.policy.assigner || 'This connector'}}
+            </div>
           </mat-list-item>
           <mat-list-item>
-            <mat-icon matListItemIcon>adjust</mat-icon>
-            <div matListItemTitle>{{policyDef.policy.assignee || 'Any participant'}}</div>
-            <div matListItemLine>Assignee</div>
+            <mat-icon matListItemIcon>group</mat-icon>
+            <div matListItemTitle>Available to</div>
+            <div matListItemLine>
+              <audience-list [policy]="policyDef.policy" [compact]="true"></audience-list>
+            </div>
           </mat-list-item>
         </mat-list>
 

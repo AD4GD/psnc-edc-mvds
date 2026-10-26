@@ -36,6 +36,7 @@ import {ContractViewerComponent} from './components/contract-viewer/contract-vie
 import {MatProgressSpinnerModule} from "@angular/material/progress-spinner";
 import {SafePipe} from "./pipes/safe.pipe";
 import {ReplacePipe} from "./pipes/replace.pipe";
+import {AudienceListComponent} from "./components/audience-list/audience-list.component";
 import {AssetEditorDialog} from "./components/asset-editor-dialog/asset-editor-dialog.component";
 import {AssetViewerComponent} from "./components/asset-viewer/asset-viewer.component";
 
@@ -103,6 +104,7 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
     CatalogBrowserTransferDialog,
     SafePipe,
     ReplacePipe,
+    AudienceListComponent,
     PolicyViewComponent,
     PolicyRuleViewerComponent,
     CatalogBrowserTransferDialog,

@@ -90,7 +90,7 @@
               <mat-icon>group</mat-icon>
               <div class="detail-text">
                 <div class="label">Available to</div>
-                <div class="value wrap-text">{{ offer.policy.assignee || 'All participants' }}</div>
+                <div class="value"><audience-list [policy]="offer.policy"></audience-list></div>
               </div>
             </div>
             <div class="detail-item">

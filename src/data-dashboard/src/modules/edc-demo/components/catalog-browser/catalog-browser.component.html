@@ -87,15 +87,9 @@
                     <mat-list-item>
                       <mat-icon matListItemIcon>group</mat-icon>
                       <div class="asset-property-name" matListItemTitle>Available to</div>
-                        <div matListItemLine
-                          class="overflow-ellipsis"
-                          #assigneeDiv
-                          [matTooltip]="utilService.shouldShowTooltip(assigneeDiv, contractOffer.policy.assignee) ? (contractOffer.policy.assignee ?? '') : ''"
-                          matTooltipPosition="below"
-                          matTooltipClass="tooltip"
-                        >
-                          {{contractOffer.policy.assignee || 'All participants'}}
-                        </div>
+                      <div matListItemLine>
+                        <audience-list [policy]="contractOffer.policy" [compact]="true"></audience-list>
+                      </div>
                     </mat-list-item>
                 </mat-list>
             </mat-card-content>

@@ -22,6 +22,8 @@ DSP_VERSION_PATH = "2025-1"
 UNCONSTRAINED_USE = [{"action": "use"}]
 
 _NS_PREFIX = {DCAT_NS: "dcat:", ODRL_NS: "odrl:", DSPACE_NS: "dspace:", EDC_NS: "edc:"}
+# a catalog compacts a one-element list to the element; contract requests need the list
+_ODRL_LIST_TERMS = {"constraint", "duty", "refinement", "and", "or", "xone", "andSequence"}
 
 
 class DataspaceError(AssertionError):
@@ -71,7 +73,8 @@ def with_dsp_version(address: str) -> str:
 
 def rules(permission=None, prohibition=None, obligation=None) -> dict:
     """ODRL rule lists as the v5beta API accepts them: it validates the raw JSON against a
-    schema that rejects empty lists and prefixed terms, while v3 accepts both."""
+    schema that rejects empty lists, prefixed terms and a single constraint given as an object,
+    while v3 accepts all three."""
     lists = {"permission": permission, "prohibition": prohibition, "obligation": obligation}
     return {key: bare_odrl(value) for key, value in lists.items() if value}
 
@@ -83,7 +86,8 @@ def bare_odrl(value):
     if isinstance(value, dict):
         if set(value) == {"@id"}:
             return bare_odrl(value["@id"])
-        return {bare_odrl(key): bare_odrl(item) for key, item in value.items()}
+        bare = {bare_odrl(key): bare_odrl(item) for key, item in value.items()}
+        return {key: as_list(item) if key in _ODRL_LIST_TERMS else item for key, item in bare.items()}
     if isinstance(value, str):
         for prefix in ("odrl:", ODRL_NS):
             if value.startswith(prefix):
@@ -143,9 +147,10 @@ class Participant:
 
     # --- provider side ---
 
-    def publish(self, asset_id: str, base_url: str, contract_parties: dict = None):
+    def publish(self, asset_id: str, base_url: str, contract_parties: dict = None, contract_permission: list = None):
         """Asset + unconstrained "use" policy + contract definition, so the asset shows up in catalogs.
-        ODRL parties ({"assignee": did, ...}) go into a separate contract policy, {asset_id}-contract-policy."""
+        ODRL parties ({"assignee": did, ...}) and permissions other than an unconstrained "use" go into a separate
+        contract policy, {asset_id}-contract-policy."""
         self.call("POST", "/assets", {
             "@context": MANAGEMENT_CONTEXT, "@type": "Asset", "@id": asset_id,
             "properties": {"name": asset_id, "contenttype": "application/json"},
@@ -154,9 +159,9 @@ class Participant:
         })
         access_policy_id = contract_policy_id = f"{asset_id}-policy"
         self.create_policy(access_policy_id)
-        if contract_parties:
+        if contract_parties or contract_permission:
             contract_policy_id = f"{asset_id}-contract-policy"
-            self.create_policy(contract_policy_id, contract_parties)
+            self.create_policy(contract_policy_id, contract_parties, contract_permission)
         self.call("POST", "/contractdefinitions", {
             "@context": MANAGEMENT_CONTEXT, "@type": "ContractDefinition", "@id": f"{asset_id}-contract",
             "accessPolicyId": access_policy_id, "contractPolicyId": contract_policy_id,
@@ -164,11 +169,11 @@ class Participant:
                                 "operator": "in", "operandRight": [asset_id]}],
         })
 
-    def create_policy(self, policy_id: str, parties: dict = None):
+    def create_policy(self, policy_id: str, parties: dict = None, permission: list = None):
         self.call("POST", "/policydefinitions", {
             "@context": MANAGEMENT_CONTEXT, "@type": "PolicyDefinition", "@id": policy_id,
             "policy": {"@context": ODRL_CONTEXT, "@type": "Set", **(parties or {}),
-                       **rules(permission=UNCONSTRAINED_USE, prohibition=UNCONSTRAINED_USE)},
+                       **rules(permission=permission or UNCONSTRAINED_USE, prohibition=UNCONSTRAINED_USE)},
         })
 
     def policy(self, policy_id: str) -> dict:

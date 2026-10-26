@@ -116,6 +116,7 @@ edc-contract-spi = { module = "org.eclipse.edc:contract-spi", version.ref = "edc
 edc-policy-engine-spi = { module = "org.eclipse.edc:policy-engine-spi", version.ref = "edc" }
 edc-policy-spi = { module = "org.eclipse.edc:policy-spi", version.ref = "edc" }
 edc-participant-spi = { module = "org.eclipse.edc:participant-spi", version.ref = "edc" }
+edc-validator-spi = { module = "org.eclipse.edc:validator-spi", version.ref = "edc" }
 edc-json-ld = { module = "org.eclipse.edc:json-ld", version.ref = "edc" }
 
 # data plane
