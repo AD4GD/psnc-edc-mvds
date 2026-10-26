@@ -1,9 +1,4 @@
-{# One Ingress per component. OpenShift turns each path into a Route and copies the
-   annotations onto it, which is how route_ip_whitelist keeps working there. #}
 {% set annotations = ingress_annotations | default({}, true) %}
-{% if route_ip_whitelist | default('') | length > 0 %}
-{% set annotations = annotations | combine({'haproxy.router.openshift.io/ip_whitelist': route_ip_whitelist}) %}
-{% endif %}
 apiVersion: v1
 kind: List
 items:

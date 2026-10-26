@@ -5,4 +5,4 @@
 - import_playbook: deploy-databases.yaml
 - import_playbook: deploy-vault.yaml
 - import_playbook: deploy-stateless-services.yaml
-- import_playbook: deploy-routes.yaml
+- import_playbook: deploy-ingresses.yaml

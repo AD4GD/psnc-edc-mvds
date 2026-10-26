@@ -14,17 +14,6 @@
       namespace: "{{ k8s_namespace }}"
 
   tasks:
-    - name: Check expose_with
-      ansible.builtin.assert:
-        that: expose_with in ['ingress', 'route']
-        fail_msg: "expose_with must be 'ingress' or 'route', got '{{ expose_with }}'"
-
     - name: Deploy ingresses
       kubernetes.core.k8s:
         definition: "{{ lookup('template', 'templates/expose/ingress.yaml.j2') | from_yaml }}"
-      when: expose_with == 'ingress'
-
-    - name: Deploy OpenShift routes
-      kubernetes.core.k8s:
-        definition: "{{ lookup('template', 'templates/expose/routes.yaml.j2') | from_yaml }}"
-      when: expose_with == 'route'

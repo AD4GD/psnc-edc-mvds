@@ -20,7 +20,7 @@ The steps and values that only the `sage` profile needs. The rest is in the
 ## iSHARE integration
 
 Required in SAGE. It adds authenticated Participant Registry (PR) access, an iSHARE Satellite
-`/capabilities` endpoint (port 8087, exposed via its own Route at
+`/capabilities` endpoint (port 8087, exposed through the Ingress at
 `https://{{ connector_host }}/capabilities`), and a **dataspace guard** that checks every
 incoming DSP request (catalog, contract negotiation, transfer) against the PR-derived member
 set.
@@ -42,7 +42,7 @@ Prerequisites:
    ```
 
    The first command only validates, the second stores the key under `ishare_vault_key_secret`
-   and the chain under `ishare_vault_cert_secret`, through the Vault route. The bundle password
+   and the chain under `ishare_vault_cert_secret`, through the Vault Ingress. The bundle password
    is prompted for, or read from `ISHARE_P12_PASSWORD`. A key and chain as separate PEM files
    work too: `KEY_PEM=key.pem CERT_PEM=chain.pem` instead of `P12=`.
 

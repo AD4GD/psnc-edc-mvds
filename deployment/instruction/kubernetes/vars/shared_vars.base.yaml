@@ -42,10 +42,6 @@ identity_hub_host: "identity-hub.example.org"
 storage_host: "storage.example.org"
 consumer_backend_host: "consumer-backend.example.org"
 keyvault_host: "vault.example.org"
-# Source IP whitelist for the public endpoints (comma-separated CIDRs), applied by the
-# OpenShift router in both expose_with modes. Empty means no restriction. On other
-# ingress controllers use their own annotation in ingress_annotations.
-route_ip_whitelist: ""
 
 # Data space settings: issuer_did, federated_catalog_address and data_space_hub_address come from the profile.
 dataspace_profile: "http-dsp-profile-2025-1"
@@ -91,17 +87,13 @@ web_http_management_auth_roles: []
 web_http_catalogproxy_auth_audience: []
 web_http_catalogproxy_auth_roles: []
 
-# Publishing the services: "ingress" works on plain Kubernetes and on OpenShift, which
-# turns every Ingress into Routes; "route" creates OpenShift Routes directly.
-expose_with: "ingress"
 # Empty uses the cluster's default ingress class.
 ingress_class_name: ""
 # TLS on the Ingresses. Without a secret name the controller uses its default
-# certificate (on OpenShift: the router's wildcard one).
+# certificate.
 ingress_tls_enabled: true
 ingress_tls_secret_name: ""
-# Extra Ingress annotations, e.g. {"cert-manager.io/cluster-issuer": "letsencrypt"}, or
-# {"route.openshift.io/termination": "edge"} on OpenShift.
+# Extra Ingress annotations, e.g. {"cert-manager.io/cluster-issuer": "letsencrypt"}.
 ingress_annotations: {}
 
 # Databases (PVC + Service)
@@ -123,7 +115,7 @@ vault_key_threshold: 1
 vault_pvc_storage_size: "1Gi"
 vault_storage_class_name: ""
 vault_service_account_name: "default"
-# Empty runs Vault as the image's own user (OpenShift substitutes its own UID). Set a
+# Empty runs Vault as the image's own user Set a
 # number only if your cluster policy demands an explicit runAsUser.
 vault_run_as_user: ""
 identity_hub_vault_instance: "{{ connector_id }}-ih"

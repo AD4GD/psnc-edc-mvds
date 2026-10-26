@@ -1,6 +1,4 @@
-{# Every public path, rendered as Ingresses or as OpenShift Routes (expose_with).
-   route_path, weight and labels only keep the Routes identical to the ones
-   deployments already have, so switching expose_with back is a no-op. #}
+{# Every public path, rendered as Ingresses. #}
 {% set connector = application ~ '-connector' %}
 {% set identity_hub = application ~ '-identity-hub' %}
 - {group: connector, name: connector-management, host: "{{ connector_host }}", path: /api/management, service: "{{ connector }}", port: management}
@@ -20,13 +18,13 @@
 - {group: keycloak, name: keycloak, host: "{{ keycloak_host }}", path: /, service: "{{ application }}-keycloak", port: keycloak-http}
 {% endif %}
 {% if enable_identity_hub | bool %}
-- {group: identity-hub, name: identity-hub-did, host: "{{ identity_hub_host }}", path: /, service: "{{ identity_hub }}", port: did, route_path: "", weight: 10}
-- {group: identity-hub, name: identity-hub-api, host: "{{ identity_hub_host }}", path: /api, service: "{{ identity_hub }}", port: api, weight: 11}
+- {group: identity-hub, name: identity-hub-did, host: "{{ identity_hub_host }}", path: /, service: "{{ identity_hub }}", port: did}
+- {group: identity-hub, name: identity-hub-api, host: "{{ identity_hub_host }}", path: /api, service: "{{ identity_hub }}", port: api}
 - {group: identity-hub, name: identity-hub-credentials, host: "{{ identity_hub_host }}", path: /api/credentials, service: "{{ identity_hub }}", port: credentials}
 - {group: identity-hub, name: identity-hub-identity, host: "{{ identity_hub_host }}", path: /api/identity, service: "{{ identity_hub }}", port: identity}
 - {group: identity-hub, name: identity-hub-version, host: "{{ identity_hub_host }}", path: /api/version, service: "{{ identity_hub }}", port: version}
 - {group: identity-hub, name: identity-hub-sts, host: "{{ identity_hub_host }}", path: /api/sts, service: "{{ identity_hub }}", port: sts}
-- {group: vault, name: "vault-{{ identity_hub_vault_instance }}", host: "{{ keyvault_host }}", path: /, service: "{{ application }}-vault-{{ identity_hub_vault_instance }}", port: vault-http, labels: {vault_instance: "{{ identity_hub_vault_instance }}"}}
+- {group: vault, name: "vault-{{ identity_hub_vault_instance }}", host: "{{ keyvault_host }}", path: /, service: "{{ application }}-vault-{{ identity_hub_vault_instance }}", port: vault-http}
 {% endif %}
 {% if enable_storage | bool %}
 - {group: storage, name: storage-s3, host: "{{ storage_host }}", path: /s3, service: "{{ application }}-storage", port: s3}
