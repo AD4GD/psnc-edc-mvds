@@ -16,6 +16,7 @@ import { map } from 'rxjs/operators';
 import { TransferProcessState, TransferProcess, TransferProcessInput, QuerySpec, IdResponse } from '../model';
 import { ManagementRouteService } from '../common/managementRoute.service';
 import { MANAGEMENT_API_CONTEXT } from '../variables';
+import { toJsonLdCriteria } from '../common/query';
 
 @Injectable({
   providedIn: 'root',
@@ -147,7 +148,7 @@ export class TransferProcessService {
       body['sortField'] = querySpec.sortField;
     }
     if (querySpec?.filterExpression?.length) {
-      body['filterExpression'] = querySpec.filterExpression;
+      body['filterExpression'] = toJsonLdCriteria(querySpec.filterExpression);
     }
     return body;
   }

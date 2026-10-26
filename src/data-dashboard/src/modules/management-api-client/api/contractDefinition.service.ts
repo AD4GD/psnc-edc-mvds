@@ -17,6 +17,7 @@ import { TokenClaimsService } from '../../app/auth/token-claims.service';
 import { CONNECTOR_MANAGEMENT_API } from '../../app/variables';
 import { ManagementRouteService } from '../common/managementRoute.service';
 import { MANAGEMENT_API_CONTEXT } from '../variables';
+import { toJsonLdCriteria } from '../common/query';
 
 @Injectable({
   providedIn: 'root',
@@ -122,7 +123,7 @@ export class ContractDefinitionService {
     };
     if (querySpec?.sortOrder)              body['sortOrder']        = querySpec.sortOrder;
     if (querySpec?.sortField)              body['sortField']        = querySpec.sortField;
-    if (querySpec?.filterExpression?.length) body['filterExpression'] = querySpec.filterExpression;
+    if (querySpec?.filterExpression?.length) body['filterExpression'] = toJsonLdCriteria(querySpec.filterExpression);
     return body;
   }
 }

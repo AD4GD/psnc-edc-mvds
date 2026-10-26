@@ -74,6 +74,8 @@ dependencies {
         implementation(project(":dist:bom:virtual-controlplane-feature-sql-bom"))
         runtimeOnly(libs.bundles.edc.sql.data.plane)
         runtimeOnly(libs.edc.vault.hashicorp)
+        // text:contains search for the management API's asset, policy and contract definition queries
+        runtimeOnly(project(":extensions:management-text-search"))
     }
 }
 
