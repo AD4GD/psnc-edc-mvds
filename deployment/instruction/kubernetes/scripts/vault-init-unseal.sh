@@ -48,6 +48,7 @@ set +a
 
 NAMESPACE="${K8S_NAMESPACE:-default}"
 APPLICATION_NAME="${APPLICATION:-edc-connector}"
+SECRETS_PREFIX="${SECRETS_PREFIX-${APPLICATION_NAME}-}"
 CONNECTOR_INSTANCE_ID="${CONNECTOR_ID:-connector}"
 VAULT_INSTANCE="${IDENTITY_HUB_VAULT_INSTANCE:-${CONNECTOR_INSTANCE_ID}-ih}"
 VAULT_STS_NAME="${VAULT_STATEFULSET_NAME:-${APPLICATION_NAME}-vault-${VAULT_INSTANCE}}"
@@ -221,14 +222,14 @@ upsert_env "$VAULT_SECRETS_FILE" "VAULT_SERVICE_TOKEN" "$VAULT_SERVICE_TOKEN"
 
 patch_payload="$(jq -cn --arg token "$VAULT_SERVICE_TOKEN" '{stringData: {EDC_VAULT_HASHICORP_TOKEN: $token}}')"
 
-if kubectl -n "$NAMESPACE" get secret "${APPLICATION_NAME}-connector-secret" >/dev/null 2>&1; then
-  kubectl -n "$NAMESPACE" patch secret "${APPLICATION_NAME}-connector-secret" --type merge -p "$patch_payload" >/dev/null
-  echo "Patched ${APPLICATION_NAME}-connector-secret with generated Vault token"
+if kubectl -n "$NAMESPACE" get secret "${SECRETS_PREFIX}connector-secret" >/dev/null 2>&1; then
+  kubectl -n "$NAMESPACE" patch secret "${SECRETS_PREFIX}connector-secret" --type merge -p "$patch_payload" >/dev/null
+  echo "Patched ${SECRETS_PREFIX}connector-secret with generated Vault token"
 fi
 
-if kubectl -n "$NAMESPACE" get secret "${APPLICATION_NAME}-identity-hub-secret" >/dev/null 2>&1; then
-  kubectl -n "$NAMESPACE" patch secret "${APPLICATION_NAME}-identity-hub-secret" --type merge -p "$patch_payload" >/dev/null
-  echo "Patched ${APPLICATION_NAME}-identity-hub-secret with generated Vault token"
+if kubectl -n "$NAMESPACE" get secret "${SECRETS_PREFIX}identity-hub-secret" >/dev/null 2>&1; then
+  kubectl -n "$NAMESPACE" patch secret "${SECRETS_PREFIX}identity-hub-secret" --type merge -p "$patch_payload" >/dev/null
+  echo "Patched ${SECRETS_PREFIX}identity-hub-secret with generated Vault token"
 fi
 
 if kubectl -n "$NAMESPACE" get deploy "${APPLICATION_NAME}-connector" >/dev/null 2>&1; then
@@ -245,8 +246,8 @@ seed_callback_api_key() {
   local key="consumer-callback-api-key"
   local value=""
 
-  if kubectl -n "$NAMESPACE" get secret consumer-backend-secret >/dev/null 2>&1; then
-    value="$(kubectl -n "$NAMESPACE" get secret consumer-backend-secret -o jsonpath='{.data.EDC_API_KEY}' 2>/dev/null | base64 -d 2>/dev/null || true)"
+  if kubectl -n "$NAMESPACE" get secret "${SECRETS_PREFIX}consumer-backend-secret" >/dev/null 2>&1; then
+    value="$(kubectl -n "$NAMESPACE" get secret "${SECRETS_PREFIX}consumer-backend-secret" -o jsonpath='{.data.EDC_API_KEY}' 2>/dev/null | base64 -d 2>/dev/null || true)"
   fi
   if [[ -z "$value" ]]; then
     value="${CONNECTOR_API_KEY:-}"

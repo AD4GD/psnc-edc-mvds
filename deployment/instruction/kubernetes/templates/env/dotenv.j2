@@ -1,5 +1,6 @@
 # Generated from vars/shared_vars.yaml and vars/secrets.yaml
 APPLICATION={{ application | to_json }}
+SECRETS_PREFIX={{ secrets_prefix | to_json }}
 K8S_NAMESPACE={{ k8s_namespace | to_json }}
 ENABLE_IDENTITY_HUB={{ enable_identity_hub | to_json }}
 IDENTITY_HUB_VAULT_INSTANCE={{ identity_hub_vault_instance | to_json }}

@@ -67,7 +67,7 @@ spec:
               value: /app/config/configuration.properties
           envFrom:
             - secretRef:
-                name: "{{ application }}-connector-secret"
+                name: "{{ secrets_prefix }}connector-secret"
                 optional: true
           volumeMounts:
             - name: config

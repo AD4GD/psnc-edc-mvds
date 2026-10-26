@@ -40,7 +40,7 @@ spec:
                 name: "{{ application }}-storage"
                 optional: true
             - secretRef:
-                name: "{{ application }}-storage-secret"
+                name: "{{ secrets_prefix }}storage-secret"
                 optional: true
           volumeMounts:
             - name: logs

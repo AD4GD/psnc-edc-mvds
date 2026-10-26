@@ -1,6 +1,8 @@
 ---
 # Basic settings
 application: edc-connector
+# Prefix of the Secret names. Set "" to keep the unprefixed names of a deployment made before profiles existed.
+secrets_prefix: "{{ application }}-"
 k8s_namespace: edc-connector
 kubeconfig_path: "~/.kube/config"
 

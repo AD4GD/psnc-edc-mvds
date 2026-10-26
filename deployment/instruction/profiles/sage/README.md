@@ -6,7 +6,7 @@ Registry (PR), so this is the only profile that enables the iSHARE integration.
 | Setting | Value |
 | --- | --- |
 | Image tag | `latest` (same image as the other profiles; this profile enables iSHARE) |
-| Keycloak image | `identity-provider-ishare` |
+| Keycloak image | `identity-provider` (the iSHARE variant only runs on the SAGE shared node) |
 | iSHARE | enabled (`ISHARE_ENABLED=true` / `ishare_enabled: true`) |
 | Dashboard brand | `sage` (`DASHBOARD_BRAND_ID` / `dashboard_brand`) |
 
