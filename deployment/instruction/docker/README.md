@@ -116,6 +116,59 @@ Two important notes:
   `KC_BOOTSTRAP_ADMIN_*` in the `keycloak.env` that `make render` generates), so update it
   together with this guide.
 
+#### Upgrading a deployment made with an older instruction
+
+For a deployment made from the `SAGE-related` or `CEADS-related` instruction, or from the
+`develop` instruction before the profiles (images tagged `sage-latest`, `ceads-latest`,
+`main-latest`). All data spaces now run one image set (`vX.Y.Z` and `latest`) and differ only in
+profile. Your values, secrets, Vault, databases and Keycloak data stay: the upgrade reads your
+old directory, builds the new `.env` and `secrets/*.env` from the new templates with your values,
+and recreates the containers on the same volumes. Connector nodes use the plain
+`identity-provider` Keycloak image in every profile.
+
+1. Keep your old instruction directory as it is. Check out this version into another directory
+   (in place also works for docker, but then the old files are overwritten, with a backup).
+2. Check what would happen. Nothing is changed:
+
+   ```bash
+   make upgrade OLD=/path/to/old/docker PROFILE=<sage|ceads|default> DRY_RUN=true
+   ```
+
+   The report names the layout it recognised, every value it keeps, forces or finds new, values
+   that exist only in your old files (custom edits), whether the volumes of the old stack exist,
+   whether `docker compose config` accepts the new files, whether the new images exist and what
+   changes in the rendered service config. Any blocking problem ends with a non-zero exit code;
+   fix it and run again.
+3. Upgrade:
+
+   ```bash
+   make upgrade OLD=/path/to/old/docker PROFILE=<sage|ceads|default> IMAGE_TAG=v0.11.0 BACKUP=true
+   ```
+
+   It asks before it deploys. `BACKUP=true` first dumps the three databases to `./backup`. Then it
+   writes the new files (previous ones are saved in `upgrade-backup-<time>/`), renders, pulls the
+   images, unseals Vault, runs `make up`, waits for the containers to be healthy and runs
+   `make verify-identity-hub`. `SKIP_PULL=true` uses images that are already present, `YES=true`
+   skips the question, `OLD_PROJECT=<name>` is for a stack that did not run under its directory
+   name.
+4. Read `upgrade-report.md`. Values that are new and secret (nothing existed before) are generated
+   by `make generate-secrets`; for a database credential of an existing volume set the existing
+   value instead. Keys only your old files had are saved in `.env.old-only` and are not used.
+
+Notes: the new `.env` gets `COMPOSE_PROJECT_NAME` of the old stack when the directory name differs,
+so the volumes are reused; never run `make clean` or `docker compose down -v`, which delete them.
+`IMAGE_TAG` is replaced by the profile's tag (or the one you pass); pin a release such as
+`v0.11.0` rather than `latest`.
+
+Rollback: the old directory is untouched. Run `make up` there with the old `IMAGE_TAG`, or
+`docker compose up -d` after setting it back: the data is in the same volumes and the images did
+not migrate it.
+
+Deployments that were not made from this instruction: change the image names and tags to
+`psncedcmvds/<image>:v0.11.0` (the Keycloak image is `identity-provider`), add the new settings
+(`ISHARE_ENABLED`, `DASHBOARD_BRAND_ID`, `CAPABILITIES_ROUTE_PATH`, listed in the profile),
+keep your secrets as they are and recreate the containers.
+
 If you haven't already deployed an EDC connector, follow the instructions below.
 
 ## 1. Requirements

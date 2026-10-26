@@ -1,6 +1,12 @@
 # Runtime env file (local copy)
 .env
 
+# Written by "make upgrade": values of the old deployment, backups and the report
+.env.old-only
+upgrade-backup-*/
+upgrade-report.md
+backup/
+
 # Filled-in credentials; only the *.example templates are committed
 secrets/*.env
 !secrets/values.env.example

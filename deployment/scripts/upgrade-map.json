@@ -1,0 +1,65 @@
+{
+  "obsolete_values": {
+    "pr-middleware.62.3.175.232.nip.io": "pr-middleware.gdds.eu"
+  },
+  "docker": {
+    "old_files": [
+      ".env",
+      ".env.secrets",
+      "secrets/values.env",
+      "secrets/vault.env"
+    ],
+    "forced": [
+      "IMAGE_TAG",
+      "KEYCLOAK_IMAGE_NAME"
+    ],
+    "dropped": [
+      "COMMON_DB_PASSWORD"
+    ],
+    "renames": {}
+  },
+  "kubernetes": {
+    "old_files": [
+      "vars/shared_vars.yaml",
+      "vars/secrets.yaml"
+    ],
+    "forced": [
+      "image_tag",
+      "keycloak_image",
+      "secrets_prefix"
+    ],
+    "dropped": [
+      "expose_with",
+      "route_ip_whitelist"
+    ],
+    "renames": {
+      "connector_api_key": [
+        "secrets.connector.api_auth_key"
+      ],
+      "connector_db_user": [
+        "secrets.connector_db.postgres_user"
+      ],
+      "connector_db_password": [
+        "secrets.connector_db.postgres_password"
+      ],
+      "keycloak_db_user": [
+        "secrets.keycloak_db.postgres_user"
+      ],
+      "keycloak_db_password": [
+        "secrets.keycloak_db.postgres_password"
+      ],
+      "identity_hub_db_user": [
+        "secrets.identity_hub_db.postgres_user"
+      ],
+      "identity_hub_db_password": [
+        "secrets.identity_hub_db.postgres_password"
+      ],
+      "storage_access_key": [
+        "secrets.storage.rustfs_access_key"
+      ],
+      "storage_secret_key": [
+        "secrets.storage.rustfs_secret_key"
+      ]
+    }
+  }
+}

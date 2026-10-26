@@ -48,9 +48,10 @@ End-to-end smoke tests against a configured data space live in [`/tests/smoke`](
 
 One image set serves every data space. The connector, dashboard, Identity Hub and consumer backend
 are the same images; differences between the default, CEADS and SAGE deployments come from
-configuration and the deployment profiles, not from separate builds. (SAGE additionally selects the
-iSHARE-enabled Keycloak image, which is a separate component.) The published tags are therefore the
-same for all of them.
+configuration and the deployment profiles, not from separate builds. (The iSHARE-enabled Keycloak
+image is a separate component that runs only on the SAGE shared node, on Harbor; connector nodes of
+every data space use the plain `identity-provider`.) The published tags are therefore the same for
+all of them.
 
 | Tag | Where | Created | Use |
 | --- | --- | --- | --- |
@@ -158,6 +159,18 @@ forward. Releases only come from merges to `develop`: there are no pre-releases 
   pipeline and release checks read `GITLAB_TOKEN` (scope `read_api`) from the environment and are
   skipped with a warning without it.
 - `release-pipeline.yml` and `skip-pipeline.yml` are the child pipelines `plan-release.py` picks.
+
+### Upgrading deployments made with an older instruction
+
+A release that changes the deployment (`MINOR`) has to say what the deployer does. For deployments
+made from the `SAGE-related`, `CEADS-related` or an older `develop` instruction that is one command:
+`deployment/scripts/upgrade-deployment`, run as `make upgrade OLD=<old directory> PROFILE=<name>` in
+the [docker](deployment/instruction/docker/README.md) or
+[kubernetes](deployment/instruction/kubernetes/README.md) instruction. It reads the old values,
+builds the new files from the new templates and profile with those values, redeploys on the same
+volumes and Secrets, and `DRY_RUN=true` checks all of it without changing anything. The rules for
+renamed, forced and dropped values are in `deployment/scripts/upgrade-map.json`; the tests are
+`deployment/scripts/test_upgrade_deployment.py` (`python3 -m unittest` there).
 
 The pipeline relies on these settings:
 

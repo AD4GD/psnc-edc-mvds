@@ -51,22 +51,77 @@ to pin one.
 
 ### Migration
 
-#### Upgrading a deployment made before the profiles and prefixed secret names
+#### Upgrading a deployment made with an older instruction
 
-Two things changed for deployments made with an earlier version of this instruction:
+For a deployment made from the `SAGE-related` or `CEADS-related` instruction, or from the
+`develop` instruction before the profiles (images tagged `sage-latest`, `ceads-latest`,
+`main-latest`). All data spaces now run one image set (`vX.Y.Z` and `latest`) and differ only in
+profile. Your values, Secrets, Vault, databases and Keycloak data stay: the script reads your old
+`vars/shared_vars.yaml`, `vars/secrets.yaml` and `secrets/vault.secrets`, builds the new ones from
+the new templates with your values, and re-applies the manifests to the same namespace. Connector
+nodes use the plain `identity-provider` Keycloak image in every profile.
 
-- The Kubernetes Secrets are now named `<application>-connector-secret`,
-  `<application>-identity-hub-secret` and so on (`application` is `edc-connector` by default),
-  so two deployments can share a namespace. The old `connector-secret`, `identity-hub-secret`,
-  `keycloak-secret`, `storage-secret`, `consumer-backend-secret` and the three `*-db-secret`
-  objects are not renamed or removed.
-- `vars/shared_vars.yaml` is generated from `vars/shared_vars.base.yaml` and a profile.
+What changes for you:
 
-These versions are for testing and development, so the supported path is to redeploy: pull the
-new instruction, run `make init PROFILE=<name> FORCE=true` (this replaces
-`vars/shared_vars.yaml`, so re-apply your own edits), then run the flow in
-[Typical flow](#typical-flow) again so the ConfigMaps and the Secrets are created under the new
-names. Delete the old Secrets by hand once the new deployment works.
+- `vars/shared_vars.yaml` is generated from `vars/shared_vars.base.yaml` and a profile. The
+  script sets `secrets_prefix` to what your old manifests used (read from `secrets/connector.yaml`):
+  `""` for `CEADS-related` and the old `develop` (`connector-secret`, ...), `<application>-` for
+  `SAGE-related` (`edc-connector-connector-secret`, ...). Your Secrets keep their names and nothing
+  is renamed or duplicated; with `CLUSTER=true` the script checks the real names in the namespace
+  and blocks if they do not match. A new deployment uses `<application>-` names.
+- `image_tag` and `keycloak_image` come from the profile (or `IMAGE_TAG=`); pin `v0.11.0`.
+- Older `vars/secrets.yaml` layouts (CEADS-related) are mapped to the current one.
+- This instruction publishes the services as Ingresses only. A deployment that published
+  OpenShift Routes keeps them: they claim the same hosts and paths, so delete them once the
+  Ingresses are in place (see [Publishing the services](#publishing-the-services)). With
+  `CLUSTER=true` the script lists the Routes it finds.
+- The Vault token that `make deploy` applies to the connector and Identity Hub Secrets is the one in
+  `secrets/vault.secrets` (copied from your old directory). If the running Secret holds another
+  token, the check with `CLUSTER=true` warns about it.
+
+Steps:
+
+1. Keep your old instruction directory. Check out this version into **another** directory (in
+   place `vars/secrets.yaml` would be both your values and the template; the script refuses it).
+2. Check what would happen. Nothing is changed and the cluster is not contacted:
+
+   ```bash
+   make upgrade OLD=/path/to/old/kubernetes PROFILE=<sage|ceads|default> DRY_RUN=true
+   ```
+
+   Add `CLUSTER=true` (and `KUBECONFIG_PATH=<file>`, default is `kubeconfig_path` from your vars)
+   to also compare with the running namespace: Secrets, PVCs and the images running now. The report
+   shows the recognised layout, kept / new / forced values, values only your old files had, whether
+   all 30+ manifests render offline and what changes in them (image, config checksum, mounted
+   Secrets). A blocking problem gives a non-zero exit code.
+3. Upgrade:
+
+   ```bash
+   make upgrade OLD=/path/to/old/kubernetes PROFILE=<sage|ceads|default> IMAGE_TAG=v0.11.0 CLUSTER=true
+   ```
+
+   It asks before it deploys. It writes the new vars (previous ones are saved in
+   `upgrade-backup-<time>/`) and runs `make deploy-env`, `make deploy-vault` (waiting for the Vault
+   StatefulSet and unsealing it, because a changed Vault spec restarts it sealed) and
+   `make deploy`, waits for every Deployment to roll out and runs `make verify-identity-hub`
+   (a failure that already existed before the upgrade is not counted against it).
+   `BACKUP=true` first dumps the connector, Keycloak and Identity Hub databases to `./backup`.
+4. Read `upgrade-report.md`. Secrets that are new and had no old value are created by
+   `make generate-secrets` (for a database password of an existing volume set the existing value
+   instead).
+
+Back up before you start: `BACKUP=true` does the database dumps; by hand it is
+`kubectl -n <namespace> exec <db pod> -- sh -c 'pg_dump -U $POSTGRESQL_USERNAME $POSTGRESQL_DATABASE'`.
+Keep a copy of `secrets/vault.secrets` and of the Vault unseal keys; the Vault data lives in its
+PVC (snapshot it with your storage tooling).
+
+Rollback: the old directory is untouched and the Secret names did not change: run `make deploy` in
+the old directory (it applies the old manifests and the old image tags), or
+`kubectl -n <namespace> rollout undo deploy/<name>` for one Deployment.
+
+Deployments that were not made from this instruction: change the image names and tags to
+`psncedcmvds/<image>:v0.11.0` (Keycloak: `identity-provider`), add the new settings, keep your
+Secrets as they are and roll the Deployments.
 
 #### Upgrading an existing EDC 0.14.0 deployment (wipes connector, identity hub databases)
 
@@ -121,7 +176,7 @@ If you haven't already deployed an EDC connector, follow the instructions below.
 
 ## Requirements
 
-- Access to a Kubernetes or OpenShift cluster (kubeconfig locally). On plain Kubernetes the
+- Access to a Kubernetes cluster (kubeconfig locally). The
   cluster needs an ingress controller - see [Publishing the services](#publishing-the-services).
 - Ansible + `kubernetes.core` collection.
 - Package with secrets in YAML format (separate, private repository).
@@ -130,7 +185,7 @@ If you haven't already deployed an EDC connector, follow the instructions below.
 
 ### Platform and tools
 
-- Kubernetes or OpenShift cluster access and a working kubeconfig.
+- Kubernetes cluster access and a working kubeconfig.
 - Permissions to create namespace/project resources.
 - `Ansible` and `kubernetes.core` collection.
 - `make`, `openssl`, `jq`, `python3` (for the bootstrap scripts).
@@ -153,9 +208,6 @@ At deployment level, resources are controlled in `vars/shared_vars.yaml` by:
 
 - `connector_resources`, `dashboard_resources`, `keycloak_resources`, `identity_hub_resources`, `storage_resources`, `consumer_backend_resources`, `vault_resources`
 - `connector_db_storage_size`, `keycloak_db_storage_size`, `identity_hub_db_storage_size`, `vault_pvc_storage_size`, `storage_pvc_size`
-
-The full profile creates 18 OpenShift Routes (21 with `enable_storage`); check your project's
-route quota.
 
 ## Prepare namespace and Docker pull secret
 
@@ -410,50 +462,37 @@ Set `identity_hub_superuser_overwrite_enabled` back to `false` and run `make dep
 - `deploy-env.yaml` renders `.env` and `secrets/vault.secrets` from `vars/shared_vars.yaml` and `vars/secrets.yaml`, then renders the connector and Identity Hub properties from the shared templates.
 - `deploy-secrets.yaml` loads all YAML files from `secrets/` and renders Jinja variables from `vars/shared_vars.yaml` and `vars/secrets.yaml`.
 - `deploy-databases.yaml` starts the stateful section components: connector DB, optional Keycloak DB, optional Identity Hub DB.
-- `deploy-vault.yaml` deploys Vault and its route; it also runs on its own to initialize Vault for the first time.
+- `deploy-vault.yaml` deploys Vault; it also runs on its own to initialize Vault for the first time.
 - `deploy-stateless-services.yaml` starts connector, dashboard, and optional application services.
-- `deploy-routes.yaml` publishes the services, as Ingresses or as OpenShift Routes - see
+- `deploy-ingresses.yaml` publishes the services as Ingresses - see
   [Publishing the services](#publishing-the-services).
 
 ## Publishing the services
 
-Every public path is listed once, in `templates/expose/endpoints.yaml.j2`, and
-`expose_with` in `vars/shared_vars.yaml` decides what is created from it:
-
-| `expose_with` | creates | runs on |
-| --- | --- | --- |
-| `ingress` (default) | one `Ingress` per component | plain Kubernetes with an ingress controller, and OpenShift, which turns each Ingress into Routes |
-| `route` | the OpenShift `Route`s earlier versions created, unchanged | OpenShift only |
-
-The Ingress settings, all in `vars/shared_vars.yaml`:
+Every public path is listed once, in `templates/expose/endpoints.yaml.j2`; one `Ingress` per
+component is created from it. The cluster needs an ingress controller. Settings in
+`vars/shared_vars.yaml`:
 
 - `ingress_class_name` - empty uses the cluster's default class.
 - `ingress_tls_enabled` / `ingress_tls_secret_name` - TLS is on by default. Without a secret
-  name the controller serves its default certificate; on OpenShift that is the router's
-  wildcard certificate. On plain Kubernetes point it at a `kubernetes.io/tls` secret in the
-  namespace, or let cert-manager create one through `ingress_annotations`.
+  name the controller serves its default certificate. Point it at a `kubernetes.io/tls`
+  secret in the namespace, or let cert-manager create one through `ingress_annotations`.
 - `ingress_annotations` - passed through to every Ingress, e.g.
-  `{"cert-manager.io/cluster-issuer": "letsencrypt"}`, or `{"route.openshift.io/termination": "edge"}`
-  on OpenShift.
-- `route_ip_whitelist` - applied by the OpenShift router in both modes. Other controllers
-  have their own annotation for it (for ingress-nginx: `nginx.ingress.kubernetes.io/whitelist-source-range`).
+  `{"cert-manager.io/cluster-issuer": "letsencrypt"}`. Use it for a source IP allow-list too
+  (for ingress-nginx: `nginx.ingress.kubernetes.io/whitelist-source-range`).
 
-Redirecting plain `http://` to `https://` is up to the controller: OpenShift and
-ingress-nginx do it for TLS hosts, Traefik needs its redirect middleware.
+Redirecting plain `http://` to `https://` is up to the controller: ingress-nginx does it for
+TLS hosts, Traefik needs its redirect middleware.
 
-**Moving an existing OpenShift deployment to `ingress`.** The Routes this instruction created
-before are not removed automatically, and they claim the same host and paths. Delete them
-once the Ingresses are in place. Routes generated from an Ingress are owned by it, so this
-removes only the old ones:
+**Upgrading a deployment that published OpenShift Routes.** The Routes are not removed
+automatically and they claim the same host and paths as the new Ingresses. Delete them once
+the Ingresses are in place:
 
 ```bash
 kubectl -n <namespace> get routes -o json \
   | jq -r '.items[] | select(.metadata.ownerReferences == null) | .metadata.name' \
   | xargs -r kubectl -n <namespace> delete route
 ```
-
-Staying on `expose_with: route` keeps those Routes exactly as they are. Switching the other way leaves
-the Ingresses in place; delete them with `kubectl -n <namespace> delete ingress -l app=<application>`.
 
 
 ## Configuration
@@ -497,7 +536,7 @@ Most important fields in `vars/shared_vars.yaml`:
 - `participant_context_id`: derived from `connector_id`. Must equal the last `:` segment of
   `participant_id`.
 - `public_scheme`: public address scheme (http or https).
-- `hosts` section: public host names, used by the Ingresses or Routes.
+- `hosts` section: public host names, used by the Ingresses.
 - `is_auth`: enables/disables token-based auth for connector APIs (defaults to enabled).
 - `image_tag`: tag for connector, dashboard, keycloak, identity-hub, consumer-backend (set by
   the profile; all profiles use the same image and differ only by configuration).
@@ -644,7 +683,7 @@ IH_USER="super-user";  IH_SECRET="$(openssl rand -base64 24 | tr -d '\r\n')"; pr
 After deployment, you can check the status of resources:
 
 ```bash
-kubectl -n <namespace> get deploy,sts,svc,route
+kubectl -n <namespace> get deploy,sts,svc,ingress
 ```
 
 Then:

@@ -1,0 +1,1007 @@
+#!/usr/bin/env python3
+"""Upgrades a deployment made with an older instruction to the current one.
+
+  upgrade-deployment docker     --old <old instruction dir> --profile <name> [--dry-run] ...
+  upgrade-deployment kubernetes --old <old instruction dir> --profile <name> [--dry-run] ...
+
+Run it from the NEW instruction directory (make upgrade does). The old directory is only read.
+See README.md, "Upgrading an existing deployment".
+"""
+import argparse
+import datetime
+import difflib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PLACEHOLDER = re.compile(r"CHANGE_ME|change-me", re.IGNORECASE)
+SECRETISH = re.compile(r"(pass|secret|token|key|auth|credential)", re.IGNORECASE)
+ENV_LINE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
+YAML_KEY = re.compile(r"^( *)([A-Za-z0-9_][A-Za-z0-9_.\-]*):(?:\s+(.*)|)$")
+BLOCK_SCALAR = re.compile(r"^[|>][+-]?\d*\s*(#.*)?$")
+VOLUMES = ["connector-db-data", "keycloak-db-data", "identity-hub-db-data", "key-vault-data", "storage-data"]
+NEW_SECRET_FILES = {
+    "connector-db": "connector-db-secret", "connector": "connector-secret",
+    "consumer-backend": "consumer-backend-secret", "identity-hub-db": "identity-hub-db-secret",
+    "identity-hub": "identity-hub-secret", "keycloak-db": "keycloak-db-secret",
+    "keycloak": "keycloak-secret", "storage": "storage-secret",
+}
+
+
+class UpgradeError(Exception):
+    pass
+
+
+@dataclass
+class Report:
+    variant: str = ""
+    kept: list = field(default_factory=list)
+    new: list = field(default_factory=list)
+    needs_value: list = field(default_factory=list)
+    only_in_old: list = field(default_factory=list)
+    forced: list = field(default_factory=list)
+    changed: list = field(default_factory=list)
+    errors: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
+    notes: list = field(default_factory=list)
+    diffs: dict = field(default_factory=dict)
+
+
+@dataclass
+class Plan:
+    files: dict = field(default_factory=dict)
+    extra_files: dict = field(default_factory=dict)
+    report: Report = field(default_factory=Report)
+    project: str = ""
+
+
+ANGLE_PLACEHOLDER = re.compile(r"^\s*[\"']?<[^<>]+>[\"']?\s*$")
+
+
+def is_placeholder(value):
+    return bool(PLACEHOLDER.search(value or "") or ANGLE_PLACEHOLDER.match(value or ""))
+
+
+def unquote(raw):
+    value = raw.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
+
+
+def mask_line(line):
+    if "=" in line:
+        key, _, value = line.partition("=")
+        if SECRETISH.search(key) and value.strip():
+            return f"{key}=<masked>"
+    if ":" in line:
+        key, _, value = line.partition(":")
+        if SECRETISH.search(key) and value.strip() and not value.strip().startswith(("{{", "#")):
+            return f"{key}: <masked>"
+    return line
+
+
+def masked_diff(old_text, new_text, name, limit=60):
+    old = [mask_line(line) for line in old_text.splitlines()]
+    new = [mask_line(line) for line in new_text.splitlines()]
+    lines = list(difflib.unified_diff(old, new, f"old/{name}", f"new/{name}", lineterm="", n=1))
+    if len(lines) > limit:
+        lines = lines[:limit] + [f"... ({len(lines) - limit} more lines)"]
+    return "\n".join(lines)
+
+
+def load_map(path=None):
+    return json.loads(Path(path or HERE / "upgrade-map.json").read_text())
+
+
+def apply_obsolete(value, obsolete, report, label):
+    for old, new in obsolete.items():
+        if old in value:
+            value = value.replace(old, new)
+            report.changed.append(f"{label}: {old} -> {new}")
+    return value
+
+
+def parse_env(text):
+    values = {}
+    for line in text.splitlines():
+        match = ENV_LINE.match(line)
+        if match:
+            values[match.group(1)] = match.group(2)
+    return values
+
+
+def read_old_env(old_dir, files):
+    merged, found = {}, []
+    for name in files:
+        path = Path(old_dir) / name
+        if path.is_file():
+            found.append(name)
+            merged.update(parse_env(path.read_text()))
+    return merged, found
+
+
+def merge_env(template, old, forced, dropped, obsolete, report, consumed, label):
+    out = []
+    for line in template.splitlines():
+        match = ENV_LINE.match(line)
+        if not match:
+            out.append(line)
+            continue
+        key, template_value = match.groups()
+        if key in forced:
+            new_value = forced[key]
+            if key in old and unquote(old[key]) != unquote(new_value):
+                report.forced.append(f"{key}: {unquote(old[key])} -> {unquote(new_value)}")
+            consumed.add(key)
+            out.append(f"{key}={new_value}")
+        elif key in old and not is_placeholder(old[key]):
+            value = apply_obsolete(old[key], obsolete, report, key)
+            consumed.add(key)
+            report.kept.append(f"{label}: {key}")
+            out.append(f"{key}={value}")
+        else:
+            consumed.add(key)
+            if is_placeholder(template_value):
+                report.needs_value.append(f"{label}: {key}")
+            else:
+                report.new.append(f"{label}: {key}")
+            out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def last_value(text, key):
+    found = None
+    for line in text.splitlines():
+        match = ENV_LINE.match(line)
+        if match and match.group(1) == key:
+            found = match.group(2)
+    return found
+
+
+def normalize_project(name):
+    return re.sub(r"[^a-z0-9_-]", "", name.lower())
+
+
+def detect_docker_variant(old_dir, old):
+    has_values = (Path(old_dir) / "secrets/values.env").is_file()
+    tag = unquote(old.get("IMAGE_TAG", ""))
+    if not has_values and "CATALOG_API_KEY" in old:
+        return f"CEADS-related (secrets in .env, tag {tag})"
+    if tag.startswith("sage") or any(key.startswith("ISHARE_") for key in old):
+        return f"SAGE-related (tag {tag})"
+    if has_values:
+        return f"develop (tag {tag})"
+    return f"unknown layout (tag {tag})"
+
+
+def plan_docker(old_dir, new_dir, profile_dir, profile, image_tag, mapping, old_project=None):
+    report = Report()
+    docker_map = mapping["docker"]
+    obsolete = mapping.get("obsolete_values", {})
+    old, found = read_old_env(old_dir, docker_map["old_files"])
+    if not old:
+        raise UpgradeError(f"no .env found in {old_dir}: is this an instruction directory of the docker deployment?")
+    report.variant = detect_docker_variant(old_dir, old)
+    report.notes.append(f"old files read: {', '.join(found)}")
+
+    profile_file = Path(profile_dir) / profile / "profile.env"
+    if not profile_file.is_file():
+        raise UpgradeError(f"unknown profile '{profile}' (no {profile_file})")
+    env_template = (Path(new_dir) / ".env.example").read_text() + "\n" + profile_file.read_text()
+    templates = {
+        ".env": env_template,
+        "secrets/values.env": (Path(new_dir) / "secrets/values.env.example").read_text(),
+        "secrets/vault.env": (Path(new_dir) / "secrets/vault.env.example").read_text(),
+    }
+    forced = {key: last_value(env_template, key) for key in docker_map["forced"] if last_value(env_template, key) is not None}
+    if image_tag:
+        forced["IMAGE_TAG"] = image_tag
+
+    plan = Plan(report=report)
+    consumed = set()
+    for name, template in templates.items():
+        plan.files[name] = merge_env(template, old, forced, docker_map["dropped"], obsolete, report, consumed, name)
+
+    project = old_project or unquote(old.get("COMPOSE_PROJECT_NAME", "")) or normalize_project(Path(old_dir).resolve().name)
+    plan.project = project
+    if "COMPOSE_PROJECT_NAME" not in parse_env(plan.files[".env"]) and normalize_project(Path(new_dir).resolve().name) != project:
+        plan.files[".env"] += f"\n# Keeps the volumes and containers of the old deployment.\nCOMPOSE_PROJECT_NAME={project}\n"
+        report.notes.append(f"COMPOSE_PROJECT_NAME={project} added so the new directory reuses the old volumes")
+
+    leftovers = sorted(k for k in old if k not in consumed and k not in docker_map["dropped"] and k != "COMPOSE_PROJECT_NAME")
+    report.only_in_old = [f"{key}" for key in leftovers]
+    if leftovers:
+        plan.extra_files[".env.old-only"] = "".join(f"{key}={old[key]}\n" for key in leftovers)
+    for key in docker_map["dropped"]:
+        if key in old:
+            report.notes.append(f"{key} is no longer used and is dropped")
+
+    old_iship = [key for key in old if key.startswith("ISHARE_") and not key.startswith("ISHARE_ENABLED")]
+    if old_iship and profile != "sage":
+        report.warnings.append(f"the old deployment has iSHARE settings but the profile is '{profile}': they are not carried over")
+    if unquote(old.get("IMAGE_TAG", "")).endswith("-latest"):
+        report.notes.append(f"IMAGE_TAG {unquote(old['IMAGE_TAG'])} is replaced by {unquote(forced.get('IMAGE_TAG', ''))}")
+    return plan
+
+
+def run(cmd, cwd=None, env=None, timeout=600):
+    try:
+        return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(cmd, 127, "", f"{cmd[0]}: not found")
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", "timed out")
+
+
+def write_tree(directory, files):
+    for name, text in files.items():
+        path = Path(directory) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        if name.startswith("secrets/") or name.endswith(".old-only"):
+            path.chmod(0o600)
+
+
+def check_docker(plan, new_dir, old_dir, profile, offline):
+    report = plan.report
+    for item in list(report.needs_value):
+        name, _, key = item.partition(": ")
+        if name.startswith("secrets/"):
+            report.warnings.append(f"{key} is new and has no value in the old deployment: make generate-secrets will create it. If a service already uses another value (the database password of an existing volume), set that one instead")
+        else:
+            report.errors.append(f"{key} still holds a CHANGE_ME value in {name}: fill it in before the upgrade")
+
+    if run(["docker", "info"], timeout=30).returncode != 0:
+        report.errors.append("docker is not reachable")
+        return
+    volumes = run(["docker", "volume", "ls", "--format", "{{.Name}}"]).stdout.split()
+    missing = [v for v in VOLUMES if f"{plan.project}_{v}" not in volumes]
+    if len(missing) == len(VOLUMES):
+        report.errors.append(f"no volumes of the project '{plan.project}' exist: the new stack would start with empty databases. Pass --old-project <name> if the old stack ran under another project name")
+    elif missing:
+        report.warnings.append(f"volumes missing for project '{plan.project}': {', '.join(missing)} (fine for services the old deployment did not run)")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        write_tree(tmp, plan.files)
+        shutil.copy(Path(new_dir) / "docker-compose.yaml", tmp)
+        rendered = render_docker_config(new_dir, tmp)
+        if rendered is not None:
+            report.errors.append("the service config cannot be rendered from the new values: " + rendered)
+            return
+        env = dict(os.environ, COMPOSE_PROFILES="")
+        profiles = parse_env(plan.files[".env"]).get("COMPOSE_PROFILES", "")
+        if profiles:
+            env["COMPOSE_PROFILES"] = unquote(profiles).replace(" ", "")
+        base = ["docker", "compose", "-f", "docker-compose.yaml", "--env-file", ".env", "--env-file", "secrets/values.env"]
+        result = run(base + ["config", "-q"], cwd=tmp, env=env)
+        if result.returncode != 0:
+            detail = result.stderr.strip().splitlines()
+            report.errors.append("docker compose config of the new files is invalid: " + (detail[-1] if detail else "unknown error"))
+            return
+        images = run(base + ["config", "--images"], cwd=tmp, env=env).stdout.split()
+        report.notes.append(f"new images: {', '.join(sorted(set(images)))}")
+        if offline:
+            report.warnings.append("image availability not checked (--offline)")
+        else:
+            for image in sorted(set(images)):
+                if run(["docker", "image", "inspect", image], timeout=30).returncode == 0:
+                    continue
+                result = run(["docker", "manifest", "inspect", image], timeout=90)
+                if result.returncode != 0:
+                    detail = result.stderr.strip().splitlines()[-1] if result.stderr.strip() else "unknown error"
+                    if "no such manifest" in detail or "not found" in detail.lower():
+                        report.errors.append(f"image {image} does not exist")
+                    else:
+                        report.warnings.append(f"cannot check image {image}: {detail}")
+        old_generated = Path(old_dir) / ".generated/config"
+        if old_generated.is_dir():
+            compare_generated(plan, Path(tmp) / ".generated/config", old_generated)
+
+
+def render_docker_config(new_dir, tmp):
+    script = Path(new_dir) / "../../scripts/render-service-config"
+    templates = Path(new_dir) / "../common/config"
+    if not script.is_file():
+        script = Path(new_dir) / "scripts/shared/render-service-config"
+        templates = Path(new_dir) / "config/shared"
+    if not script.is_file():
+        return "render-service-config not found (run make bundle-shared-scripts)"
+    result = run(["bash", str(script), "--env", f"{tmp}/.env", "--secrets-dir", f"{tmp}/secrets", "--out", f"{tmp}/.generated/config",
+                  "--secrets-out", f"{tmp}/.generated/secrets", "--templates", str(templates)])
+    if result.returncode != 0:
+        return (result.stderr.strip().splitlines() or ["render-service-config failed"])[-1]
+    return None
+
+
+def compare_generated(plan, new_generated, old_generated):
+    for old_file in sorted(old_generated.rglob("*.properties")):
+        relative = old_file.relative_to(old_generated)
+        new_file = Path(new_generated) / relative
+        if new_file.is_file():
+            diff = masked_diff(old_file.read_text(), new_file.read_text(), str(relative))
+            if diff:
+                plan.report.diffs[str(relative)] = diff
+
+
+def yaml_indent(line):
+    return len(line) - len(line.lstrip(" "))
+
+
+def skippable(line):
+    stripped = line.strip()
+    return not stripped or stripped.startswith("#")
+
+
+@dataclass
+class Entry:
+    key: str
+    indent: int
+    head: str
+    line: str
+    kind: str
+    rest: list = field(default_factory=list)
+    children: list = field(default_factory=list)
+
+
+def parse_yaml(lines, start=0, end=None, indent=0):
+    end = len(lines) if end is None else end
+    items, i = [], start
+    while i < end:
+        line = lines[i]
+        match = YAML_KEY.match(line)
+        if not match or len(match.group(1)) != indent:
+            items.append(line)
+            i += 1
+            continue
+        j = i + 1
+        while j < end and (skippable(lines[j]) or yaml_indent(lines[j]) > indent
+                           or (yaml_indent(lines[j]) == indent and lines[j].lstrip().startswith("- "))):
+            j += 1
+        while j > i + 1 and skippable(lines[j - 1]):
+            j -= 1
+        head = (match.group(3) or "").strip()
+        body = lines[i + 1:j]
+        first = next((candidate for candidate in body if not skippable(candidate)), None)
+        entry = Entry(match.group(2), indent, head, line, "scalar")
+        if BLOCK_SCALAR.match(head):
+            entry.kind, entry.rest = "block", body
+        elif head == "" and first is not None and first.lstrip().startswith("- "):
+            entry.kind, entry.rest = "list", body
+        elif head == "" and first is not None and YAML_KEY.match(first):
+            entry.kind = "map"
+            entry.children = parse_yaml(lines, i + 1, j, yaml_indent(first))
+        else:
+            entry.rest = body
+        items.append(entry)
+        i = j
+    return items
+
+
+def flatten(items, path=()):
+    for item in items:
+        if isinstance(item, Entry):
+            here = path + (item.key,)
+            if item.kind == "map":
+                yield from flatten(item.children, here)
+            else:
+                yield ".".join(here), item
+
+
+def reindent(lines, delta):
+    if delta == 0:
+        return list(lines)
+    out = []
+    for line in lines:
+        if not line.strip():
+            out.append(line)
+        elif delta > 0:
+            out.append(" " * delta + line)
+        else:
+            out.append(line[min(-delta, yaml_indent(line)):])
+    return out
+
+
+def entry_value_usable(entry):
+    text = entry.head + "\n" + "\n".join(entry.rest)
+    return not is_placeholder(text)
+
+
+def overlay_yaml(new_items, old_index, renames, forced_paths, sets, obsolete, report, consumed, label, path=()):
+    out = []
+    for item in new_items:
+        if not isinstance(item, Entry):
+            out.append(item)
+            continue
+        here = path + (item.key,)
+        dotted = ".".join(here)
+        if item.kind != "map":
+            consumed.add(dotted)
+        if item.kind == "map":
+            out.append(item.line)
+            out.extend(overlay_yaml(item.children, old_index, renames, forced_paths, sets, obsolete, report, consumed, label, here))
+            continue
+        if dotted in sets:
+            out.append(f"{' ' * item.indent}{item.key}: {sets[dotted]}")
+            report.forced.append(f"{dotted}: {sets[dotted]}")
+            consumed.add(dotted)
+            continue
+        if dotted in forced_paths:
+            out.append(item.line)
+            out.extend(item.rest)
+            consumed.add(dotted)
+            continue
+        source = dotted if dotted in old_index and entry_value_usable(old_index[dotted]) else None
+        if source is None:
+            source = next((candidate for candidate in renames.get(dotted, [])
+                           if candidate in old_index and entry_value_usable(old_index[candidate])), None)
+        if source is None:
+            out.append(item.line)
+            out.extend(item.rest)
+            if is_placeholder(item.head + "\n".join(item.rest)):
+                report.needs_value.append(f"{label}: {dotted}")
+            else:
+                report.new.append(f"{label}: {dotted}")
+            continue
+        old_entry = old_index[source]
+        consumed.add(source)
+        head = apply_obsolete(old_entry.head, obsolete, report, dotted)
+        spacer = " " if head else ""
+        out.append(f"{' ' * item.indent}{item.key}:{spacer}{head}")
+        out.extend(apply_obsolete_lines(reindent(old_entry.rest, item.indent - old_entry.indent), obsolete, report, dotted))
+        report.kept.append(f"{label}: {dotted}" + (f" (from {source})" if source != dotted else ""))
+    return out
+
+
+def apply_obsolete_lines(lines, obsolete, report, label):
+    return [apply_obsolete(line, obsolete, report, label) for line in lines]
+
+
+def merge_yaml(template, old_index, mapping_k8s, obsolete, report, consumed, label, sets):
+    items = parse_yaml(template.splitlines())
+    forced = set(mapping_k8s["forced"])
+    lines = overlay_yaml(items, old_index, mapping_k8s["renames"], forced, sets, obsolete, report, consumed, label)
+    return "\n".join(lines) + "\n"
+
+
+def top_level(path):
+    return path.split(".")[0]
+
+
+def detect_k8s_variant(old_shared, old_secrets):
+    secrets_text = old_secrets
+    if "api_auth_key" in secrets_text and "connector_api_key" not in secrets_text:
+        return "CEADS-related (older secrets.yaml, shared_vars.yaml without profile keys)"
+    if re.search(r"^ishare_", old_shared, re.MULTILINE) is None and "image_tag" in old_shared:
+        tag = re.search(r'^image_tag:\s*"?([^"\n]+)', old_shared, re.MULTILINE)
+        return f"develop (tag {tag.group(1) if tag else '?'})"
+    tag = re.search(r'^image_tag:\s*"?([^"\n]+)', old_shared, re.MULTILINE)
+    return f"SAGE-related (tag {tag.group(1) if tag else '?'})"
+
+
+def detect_secrets_prefix(old_dir):
+    """The prefix the OLD manifests put in front of the Secret names: "" or "{{ application }}-"."""
+    path = Path(old_dir) / "secrets/connector.yaml"
+    if path.is_file():
+        match = re.search(r'^\s*name:\s*"?([^"\n]*?)connector-secret"?\s*$', path.read_text(), re.MULTILINE)
+        if match:
+            return match.group(1)
+    return None
+
+
+def plan_kubernetes(old_dir, new_dir, profile_dir, profile, image_tag, mapping):
+    report = Report()
+    k8s_map = mapping["kubernetes"]
+    obsolete = mapping.get("obsolete_values", {})
+    old_shared_path, old_secrets_path = (Path(old_dir) / name for name in k8s_map["old_files"])
+    if not old_shared_path.is_file() or not old_secrets_path.is_file():
+        raise UpgradeError(f"{old_dir} has no vars/shared_vars.yaml and vars/secrets.yaml: is it an instruction directory of the kubernetes deployment?")
+    old_shared, old_secrets = old_shared_path.read_text(), old_secrets_path.read_text()
+    report.variant = detect_k8s_variant(old_shared, old_secrets)
+
+    profile_file = Path(profile_dir) / profile / "shared_vars.yaml"
+    if not profile_file.is_file():
+        raise UpgradeError(f"unknown profile '{profile}' (no {profile_file})")
+    shared_template = (Path(new_dir) / "vars/shared_vars.base.yaml").read_text() + "\n" + profile_file.read_text()
+    secrets_template = (Path(new_dir) / "vars/secrets.yaml").read_text()
+    if "change-me" not in secrets_template and "secrets:" in secrets_template:
+        report.warnings.append("vars/secrets.yaml of the new directory holds no change-me placeholders: it may already contain values; make sure it is a fresh checkout")
+
+    old_index = {}
+    for text in (old_shared, old_secrets):
+        old_index.update(dict(flatten(parse_yaml(text.splitlines()))))
+
+    sets = dict(k8s_map.get("set", {}))
+    prefix = detect_secrets_prefix(old_dir)
+    if prefix is None:
+        report.warnings.append("cannot tell how the old Secrets were named (no secrets/connector.yaml): secrets_prefix is set to \"\"; check the Secret names in the cluster")
+        prefix = ""
+    sets["secrets_prefix"] = f'"{prefix}"'
+    if (Path(old_dir) / "templates/dashboard/dashboard-route.yaml.j2").is_file() or "route_ip_whitelist" in old_index:
+        report.warnings.append("the old deployment published OpenShift Routes; this instruction creates Ingresses only. The Routes stay and claim the same hosts and paths: delete them once the Ingresses are in place (kubernetes README, Publishing the services). A route_ip_whitelist moves to ingress_annotations")
+    if image_tag:
+        sets["image_tag"] = f'"{image_tag}"'
+    plan = Plan(report=report)
+    consumed = set()
+    plan.files["vars/shared_vars.yaml"] = merge_yaml(shared_template, old_index, k8s_map, obsolete, report, consumed, "shared_vars", sets)
+    plan.files["vars/secrets.yaml"] = merge_yaml(secrets_template, old_index, k8s_map, obsolete, report, consumed, "secrets", {})
+
+    renamed_sources = {src for sources in k8s_map["renames"].values() for src in sources}
+    leftovers = sorted(p for p in old_index if p not in consumed and p not in renamed_sources and p not in k8s_map["dropped"])
+    report.only_in_old = leftovers
+    if leftovers:
+        plan.extra_files["vars/old-only.txt"] = "# Keys only the old files had (values stay in the old directory)\n" + "\n".join(leftovers) + "\n"
+    vault_secrets = Path(old_dir) / "secrets/vault.secrets"
+    if vault_secrets.is_file():
+        plan.files["secrets/vault.secrets"] = vault_secrets.read_text()
+        report.kept.append("secrets/vault.secrets (copied as is)")
+    else:
+        report.warnings.append("the old directory has no secrets/vault.secrets: the Vault tokens cannot be carried over, run make init-vault only if Vault is NOT initialized yet")
+    report.notes.append(f"secrets_prefix is set to \"{prefix}\" like the old manifests: the existing Secret names stay in use and nothing is renamed")
+    return plan
+
+
+def find_yaml_python():
+    try:
+        import yaml  # noqa: F401
+        return sys.executable
+    except ImportError:
+        pass
+    path = shutil.which("ansible-playbook")
+    if path:
+        first = Path(path).read_text(errors="ignore").splitlines()[:1]
+        if first and first[0].startswith("#!"):
+            return first[0][2:].strip().split()[0]
+    return None
+
+
+RENDER_PLAYBOOK = """- hosts: local
+  gather_facts: false
+  vars_files: [vars/shared_vars.yaml, vars/secrets.yaml]
+  vars:
+    endpoints: "{{ lookup('template', 'templates/expose/endpoints.yaml.j2', errors='ignore') | default('[]', true) | from_yaml }}"
+  tasks:
+    - find: {paths: templates, patterns: "*.yaml.j2", recurse: true}
+      register: tpl
+    - find: {paths: secrets, patterns: "*.yaml"}
+      register: sec
+    - file: {path: "{{ out }}", state: directory}
+    - template:
+        src: "{{ item.path }}"
+        dest: "{{ out }}/{{ item.path | basename | regex_replace('\\\\.j2$', '') }}"
+      loop: "{{ tpl.files + sec.files }}"
+      loop_control: {label: "{{ item.path }}"}
+"""
+
+
+def locate_shared(instruction_dir):
+    directory = Path(instruction_dir)
+    scripts = next((c for c in (directory / "../../scripts", directory / "scripts/shared") if (c / "render-service-config").is_file()), None)
+    config = next((c for c in (directory / "../common/config", directory / "config/shared") if c.is_dir()), None)
+    return (scripts.resolve() if scripts else None), (config.resolve() if config else None)
+
+
+def render_k8s(source_dir, shared_text, secrets_text, out_dir):
+    """Renders the service properties (deploy-env) and all manifests of source_dir with the given vars, offline."""
+    scripts, config = locate_shared(source_dir)
+    shared_text = re.sub(r"CHANGE_ME[A-Za-z0-9_]*", "dryrun", shared_text)
+    secrets_text = re.sub(r"change-me[A-Za-z0-9-]*", "dryrun-value", secrets_text)
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp) / "work"
+        shutil.copytree(source_dir, work, ignore=shutil.ignore_patterns(".git", "venv", "__pycache__", ".generated", "upgrade-backup-*", "backup"),
+                        symlinks=True)
+        (work / "vars").mkdir(exist_ok=True)
+        (work / "vars/shared_vars.yaml").write_text(shared_text)
+        (work / "vars/secrets.yaml").write_text(secrets_text)
+        (work / "render.yaml").write_text(RENDER_PLAYBOOK)
+        env = dict(os.environ, KUBECONFIG="/nonexistent")
+        shared = []
+        if scripts and config:
+            shared = ["-e", f"shared_scripts_dir={scripts}", "-e", f"shared_config_dir={config}"]
+        if (work / "deploy-env.yaml").is_file():
+            result = run(["ansible-playbook", "deploy-env.yaml"] + shared, cwd=work, env=env, timeout=300)
+            if result.returncode != 0:
+                return result
+        return run(["ansible-playbook", "render.yaml", "-e", f"out={out_dir}"] + shared, cwd=work, env=env, timeout=300)
+
+
+def check_kubernetes(plan, new_dir, old_dir, args):
+    report = plan.report
+    for item in report.needs_value:
+        label, _, path = item.partition(": ")
+        if label == "shared_vars":
+            report.errors.append(f"{path} still holds a CHANGE_ME value in vars/shared_vars.yaml: fill it in")
+        elif "." not in path.replace("secrets.", "", 1) or path.startswith("secrets."):
+            report.warnings.append(f"{path} is new in vars/secrets.yaml and has no old value: make generate-secrets will create it. If a service already uses a different value (a database password of an existing volume), set the existing one instead")
+        else:
+            report.warnings.append(f"{path}: new secret without an old value")
+    if shutil.which("ansible-playbook") is None:
+        report.errors.append("ansible-playbook is not installed: the manifests cannot be rendered")
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        new_out, old_out = Path(tmp) / "new", Path(tmp) / "old"
+        result = render_k8s(new_dir, plan.files["vars/shared_vars.yaml"], plan.files["vars/secrets.yaml"], new_out)
+        if result.returncode != 0:
+            report.errors.append("the new manifests do not render offline: " + ansible_error(result))
+            return
+        rendered = sorted(new_out.glob("*.yaml"))
+        report.notes.append(f"{len(rendered)} manifests render offline")
+        python = find_yaml_python()
+        if python:
+            code = "import sys,yaml\nfor f in sys.argv[1:]:\n    list(yaml.safe_load_all(open(f)))\n"
+            check = run([python, "-c", code] + [str(p) for p in rendered])
+            if check.returncode != 0:
+                report.errors.append("a rendered manifest is not valid YAML: " + (check.stderr.strip().splitlines() or ["?"])[-1])
+        used = set(re.findall(r"name: \"?([a-z0-9-]*-secret)\"?", "\n".join(p.read_text() for p in rendered)))
+        report.notes.append("Secret names used by the new manifests: " + ", ".join(sorted(used)))
+        old_names = {Path(p).stem for p in (Path(old_dir) / "secrets").glob("*.yaml")} if (Path(old_dir) / "secrets").is_dir() else set()
+        if old_names and not old_names <= set(NEW_SECRET_FILES):
+            report.warnings.append("the old secrets/ folder has Secrets the new instruction does not know: " + ", ".join(sorted(old_names - set(NEW_SECRET_FILES))))
+
+        old_shared = (Path(old_dir) / "vars/shared_vars.yaml").read_text()
+        old_secrets = (Path(old_dir) / "vars/secrets.yaml").read_text()
+        result = render_k8s(old_dir, old_shared, old_secrets, old_out)
+        if result.returncode == 0:
+            old_names_rendered = {p.name for p in old_out.glob("*.yaml")}
+            for path in rendered:
+                if path.name in old_names_rendered and path.parent.name == "new" and path.name not in {f"{n}.yaml" for n in NEW_SECRET_FILES}:
+                    diff = masked_diff((old_out / path.name).read_text(), path.read_text(), path.name)
+                    if diff:
+                        report.diffs[path.name] = diff
+            added = sorted({p.name for p in rendered} - old_names_rendered)
+            if added:
+                report.notes.append("manifests new in this version: " + ", ".join(added))
+        else:
+            report.warnings.append("the old deployment's own manifests did not render offline, so no old/new comparison")
+
+    if args.cluster:
+        check_cluster(plan, new_dir, args)
+    else:
+        report.warnings.append("cluster not checked (pass --cluster, optionally --kubeconfig <file>, to compare with the running deployment)")
+
+
+def ansible_error(result):
+    for line in (result.stdout + result.stderr).splitlines():
+        match = re.search(r'"msg": "([^"]+)"', line)
+        if match:
+            return match.group(1)[:300]
+    return "ansible-playbook failed"
+
+
+def kubeconfig_path(args, plan):
+    if args.kubeconfig:
+        return os.path.expanduser(args.kubeconfig)
+    match = re.search(r'^kubeconfig_path:\s*"?([^"\n]+)', plan.files["vars/shared_vars.yaml"], re.MULTILINE)
+    return os.path.expanduser(match.group(1).strip()) if match else os.path.expanduser("~/.kube/config")
+
+
+def namespace_of(plan):
+    match = re.search(r'^k8s_namespace:\s*"?([^"\n]+)', plan.files["vars/shared_vars.yaml"], re.MULTILINE)
+    return match.group(1).strip() if match else "edc-connector"
+
+
+def check_cluster(plan, new_dir, args):
+    report = plan.report
+    kubeconfig = kubeconfig_path(args, plan)
+    if not Path(kubeconfig).is_file():
+        report.errors.append(f"kubeconfig {kubeconfig} not found")
+        return
+    context = run(["kubectl", "--kubeconfig", kubeconfig, "config", "current-context"]).stdout.strip()
+    report.notes.append(f"cluster checks use kubeconfig {kubeconfig}, context '{context}'")
+    namespace = namespace_of(plan)
+    kube = ["kubectl", "--kubeconfig", kubeconfig, "-n", namespace]
+    if run(kube + ["get", "ns", namespace], timeout=60).returncode != 0:
+        report.errors.append(f"namespace {namespace} is not reachable with context '{context}'")
+        return
+    existing = {line.split("/", 1)[-1] for line in run(kube + ["get", "secret", "-o", "name"]).stdout.split()}
+    shared = plan.files["vars/shared_vars.yaml"]
+    prefix_match = re.search(r'^secrets_prefix:\s*"([^"]*)"', shared, re.MULTILINE)
+    application = (re.search(r'^application:\s*"?([^"\n]+)', shared, re.MULTILINE) or [None, "edc-connector"])[1].strip()
+    prefix = (prefix_match.group(1) if prefix_match else "").replace("{{ application }}", application)
+    wanted = {prefix + name for name in NEW_SECRET_FILES.values()}
+    other = {name for name in NEW_SECRET_FILES.values()} if prefix else {application + "-" + name for name in NEW_SECRET_FILES.values()}
+    present, elsewhere = wanted & existing, other & existing
+    if elsewhere and not present:
+        report.errors.append(f"the Secrets in {namespace} are named {sorted(elsewhere)[0]} style but the new vars use the prefix \"{prefix}\": the upgrade would create a second set. Set secrets_prefix to match the cluster")
+    elif elsewhere:
+        report.warnings.append(f"Secrets with both naming styles exist in {namespace}: {', '.join(sorted(elsewhere))}")
+    missing = sorted(wanted - existing)
+    if present and missing:
+        report.warnings.append("Secrets not in the cluster (fine for sections the old deployment did not run): " + ", ".join(missing))
+    if not present and not elsewhere:
+        report.warnings.append(f"none of the expected Secrets exist in {namespace}: is this the right namespace?")
+    token_line = re.search(r'^VAULT_SERVICE_TOKEN="?([^"\n]*)', plan.files.get("secrets/vault.secrets", ""), re.MULTILINE)
+    live = run(kube + ["get", "secret", prefix + "connector-secret", "-o", "jsonpath={.data.EDC_VAULT_HASHICORP_TOKEN}"]).stdout.strip()
+    if token_line and live:
+        import base64
+        if base64.b64decode(live).decode(errors="replace") != token_line.group(1):
+            report.warnings.append("the Vault token in the running connector Secret differs from VAULT_SERVICE_TOKEN in secrets/vault.secrets; the upgrade applies the one from the file. Check that it is valid: kubectl exec <vault pod> -- env VAULT_TOKEN=<token> vault token lookup")
+    routes = run(kube + ["get", "routes.route.openshift.io", "-o", "name"]).stdout.split()
+    if routes:
+        report.warnings.append(f"{namespace} has {len(routes)} OpenShift Routes; the new Ingresses claim the same hosts and paths. Delete the Routes once the Ingresses are in place")
+    pvcs = run(kube + ["get", "pvc", "-o", "name"]).stdout.split()
+    report.notes.append(f"PVCs in {namespace}: {len(pvcs)}")
+    if not pvcs:
+        report.warnings.append(f"no PersistentVolumeClaims in {namespace}")
+    deployments = run(kube + ["get", "deploy,sts", "-o", "custom-columns=NAME:.metadata.name,IMAGE:.spec.template.spec.containers[*].image", "--no-headers"]).stdout
+    report.notes.append("running workloads:\n" + "\n".join("    " + line for line in deployments.splitlines()))
+
+
+def render_report(report, dry_run, verbose=True):
+    def section(title, items):
+        return [f"## {title}", ""] + ([f"- {item}" for item in items] if items else ["- none"]) + [""]
+
+    lines = ["# Upgrade report", "", f"Old layout recognised as: **{report.variant}**", f"Mode: {'dry run, nothing was changed' if dry_run else 'applied'}", ""]
+    lines += section("Blocking problems", report.errors)
+    lines += section("Warnings", report.warnings)
+    lines += section("Notes", report.notes)
+    lines += section("Forced to a new value", report.forced)
+    lines += section("Changed obsolete values", report.changed)
+    lines += section("New and needs a value", report.needs_value)
+    lines += section("Only in the old deployment (custom edits, not used; listed in the .old-only file)", report.only_in_old)
+    lines += section("New keys with their default", report.new)
+    if verbose or len(report.kept) <= 12:
+        lines += section("Kept from the old deployment", report.kept)
+    else:
+        lines += section("Kept from the old deployment", [f"{len(report.kept)} values (use --verbose to list them)"])
+    if report.diffs:
+        lines += ["## Rendered config, old vs new (secret values masked)", ""]
+        for name, diff in report.diffs.items():
+            lines += [f"### {name}", "", "```diff", diff, "```", ""]
+    return "\n".join(lines)
+
+
+def confirm(question, assume_yes):
+    if assume_yes:
+        return True
+    return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+
+
+def backup_existing(new_dir, names):
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    target = Path(new_dir) / f"upgrade-backup-{stamp}"
+    copied = []
+    for name in names:
+        source = Path(new_dir) / name
+        if source.is_file():
+            destination = target / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
+            copied.append(name)
+    return target if copied else None
+
+
+def make(target, new_dir, extra=None, timeout=1800):
+    cmd = ["make", target] + (extra or [])
+    print(f"==> {' '.join(cmd)}", flush=True)
+    result = subprocess.run(cmd, cwd=new_dir, timeout=timeout)
+    return result.returncode == 0
+
+
+def docker_backup(plan, new_dir):
+    target = Path(new_dir) / "backup" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    target.mkdir(parents=True, exist_ok=True)
+    env = parse_env(plan.files[".env"])
+    secrets = parse_env(plan.files["secrets/values.env"])
+    jobs = [("connector-db", "CONNECTOR_DB_USER", "CONNECTOR_DB_NAME"), ("keycloak-db", "KEYCLOAK_DB_USER", "KEYCLOAK_DB_NAME"),
+            ("identity-hub-db", "IDENTITY_HUB_DB_USER", "IDENTITY_HUB_DB_NAME")]
+    ok = True
+    for service, user_key, db_key in jobs:
+        user = unquote(secrets.get(user_key) or env.get(user_key, ""))
+        database = unquote(env.get(db_key, ""))
+        containers = run(["docker", "ps", "--filter", f"label=com.docker.compose.project={plan.project}",
+                          "--filter", f"label=com.docker.compose.service={service}", "--format", "{{.Names}}"]).stdout.split()
+        if not containers or not user or not database:
+            print(f"    backup of {service}: skipped (not running or no credentials)")
+            continue
+        dump = run(["docker", "exec", containers[0], "pg_dump", "-U", user, database], timeout=900)
+        if dump.returncode == 0:
+            (target / f"{service}.sql").write_text(dump.stdout)
+            (target / f"{service}.sql").chmod(0o600)
+            print(f"    backup of {service}: {target / (service + '.sql')}")
+        else:
+            ok = False
+            print(f"    backup of {service} FAILED: {dump.stderr.strip()[:200]}")
+    print("    Vault: stop the stack and copy the volume if you need a copy: docker run --rm -v "
+          f"{plan.project}_key-vault-data:/v -v $PWD/backup:/b alpine tar czf /b/key-vault-data.tgz -C /v .")
+    return ok
+
+
+def kubernetes_backup(plan, new_dir, args):
+    kubeconfig, namespace = kubeconfig_path(args, plan), namespace_of(plan)
+    target = Path(new_dir) / "backup" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    target.mkdir(parents=True, exist_ok=True)
+    kube = ["kubectl", "--kubeconfig", kubeconfig, "-n", namespace]
+    pods = [p.split("/", 1)[-1] for p in run(kube + ["get", "pods", "-o", "name"]).stdout.split() if re.search(r"-(connector|keycloak|identity-hub)-db-\d+$", p)]
+    ok = True
+    dump = ('U=${POSTGRESQL_USERNAME:-$POSTGRES_USER}; D=${POSTGRESQL_DATABASE:-$POSTGRES_DB}; '
+            'PGPASSWORD=${POSTGRESQL_PASSWORD:-$POSTGRES_PASSWORD} pg_dump -U "$U" "$D"')
+    for pod in pods:
+        result = run(kube + ["exec", pod, "--", "sh", "-c", dump], timeout=900)
+        if result.returncode == 0:
+            (target / f"{pod}.sql").write_text(result.stdout)
+            (target / f"{pod}.sql").chmod(0o600)
+            print(f"    backup of {pod}: {target / (pod + '.sql')}")
+        else:
+            ok = False
+            print(f"    backup of {pod} FAILED: {result.stderr.strip()[:200]}")
+    if not pods:
+        print("    no database pods found; dump them yourself: kubectl -n <ns> exec <db pod> -- sh -c 'pg_dump -U $POSTGRESQL_USERNAME $POSTGRESQL_DATABASE'")
+    print("    Vault: keep a copy of secrets/vault.secrets and of the unseal keys; the data lives in the Vault PVC (snapshot it with your storage tooling).")
+    return ok
+
+
+def wait_docker_healthy(plan, new_dir, timeout=420):
+    deadline = time.time() + timeout
+    bad = []
+    while time.time() < deadline:
+        out = run(["docker", "ps", "-a", "--filter", f"label=com.docker.compose.project={plan.project}",
+                   "--format", "{{.Names}}|{{.Status}}"]).stdout.splitlines()
+        bad = [line for line in out if "|" in line and not line.split("|")[1].startswith(("Up", "Exited (0)"))
+               or "(health: starting)" in line or "unhealthy" in line]
+        if out and not bad:
+            return True, []
+        time.sleep(10)
+    return False, bad
+
+
+def verify_baseline(old_dir):
+    makefile = Path(old_dir) / "Makefile"
+    if not makefile.is_file() or "verify-identity-hub:" not in makefile.read_text():
+        return None
+    result = run(["make", "verify-identity-hub"], cwd=old_dir, timeout=600)
+    print(f"==> verify-identity-hub before the upgrade: {'passed' if result.returncode == 0 else 'failed (the same failure afterwards is not counted against the upgrade)'}")
+    return result.returncode == 0
+
+
+def apply_plan(kind, plan, args, new_dir):
+    baseline = verify_baseline(args.old)
+    names = list(plan.files)
+    backup = backup_existing(new_dir, names)
+    if backup:
+        print(f"==> previous files saved in {backup}")
+    write_tree(new_dir, plan.files)
+    write_tree(new_dir, plan.extra_files)
+    print("==> new files written: " + ", ".join(names))
+    if kind == "docker":
+        if args.backup:
+            docker_backup(plan, new_dir)
+        steps = [("render", [])] + ([] if args.skip_pull else [("pull", [])])
+        if "identity" in unquote(parse_env(plan.files[".env"]).get("COMPOSE_PROFILES", "")):
+            steps.append(("vault-unseal", []))
+        steps.append(("up", []))
+    else:
+        steps = [("deploy-env", []), ("deploy", [])]
+        if re.search(r"^enable_identity_hub:\s*true", plan.files["vars/shared_vars.yaml"], re.MULTILINE):
+            steps = [("deploy-env", []), ("deploy-vault", []), ("@wait-vault", []), ("unseal-vault", []), ("deploy", [])]
+        if args.backup:
+            kubernetes_backup(plan, new_dir, args)
+    if any(item.partition(": ")[0].startswith(("secrets", "vars/secrets")) for item in plan.report.needs_value):
+        steps.insert(0, ("generate-secrets", []))
+    if args.no_run:
+        print("==> --no-run: files written, nothing deployed. Next: " + " && ".join(f"make {s}" for s, _ in steps))
+        return True
+    if not confirm("Deploy the new version now?", args.yes):
+        print("Stopped before deploying. Files are written; run: " + " && ".join(f"make {s}" for s, _ in steps))
+        return True
+    for target, extra in steps:
+        if target == "@wait-vault":
+            wait_vault_rollout(plan, args)
+            continue
+        if not make(target, new_dir, extra):
+            print(f"FAILED: make {target}. Nothing else was changed; see the rollback notes below.")
+            return False
+    return post_checks(kind, plan, args, new_dir, baseline)
+
+
+def wait_vault_rollout(plan, args):
+    kube = ["kubectl", "--kubeconfig", kubeconfig_path(args, plan), "-n", namespace_of(plan)]
+    for name in [n for n in run(kube + ["get", "sts", "-o", "name"]).stdout.split() if "vault" in n]:
+        result = run(kube + ["rollout", "status", name, "--timeout=240s"], timeout=260)
+        print(f"==> {name}: {'rolled out' if result.returncode == 0 else 'NOT ready (continuing to unseal)'}", flush=True)
+
+
+def post_checks(kind, plan, args, new_dir, baseline=None):
+    ok = True
+    if kind == "docker":
+        healthy, bad = wait_docker_healthy(plan, new_dir)
+        print("==> containers: " + ("all running/healthy" if healthy else "NOT healthy: " + "; ".join(bad)))
+        ok = ok and healthy
+    else:
+        kubeconfig = kubeconfig_path(args, plan)
+        namespace = namespace_of(plan)
+        out = run(["kubectl", "--kubeconfig", kubeconfig, "-n", namespace, "get", "deploy", "-o", "name"]).stdout.split()
+        for name in out:
+            result = run(["kubectl", "--kubeconfig", kubeconfig, "-n", namespace, "rollout", "status", name, "--timeout=300s"], timeout=330)
+            good = result.returncode == 0
+            print(f"==> {name}: {'rolled out' if good else 'NOT ready'}")
+            ok = ok and good
+    verified = make("verify-identity-hub", new_dir)
+    if verified:
+        print("==> verify-identity-hub: passed")
+    elif baseline is False:
+        print("==> verify-identity-hub: failed, as it did before the upgrade (review its output above)")
+        verified = True
+    else:
+        print("==> verify-identity-hub: FAILED (review its output above)")
+    return ok and verified
+
+
+ROLLBACK_DOCKER = """Rollback:
+  - the old directory {old} is untouched; the data lives in the Docker volumes of project '{project}', which the upgrade did not recreate.
+  - go back to the previous images: set IMAGE_TAG to your old tag in the old .env and run `docker compose up -d` there
+    (or `make up` in the old directory). The new directory writes COMPOSE_PROJECT_NAME={project}, so both use the same volumes.
+  - never run `make clean` / `docker compose down -v`: it deletes the volumes."""
+
+ROLLBACK_K8S = """Rollback:
+  - the old directory {old} is untouched and the Secrets keep their names (secrets_prefix is "").
+  - go back to the previous images: run `make deploy` in the old directory (it applies the old manifests and image tags),
+    or `kubectl -n <namespace> rollout undo deploy/<name>` for a single deployment."""
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("kind", choices=["docker", "kubernetes"])
+    parser.add_argument("--old", required=True, help="old instruction directory (read only)")
+    parser.add_argument("--new", default=".", help="new instruction directory (default: current)")
+    parser.add_argument("--profile", required=True)
+    parser.add_argument("--profiles-dir", default=None)
+    parser.add_argument("--image-tag", default=None, help="image tag to deploy (default: the one of the profile)")
+    parser.add_argument("--dry-run", action="store_true", help="check everything, change nothing")
+    parser.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    parser.add_argument("--backup", action="store_true", help="dump the databases before deploying (docker)")
+    parser.add_argument("--no-run", action="store_true", help="write the new files but do not deploy")
+    parser.add_argument("--offline", action="store_true", help="do not look images up in the registry")
+    parser.add_argument("--skip-pull", action="store_true", help="docker: use the images already present locally")
+    parser.add_argument("--cluster", action="store_true", help="kubernetes: also compare with the running deployment")
+    parser.add_argument("--kubeconfig", default=None)
+    parser.add_argument("--old-project", default=None, help="docker: compose project name of the old stack")
+    parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--map", default=None)
+    args = parser.parse_args(argv)
+
+    new_dir = Path(args.new).resolve()
+    old_dir = Path(args.old).resolve()
+    profile_dir = Path(args.profiles_dir) if args.profiles_dir else (new_dir / "../profiles" if (new_dir / "../profiles").is_dir() else new_dir / "profiles")
+    mapping = load_map(args.map)
+    try:
+        if not old_dir.is_dir():
+            raise UpgradeError(f"old directory {old_dir} does not exist")
+        if old_dir == new_dir and args.kind == "kubernetes":
+            raise UpgradeError("check the new version out into a new directory: in place, vars/secrets.yaml would be both the old values and the new template")
+        if args.kind == "docker":
+            plan = plan_docker(old_dir, new_dir, profile_dir, args.profile, args.image_tag, mapping, args.old_project)
+            check_docker(plan, new_dir, old_dir, args.profile, args.offline)
+            rollback = ROLLBACK_DOCKER.format(old=old_dir, project=plan.project)
+        else:
+            plan = plan_kubernetes(old_dir, new_dir, profile_dir, args.profile, args.image_tag, mapping)
+            check_kubernetes(plan, new_dir, old_dir, args)
+            rollback = ROLLBACK_K8S.format(old=old_dir)
+    except UpgradeError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+
+    full_report = render_report(plan.report, args.dry_run)
+    print(full_report if args.verbose or not args.dry_run else render_report(plan.report, args.dry_run, verbose=False))
+    if plan.report.errors:
+        print(f"\nBLOCKED: {len(plan.report.errors)} problem(s) above must be fixed before the upgrade.", file=sys.stderr)
+        return 1
+    if args.dry_run:
+        print("Dry run finished: the upgrade can proceed. Run again without --dry-run.\n\n" + rollback)
+        return 0
+    (new_dir / "upgrade-report.md").write_text(full_report)
+    ok = apply_plan(args.kind, plan, args, new_dir)
+    print("\nReport: " + str(new_dir / "upgrade-report.md") + "\n\n" + rollback)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

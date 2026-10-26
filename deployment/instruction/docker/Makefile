@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: help init generate-secrets check-env check-profile check-secrets check-shared-scripts bundle-shared-scripts render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 pull clean
+.PHONY: upgrade help init generate-secrets check-env check-profile check-secrets check-shared-scripts bundle-shared-scripts render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 pull clean
 
 PROFILES ?=
 # Data space profile (profiles/<name>/): default, ceads or sage. Picked by "make init".
@@ -11,6 +11,14 @@ PARTICIPANT ?=
 LOGIN ?=
 REMOVE ?=
 CONFIRM ?=
+OLD ?=
+SKIP_PULL ?=
+BACKUP ?=
+YES ?=
+OFFLINE ?=
+OLD_PROJECT ?=
+CLUSTER ?=
+KUBECONFIG_PATH ?=
 DRY_RUN ?=
 P12 ?=
 KEY_PEM ?=
@@ -148,7 +156,9 @@ bundle-shared-scripts: ## Copy the shared scripts into ./scripts/shared for stan
 		$(SHARED_SCRIPTS_SRC)/generate-secrets \
 		$(SHARED_SCRIPTS_SRC)/register-virtual-participant \
 		$(SHARED_SCRIPTS_SRC)/upload-ishare-identity \
-		$(SHARED_SCRIPTS_SRC)/set-participant-key ./scripts/shared/
+		$(SHARED_SCRIPTS_SRC)/set-participant-key \
+		$(SHARED_SCRIPTS_SRC)/upgrade-deployment \
+		$(SHARED_SCRIPTS_SRC)/upgrade-map.json ./scripts/shared/
 	@cp -R $(SHARED_SCRIPTS_SRC)/keycloak $(SHARED_SCRIPTS_SRC)/lib ./scripts/shared/
 	@mkdir -p ./config/shared
 	@cp $(SHARED_CONFIG_SRC)/*.template $(SHARED_CONFIG_SRC)/secrets.env.example ./config/shared/
@@ -273,6 +283,11 @@ upload-ishare-identity: check-env check-shared-scripts ## Validate this runtime'
 	if [ -n "$(PARTY_ID)" ]; then args="$$args --client-id $(PARTY_ID)"; fi; \
 	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
 	bash $(SHARED_SCRIPTS_DIR)/upload-ishare-identity $$args
+
+upgrade: check-shared-scripts ## Upgrade a deployment made with an older instruction (OLD=<its directory> PROFILE=<name>; DRY_RUN=true only checks; BACKUP=true dumps the databases first)
+	@test -n "$(OLD)" || { echo "❌ Pass the old instruction directory: make upgrade OLD=<path> PROFILE=<default|ceads|sage> DRY_RUN=true"; exit 1; }
+	@python3 $(SHARED_SCRIPTS_DIR)/upgrade-deployment docker --old "$(OLD)" --profile "$(or $(PROFILE),default)" --profiles-dir "$(PROFILES_DIR)" \
+		$(if $(IMAGE_TAG),--image-tag "$(IMAGE_TAG)") $(if $(filter true,$(DRY_RUN_REQUESTED)),--dry-run) $(if $(filter true,$(YES)),--yes) $(if $(filter true,$(OFFLINE)),--offline) $(if $(filter true,$(BACKUP)),--backup) $(if $(filter true,$(SKIP_PULL)),--skip-pull) $(if $(OLD_PROJECT),--old-project "$(OLD_PROJECT)")
 
 migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0 (DESTRUCTIVE; DRY_RUN=true to preview)
 	@args=""; \

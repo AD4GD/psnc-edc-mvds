@@ -1,5 +1,10 @@
 .env
 .env.secrets
+# Written by "make upgrade": backups of the replaced files and the report
+upgrade-backup-*/
+upgrade-report.md
+vars/old-only.txt
+backup/
 .generated/
 secrets/vault.secrets
 # Copies made by "make bundle-shared-scripts" for standalone bundles
