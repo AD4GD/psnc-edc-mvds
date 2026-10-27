@@ -28,6 +28,8 @@ services:
     depends_on:
       federated-catalog-postgres:
         condition: service_healthy
+      federated-catalog-postgis:
+        condition: service_completed_successfully
       provider-connector:
         condition: service_started
       consumer-connector:
@@ -57,23 +59,45 @@ services:
       fc-ih-vault:
         condition: service_healthy
   federated-catalog-postgres:
-    # PostGIS for the geo: catalog filters (catalog-geo-spatial-filtering); the image enables the
-    # extension in POSTGRES_DB on first start
-    image: postgis/postgis:17-3.5
+    image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
     restart: always
     environment:
-      POSTGRES_USER: edc
-      POSTGRES_PASSWORD: edc
-      POSTGRES_DB: edc
+      POSTGRESQL_USERNAME: edc
+      POSTGRESQL_PASSWORD: edc
+      POSTGRESQL_DATABASE: edc
+      # the postgis extension can only be created by the superuser, see federated-catalog-postgis
+      POSTGRESQL_POSTGRES_PASSWORD: edc
     healthcheck:
       test:
         - CMD-SHELL
-        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+        # -h forces a TCP check: during its init pass the image serves the unix socket only,
+        # so a socket-only probe reports ready while dependents still get connection refused
+        - pg_isready -h 127.0.0.1 -U "$$POSTGRESQL_USERNAME" -d "$$POSTGRESQL_DATABASE"
       interval: 10s
       timeout: 5s
       retries: 10
     volumes:
-      - 'federated-catalog-postgis:/var/lib/postgresql/data'
+      - 'federated-catalog-postgresql:/bitnami/postgresql'
+
+  federated-catalog-postgis:
+    # The geo: catalog filters (catalog-geo-spatial-filtering) need PostGIS in the catalog
+    # database; the image ships it but only the superuser may enable it. Idempotent.
+    image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
+    depends_on:
+      federated-catalog-postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: edc
+    entrypoint: /bin/sh
+    command: >
+      -c "
+        for i in $$(seq 1 30); do
+        psql -h federated-catalog-postgres -U postgres -d edc -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS postgis' && exit 0;
+        sleep 2;
+        done;
+        echo 'could not enable PostGIS in the federated catalog database' >&2;
+        exit 1;
+      "
 
   federated-catalog-ih-postgres:
     image: registry.paas.psnc.pl/bitnami/postgresql:17.6.0
@@ -274,7 +298,7 @@ volumes:
     driver: local
   fc-ih-postgresql:
     driver: local
-  federated-catalog-postgis:
+  federated-catalog-postgresql:
     driver: local
   fc-ih-vault:
     driver: local
