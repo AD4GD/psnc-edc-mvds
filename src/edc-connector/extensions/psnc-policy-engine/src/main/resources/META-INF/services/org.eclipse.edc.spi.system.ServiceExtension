@@ -1,1 +1,2 @@
 com.psnc.connector.policy.PsncPolicyFunctionsExtension
+com.psnc.connector.policy.PolicyAssignerExtension

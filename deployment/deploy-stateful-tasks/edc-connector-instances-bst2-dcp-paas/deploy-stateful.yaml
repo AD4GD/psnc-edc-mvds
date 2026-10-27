@@ -27,3 +27,7 @@
 # object storage
 - name: "deploy object storage"
   include_tasks: deploy-stateful-tasks/templates/object-storage.yaml
+
+# PostGIS for the federated catalog's geo: filters
+- name: "enable PostGIS in the federated catalog database"
+  include_tasks: deploy-stateful-tasks/templates/federated-catalog-postgis.yaml

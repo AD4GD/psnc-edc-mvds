@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 include(":launchers:dcp")
 include(":extensions:catalog-node-resolver")
 include(":extensions:catalog-node-management-api")
+include(":extensions:catalog-geo-spatial-filtering")

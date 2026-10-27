@@ -6,10 +6,11 @@ import { MatDialog } from "@angular/material/dialog";
 import { NewPolicyDialogComponent } from "../new-policy-dialog/new-policy-dialog.component";
 import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation-dialog/confirmation-dialog.component";
 import { PolicyDefinition, PolicyDefinitionInput } from "../../../management-api-client/model";
-import { NotificationService, SorterService, UtilService } from '../../services';
+import { NotificationService, UtilService } from '../../services';
 import { PageEvent } from '@angular/material/paginator';
-import { Observable, Subject, forkJoin, of } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { Observable, Subject, Subscription, forkJoin, of } from 'rxjs';
+import { debounceTime, distinctUntilChanged, takeUntil } from 'rxjs/operators';
+import { textSearchCriteria } from '../../../management-api-client/common/query';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
 
 @Component({
@@ -27,6 +28,8 @@ export class PolicyViewComponent implements OnInit, OnDestroy {
   totalPolicies = 0;
   searchText: string = '';
   isUnauthorized = false;
+  private readonly searchChanges = new Subject<string>();
+  private loading?: Subscription;
   private readonly destroy$ = new Subject<void>();
 
   constructor(
@@ -34,7 +37,6 @@ export class PolicyViewComponent implements OnInit, OnDestroy {
     private contractDefinitionService: ContractDefinitionService,
     private notificationService: NotificationService,
     private readonly dialog: MatDialog,
-    private readonly sorterService: SorterService,
     private readonly cdref: ChangeDetectorRef,
     private readonly unauthorizedState: UnauthorizedStateService,
     public readonly utilService: UtilService,
@@ -42,17 +44,19 @@ export class PolicyViewComponent implements OnInit, OnDestroy {
 
   loadPolicies() {
     const { pageIndex, pageSize } = this.paginationState;
-    this.policyService.queryAllPolicies({
+    // a newer search or page supersedes a request still running
+    this.loading?.unsubscribe();
+    this.loading = this.policyService.queryAllPolicies({
       limit: pageSize + 1,
       offset: pageIndex * pageSize,
+      sortField: 'id',
+      filterExpression: textSearchCriteria(this.searchText),
     }).subscribe({
       next: (policies: any[]) => {
         const hasMore = policies.length > pageSize;
         const page = hasMore ? policies.slice(0, pageSize) : policies;
 
-        this.paginationState.pagedList = page.sort((a: any, b: any) =>
-          this.sorterService.naturalSort(a.id, b.id)
-        );
+        this.paginationState.pagedList = page;
         this.paginationState.filteredList = this.paginationState.pagedList;
         this.totalPolicies = hasMore
           ? (pageIndex + 2) * pageSize
@@ -68,6 +72,13 @@ export class PolicyViewComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.searchChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntil(this.destroy$))
+      .subscribe(() => {
+        this.paginationState.pageIndex = 0;
+        this.loadPolicies();
+      });
+
     this.unauthorizedState
       .isUnauthorized$('management')
       .pipe(takeUntil(this.destroy$))
@@ -83,13 +94,13 @@ export class PolicyViewComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.loading?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   }
 
   onSearch() {
-    this.paginationState.pageIndex = 0;
-    this.loadPolicies();
+    this.searchChanges.next(this.searchText.trim());
   }
 
   onPageChange(event: PageEvent) {

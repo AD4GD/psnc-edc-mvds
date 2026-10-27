@@ -37,6 +37,7 @@ import {ContractViewerComponent} from './components/contract-viewer/contract-vie
 import {MatProgressSpinnerModule} from "@angular/material/progress-spinner";
 import {SafePipe} from "./pipes/safe.pipe";
 import {ReplacePipe} from "./pipes/replace.pipe";
+import {AudienceListComponent} from "./components/audience-list/audience-list.component";
 import {AssetEditorDialog} from "./components/asset-editor-dialog/asset-editor-dialog.component";
 import {AssetViewerComponent} from "./components/asset-viewer/asset-viewer.component";
 
@@ -56,6 +57,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 
 
 @NgModule({
@@ -87,7 +89,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
     MatChipsModule,
     MatDatepickerModule,
     MatNativeDateModule,
-    MatTooltipModule
+    MatTooltipModule,
+    MatAutocompleteModule
   ],
   declarations: [
     CatalogBrowserComponent,
@@ -103,6 +106,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
     CatalogBrowserTransferDialog,
     SafePipe,
     ReplacePipe,
+    AudienceListComponent,
     PolicyViewComponent,
     PolicyRuleViewerComponent,
     CatalogBrowserTransferDialog,

@@ -29,6 +29,8 @@ public final class PolicyVocabulary {
             PSNC_POLICY_NAMESPACE + "location", EDC_NAMESPACE + "regionLocation");
     public static final List<String> MEMBERSHIP_KEYS = List.of(
             PSNC_POLICY_NAMESPACE + "membership");
+    public static final List<String> PARTICIPANT_KEYS = List.of(
+            PSNC_POLICY_NAMESPACE + "participant");
 
     // Credential vocabulary: which credential carries the claims the constraints evaluate.
     // Membership proves dataspace membership (profile-derived claims); the user-declared

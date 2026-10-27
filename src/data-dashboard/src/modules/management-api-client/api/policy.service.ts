@@ -5,6 +5,7 @@ import { map } from 'rxjs/operators';
 import { PolicyDefinition, PolicyDefinitionInput, IdResponse, QuerySpec } from '../model';
 import { ManagementRouteService } from '../common/managementRoute.service';
 import { MANAGEMENT_API_CONTEXT } from '../variables';
+import { toJsonLdCriteria } from '../common/query';
 
 @Injectable({
   providedIn: 'root',
@@ -72,6 +73,14 @@ export class PolicyService {
         delete policy[key];
       }
     }
+    // the connector sets the assigner to the participant that owns the policy
+    delete policy['assigner'];
+    const assignee = typeof policy['assignee'] === 'string' ? policy['assignee'].trim() : '';
+    if (assignee) {
+      policy['assignee'] = assignee;
+    } else {
+      delete policy['assignee'];
+    }
     return {
       '@context': ['https://w3id.org/edc/connector/management/v2'],
       '@type': 'PolicyDefinition',
@@ -88,8 +97,8 @@ export class PolicyService {
       permissions:  rawPolicy['permissions']  ?? rawPolicy['permission']  ?? [],
       prohibitions: rawPolicy['prohibitions'] ?? rawPolicy['prohibition'] ?? [],
       obligations:  rawPolicy['obligations']  ?? rawPolicy['obligation']  ?? [],
-      assigner:     rawPolicy['assigner']     ?? rawPolicy['odrl:assigner']  ?? null,
-      assignee:     rawPolicy['assignee']     ?? rawPolicy['odrl:assignee']  ?? null,
+      assigner:     this.toPartyId(rawPolicy['assigner'] ?? rawPolicy['odrl:assigner']),
+      assignee:     this.toPartyId(rawPolicy['assignee'] ?? rawPolicy['odrl:assignee']),
     };
     return {
       ...raw,
@@ -97,6 +106,12 @@ export class PolicyService {
       '@id':  raw['@id'] ?? raw['id'],
       policy,
     };
+  }
+
+  private toPartyId(value: any): string | null {
+    const party = Array.isArray(value) ? value[0] : value;
+    const id = typeof party === 'object' && party !== null ? party['@id'] : party;
+    return typeof id === 'string' && id !== '' ? id : null;
   }
 
   private toJsonLdQuerySpec(querySpec?: QuerySpec): Record<string, any> {
@@ -108,7 +123,7 @@ export class PolicyService {
     };
     if (querySpec?.sortOrder)  body['sortOrder']  = querySpec.sortOrder;
     if (querySpec?.sortField)  body['sortField']  = querySpec.sortField;
-    if (querySpec?.filterExpression?.length) body['filterExpression'] = querySpec.filterExpression;
+    if (querySpec?.filterExpression?.length) body['filterExpression'] = toJsonLdCriteria(querySpec.filterExpression);
     return body;
   }
 }

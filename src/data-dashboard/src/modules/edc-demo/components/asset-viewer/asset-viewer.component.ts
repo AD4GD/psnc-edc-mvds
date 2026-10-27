@@ -6,12 +6,13 @@ import { AssetInput, Asset } from "../../../management-api-client/model";
 import { AssetService, ContractAgreementService } from "../../../management-api-client";
 import { AssetEditorDialog } from "../asset-editor-dialog/asset-editor-dialog.component";
 import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation-dialog/confirmation-dialog.component";
-import { NotificationService, SorterService, UtilService } from "../../services";
+import { NotificationService, UtilService } from "../../services";
 import { PageEvent } from '@angular/material/paginator';
 import { MetadataDisplayComponent } from '../common/metadata-display/metadata-display.component';
 import { METADATA_CONTEXT } from 'src/modules/app/variables';
-import { Observable, Subject, of } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { Observable, Subject, Subscription, of } from 'rxjs';
+import { debounceTime, distinctUntilChanged, takeUntil } from 'rxjs/operators';
+import { textSearchCriteria } from '../../../management-api-client/common/query';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
 
 
@@ -32,6 +33,8 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
   searchText = '';
   isTransferring = false;
   isUnauthorized = false;
+  private readonly searchChanges = new Subject<string>();
+  private loading?: Subscription;
   private readonly destroy$ = new Subject<void>();
 
   constructor(
@@ -40,7 +43,6 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
     private notificationService: NotificationService,
     private readonly dialog: MatDialog,
     private readonly metadataViewDialog: MatDialog,
-    private readonly sorterService: SorterService,
     private readonly cdref: ChangeDetectorRef,
     private readonly unauthorizedState: UnauthorizedStateService,
     public readonly utilService: UtilService,
@@ -48,21 +50,20 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
 
   loadAssets() {
     const { pageIndex, pageSize } = this.paginationState;
-    this.assetService.requestAssets({
+    // a newer search or page supersedes a request still running
+    this.loading?.unsubscribe();
+    this.loading = this.assetService.requestAssets({
       limit: pageSize + 1,   // fetch one extra to detect if there's a next page
       offset: pageIndex * pageSize,
+      sortField: 'id',
+      filterExpression: textSearchCriteria(this.searchText),
     }).subscribe({
       next: (assets: Asset[]) => {
         // If we got pageSize+1 results, there is at least one more page
         const hasMore = assets.length > pageSize;
         const page = hasMore ? assets.slice(0, pageSize) : assets;
 
-        this.paginationState.pagedList = page.sort((a, b) =>
-          this.sorterService.naturalSort(
-            a.properties.optionalValue('edc', 'name') || a.id,
-            b.properties.optionalValue('edc', 'name') || b.id
-          )
-        );
+        this.paginationState.pagedList = page;
         // totalAssets drives the paginator length:
         // show at least up to the next page if there are more results
         this.totalAssets = hasMore
@@ -80,16 +81,14 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
     });
   }
 
-  filterAssets(mainList: Asset[]): Asset[] {
-    return mainList.filter(asset =>
-      (asset.properties.optionalValue<string>('edc', 'name') || '').toLowerCase().includes(this.searchText.toLowerCase()) ||
-      (asset.properties.optionalValue<string>('edc', 'baseUrl') || '').toLowerCase().includes(this.searchText.toLowerCase()) ||
-      this.utilService.searchThroughMetadata(this.findMetadataForAsset(asset), this.searchText) ||
-      asset.id.toLowerCase().includes(this.searchText.toLowerCase())
-    );
-  }
-
   ngOnInit(): void {
+    this.searchChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntil(this.destroy$))
+      .subscribe(() => {
+        this.paginationState.pageIndex = 0;
+        this.loadAssets();
+      });
+
     this.unauthorizedState
       .isUnauthorized$('management')
       .pipe(takeUntil(this.destroy$))
@@ -106,6 +105,7 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.loading?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -115,8 +115,7 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
   }
 
   onSearch() {
-    this.paginationState.pageIndex = 0;
-    this.loadAssets();
+    this.searchChanges.next(this.searchText.trim());
   }
 
   onPageChange(event: PageEvent) {

@@ -21,6 +21,7 @@ include("extensions:psnc-policy-engine")
 include("extensions:data-plane-oauth2-access-token")
 include("extensions:catalog-proxy")
 include("extensions:participant-context-config-seed")
+include("extensions:management-text-search")
 
 // virtual connector — multi-tenant participant context modules (EDC >= 0.17.0)
 include(":extensions:control-plane:tasks:listener:tasks-store-poll-executor")

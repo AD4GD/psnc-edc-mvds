@@ -1,0 +1,34 @@
+// inline-block so that, inside a list item's line, it starts on that line instead of below it
+:host {
+  display: inline-block;
+  vertical-align: top;
+  width: 100%;
+}
+
+.compact {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more-participants {
+  flex: none;
+  white-space: nowrap;
+  cursor: help;
+  text-decoration: underline dotted;
+}
+
+.participant {
+  overflow-wrap: anywhere;
+
+  & + .participant {
+    margin-top: 6px;
+  }
+}

@@ -5,7 +5,10 @@ import { JsonLdObject, Policy } from '@think-it-labs/edc-connector-client';
 import { PolicyPresetType } from '../../models/policy-preset-type';
 import { CUSTOM_PRESET } from 'src/modules/app/policy-presets';
 import { OBLIGATION_RULE, PERMISSION_RULE, PROHIBITION_RULE } from 'src/modules/app/policy-rule-types';
-import { PolicyPresetsService, DateTimeService } from '../../services';
+import { PolicyPresetsService, DateTimeService, CatalogBrowserService } from '../../services';
+import { participantPermission, participantsOfPermission } from '../../models/participant-restriction';
+import { first } from 'rxjs/operators';
+import { COMMA, ENTER } from '@angular/cdk/keycodes';
 
 interface RuleItem {
   presetTypeId: string,
@@ -36,7 +39,13 @@ export class NewPolicyDialogComponent implements OnInit {
   };
 
   addedRulesList: RuleListItem[] = [];
-  
+
+  participants: string[] = [];
+  participantText = '';
+  readonly participantSeparators = [ENTER, COMMA];
+  participantOptions: string[] = [];
+  filteredParticipantOptions: string[] = [];
+
   availablePresetTypes: PolicyPresetType[] = [];
   currentRuleItem: RuleItem | null = null;
 
@@ -46,6 +55,7 @@ export class NewPolicyDialogComponent implements OnInit {
     private dialogRef: MatDialogRef<NewPolicyDialogComponent>,
     private policyPresetsService: PolicyPresetsService,
     private dateTimeService: DateTimeService,
+    private catalogBrowserService: CatalogBrowserService,
     @Optional() @Inject(MAT_DIALOG_DATA) private readonly existingPolicyDefinition: any | null) {
   }
 
@@ -56,6 +66,51 @@ export class NewPolicyDialogComponent implements OnInit {
       this.editMode = true;
       this.prefillFromPolicyDefinition(this.existingPolicyDefinition);
     }
+    this.loadParticipantOptions();
+  }
+
+  // a typed or pasted list becomes chips up to its last separator; the rest stays in the input
+  onParticipantInput(input: HTMLInputElement) {
+    const parts = input.value.split(/[\s,]+/);
+    if (parts.length > 1) {
+      input.value = parts.pop() ?? '';
+      this.addParticipants(parts.join(','));
+    }
+    this.participantText = input.value;
+    this.filterParticipantOptions(this.participantText);
+  }
+
+  /** Adds the DIDs in a typed, pasted or selected text; several can be separated by commas or spaces. */
+  addParticipants(text: string | null | undefined) {
+    for (const did of (text ?? '').split(/[\s,]+/)) {
+      if (did && !this.participants.includes(did)) {
+        this.participants.push(did);
+      }
+    }
+    this.participantText = '';
+    this.filterParticipantOptions('');
+  }
+
+  removeParticipant(did: string) {
+    this.participants = this.participants.filter(participant => participant !== did);
+    this.filterParticipantOptions(this.participantText);
+  }
+
+  filterParticipantOptions(text: string | undefined) {
+    const query = (text ?? '').trim().toLowerCase();
+    this.filteredParticipantOptions = this.participantOptions
+      .filter(id => !this.participants.includes(id) && id.toLowerCase().includes(query));
+  }
+
+  private loadParticipantOptions() {
+    // suggestions only: any DID can still be typed in when the federated catalog is unavailable
+    this.catalogBrowserService.getParticipantIds().pipe(first()).subscribe({
+      next: ids => {
+        this.participantOptions = ids;
+        this.filterParticipantOptions(this.participantText);
+      },
+      error: err => console.warn('Could not load participants for the suggestions', err)
+    });
   }
 
   private prefillFromPolicyDefinition(policyDefinition: any): void {
@@ -63,12 +118,17 @@ export class NewPolicyDialogComponent implements OnInit {
     this.policyDefinition['@id'] = this.policyDefinition.id;
 
     const existingPolicy = policyDefinition.policy ?? {};
-    this.policy.assigner = existingPolicy.assigner ?? undefined;
-    this.policy.assignee = existingPolicy.assignee ?? undefined;
+    // a single ODRL assignee from before participant lists is converted to the list when the policy is saved
+    this.addParticipants(existingPolicy.assignee);
+    const permissions = this.toRuleArray(existingPolicy.permissions ?? existingPolicy.permission).filter(rule => {
+      const participants = participantsOfPermission(rule);
+      participants?.forEach(did => this.addParticipants(did));
+      return !participants;
+    });
 
     // existing rules are shown as raw ODRL items; they can be removed and new ones added
     const ruleGroups = [
-      { rules: this.toRuleArray(existingPolicy.permissions ?? existingPolicy.permission), typeId: PERMISSION_RULE.id },
+      { rules: permissions, typeId: PERMISSION_RULE.id },
       { rules: this.toRuleArray(existingPolicy.prohibitions ?? existingPolicy.prohibition), typeId: PROHIBITION_RULE.id },
       { rules: this.toRuleArray(existingPolicy.obligations ?? existingPolicy.obligation), typeId: OBLIGATION_RULE.id },
     ];
@@ -200,6 +260,15 @@ export class NewPolicyDialogComponent implements OnInit {
     this.policy.permission = rulesDictionary[PERMISSION_RULE.id];
     this.policy.prohibition = rulesDictionary[PROHIBITION_RULE.id];
     this.policy.obligation = rulesDictionary[OBLIGATION_RULE.id];
+
+    // a DID typed without pressing Enter still counts
+    this.addParticipants(this.participantText);
+    // the participants go into a constraint: an ODRL assignee holds a single participant
+    delete this.policy.assignee;
+    const restriction = participantPermission(this.participants);
+    if (restriction) {
+      this.policy.permission.push(restriction);
+    }
 
     const USE_PERMISSION = [{ action: 'use' }];
 

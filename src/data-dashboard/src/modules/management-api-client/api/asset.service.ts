@@ -5,6 +5,7 @@ import { map } from 'rxjs/operators';
 import { AssetInput, Asset, IdResponse, QuerySpec } from '../model';
 import { MANAGEMENT_API_CONTEXT } from '../variables';
 import { ManagementRouteService } from '../common/managementRoute.service';
+import { toJsonLdCriteria } from '../common/query';
 
 @Injectable({
   providedIn: 'root',
@@ -103,7 +104,7 @@ export class AssetService {
       body['sortField'] = querySpec.sortField;
     }
     if (querySpec?.filterExpression?.length) {
-      body['filterExpression'] = querySpec.filterExpression;
+      body['filterExpression'] = toJsonLdCriteria(querySpec.filterExpression);
     }
     return body;
   }

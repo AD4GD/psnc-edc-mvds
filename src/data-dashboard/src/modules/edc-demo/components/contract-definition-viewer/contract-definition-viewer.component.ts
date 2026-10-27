@@ -5,11 +5,12 @@ import { MatDialog } from '@angular/material/dialog';
 import { ContractDefinitionEditorDialog } from '../contract-definition-editor-dialog/contract-definition-editor-dialog.component';
 import { ContractDefinitionService } from "../../../management-api-client";
 import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation-dialog/confirmation-dialog.component";
-import { NotificationService, SorterService, UtilService } from "../../services";
+import { NotificationService, UtilService } from "../../services";
 import { ContractDefinitionInput } from "../../../management-api-client/model"
 import { PageEvent } from '@angular/material/paginator';
-import { Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { Subject, Subscription } from 'rxjs';
+import { debounceTime, distinctUntilChanged, takeUntil } from 'rxjs/operators';
+import { textSearchCriteria } from '../../../management-api-client/common/query';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
 
 
@@ -28,13 +29,14 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
   totalContractDefinitions = 0;
   searchText = '';
   isUnauthorized = false;
+  private readonly searchChanges = new Subject<string>();
+  private loading?: Subscription;
   private readonly destroy$ = new Subject<void>();
 
   constructor(
     private contractDefinitionService: ContractDefinitionService,
     private notificationService: NotificationService,
     private readonly dialog: MatDialog,
-    private readonly sorterService: SorterService,
     private readonly cdref: ChangeDetectorRef,
     private readonly unauthorizedState: UnauthorizedStateService,
     public readonly utilService: UtilService,
@@ -42,17 +44,19 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
 
   loadContractDefinitions() {
     const { pageIndex, pageSize } = this.paginationState;
-    this.contractDefinitionService.queryAllContractDefinitions({
+    // a newer search or page supersedes a request still running
+    this.loading?.unsubscribe();
+    this.loading = this.contractDefinitionService.queryAllContractDefinitions({
       limit: pageSize + 1,
       offset: pageIndex * pageSize,
+      sortField: 'id',
+      filterExpression: textSearchCriteria(this.searchText),
     }).subscribe({
       next: (contractDefinitions: any[]) => {
         const hasMore = contractDefinitions.length > pageSize;
         const page = hasMore ? contractDefinitions.slice(0, pageSize) : contractDefinitions;
 
-        this.paginationState.pagedList = page.sort((a: any, b: any) =>
-          this.sorterService.naturalSort(a.id, b.id)
-        );
+        this.paginationState.pagedList = page;
         this.paginationState.filteredList = this.paginationState.pagedList;
         this.totalContractDefinitions = hasMore
           ? (pageIndex + 2) * pageSize
@@ -69,6 +73,13 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.searchChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntil(this.destroy$))
+      .subscribe(() => {
+        this.paginationState.pageIndex = 0;
+        this.loadContractDefinitions();
+      });
+
     this.unauthorizedState
       .isUnauthorized$('management')
       .pipe(takeUntil(this.destroy$))
@@ -84,13 +95,13 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.loading?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   }
 
   onSearch() {
-    this.paginationState.pageIndex = 0;
-    this.loadContractDefinitions();
+    this.searchChanges.next(this.searchText.trim());
   }
 
   onPageChange(event: PageEvent) {

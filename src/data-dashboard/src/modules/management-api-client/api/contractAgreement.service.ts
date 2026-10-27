@@ -20,6 +20,7 @@ import { CONNECTOR_MANAGEMENT_API } from '../../app/variables';
 import { TokenClaimsService } from '../../app/auth/token-claims.service';
 import { MANAGEMENT_API_CONTEXT } from '../variables';
 import { ManagementRouteService } from '../common/managementRoute.service';
+import { toJsonLdCriteria } from '../common/query';
 
 @Injectable({
   providedIn: 'root'
@@ -63,6 +64,7 @@ export class ContractAgreementService {
       '@context': [MANAGEMENT_API_CONTEXT],
       '@type': 'QuerySpec',
       ...querySpec,
+      filterExpression: toJsonLdCriteria(querySpec?.filterExpression),
     };
   }
 }

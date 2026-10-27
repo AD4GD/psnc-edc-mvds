@@ -42,6 +42,13 @@ Afterwards (passwords `edc`, Keycloak consoles `admin` / `edc`):
 | Virtual connector dashboard | http://virtual.dashboard.localhost | `superuser` (provisioner), `psnc` (tenant) |
 | Mail sent by the stack | http://mailpit.localhost | |
 
+### Federated Catalog database
+
+The catalog's database runs `postgis/postgis` in the volume `federated-catalog-postgis`, because its
+`geo:` filters need PostGIS. A stack created before that starts the catalog on an empty database, and
+the hub registers crawl targets only when a participant onboards, so the catalog stays empty: recreate
+the data space with `./devstack down -v && ./devstack up -d && ./configure-dataspace`.
+
 ## Possible commands
 ### Docker commands
 All of below scripts can take arguments that are compatible with `docker compose` 

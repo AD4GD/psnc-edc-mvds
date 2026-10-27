@@ -1,0 +1,17 @@
+<div *ngIf="compact; else fullList" class="compact">
+  <span #summaryText
+        class="summary"
+        [matTooltip]="utilService.shouldShowTooltip(summaryText, summary) ? summary : ''"
+        matTooltipPosition="below"
+        matTooltipClass="long-text-tooltip">{{ summary }}</span>
+  <span *ngIf="moreCount"
+        class="more-participants"
+        [matTooltip]="everyone"
+        matTooltipPosition="below"
+        matTooltipClass="long-text-tooltip">+{{ moreCount }} more</span>
+</div>
+
+<ng-template #fullList>
+  <div *ngIf="heading">{{ heading }}</div>
+  <div *ngFor="let participant of participants" class="participant">{{ participant }}</div>
+</ng-template>

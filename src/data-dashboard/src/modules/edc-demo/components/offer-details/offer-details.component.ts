@@ -19,6 +19,7 @@ import { DATASET_CONTEXT, METADATA_CONTEXT, STORAGE_TYPE } from 'src/modules/app
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
 import { CatalogBrowserTransferDialog } from '../catalog-browser-transfer-dialog/catalog-browser-transfer-dialog.component';
 import { ContractOffer } from '../../models/contract-offer';
+import { toBareRules } from '../../models/odrl-rules';
 import { TransferProcessStates } from '../../models/transfer-process-states';
 import { CatalogBrowserService, NotificationService, UtilService } from '../../services';
 
@@ -184,9 +185,9 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         const obligation  = toArray(this.offer.policy.obligation);
 
         const policyFields: Record<string, any> = {};
-        policyFields['permission']  = permission.length  > 0 ? this.normalizeRules(permission)  : USE_PERMISSION;
-        policyFields['prohibition'] = prohibition.length > 0 ? this.normalizeRules(prohibition) : USE_PERMISSION;
-        if (obligation.length > 0) policyFields['obligation'] = this.normalizeRules(obligation);
+        policyFields['permission']  = permission.length  > 0 ? toBareRules(permission)  : USE_PERMISSION;
+        policyFields['prohibition'] = prohibition.length > 0 ? toBareRules(prohibition) : USE_PERMISSION;
+        if (obligation.length > 0) policyFields['obligation'] = toBareRules(obligation);
 
         const originator = this.offer.originator.includes('2025-1') ? 
                             this.offer.originator : 
@@ -320,64 +321,12 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         return messages || error?.message || 'Unknown error';
     }
 
-    private normalizeRules(rules: any): any[] {
-    return this.asArray(rules).map((rule: any) => this.normalizeRule(rule));
-  }
-
   private asArray<T>(value: T | T[] | null | undefined): T[] {
     if (value == null) {
       return [];
     }
 
     return Array.isArray(value) ? value : [value];
-  }
-
-  private normalizeRule(rawRule: any): any {
-    if (!rawRule) {
-      return rawRule;
-    }
-
-    const normalized: any = {};
-
-    for (const [key, value] of Object.entries(rawRule)) {
-      if (key === 'odrl:action' || key === 'action') {
-        normalized.action = this.normalizeOdrlValue(value);
-        continue;
-      }
-
-      if (key.startsWith('odrl:')) {
-        normalized[this.stripPrefix(key)] = this.normalizeOdrlValue(value);
-        continue;
-      }
-
-      normalized[key] = this.normalizeOdrlValue(value);
-    }
-
-    return normalized;
-  }
-
-  private normalizeOdrlValue(value: any): any {
-    if (value == null) {
-      return value;
-    }
-
-    if (typeof value === 'string') {
-      return this.stripPrefix(value);
-    }
-
-    if (Array.isArray(value)) {
-      return value.map((x) => this.normalizeOdrlValue(x));
-    }
-
-    if (typeof value === 'object' && '@id' in value) {
-      return this.stripPrefix(value['@id']);
-    }
-
-    return value;
-  }
-
-  private stripPrefix(value: string): string {
-    return value.includes(':') ? value.split(':').pop()! : value;
   }
 
     onTransferClicked(): void {

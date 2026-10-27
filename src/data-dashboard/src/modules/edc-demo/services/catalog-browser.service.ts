@@ -3,6 +3,7 @@ import {Inject, Injectable} from '@angular/core';
 import {asyncScheduler, EMPTY, Observable, scheduled} from 'rxjs';
 import {catchError, map, reduce} from 'rxjs/operators';
 import {Catalog} from '../models/catalog';
+import {CatalogFilter, CatalogPage} from '../models/catalog-filter';
 import {ContractOffer} from '../models/contract-offer';
 import {
   ContractNegotiationService,
@@ -22,7 +23,7 @@ import {
   TransferProcess,
   TransferProcessInput
 } from "../../management-api-client/model";
-import { EdcConnectorClient } from '@think-it-labs/edc-connector-client';
+import { CriterionInput, EdcConnectorClient } from '@think-it-labs/edc-connector-client';
 import { ManagementRouteService } from 'src/modules/management-api-client/common/managementRoute.service';
 
 
@@ -56,29 +57,13 @@ export class CatalogBrowserService {
     private tokenClaims: TokenClaimsService
   ) { }
 
-  getContractOffers(): Observable<ContractOffer[]> {
-    const querySpec = {
-      // TODO: add pagination
-      limit: QUERY_LIMIT,
-      offset: 0,
-      sortOrder: "DESC" as const
-    };
-
-    const catalogs$: Observable<any[]> = this.isCatalogProxyUrl(this.catalogApiUrl)
-      ? this.httpClient
-          .post<any | any[]>(this.catalogApiUrl, querySpec, {
-            headers: this.buildCatalogRequestAuthHeaders()
-          })
-          .pipe(map(c => (Array.isArray(c) ? c : [c])))
-      : scheduled(this.edcConnectorClient.federatedCatalog.queryAll(querySpec), asyncScheduler);
-
+  getContractOffers(filter: CatalogFilter = {}, page?: CatalogPage): Observable<ContractOffer[]> {
     // NOTE: The Federated Catalog returns *compacted* JSON-LD (e.g. keys like "dcat:dataset"
     // and @vocab terms like "name"), not expanded-IRI keys.
     const dcatPrefix = "dcat:";
     const odrlPrefix = "odrl:";
-    const dspacePrefix = "https://w3id.org/dspace/2025/1/";
 
-    return catalogs$
+    return this.queryCatalogs(this.toFilterExpression(filter, page), page)
       .pipe(map(catalogs => catalogs.map(catalog => {
         const arr = Array<ContractOffer>();
         let datasets = this.getItemProperties(catalog, "dataset", dcatPrefix);
@@ -120,17 +105,15 @@ export class CatalogBrowserService {
             "@type": "Set", //TODO Use TypeEnum https://github.com/Think-iT-Labs/edc-connector-client/issues/103
             "@context" : "http://www.w3.org/ns/odrl.jsonld",
             "uid": hasPolicy["@id"],
-            "assignee": hasPolicy["assignee"],
-            "assigner": hasPolicy["assigner"],
+            "assignee": this.getPartyId(hasPolicy, "assignee"),
+            "assigner": this.getPartyId(hasPolicy, "assigner"),
             "obligation": this.getItemProperties(hasPolicy, "obligation", odrlPrefix),
             "permission": this.getItemProperties(hasPolicy, "permission", odrlPrefix),
             "prohibition": this.getItemProperties(hasPolicy, "prohibition", odrlPrefix),
             "target": this.getItemProperty(hasPolicy, "target", odrlPrefix)
           };
 
-          const participantId = this.getItemProperty(catalog, "participantId", dspacePrefix) ?
-            this.getItemProperty(catalog, "participantId", dspacePrefix)["@id"] :
-            this.getItemProperty(catalog, "participantId", "dspace:");
+          const participantId = this.getCatalogParticipantId(catalog) ?? '';
 
           const newContractOffer: ContractOffer = {
             assetId: assetId,
@@ -155,6 +138,68 @@ export class CatalogBrowserService {
         }
         return acc;
       }, new Array<ContractOffer>()));
+  }
+
+  /** Participant ids (DIDs) of every catalog the federated catalog knows, including catalogs without offers. */
+  getParticipantIds(): Observable<string[]> {
+    return this.queryCatalogs().pipe(
+      map(catalogs => catalogs
+        .map(catalog => this.getCatalogParticipantId(catalog))
+        .filter((id): id is string => typeof id === "string" && id.trim() !== "")),
+      map(ids => [...new Set(ids)].sort())
+    );
+  }
+
+  private queryCatalogs(filterExpression: CriterionInput[] = [], page?: CatalogPage): Observable<any[]> {
+    const querySpec = {
+      limit: page?.limit ?? QUERY_LIMIT,
+      offset: page?.offset ?? 0,
+      sortOrder: "DESC" as const,
+      filterExpression
+    };
+
+    return this.isCatalogProxyUrl(this.catalogApiUrl)
+      ? this.httpClient
+          .post<any | any[]>(this.catalogApiUrl, { "@context": [MANAGEMENT_API_CONTEXT], "@type": "QuerySpec", ...querySpec }, {
+            headers: this.buildCatalogRequestAuthHeaders()
+          })
+          .pipe(map(c => (Array.isArray(c) ? c : [c])))
+      : scheduled(this.edcConnectorClient.federatedCatalog.queryAll(querySpec), asyncScheduler);
+  }
+
+  // operators of the Federated Catalog's catalog-geo-spatial-filtering extension; the management context
+  // defines operandLeft/operator/operandRight only for criteria typed as "Criterion"
+  private toFilterExpression(filter: CatalogFilter, page?: CatalogPage): CriterionInput[] {
+    const criteria: (CriterionInput & { "@type": string })[] = [];
+    if (page) {
+      // limit/offset then count datasets, one per returned catalog, instead of whole provider catalogs
+      criteria.push({ "@type": "Criterion", operandLeft: "*", operator: "page:datasets", operandRight: "true" });
+    }
+    const text = filter.text?.trim();
+    if (text) {
+      criteria.push({ "@type": "Criterion", operandLeft: "*", operator: "text:contains", operandRight: text });
+    }
+    if (filter.location) {
+      criteria.push({
+        "@type": "Criterion",
+        operandLeft: "metadata.dct:spatial",
+        operator: `geo:${filter.location.relation}`,
+        operandRight: filter.location.wkt
+      });
+    }
+    return criteria;
+  }
+
+  private getCatalogParticipantId(catalog: any): string | undefined {
+    const expanded = this.getItemProperty(catalog, "participantId", "https://w3id.org/dspace/2025/1/");
+    return expanded ? expanded["@id"] : this.getItemProperty(catalog, "participantId", "dspace:");
+  }
+
+  // ODRL parties come compacted as a plain string or as {"@id": ...}, under "assignee" or "odrl:assignee"
+  private getPartyId(policy: any, party: "assignee" | "assigner"): string | undefined {
+    const value = this.getItemProperty(policy, party, "odrl:");
+    const id = typeof value === "object" && value !== null ? value["@id"] : value;
+    return typeof id === "string" && id !== "" ? id : undefined;
   }
 
   private isCatalogProxyUrl(url: string | undefined | null): boolean {
@@ -342,8 +387,8 @@ export class CatalogBrowserService {
       "@type": "Set",
       "@context": "http://www.w3.org/ns/odrl.jsonld",
       "uid": hasPolicy?.["@id"] ?? datasetId,
-      "assignee": hasPolicy?.["assignee"],
-      "assigner": hasPolicy?.["assigner"],
+      "assignee": this.getPartyId(hasPolicy, "assignee"),
+      "assigner": this.getPartyId(hasPolicy, "assigner"),
       "obligation": this.getItemProperties(hasPolicy, "obligation", odrlPrefix),
       "permission": this.getItemProperties(hasPolicy, "permission", odrlPrefix),
       "prohibition": this.getItemProperties(hasPolicy, "prohibition", odrlPrefix),

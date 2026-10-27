@@ -22,6 +22,8 @@ DSP_VERSION_PATH = "2025-1"
 UNCONSTRAINED_USE = [{"action": "use"}]
 
 _NS_PREFIX = {DCAT_NS: "dcat:", ODRL_NS: "odrl:", DSPACE_NS: "dspace:", EDC_NS: "edc:"}
+# a catalog compacts a one-element list to the element; contract requests need the list
+_ODRL_LIST_TERMS = {"constraint", "duty", "refinement", "and", "or", "xone", "andSequence"}
 
 
 class DataspaceError(AssertionError):
@@ -58,6 +60,11 @@ def jsonld_get(item, term: str, *namespaces: str):
     return None
 
 
+def party(policy: dict, role: str):
+    """An ODRL party (assigner/assignee) of a policy: a plain DID or {"@id": did}, depending on the serializer."""
+    return jsonld_value(jsonld_get(policy, role, ODRL_NS))
+
+
 def with_dsp_version(address: str) -> str:
     """Catalog originators come without the protocol-version segment DSP calls need."""
     address = address.rstrip("/")
@@ -66,7 +73,8 @@ def with_dsp_version(address: str) -> str:
 
 def rules(permission=None, prohibition=None, obligation=None) -> dict:
     """ODRL rule lists as the v5beta API accepts them: it validates the raw JSON against a
-    schema that rejects empty lists and prefixed terms, while v3 accepts both."""
+    schema that rejects empty lists, prefixed terms and a single constraint given as an object,
+    while v3 accepts all three."""
     lists = {"permission": permission, "prohibition": prohibition, "obligation": obligation}
     return {key: bare_odrl(value) for key, value in lists.items() if value}
 
@@ -78,7 +86,8 @@ def bare_odrl(value):
     if isinstance(value, dict):
         if set(value) == {"@id"}:
             return bare_odrl(value["@id"])
-        return {bare_odrl(key): bare_odrl(item) for key, item in value.items()}
+        bare = {bare_odrl(key): bare_odrl(item) for key, item in value.items()}
+        return {key: as_list(item) if key in _ODRL_LIST_TERMS else item for key, item in bare.items()}
     if isinstance(value, str):
         for prefix in ("odrl:", ODRL_NS):
             if value.startswith(prefix):
@@ -138,25 +147,43 @@ class Participant:
 
     # --- provider side ---
 
-    def publish(self, asset_id: str, base_url: str):
-        """Asset + unconstrained "use" policy + contract definition, so the asset shows up in catalogs."""
+    def publish(self, asset_id: str, base_url: str, contract_parties: dict = None,
+                contract_permission: list = None, metadata: dict = None):
+        """Asset + unconstrained "use" policy + contract definition, so the asset shows up in catalogs.
+        ODRL parties ({"assignee": did, ...}) and permissions other than an unconstrained "use" go into a separate
+        contract policy, {asset_id}-contract-policy.
+        metadata (JSON-LD with its own @context) becomes the asset's "metadata" property."""
+        properties = {"name": asset_id, "contenttype": "application/json"}
+        if metadata:
+            properties["metadata"] = metadata
         self.call("POST", "/assets", {
             "@context": MANAGEMENT_CONTEXT, "@type": "Asset", "@id": asset_id,
-            "properties": {"name": asset_id, "contenttype": "application/json"},
+            "properties": properties,
             "dataAddress": {"type": "HttpData", "baseUrl": base_url,
                             "proxyPath": "true", "proxyQueryParams": "true"},
         })
-        self.call("POST", "/policydefinitions", {
-            "@context": MANAGEMENT_CONTEXT, "@type": "PolicyDefinition", "@id": f"{asset_id}-policy",
-            "policy": {"@context": ODRL_CONTEXT, "@type": "Set",
-                       **rules(permission=UNCONSTRAINED_USE, prohibition=UNCONSTRAINED_USE)},
-        })
+        access_policy_id = contract_policy_id = f"{asset_id}-policy"
+        self.create_policy(access_policy_id)
+        if contract_parties or contract_permission:
+            contract_policy_id = f"{asset_id}-contract-policy"
+            self.create_policy(contract_policy_id, contract_parties, contract_permission)
         self.call("POST", "/contractdefinitions", {
             "@context": MANAGEMENT_CONTEXT, "@type": "ContractDefinition", "@id": f"{asset_id}-contract",
-            "accessPolicyId": f"{asset_id}-policy", "contractPolicyId": f"{asset_id}-policy",
+            "accessPolicyId": access_policy_id, "contractPolicyId": contract_policy_id,
             "assetsSelector": [{"@type": "Criterion", "operandLeft": f"{EDC_NS}id",
                                 "operator": "in", "operandRight": [asset_id]}],
         })
+
+    def create_policy(self, policy_id: str, parties: dict = None, permission: list = None):
+        self.call("POST", "/policydefinitions", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "PolicyDefinition", "@id": policy_id,
+            "policy": {"@context": ODRL_CONTEXT, "@type": "Set", **(parties or {}),
+                       **rules(permission=permission or UNCONSTRAINED_USE, prohibition=UNCONSTRAINED_USE)},
+        })
+
+    def policy(self, policy_id: str) -> dict:
+        """The ODRL policy of a stored policy definition."""
+        return jsonld_get(self.call("GET", f"/policydefinitions/{quote(policy_id, safe='')}"), "policy")
 
     def unpublish(self, asset_id: str):
         """Take the offer out of the catalog; the asset stays because agreements reference it."""
@@ -209,6 +236,14 @@ class Participant:
         edr = self.call("GET", f"/{transfer_id}/dataaddress", base=self.edrs)
         return {key: jsonld_value(jsonld_get(edr, key)) for key in ("endpoint", "authorization")}
 
+    def proxied_dataset_ids(self, catalog_proxy_url: str, filter_expression: list, limit: int = 1000, offset: int = 0) -> list:
+        """Dataset ids of a Federated Catalog query sent through this connector's catalog-proxy, as the dashboard does."""
+        r = requests.post(catalog_proxy_url, headers=self._headers(), timeout=30,
+                          data=json.dumps(catalog_query(filter_expression, limit, offset)))
+        if not r.ok:
+            raise DataspaceError(f"{self.name}: catalog-proxy query -> HTTP {r.status_code}: {r.text[:500]}")
+        return dataset_ids_in(r.json())
+
 
 class FederatedCatalog:
     def __init__(self, catalog_url: str):
@@ -217,11 +252,33 @@ class FederatedCatalog:
     def find_offer(self, asset_id: str, timeout: float) -> dict:
         """Wait until a crawl has picked the asset up and return what negotiating it needs."""
         def lookup():
-            r = requests.post(self.url, timeout=30, headers={"Content-Type": "application/json"}, data=json.dumps(
-                {"@context": MANAGEMENT_CONTEXT, "@type": "QuerySpec", "offset": 0, "limit": 1000}))
+            r = requests.post(self.url, timeout=30, headers={"Content-Type": "application/json"},
+                              data=json.dumps(catalog_query()))
             return offer_in(r.json(), asset_id) if r.ok else None
 
         return poll(f"'{asset_id}' in the Federated Catalog", lookup, timeout, interval=5)
+
+    def dataset_ids(self, filter_expression: list, limit: int = 1000, offset: int = 0) -> list:
+        """Dataset ids in response order (catalog by catalog)."""
+        r = requests.post(self.url, timeout=30, headers={"Content-Type": "application/json"},
+                          data=json.dumps(catalog_query(filter_expression, limit, offset)))
+        if not r.ok:
+            raise DataspaceError(f"Federated Catalog query -> HTTP {r.status_code}: {r.text[:500]}")
+        return dataset_ids_in(r.json())
+
+
+def catalog_query(filter_expression: list = None, limit: int = 1000, offset: int = 0) -> dict:
+    # the management context defines operandLeft/operator/operandRight only for typed criteria
+    criteria = [{"@type": "Criterion", **criterion} for criterion in filter_expression or []]
+    return {"@context": MANAGEMENT_CONTEXT, "@type": "QuerySpec", "offset": offset, "limit": limit,
+            "filterExpression": criteria}
+
+
+def dataset_ids_in(catalogs) -> list:
+    return [dataset["@id"]
+            for catalog in as_list(catalogs)
+            for dataset in as_list(jsonld_get(catalog, "dataset", DCAT_NS))
+            if isinstance(dataset, dict) and "@id" in dataset]
 
 
 def offer_in(catalogs, asset_id: str):
@@ -239,6 +296,8 @@ def offer_in(catalogs, asset_id: str):
                 "offer_id": policy["@id"],
                 "provider_id": jsonld_value(jsonld_get(catalog, "participantId", DSPACE_NS, EDC_NS)),
                 "counter_party_address": with_dsp_version(originator),
+                "assigner": party(policy, "assigner"),
+                "assignee": party(policy, "assignee"),
                 "permission": as_list(jsonld_get(policy, "permission", ODRL_NS)),
                 "prohibition": as_list(jsonld_get(policy, "prohibition", ODRL_NS)),
                 "obligation": as_list(jsonld_get(policy, "obligation", ODRL_NS)),

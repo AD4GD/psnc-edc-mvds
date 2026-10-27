@@ -7,13 +7,13 @@
         <mat-label>Search catalog</mat-label>
         <input (input)="onSearch()" [(ngModel)]="searchText" matInput [disabled]="isUnauthorized">
         <mat-icon matPrefix>search</mat-icon>
-        <button (click)="searchText=''; onSearch()" *ngIf="searchText && !isUnauthorized" mat-icon-button matSuffix>
+        <button (click)="clearSearch()" *ngIf="searchText && !isUnauthorized" mat-icon-button matSuffix>
           <mat-icon>close</mat-icon>
         </button>
       </mat-form-field>
-  
+
       <mat-paginator *ngIf="!isUnauthorized"
-        [length]="paginationState.filteredList.length"
+        [length]="totalOffers"
         [hidePageSize]="false"
         [pageIndex]="paginationState.pageIndex"
         [pageSize]="paginationState.pageSize"
@@ -22,7 +22,80 @@
       />
     </div>
 
-    <div fxLayout="row wrap" fxLayoutAlign="start start">
+    <mat-expansion-panel class="location-panel">
+      <mat-expansion-panel-header>
+        <mat-panel-title>
+          <mat-icon class="location-icon">place</mat-icon>
+          Filter by location
+        </mat-panel-title>
+        <mat-panel-description>{{ appliedLocation?.summary || 'Any location' }}</mat-panel-description>
+      </mat-expansion-panel-header>
+
+      <div class="location-form">
+        <mat-form-field class="location-field-wide">
+          <mat-label>Filter by</mat-label>
+          <mat-select [(ngModel)]="locationMode">
+            <mat-option value="area">Area (bounding box)</mat-option>
+            <mat-option value="point">Point</mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <ng-container *ngIf="locationMode === 'area'">
+          <mat-form-field class="location-field-wide">
+            <mat-label>Datasets that</mat-label>
+            <mat-select [(ngModel)]="locationRelation">
+              <mat-option value="intersects">Overlap the area</mat-option>
+              <mat-option value="within">Lie inside the area</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field class="location-field">
+            <mat-label>West (lon)</mat-label>
+            <input [(ngModel)]="west" matInput type="number" min="-180" max="180" step="any">
+          </mat-form-field>
+          <mat-form-field class="location-field">
+            <mat-label>South (lat)</mat-label>
+            <input [(ngModel)]="south" matInput type="number" min="-90" max="90" step="any">
+          </mat-form-field>
+          <mat-form-field class="location-field">
+            <mat-label>East (lon)</mat-label>
+            <input [(ngModel)]="east" matInput type="number" min="-180" max="180" step="any">
+          </mat-form-field>
+          <mat-form-field class="location-field">
+            <mat-label>North (lat)</mat-label>
+            <input [(ngModel)]="north" matInput type="number" min="-90" max="90" step="any">
+          </mat-form-field>
+        </ng-container>
+
+        <ng-container *ngIf="locationMode === 'point'">
+          <mat-form-field class="location-field">
+            <mat-label>Longitude</mat-label>
+            <input [(ngModel)]="longitude" matInput type="number" min="-180" max="180" step="any">
+          </mat-form-field>
+          <mat-form-field class="location-field">
+            <mat-label>Latitude</mat-label>
+            <input [(ngModel)]="latitude" matInput type="number" min="-90" max="90" step="any">
+          </mat-form-field>
+        </ng-container>
+
+        <div class="location-actions">
+          <button (click)="applyLocationFilter()" color="accent" mat-stroked-button>
+            <mat-icon>filter_alt</mat-icon> Apply
+          </button>
+          <button (click)="clearLocationFilter()" mat-stroked-button>
+            <mat-icon>filter_alt_off</mat-icon> Clear
+          </button>
+        </div>
+      </div>
+      <div *ngIf="locationError" class="location-error">{{ locationError }}</div>
+    </mat-expansion-panel>
+
+    <mat-progress-bar *ngIf="isLoading" class="loading-bar" color="accent" mode="indeterminate"></mat-progress-bar>
+
+    <div *ngIf="!isLoading && paginationState.pagedList.length === 0" class="no-offers">
+      No offers match the current filters.
+    </div>
+
+    <div class="offer-grid">
         <mat-card
           *ngFor="let contractOffer of paginationState.pagedList; trackBy: trackByAssetId"
           class="asset-card clickable"
@@ -83,6 +156,13 @@
                         >
                           {{contractOffer.originator}}
                         </div>
+                    </mat-list-item>
+                    <mat-list-item>
+                      <mat-icon matListItemIcon>group</mat-icon>
+                      <div class="asset-property-name" matListItemTitle>Available to</div>
+                      <div matListItemLine>
+                        <audience-list [policy]="contractOffer.policy" [compact]="true"></audience-list>
+                      </div>
                     </mat-list-item>
                 </mat-list>
             </mat-card-content>

@@ -7,18 +7,28 @@
     <input [(ngModel)]="policyDefinition.id" [disabled]="editMode" matInput required>
   </mat-form-field>
 
-  <!--  Assigner / Assignee-->
-  <div>
-    <mat-form-field class="form-field form-field-half" id="form-field-asignee">
-      <mat-label>Assignee</mat-label>
-      <input [(ngModel)]="policy.assignee" matInput>
-    </mat-form-field>
-
-    <mat-form-field class="form-field form-field-half" id="form-field-assigner">
-      <mat-label>Assigner</mat-label>
-      <input [(ngModel)]="policy.assigner" matInput>
-    </mat-form-field>
-  </div>
+  <mat-form-field class="form-field-stretch" color="accent" id="form-field-participants">
+    <mat-label>Available to (participant DIDs)</mat-label>
+    <mat-chip-grid #participantChips aria-label="Participants this policy applies to">
+      <mat-chip-row *ngFor="let participant of participants" (removed)="removeParticipant(participant)">
+        {{ participant }}
+        <button matChipRemove [attr.aria-label]="'Remove ' + participant">
+          <mat-icon>cancel</mat-icon>
+        </button>
+      </mat-chip-row>
+      <input #participantInput (input)="onParticipantInput(participantInput)"
+             [matChipInputFor]="participantChips" [matChipInputSeparatorKeyCodes]="participantSeparators"
+             (matChipInputTokenEnd)="addParticipants($event.value); $event.chipInput.clear()"
+             [matAutocomplete]="participantOptions" [placeholder]="participants.length ? '' : 'All participants'">
+    </mat-chip-grid>
+    <mat-autocomplete #participantOptions="matAutocomplete"
+                      (optionSelected)="addParticipants($event.option.value); participantInput.value = ''">
+      <mat-option *ngFor="let participantId of filteredParticipantOptions" [value]="participantId">
+        {{ participantId }}
+      </mat-option>
+    </mat-autocomplete>
+    <mat-hint>The participants this policy applies to. Leave empty for all participants.</mat-hint>
+  </mat-form-field>
 
   <div>
     <div>

@@ -2,7 +2,9 @@ package com.psnc.connector.policy;
 
 import com.psnc.connector.policy.functions.CredentialClaimConstraintFunction;
 import com.psnc.connector.policy.functions.MembershipConstraintFunction;
+import com.psnc.connector.policy.functions.ParticipantConstraintFunction;
 import com.psnc.connector.policy.functions.TimeIntervalConstraintFunction;
+import com.psnc.connector.policy.party.AssigneeValidator;
 import org.eclipse.edc.connector.controlplane.catalog.spi.policy.CatalogPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.spi.policy.ContractNegotiationPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.spi.policy.TransferProcessPolicyContext;
@@ -30,6 +32,7 @@ import static com.psnc.connector.policy.PolicyVocabulary.LOCATION_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_CREDENTIAL_TYPE;
 import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.ODRL_USE_ACTION;
+import static com.psnc.connector.policy.PolicyVocabulary.PARTICIPANT_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.PURPOSE_CLAIM;
 import static com.psnc.connector.policy.PolicyVocabulary.PURPOSE_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.REGION_CLAIM;
@@ -52,6 +55,9 @@ import static org.eclipse.edc.connector.policy.monitor.spi.PolicyMonitorContext.
  * All functions are registered for permissions, prohibitions and duties, and implement
  * {@code AtomicConstraintRuleFunction#validate}, so malformed policy definitions are rejected by the
  * Management API's policy validation instead of failing silently at evaluation time.
+ * <p>
+ * In the three participant scopes, {@link AssigneeValidator} additionally restricts a policy that names an ODRL
+ * assignee to that participant; the {@code participant} constraint restricts a rule to several.
  */
 @Extension(PsncPolicyFunctionsExtension.NAME)
 public class PsncPolicyFunctionsExtension implements ServiceExtension {
@@ -63,7 +69,7 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
 
     /**
      * When {@code true}, each constraint function emits a per-evaluation DEBUG line (the result of every
-     * timeInterval/purpose/location/membership check). Off by default, because the constraints are evaluated
+     * timeInterval/purpose/location/membership/participant check). Off by default, because the constraints are evaluated
      * on every catalog crawl and would otherwise flood the log.
      */
     public static final String EVALUATION_LOGGING_SETTING = "edc.policy.constraint.logging.enabled";
@@ -93,7 +99,7 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
         // make rules with the "use" action and our leftOperands visible to the evaluator in every scope
         PARTICIPANT_SCOPES.forEach(scope -> {
             ruleBindingRegistry.bind(ODRL_USE_ACTION, scope);
-            Stream.of(TIME_INTERVAL_KEYS, PURPOSE_KEYS, LOCATION_KEYS, MEMBERSHIP_KEYS)
+            Stream.of(TIME_INTERVAL_KEYS, PURPOSE_KEYS, LOCATION_KEYS, MEMBERSHIP_KEYS, PARTICIPANT_KEYS)
                     .flatMap(List::stream)
                     .forEach(key -> ruleBindingRegistry.bind(key, scope));
         });
@@ -105,15 +111,17 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
         registerParticipantFunctions(TransferProcessPolicyContext.class, claimsNamespace, clock);
         TIME_INTERVAL_KEYS.forEach(key -> registerTimeInterval(PolicyMonitorContext.class, key, clock));
 
-        monitor.info("Registered policy constraints [timeInterval, purpose, location, membership] for scopes %s and '%s'"
+        monitor.info("Registered policy constraints [timeInterval, purpose, location, membership, participant] and the assignee check for scopes %s; timeInterval also for '%s'"
                 .formatted(PARTICIPANT_SCOPES, POLICY_MONITOR_SCOPE));
     }
 
     private <C extends ParticipantAgentPolicyContext> void registerParticipantFunctions(Class<C> contextType, String claimsNamespace, Clock clock) {
+        policyEngine.registerPreValidator(contextType, new AssigneeValidator<>(monitor, logEvaluations));
         TIME_INTERVAL_KEYS.forEach(key -> registerTimeInterval(contextType, key, clock));
         PURPOSE_KEYS.forEach(key -> registerCredentialClaim(contextType, key, DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, PURPOSE_CLAIM));
         LOCATION_KEYS.forEach(key -> registerCredentialClaim(contextType, key, DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, REGION_CLAIM));
         MEMBERSHIP_KEYS.forEach(key -> registerMembership(contextType, key));
+        PARTICIPANT_KEYS.forEach(key -> registerParticipant(contextType, key));
     }
 
     // The engine keys registrations on the concrete rule type, so each of Permission/Prohibition/Duty needs
@@ -135,6 +143,12 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
                 new MembershipConstraintFunction<>(MEMBERSHIP_CREDENTIAL_TYPE, monitor, logEvaluations));
         policyEngine.registerFunction(contextType, Duty.class, key,
                 new MembershipConstraintFunction<>(MEMBERSHIP_CREDENTIAL_TYPE, monitor, logEvaluations));
+    }
+
+    private <C extends ParticipantAgentPolicyContext> void registerParticipant(Class<C> contextType, String key) {
+        policyEngine.registerFunction(contextType, Permission.class, key, new ParticipantConstraintFunction<>(monitor, logEvaluations));
+        policyEngine.registerFunction(contextType, Prohibition.class, key, new ParticipantConstraintFunction<>(monitor, logEvaluations));
+        policyEngine.registerFunction(contextType, Duty.class, key, new ParticipantConstraintFunction<>(monitor, logEvaluations));
     }
 
     private <C extends PolicyContext> void registerTimeInterval(Class<C> contextType, String key, Clock clock) {

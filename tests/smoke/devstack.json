@@ -22,6 +22,7 @@
       "did": "did:web:consumer.ih.localhost:anonymous",
       "participant_context_id": "anonymous",
       "management_url": "http://consumer.connector.localhost/api/management",
+      "catalog_proxy_url": "http://consumer.connector.localhost/api/catalog-proxy/catalog/request",
       "token": {
         "url": "http://consumer.keycloak.localhost/realms/Organizations/protocol/openid-connect/token",
         "client_id": "data-space-users",
