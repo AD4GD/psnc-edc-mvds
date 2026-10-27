@@ -36,4 +36,4 @@ Release:
     tag_message: "@VERSION@"
     ref: $CI_COMMIT_SHA
     name: "Release @VERSION@"
-    description: release_notes.md
+    description: release/release_notes.md
