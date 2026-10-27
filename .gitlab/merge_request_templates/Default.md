@@ -1,10 +1,9 @@
-<!--
-To publish a release when this MR is merged to develop, add this section outside the comment.
-No section, no release. See README.md, "Releases and image tags".
+<!-- Ticket: DEM-<number>. This template makes no release. For one, pick the "Release" template. -->
 
-## Release
-v: PATCH
-Upgrade notes: required for MINOR and MAJOR, what the deployer must change
-Description:
-Release notes in Markdown.
--->
+## What changes
+
+-
+
+## Before merging
+
+- [ ] Tested on staging with `develop` merged into the branch (fast-forward merge)
