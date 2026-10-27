@@ -168,19 +168,22 @@ for IMG in "${IMAGES[@]}"; do
   SRC_IMAGE="${SRC_PREFIX}/${IMG}:${SRC_TAG}"
   docker pull "${SRC_IMAGE}" || block "${SRC_IMAGE} is not in Harbor. Build and upload this commit first (Upload images)."
 
+  # Every destination is tagged before the first push. The runner's Docker daemon is shared, so
+  # another job can remove ${SRC_IMAGE} while a slow push is running; these names are ours alone.
+  DESTINATIONS=()
   for TAG in "${TAGS[@]}"; do
-    DST_IMAGE="${DOCKER_REPO}/${IMG}:${TAG}"
+    DESTINATIONS+=("${DOCKER_REPO}/${IMG}:${TAG}")
+  done
+  [ -z "${VERSION}" ] || DESTINATIONS+=("${SRC_PREFIX}/${IMG}:${VERSION}")
+
+  for DST_IMAGE in "${DESTINATIONS[@]}"; do
     echo "==> Tagging ${SRC_IMAGE} as ${DST_IMAGE}"
     docker tag "${SRC_IMAGE}" "${DST_IMAGE}"
-    echo "==> Pushing ${DST_IMAGE} to DockerHub..."
+  done
+  for DST_IMAGE in "${DESTINATIONS[@]}"; do
+    echo "==> Pushing ${DST_IMAGE}..."
     docker push "${DST_IMAGE}"
   done
-
-  if [ -n "${VERSION}" ]; then
-    echo "==> Pushing ${SRC_PREFIX}/${IMG}:${VERSION} to Harbor..."
-    docker tag "${SRC_IMAGE}" "${SRC_PREFIX}/${IMG}:${VERSION}"
-    docker push "${SRC_PREFIX}/${IMG}:${VERSION}"
-  fi
 
   # Prune only after this image published successfully, so a failed push never
   # deletes the older builds it was supposed to replace.
