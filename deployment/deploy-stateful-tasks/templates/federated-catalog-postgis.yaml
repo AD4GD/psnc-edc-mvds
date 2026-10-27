@@ -4,7 +4,7 @@
 # this runs inside the database pod with the password the chart mounts there. Idempotent.
 # A failure is reported and ignored: everything but the geo: filters works without PostGIS.
 - name: "enable PostGIS in the federated catalog database"
-  k8s_exec:
+  kubernetes.core.k8s_exec:
     namespace: "{{ k8s_namespace }}"
     pod: "{{ federatedcatalog_postgres_pod | default('helm-postgres-federated-catalog-0') }}"
     command: >-
