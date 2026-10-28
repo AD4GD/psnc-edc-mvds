@@ -8,12 +8,12 @@ generic, credential-aware constraint functions with the connector's policy engin
 
 | Concern | old `policy-engine` | this module |
 |---|---|---|
-| Catalog filtering | not bound to `catalog` scope — consumers saw offers they could never negotiate | constraints evaluated when building the DSP catalog |
+| Catalog filtering | not bound to `catalog` scope — consumers saw offers they could never negotiate | constraints evaluated when building the DSP catalog, except for the [Federated Catalog](#federated-catalog-listing) |
 | Scopes | negotiation only (time also transfer) | `catalog`, `contract.negotiation`, `transfer.process`; time also `policy.monitor` (running transfers) |
 | Rule types | `Permission` only — prohibitions/obligations silently unenforced | `Permission`, `Prohibition`, `Duty` |
 | Policy validation | none — malformed policies failed only at evaluation | `validate()` implemented; malformed definitions are rejected by the Management API policy validation |
 | Error handling | `ZonedDateTime.parse` could throw inside evaluation | never throws; problems reported on the context, fail-closed |
-| MVD demo dependency | extended `org.eclipse.edc.demo.dcp.policy.*` from `com.psnc.mvds:dcp-impl` | self-contained; only official EDC SPIs |
+| MVD demo dependency | extended `org.eclipse.edc.demo.dcp.policy.*` from `com.psnc.mvds:dcp-impl` | self-contained; official EDC SPIs, plus EDC's `DatasetResolverImpl` for the Federated Catalog listing |
 | Extensibility | one class per claim (copy-paste) | one generic `CredentialClaimConstraintFunction`; a new claim constraint is a one-line registration |
 | Tests | none | unit tests per function + DI registration test |
 
@@ -78,17 +78,56 @@ is saved: EDC 0.17 stores a multi-valued rightOperand as serialized Java objects
 
 Where the restricted policy is used in a contract definition decides what other participants see:
 
-- **access policy** — the offer is visible to and negotiable by the listed participants only. It does not appear in the
-  federated catalog, because the crawler requests catalogs under its own DID. The listed participants still get it from
-  a direct DSP catalog or dataset request.
+- **access policy** — only the listed participants get the offer from a direct DSP catalog or dataset request, and
+  only they can negotiate it. The Federated Catalog lists it all the same (see
+  [Federated Catalog listing](#federated-catalog-listing)), so everyone browsing the catalog sees it, but without the
+  participant list, which travels in the contract policy only. Opening it from the data dashboard as anyone else says
+  the offer is not available to them, and a contract request is rejected with `Contract offer is not valid: Policy in
+  scope catalog not fulfilled: [Permission constraints: [Constraint '.../participant' IS_ANY_OF '<DIDs>']]`, which
+  names the listed DIDs.
 - **contract policy** — the offer stays listed for everyone, including the participants shown on it, but a contract
   request from anyone else is rejected: `Policy is assigned to a participant other than '<requester DID>'` for an
   assignee, and `Policy in scope contract.negotiation not fulfilled: [Permission constraints: [Constraint
   '.../participant' IS_ANY_OF '<DIDs>']]` for the constraint. EDC's message names the listed DIDs, which the catalog
   shows for a contract policy anyway.
+- **both** — the Federated Catalog shows whom the offer is for (the dashboard's "Available to"), direct catalog
+  requests list it to them only, and anyone else is refused before negotiating. Prefer this for a participant-scoped
+  offer.
 
 Assigners are stamped when a definition is saved, so definitions created before this module was deployed keep their
 old assigner until they are next updated.
+
+## Federated Catalog listing
+
+The Federated Catalog crawls every provider under its own DID. An access policy restricted to participants, or to
+claims the catalog does not hold, would keep the offer out of the catalog, and so out of every dashboard that browses
+it, the listed participants' included. The hub therefore issues the catalog a `FederatedCatalogCredential`, and
+`FederatedCatalogListingExtension` lists every offer to a catalog request that presents one, without evaluating
+access policies. Nothing else changes:
+
+- Contract negotiation evaluates the access policy and then the contract policy against the real consumer, as before.
+  EDC checks the access policy there on its own, not through the catalog listing.
+- Dataset requests, and catalog requests from anyone else, get EDC's resolver unchanged.
+- The catalog is recognised by a verified credential of type `FederatedCatalogCredential` whose issuer is trusted for
+  that type, or for all types as with `edc.trusted.issuers`. EDC on its own accepts an issuer trusted for any one of a
+  credential's types.
+
+Everyone browsing the catalog therefore also sees offers they cannot negotiate; filtering those out per participant
+is not part of this.
+
+**How the credential reaches the provider.** In DCP the verifier decides which credentials it asks for, from its own
+scopes: every connector asks for `MembershipCredential` (`dcp-impl`) and `DataProcessorCredential`
+(`edc.iam.dcp.scopes.dataprocessor`). A credential with a scope of its own would have to be demanded from every
+requester. The catalog's credential is instead typed `["VerifiableCredential", "MembershipCredential",
+"FederatedCatalogCredential"]`, and the Identity Hub matches scopes by type, so the catalog presents it with its
+membership. No connector or catalog configuration changes.
+
+**How it hooks in.** EDC 0.17 builds its `DatasetResolver` inline in the Catalog Core extension. This extension
+provides a second one that wraps it: injecting the type it also provides makes Catalog Core boot first, and EDC keeps
+the later registration. EDC logs `A service of the type ...DatasetResolver was already registered and has now been
+replaced with a FederatedCatalogDatasetResolver instance` at startup; that is expected. The catalog's listing reuses
+EDC's `DatasetResolverImpl` with `UnrestrictedContractDefinitionResolver`, which mirrors EDC's
+`ContractDefinitionResolverImpl` minus the evaluation: compare the two when upgrading EDC.
 
 ## Configuration
 
@@ -188,7 +227,11 @@ policyEngine.registerFunction(contextType, Permission.class, PSNC_POLICY_NAMESPA
 
 - `PsncPolicyFunctionsExtension` — scope bindings, function and assignee-check registrations
 - `PolicyAssignerExtension` — stamps the owning participant as assigner on saved policy definitions
+- `FederatedCatalogListingExtension` — replaces the catalog's `DatasetResolver` with the Federated Catalog-aware one
 - `PolicyVocabulary` — namespaces and leftOperand aliases
+- `catalog/FederatedCatalogDatasetResolver` — sends the Federated Catalog's catalog requests past the access policies
+- `catalog/FederatedCatalogCrawler` — recognises the Federated Catalog by its credential
+- `catalog/UnrestrictedContractDefinitionResolver` — contract definitions without access-policy evaluation
 - `functions/CredentialClaimConstraintFunction` — generic VC-claim predicate (purpose, location, ...)
 - `functions/MembershipConstraintFunction` — membership gate
 - `functions/TimeIntervalConstraintFunction` — temporal window, safe parsing

@@ -124,6 +124,10 @@ edc-policy-spi = { module = "org.eclipse.edc:policy-spi", version.ref = "edc" }
 edc-participant-spi = { module = "org.eclipse.edc:participant-spi", version.ref = "edc" }
 edc-validator-spi = { module = "org.eclipse.edc:validator-spi", version.ref = "edc" }
 edc-json-ld = { module = "org.eclipse.edc:json-ld", version.ref = "edc" }
+edc-spi-asset = { module = "org.eclipse.edc:asset-spi", version.ref = "edc" }
+edc-control-plane-catalog = { module = "org.eclipse.edc:control-plane-catalog", version.ref = "edc" }
+edc-control-plane-contract = { module = "org.eclipse.edc:control-plane-contract", version.ref = "edc" }
+edc-lib-policy-engine = { module = "org.eclipse.edc:policy-engine-lib", version.ref = "edc" }
 
 # data plane
 edc-data-plane-http = { module = "org.eclipse.edc:data-plane-http", version.ref = "edc" }

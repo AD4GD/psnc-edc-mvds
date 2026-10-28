@@ -37,6 +37,8 @@ public final class PolicyVocabulary {
     // operational claims (purpose, region) travel in the DataProcessorCredential.
     public static final String MEMBERSHIP_CREDENTIAL_TYPE = "MembershipCredential";
     public static final String DATAPROCESSOR_CREDENTIAL_TYPE = "DataProcessorCredential";
+    // The hub issues it to the Federated Catalog only, typed as a MembershipCredential too (see README).
+    public static final String FEDERATED_CATALOG_CREDENTIAL_TYPE = "FederatedCatalogCredential";
     public static final String DEFAULT_CREDENTIAL_CLAIMS_NAMESPACE = "https://w3id.org/mvd/credentials/";
     public static final String PURPOSE_CLAIM = "purpose";
     public static final String REGION_CLAIM = "region";

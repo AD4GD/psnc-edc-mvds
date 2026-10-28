@@ -43,6 +43,22 @@ offboard route).
 | `.../virtual-connector-registration/ishare-identity` | 404, and `register` rejects the `ishare` block | available |
 | push to the Federated Catalog | yes, unless `FEDERATED_CATALOG_PUSH_TARGETS=false` | no, unless `FEDERATED_CATALOG_PUSH_TARGETS=true` |
 
+## Federated Catalog credentials
+
+On startup, and on `POST /api/v1/fc/credentials` (admin), the hub issues the Federated Catalog
+the credential types it does not hold yet: `MembershipCredential`, `DataProcessorCredential` and
+`FederatedCatalogCredential`. With the last one connectors list every offer to the catalog,
+whatever its access policy (`src/edc-connector/extensions/psnc-policy-engine/README.md`,
+"Federated Catalog listing").
+
+- It is typed `MembershipCredential` too, with the same claims as the catalog's membership.
+  Connectors only ask for the credential types in their own DCP scopes and the Identity Hub
+  matches scopes by type, so this is how it reaches them without any scope configuration.
+- Participants cannot obtain it: `/verifiable-credentials/request` accepts the two participant
+  types only, the bootstrap `/issue` issues those two, and the generator refuses it unless the
+  caller explicitly allows it.
+- A catalog that already holds the other two gets it on the next hub start.
+
 ## Virtual connector key naming
 Two different identifiers, do not merge them (`api/services/clients/virtual_connector_service.py`):
 

@@ -148,10 +148,10 @@ class Participant:
     # --- provider side ---
 
     def publish(self, asset_id: str, base_url: str, contract_parties: dict = None,
-                contract_permission: list = None, metadata: dict = None):
+                contract_permission: list = None, metadata: dict = None, access_permission: list = None):
         """Asset + unconstrained "use" policy + contract definition, so the asset shows up in catalogs.
         ODRL parties ({"assignee": did, ...}) and permissions other than an unconstrained "use" go into a separate
-        contract policy, {asset_id}-contract-policy.
+        contract policy, {asset_id}-contract-policy, and an access permission into {asset_id}-access-policy.
         metadata (JSON-LD with its own @context) becomes the asset's "metadata" property."""
         properties = {"name": asset_id, "contenttype": "application/json"}
         if metadata:
@@ -167,6 +167,9 @@ class Participant:
         if contract_parties or contract_permission:
             contract_policy_id = f"{asset_id}-contract-policy"
             self.create_policy(contract_policy_id, contract_parties, contract_permission)
+        if access_permission:
+            access_policy_id = f"{asset_id}-access-policy"
+            self.create_policy(access_policy_id, permission=access_permission)
         self.call("POST", "/contractdefinitions", {
             "@context": MANAGEMENT_CONTEXT, "@type": "ContractDefinition", "@id": f"{asset_id}-contract",
             "accessPolicyId": access_policy_id, "contractPolicyId": contract_policy_id,
@@ -190,6 +193,18 @@ class Participant:
         self.call("DELETE", f"/contractdefinitions/{quote(asset_id + '-contract', safe='')}", expect=(200, 204, 404))
 
     # --- consumer side ---
+
+    def sees_in_catalog(self, offer: dict) -> bool:
+        """Whether the offer's provider lists its asset to this participant, in a direct DSP catalog request."""
+        catalog = self.call("POST", "/catalog/request", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "CatalogRequest",
+            "counterPartyAddress": offer["counter_party_address"], "counterPartyId": offer["provider_id"],
+            "protocol": DSP_PROTOCOL,
+            "querySpec": {"@type": "QuerySpec", "filterExpression": [{
+                "@type": "Criterion", "operandLeft": f"{EDC_NS}id", "operator": "=", "operandRight": offer["asset_id"]}]},
+        })
+        datasets = as_list(jsonld_get(catalog, "dataset", DCAT_NS))
+        return any(isinstance(dataset, dict) and dataset.get("@id") == offer["asset_id"] for dataset in datasets)
 
     def negotiate(self, offer: dict, timeout: float) -> str:
         """Negotiate a catalog offer and return the contract agreement id."""

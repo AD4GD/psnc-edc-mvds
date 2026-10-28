@@ -4,10 +4,7 @@ TEMPLATE = """
     {credential_props}
   ],
   "id": {vc_id},
-  "type": [
-    "VerifiableCredential",
-    {credential_type}
-  ],
+  "type": {credential_types},
   "issuer": {
     "id": {issuer_did},
     "additionalProperties": {}

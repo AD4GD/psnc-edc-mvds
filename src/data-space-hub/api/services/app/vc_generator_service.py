@@ -19,12 +19,22 @@ logger = setup_logging()
 
 MEMBERSHIP_CREDENTIAL = "MembershipCredential"
 DATAPROCESSOR_CREDENTIAL = "DataProcessorCredential"
+FEDERATED_CATALOG_CREDENTIAL = "FederatedCatalogCredential"
+# what participants can obtain; FEDERATED_CATALOG_CREDENTIAL is issued to the Federated Catalog only
 SUPPORTED_CREDENTIAL_TYPES = [MEMBERSHIP_CREDENTIAL, DATAPROCESSOR_CREDENTIAL]
+FEDERATED_CATALOG_CREDENTIAL_TYPES = [*SUPPORTED_CREDENTIAL_TYPES, FEDERATED_CATALOG_CREDENTIAL]
 
 # JSON-LD term mappings per credential type - must cover the claims the builders below emit.
 CONTEXTS_BY_TYPE = {
     MEMBERSHIP_CREDENTIAL: membership_context_template,
     DATAPROCESSOR_CREDENTIAL: dataprocessor_context_template,
+    FEDERATED_CATALOG_CREDENTIAL: membership_context_template,
+}
+
+# Connectors request only the types in their own DCP scopes, MembershipCredential among them, so the
+# catalog's credential is typed as a membership too or it would never be presented (see README).
+VC_TYPES_BY_CREDENTIAL = {
+    FEDERATED_CATALOG_CREDENTIAL: [MEMBERSHIP_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL],
 }
 
 
@@ -125,7 +135,7 @@ class VcGeneratorService:
 
         return token
 
-    async def create_vc_set(self, req: GenerateVcRequest) -> list[tuple[dict, str]]:
+    async def create_vc_set(self, req: GenerateVcRequest, allowed_types=SUPPORTED_CREDENTIAL_TYPES) -> list[tuple[dict, str]]:
 
         public_key: PublicKeyType = vault_service.get_public_key(self.key_name)
         now = datetime.now(timezone.utc).replace(microsecond=0)
@@ -137,7 +147,7 @@ class VcGeneratorService:
 
         generated_vcs = []
         for credential_type in req.credential_types:
-            if credential_type not in SUPPORTED_CREDENTIAL_TYPES:
+            if credential_type not in allowed_types:
                 raise ValueError(f"Unsupported credential type: {credential_type}")
 
             cred_props_json = {
@@ -150,7 +160,7 @@ class VcGeneratorService:
                 JsonLdDict(
                     vc_id=str(uuid4()),
                     credential_props=cred_props_json,
-                    credential_type=credential_type,
+                    credential_types=["VerifiableCredential", *VC_TYPES_BY_CREDENTIAL.get(credential_type, [credential_type])],
                     issuer_did=VerifiableCredentialsSettings.vc_issuer_did,
                     issuance_date=now_iso,
                     expiration_date=expiration_iso,

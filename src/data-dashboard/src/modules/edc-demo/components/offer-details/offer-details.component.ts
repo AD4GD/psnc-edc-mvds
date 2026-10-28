@@ -162,9 +162,26 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
                 if (this.unauthorizedState.isUnauthorized('catalog')) {
                     return;
                 }
-                this.notificationService.showError('Failed to load offer details');
+                if (OfferDetailsComponent.isNotOfferedToUs(err)) {
+                    this.loadError = 'This offer is not available to your organisation: the provider offers it to other participants only, or no longer offers it.';
+                } else {
+                    this.notificationService.showError('Failed to load offer details');
+                }
                 this.isLoading = false;
                 console.error(err);
+            }
+        });
+    }
+
+    // The provider answers "not found" for a dataset whose access policy excludes us, and the
+    // connector relays that as a 502 whose message is the provider's CatalogError.
+    private static isNotOfferedToUs(err: HttpErrorResponse): boolean {
+        const errors = Array.isArray(err.error) ? err.error : [err.error];
+        return errors.some(error => {
+            try {
+                return JSON.parse(error?.message)?.code === '404';
+            } catch {
+                return false;
             }
         });
     }

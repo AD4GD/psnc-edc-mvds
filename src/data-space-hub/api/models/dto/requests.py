@@ -5,6 +5,8 @@ import re
 from pydantic import AnyHttpUrl, BaseModel, EmailStr, Field, field_validator, model_validator
 
 CredentialType = Literal["MembershipCredential", "DataProcessorCredential"]
+# FederatedCatalogCredential is issued to the Federated Catalog only, so participant requests use CredentialType
+IssuableCredentialType = Literal["MembershipCredential", "DataProcessorCredential", "FederatedCatalogCredential"]
 
 
 class LocationRequest(BaseModel):
@@ -227,5 +229,5 @@ class GenerateVcRequest(BaseModel):
     connector_did: str = Field(..., description="DID of participant owning the connector")
     participant_context_id: str = Field(..., description="Participant context ID used in the Identity Hub")
     vc_format: str = Field(..., description="vc format")
-    credential_types: List[CredentialType] = Field(..., description="Credential types to generate")
+    credential_types: List[IssuableCredentialType] = Field(..., description="Credential types to generate")
     claims_by_type: Dict[str, Dict[str, Any]] = Field(default_factory=dict, description="Prebuilt claims per credential type")

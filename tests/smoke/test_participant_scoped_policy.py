@@ -1,9 +1,9 @@
-"""Participant-scoped contract policies: only the participants a policy names can contract the offer, and the
-provider's connector, not the request, decides the assigner. A policy names one participant as its ODRL assignee,
-or several in a participant constraint, as the data dashboard writes it.
+"""Participant-scoped policies: only the participants a policy names can contract the offer, and the provider's
+connector, not the request, decides the assigner. A policy names one participant as its ODRL assignee, or several in
+a participant constraint, as the data dashboard writes it.
 
-The restriction sits on the contract policy only. The Federated Catalog crawls under its own DID, so a
-restriction on the access policy would keep the offer out of the catalog altogether.
+The restriction sits on the contract policy, or on the access policy. The Federated Catalog crawls under its own DID
+and lists access-restricted offers anyway, because it presents a FederatedCatalogCredential.
 """
 
 import json
@@ -94,6 +94,29 @@ def test_offer_for_a_participant_list(settings, participants, federated_catalog,
     finally:
         provider.unpublish(for_both)
         provider.unpublish(not_second)
+
+
+@pytest.mark.parametrize("provider_name,listed_name,outsider_name", CASES,
+                         ids=[f"{p}->{a}-only" for p, a, _ in CASES])
+def test_offer_with_a_participant_scoped_access_policy(settings, participants, federated_catalog, run_id,
+                                                       provider_name, listed_name, outsider_name):
+    timeouts = settings["timeouts"]
+    provider, listed, outsider = (participants[name] for name in (provider_name, listed_name, outsider_name))
+    asset_id = f"smoke-{run_id}-{provider_name}-access-for-{listed_name}"
+
+    provider.publish(asset_id, settings["asset_base_url"], access_permission=participant_permission("isAnyOf", listed))
+    try:
+        offer = federated_catalog.find_offer(asset_id, timeouts["catalog_seconds"])
+        assert listed.sees_in_catalog(offer)
+        assert not outsider.sees_in_catalog(offer)
+
+        with pytest.raises(DataspaceError, match="not fulfilled"):
+            outsider.negotiate(offer, timeouts["negotiation_seconds"])
+
+        agreement_id = listed.negotiate(offer, timeouts["negotiation_seconds"])
+        assert_data_flows(listed, offer, agreement_id, f"smoke-{run_id}-{listed_name}-access", timeouts)
+    finally:
+        provider.unpublish(asset_id)
 
 
 @pytest.mark.parametrize("participant_name", ["provider", "psnc"])

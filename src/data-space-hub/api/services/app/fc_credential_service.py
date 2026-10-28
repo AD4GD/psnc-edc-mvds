@@ -8,6 +8,9 @@ init-identity-hub by hand. The hub is the dataspace authority and the issuer of 
 so it provisions them itself on startup - including the participant context that
 holds them, via fc_identity_hub_service, when the Identity Hub has none.
 
+Besides the participant credentials the catalog holds a FederatedCatalogCredential, which
+makes connectors list every offer to it regardless of the access policy (see README).
+
 De-duplication has to happen against the Identity Hub: issued_credentials requires a
 participant row and the catalog has none, so the hub keeps no local record of what
 the catalog holds.
@@ -22,8 +25,9 @@ from api.core.settings import FederatedCatalogSettings as FCS
 from api.models.dto.requests import GenerateVcRequest
 from api.services.app.vc_generator_service import (
     DATAPROCESSOR_CREDENTIAL,
+    FEDERATED_CATALOG_CREDENTIAL,
+    FEDERATED_CATALOG_CREDENTIAL_TYPES,
     MEMBERSHIP_CREDENTIAL,
-    SUPPORTED_CREDENTIAL_TYPES,
     build_dataprocessor_claims,
     build_membership_claims,
     vc_generator_service,
@@ -86,8 +90,8 @@ class FederatedCatalogCredentialService:
     async def ensure_credentials(self, force: bool = False) -> dict:
         """Issue the credential types the catalog is missing and push them to its Identity Hub."""
         present = self._present_types(await self._list_credentials_provisioning())
-        missing = list(SUPPORTED_CREDENTIAL_TYPES) if force else [
-            t for t in SUPPORTED_CREDENTIAL_TYPES if t not in present
+        missing = list(FEDERATED_CATALOG_CREDENTIAL_TYPES) if force else [
+            t for t in FEDERATED_CATALOG_CREDENTIAL_TYPES if t not in present
         ]
 
         if not missing:
@@ -101,7 +105,7 @@ class FederatedCatalogCredentialService:
             vc_format="VC1_0_JWT",
             credential_types=missing,
             claims_by_type=self._claims_for(missing),
-        ))
+        ), allowed_types=FEDERATED_CATALOG_CREDENTIAL_TYPES)
 
         issued, failed = [], []
         for vc, credential_type in vcs:
@@ -154,9 +158,10 @@ class FederatedCatalogCredentialService:
     @staticmethod
     def _claims_for(credential_types: List[str]) -> dict:
         claims = {}
-        if MEMBERSHIP_CREDENTIAL in credential_types:
-            claims[MEMBERSHIP_CREDENTIAL] = build_membership_claims(
-                participant_context_id=FCS.participant_context_id)
+        for membership_type in (MEMBERSHIP_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL):
+            if membership_type in credential_types:
+                claims[membership_type] = build_membership_claims(
+                    participant_context_id=FCS.participant_context_id)
         if DATAPROCESSOR_CREDENTIAL in credential_types:
             claims[DATAPROCESSOR_CREDENTIAL] = build_dataprocessor_claims(
                 FCS.credential_region, FCS.credential_purpose)

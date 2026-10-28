@@ -12,11 +12,17 @@ dependencies {
     implementation(libs.edc.policy.spi)         // PolicyDefinitionStore, policy definition events
     implementation(libs.edc.spi.participantcontext) // ParticipantIdentityResolver
     implementation(libs.edc.validator.spi)      // JsonObjectValidatorRegistry (management API request validation)
+    implementation(libs.edc.spi.asset)          // AssetIndex
 
     // VC model types are provided at runtime by the DCP bundle on the connector classpath
     compileOnly(libs.edc.spi.verifiablecredentials)
+    // DatasetResolverImpl, which the Federated Catalog listing reuses; part of the control plane at runtime
+    compileOnly(libs.edc.control.plane.catalog)
 
     testImplementation(libs.edc.junit)
     testImplementation(libs.edc.spi.verifiablecredentials)
+    testImplementation(libs.edc.control.plane.catalog)
+    testImplementation(libs.edc.control.plane.contract) // ContractValidationServiceImpl: negotiation's access check
+    testImplementation(libs.edc.lib.policy.engine)      // the real policy engine
     testRuntimeOnly(libs.parsson)                 // JSON-P implementation for the request validator tests
 }
