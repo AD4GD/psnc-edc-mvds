@@ -25,4 +25,6 @@ dependencies {
 
     testImplementation(libs.edc.junit)
     testImplementation(libs.edc.query.lib)
+    testImplementation(libs.jersey.server)
+    testImplementation(libs.jersey.hk2)
 }

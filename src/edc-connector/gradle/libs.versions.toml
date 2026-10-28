@@ -81,6 +81,9 @@ edc-spi-auth = { module = "org.eclipse.edc:auth-spi", version.ref = "edc" }
 edc-spi-transaction-datasource = { module = "org.eclipse.edc:transaction-datasource-spi", version.ref = "edc" }
 edc-spi-sql-lease = { module = "org.eclipse.edc:sql-lease-spi", version.ref = "edc" }
 jakarta-annotation = { module = "jakarta.annotation:jakarta.annotation-api", version = "3.0.0" }
+# the Jersey of the EDC runtime, to test how the count resources are routed
+jersey-server = { module = "org.glassfish.jersey.core:jersey-server", version = "4.0.2" }
+jersey-hk2 = { module = "org.glassfish.jersey.inject:jersey-hk2", version = "4.0.2" }
 
 # dcp-impl
 edc-spi-identity-trust = { module = "org.eclipse.edc:identity-trust-spi", version.ref = "edc" }

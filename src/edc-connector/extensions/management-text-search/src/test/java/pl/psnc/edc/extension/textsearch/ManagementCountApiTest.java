@@ -48,7 +48,7 @@ class ManagementCountApiTest {
         when(authorizationService.authorize(any(), eq("ctx"), eq("ctx"), eq(ParticipantContext.class))).thenReturn(ServiceResult.success());
         when(counter.count(eq("assets"), any())).thenReturn(7L);
 
-        var response = v5().countV5("ctx", "assets", body, mock(SecurityContext.class));
+        var response = new CountApiV5Controller.Assets(requests(), authorizationService).countV5("ctx", body, mock(SecurityContext.class));
 
         assertThat(response).containsExactly(Map.entry("count", 7L));
         var counted = ArgumentCaptor.forClass(QuerySpec.class);
@@ -62,7 +62,9 @@ class ManagementCountApiTest {
     void v5_refusesACallerOfAnotherParticipantContext() {
         when(authorizationService.authorize(any(), any(), any(), any())).thenReturn(ServiceResult.unauthorized("not this context"));
 
-        assertThatThrownBy(() -> v5().countV5("other", "assets", body, mock(SecurityContext.class))).isInstanceOf(EdcApiException.class);
+        var assets = new CountApiV5Controller.Assets(requests(), authorizationService);
+
+        assertThatThrownBy(() -> assets.countV5("other", body, mock(SecurityContext.class))).isInstanceOf(EdcApiException.class);
         verifyNoInteractions(counter);
     }
 
@@ -70,7 +72,7 @@ class ManagementCountApiTest {
     void v3_answersAQueryTheStoreCannotTranslateWithBadRequest() {
         when(counter.count(any(), any())).thenThrow(new IllegalArgumentException("unknown field"));
 
-        assertThatThrownBy(() -> new CountApiV3Controller(counter, transformerRegistry, validator).countV3("policydefinitions", body))
+        assertThatThrownBy(() -> new CountApiV3Controller.PolicyDefinitions(requests()).countV3(body))
                 .isInstanceOf(InvalidRequestException.class);
     }
 
@@ -91,7 +93,7 @@ class ManagementCountApiTest {
         assertThat(rows.getParameters()).endsWith(Integer.MAX_VALUE, 0);
     }
 
-    private CountApiV5Controller v5() {
-        return new CountApiV5Controller(counter, transformerRegistry, validator, authorizationService);
+    private CountRequests requests() {
+        return new CountRequests(counter, transformerRegistry, validator);
     }
 }

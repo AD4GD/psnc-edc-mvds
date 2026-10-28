@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(DependencyInjectionExtension.class)
@@ -42,8 +43,9 @@ class ManagementTextSearchExtensionTest {
     void initialize_servesTheTotalsOfTheV3AndV5betaQueries(ManagementTextSearchExtension extension, ServiceExtensionContext context) {
         extension.initialize(context);
 
-        verify(webService).registerResource(eq(ApiContext.MANAGEMENT), isA(CountApiV3Controller.class));
-        verify(webService).registerResource(eq(ApiContext.MANAGEMENT), isA(CountApiV5Controller.class));
+        // one resource per entity and API version
+        verify(webService, times(4)).registerResource(eq(ApiContext.MANAGEMENT), isA(CountApiV3Controller.class));
+        verify(webService, times(4)).registerResource(eq(ApiContext.MANAGEMENT), isA(CountApiV5Controller.class));
     }
 
     @Test

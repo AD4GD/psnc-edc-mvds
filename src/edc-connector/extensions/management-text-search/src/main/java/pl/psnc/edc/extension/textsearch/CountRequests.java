@@ -14,19 +14,19 @@ import java.util.Map;
  * Answers {@code {"count": n}} for the body of a {@code .../request} query, read the way the stock query endpoints
  * read it.
  */
-abstract class BaseCountApiController {
+public class CountRequests {
 
     private final ManagementCounter counter;
     private final TypeTransformerRegistry transformerRegistry;
     private final JsonObjectValidatorRegistry validator;
 
-    BaseCountApiController(ManagementCounter counter, TypeTransformerRegistry transformerRegistry, JsonObjectValidatorRegistry validator) {
+    public CountRequests(ManagementCounter counter, TypeTransformerRegistry transformerRegistry, JsonObjectValidatorRegistry validator) {
         this.counter = counter;
         this.transformerRegistry = transformerRegistry;
         this.validator = validator;
     }
 
-    protected Map<String, Long> count(String entity, JsonObject querySpecJson, Criterion... scope) {
+    Map<String, Long> count(String entity, JsonObject querySpecJson, Criterion... scope) {
         var query = querySpecJson == null ? QuerySpec.Builder.newInstance() : toQuerySpec(querySpecJson).toBuilder();
         for (var criterion : scope) {
             query.filter(criterion);

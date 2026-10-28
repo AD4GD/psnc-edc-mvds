@@ -102,14 +102,16 @@ public class ManagementTextSearchExtension implements ServiceExtension {
                 CONTRACT_DEFINITIONS, new ManagementCounter.Store(contractDefinitionStatements()::createQuery, contractDefinitionDataSource),
                 CONTRACT_AGREEMENTS, new ManagementCounter.Store(contractNegotiationStatements()::createAgreementsQuery, contractNegotiationDataSource)),
                 dataSourceRegistry, transactionContext, queryExecutor);
-        var managementTransformers = transformerRegistry.forContext("management-api");
+        var requests = new CountRequests(counter, transformerRegistry.forContext("management-api"), validator);
         // the same JSON-LD scopes as the stock v3 and v5beta query endpoints, whose bodies the counts take
-        webService.registerResource(ApiContext.MANAGEMENT, new CountApiV3Controller(counter, managementTransformers, validator));
-        webService.registerDynamicResource(ApiContext.MANAGEMENT, CountApiV3Controller.class,
-                new JerseyJsonLdInterceptor(jsonLd, typeManager, JSON_LD, "MANAGEMENT_API"));
-        webService.registerResource(ApiContext.MANAGEMENT, new CountApiV5Controller(counter, managementTransformers, validator, authorizationService));
-        webService.registerDynamicResource(ApiContext.MANAGEMENT, CountApiV5Controller.class,
-                new JerseyJsonLdInterceptor(jsonLd, typeManager, JSON_LD, "MANAGEMENT_API:v4"));
+        CountApiV3Controller.resources(requests).forEach(resource -> registerCountResource(resource, "MANAGEMENT_API"));
+        CountApiV5Controller.resources(requests, authorizationService).forEach(resource -> registerCountResource(resource, "MANAGEMENT_API:v4"));
+    }
+
+    private void registerCountResource(Object resource, String jsonLdScope) {
+        webService.registerResource(ApiContext.MANAGEMENT, resource);
+        webService.registerDynamicResource(ApiContext.MANAGEMENT, resource.getClass(),
+                new JerseyJsonLdInterceptor(jsonLd, typeManager, JSON_LD, jsonLdScope));
     }
 
     @Provider

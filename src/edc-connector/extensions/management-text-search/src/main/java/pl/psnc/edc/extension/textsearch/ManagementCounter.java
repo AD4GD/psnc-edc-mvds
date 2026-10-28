@@ -21,8 +21,6 @@ public class ManagementCounter {
     public static final String POLICY_DEFINITIONS = "policydefinitions";
     public static final String CONTRACT_DEFINITIONS = "contractdefinitions";
     public static final String CONTRACT_AGREEMENTS = "contractagreements";
-    /** The countable path segments of the management API, as a JAX-RS path template regex. */
-    public static final String ENTITIES = ASSETS + "|" + POLICY_DEFINITIONS + "|" + CONTRACT_DEFINITIONS + "|" + CONTRACT_AGREEMENTS;
 
     public record Store(Function<QuerySpec, SqlQueryStatement> statements, String dataSourceName) {
     }
