@@ -25,6 +25,7 @@ INTERNAL_QUERY_PARAM_KEYS = {
     "requestedby",
     "participant",
     "folder",
+    "assetcontenttype",
 }
 
 
@@ -62,6 +63,23 @@ def _extract_requester_hint(
     folder_override = request.query_params.get("folder")
     if folder_override:
         return folder_override
+
+    return None
+
+
+def _extract_asset_content_type(
+    request: Request,
+    transfer_process: TransferProcessStarted,
+) -> Optional[str]:
+    """Content type the asset declares; the dashboard adds it to the callback URI."""
+    value = request.query_params.get("assetContentType")
+    if value:
+        return value
+
+    for callback in transfer_process.payload.callback_addresses:
+        value = dict(parse_qsl(urlparse(callback.uri).query)).get("assetContentType")
+        if value:
+            return value
 
     return None
 
@@ -119,6 +137,7 @@ async def edr_endpoint(request: Request, proxy_path: str = ""):
     task.proxy_path = proxy_path
     task.proxy_query_params = proxy_query_params
     task.requester_folder = requester_folder
+    task.declared_content_type = _extract_asset_content_type(request, transfer_process)
 
     await pump_queue.put(task)
 

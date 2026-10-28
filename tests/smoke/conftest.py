@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from dataspace_client import FederatedCatalog, Participant
+from dataspace_client import ConsumerBackend, FederatedCatalog, Participant
 
 DEFAULT_CONFIG = Path(__file__).with_name("devstack.json")
 
@@ -31,6 +31,11 @@ def participants(settings) -> dict:
 @pytest.fixture(scope="session")
 def federated_catalog(settings) -> FederatedCatalog:
     return FederatedCatalog(settings["federated_catalog_url"])
+
+
+@pytest.fixture(scope="session")
+def consumer_backend(settings) -> ConsumerBackend:
+    return ConsumerBackend(settings["consumer_backend"])
 
 
 @pytest.fixture(scope="session")

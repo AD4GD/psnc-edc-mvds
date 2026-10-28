@@ -106,6 +106,9 @@ Typical callback payload from EDC Connector:
 - `requestedBy` - Alternative name for requester
 - `participant` - Alternative name for requester
 - `folder` - Override storage folder name
+- `assetContentType` - Content type the asset declares (its `contenttype` property); names the stored file, see [File Type Handling](#file-type-handling)
+
+None of these is forwarded to the provider.
 
 **Example**: `http://consumer-backend:4000/edr-endpoint?requester=consumer&folder=mycustomer`
 
@@ -114,10 +117,11 @@ Typical callback payload from EDC Connector:
 When registering transfers via Data Dashboard or API, use:
 
 ```
-http://consumer-backend:4000/edr-endpoint?requester={connectorId}
+http://consumer-backend:4000/edr-endpoint?requester={connectorId}&assetContentType={contenttype}
 ```
 
-Where `{connectorId}` is configured in `dashboard configuration` (e.g., "consumer", "provider").
+Where `{connectorId}` is configured in `dashboard configuration` (e.g., "consumer", "provider") and
+`{contenttype}` is the asset's declared content type, URL-encoded.
 
 ## Configuration
 
@@ -150,27 +154,29 @@ Example: `s3://downloads/edc-transfers/consumer/data-asset-001-20260305120000.js
 
 ## File Type Handling
 
-The service intelligently determines file extensions:
+The stored object's extension and `Content-Type` come from the first of these that applies. The
+data dashboard names a local download (`fileExtensionFor` in
+`src/data-dashboard/src/modules/management-api-client/variables.ts`) by the same rules.
 
-1. **Priority 1**: Content-Type header from provider response
-   - Example: `Content-Type: application/json` → `.json`
-   - Skipped if header is `application/octet-stream` (ambiguous)
-   
-2. **Priority 2**: Magic bytes file type detection from content
-   - Analyzes file content structure to identify format
-   - Detects common formats: JSON, CSV, PDF, Images, etc.
-   
-3. **Priority 3**: Fallback to `.json` for unknown types
-   - Used when no Content-Type and magic bytes detection fails
+1. **The asset's declared content type** (`assetContentType` on the callback URI)
+2. **The provider's `Content-Type` header**
+3. **An extension in the requested path**, e.g. a `proxyPath` of `maps/lulc.png`
+4. **The content itself**: file signature (`filetype` here, `file-type` in the dashboard), else JSON
+   or plain text
+5. **`.bin`** (`application/octet-stream`)
 
-Supported MIME types:
-- `application/json` → `.json`
-- `text/csv` → `.csv`
-- `application/pdf` → `.pdf`
-- `text/plain` → `.txt`
-- `image/png` → `.png`
-- `image/jpeg` → `.jpg`
-- `application/octet-stream` → `.bin`
+A type in steps 1-2 is skipped when it is empty, generic (`application/octet-stream`,
+`binary/octet-stream`, `application/x-download`, ...) or contradicted by the content: a JSON type
+needs content that looks like JSON, and a text type needs UTF-8 text. This keeps the asset editor's
+default `application/json` from naming a PNG `.json`.
+
+Extensions come from registries, not from our own table: Python's `mimetypes` reading the image's
+`/etc/mime.types` (Debian `media-types`, installed by the Dockerfile) here, the `mime` package in the
+dashboard. Where the two pick differently, e.g. `.jpeg` against `.jpg`, `PREFERRED_EXTENSIONS` in
+`naming.py` and in the dashboard settles it; keep both copies equal. Parameters such as
+`; charset=utf-8` are ignored. An unregistered type is named after its subtype -
+`application/x-mmzx` → `.mmzx`, `application/gpx+xml` → `.gpx` - and a bare `MMZX` typed into the
+asset editor works the same way.
 
 ## Running
 
@@ -212,12 +218,12 @@ Example error:
 
 ### Files saved as .bin instead of correct extension
 
-**Cause**: No Content-Type header from provider AND magic bytes detection failed
+**Cause**: none of the steps in [File Type Handling](#file-type-handling) named the file - the asset
+declares no usable content type, the provider sends a generic one, and the content has no known
+signature.
 
-**Solution**: 
-- Ensure provider includes `Content-Type` header in response
-- If provider sends binary data without proper Content-Type, magic bytes detection may fail
-- Service defaults to `.json` for undetected types (not `.bin`)
+**Solution**: set the asset's content type in the asset editor (an "Other" value such as
+`application/x-mmzx` works), or have the provider send a specific `Content-Type`.
 
 ### Transfer callback not reaching backend
 

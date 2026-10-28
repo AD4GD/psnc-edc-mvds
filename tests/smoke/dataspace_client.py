@@ -6,7 +6,7 @@ there. A single-tenant connector serves /v3, a virtual one /v5beta/participants/
 
 import json
 import time
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import requests
 
@@ -148,12 +148,16 @@ class Participant:
     # --- provider side ---
 
     def publish(self, asset_id: str, base_url: str, contract_parties: dict = None,
-                contract_permission: list = None, metadata: dict = None, access_permission: list = None):
+                contract_permission: list = None, metadata: dict = None, access_permission: list = None,
+                content_type: str = "application/json"):
         """Asset + unconstrained "use" policy + contract definition, so the asset shows up in catalogs.
         ODRL parties ({"assignee": did, ...}) and permissions other than an unconstrained "use" go into a separate
         contract policy, {asset_id}-contract-policy, and an access permission into {asset_id}-access-policy.
-        metadata (JSON-LD with its own @context) becomes the asset's "metadata" property."""
-        properties = {"name": asset_id, "contenttype": "application/json"}
+        metadata (JSON-LD with its own @context) becomes the asset's "metadata" property.
+        content_type is the asset's declared "contenttype"; None leaves it out."""
+        properties = {"name": asset_id}
+        if content_type:
+            properties["contenttype"] = content_type
         if metadata:
             properties["metadata"] = metadata
         self.call("POST", "/assets", {
@@ -232,10 +236,18 @@ class Participant:
 
     def pull(self, provider_address: str, agreement_id: str, timeout: float) -> dict:
         """Start a consumer-pull transfer and return its EDR (endpoint + authorization)."""
+        transfer_id = self.start_transfer(provider_address, agreement_id, timeout)
+        edr = self.call("GET", f"/{transfer_id}/dataaddress", base=self.edrs)
+        return {key: jsonld_value(jsonld_get(edr, key)) for key in ("endpoint", "authorization")}
+
+    def start_transfer(self, provider_address: str, agreement_id: str, timeout: float,
+                       callback_addresses: list = ()) -> str:
+        """Start a consumer-pull transfer, wait until it is STARTED and return its id."""
         transfer = self.call("POST", "/transferprocesses", {
             "@context": MANAGEMENT_CONTEXT, "@type": "TransferRequest",
             "counterPartyAddress": provider_address, "contractId": agreement_id,
-            "protocol": DSP_PROTOCOL, "transferType": "HttpData-PULL", "callbackAddresses": [],
+            "protocol": DSP_PROTOCOL, "transferType": "HttpData-PULL",
+            "callbackAddresses": list(callback_addresses),
         })
         transfer_id = transfer["@id"]
 
@@ -248,8 +260,52 @@ class Participant:
             return state == "STARTED"
 
         poll(f"{self.name}'s transfer {transfer_id}", started, timeout)
-        edr = self.call("GET", f"/{transfer_id}/dataaddress", base=self.edrs)
-        return {key: jsonld_value(jsonld_get(edr, key)) for key in ("endpoint", "authorization")}
+        return transfer_id
+
+
+class ConsumerBackend:
+    """consumer-backend: stores a transfer's payload in S3 when the connector calls it back."""
+
+    def __init__(self, config: dict):
+        self.url = config["url"].rstrip("/")
+        self.participant = config["participant"]
+        self._auth_code_id = config["auth_code_id"]
+        self._headers = {"X-Api-Key": config["api_key"]}
+
+    def callback(self, requester: str, asset_content_type: str = None) -> dict:
+        """The callback address the data dashboard adds to a "Storage" transfer request."""
+        query = {"requester": requester}
+        if asset_content_type:
+            query["assetContentType"] = asset_content_type
+        return {
+            "@type": "CallbackAddress", "transactional": False, "events": ["transfer.process.started"],
+            "uri": f"{self.url}/edr-endpoint?{urlencode(query)}",
+            # the connector sends the vault secret named by authCodeId in the authKey header
+            f"{EDC_NS}authKey": "X-Api-Key", f"{EDC_NS}authCodeId": self._auth_code_id,
+        }
+
+    def wait_stored(self, transfer_id: str, timeout: float) -> dict:
+        """Wait until the payload is in storage and return the job status."""
+        def stored():
+            r = requests.get(f"{self.url}/transfers/{transfer_id}", headers=self._headers, timeout=30)
+            if r.status_code == 404:  # the callback has not arrived yet
+                return None
+            if not r.ok:
+                raise DataspaceError(f"consumer-backend: transfer {transfer_id} -> HTTP {r.status_code}: {r.text[:500]}")
+            status = r.json()
+            if status["state"] == "FAILED":
+                raise DataspaceError(f"consumer-backend: transfer {transfer_id} failed: {status['error']}")
+            return status if status["state"] == "COMPLETED" else None
+
+        return poll(f"consumer-backend storing transfer {transfer_id}", stored, timeout)
+
+    def download_url(self, transfer_id: str) -> str:
+        """The presigned storage URL the download route redirects to."""
+        r = requests.get(f"{self.url}/transfers/{transfer_id}/download", headers=self._headers,
+                         allow_redirects=False, timeout=30)
+        if r.status_code != 302:
+            raise DataspaceError(f"consumer-backend: download of {transfer_id} -> HTTP {r.status_code}: {r.text[:500]}")
+        return r.headers["Location"]
 
     def proxied_dataset_ids(self, catalog_proxy_url: str, filter_expression: list, limit: int = 1000, offset: int = 0) -> list:
         """Dataset ids of a Federated Catalog query sent through this connector's catalog-proxy, as the dashboard does."""
@@ -310,6 +366,7 @@ def offer_in(catalogs, asset_id: str):
                 "asset_id": asset_id,
                 "offer_id": policy["@id"],
                 "provider_id": jsonld_value(jsonld_get(catalog, "participantId", DSPACE_NS, EDC_NS)),
+                "content_type": jsonld_value(jsonld_get(dataset, "contenttype")),
                 "counter_party_address": with_dsp_version(originator),
                 "assigner": party(policy, "assigner"),
                 "assignee": party(policy, "assignee"),

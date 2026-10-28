@@ -27,7 +27,7 @@ from config import (
 )
 from errors import ConfigurationError, TruncationDetected, UploadAborted, safe_error
 from models import TransferProcessStarted
-from naming import build_object_key, detect_content_type, extension_for
+from naming import build_object_key, resolve_file_type
 from registry import TaskState, TransferTask
 from s3 import (
     delete_object_best_effort,
@@ -201,10 +201,12 @@ async def pump_transfer_once(
                         if uploader is None:
                             first_bytes += chunk
                             if len(first_bytes) >= PEEK_BYTES:
-                                content_type = detect_content_type(response.headers, first_bytes)
+                                content_type, extension = resolve_file_type(
+                                    task.declared_content_type, response.headers.get("content-type"),
+                                    first_bytes, endpoint, complete=False,
+                                )
                                 object_key = build_object_key(
-                                    s3_config, asset_id, requester_folder, transfer_process_id,
-                                    extension_for(content_type),
+                                    s3_config, asset_id, requester_folder, transfer_process_id, extension,
                                 )
                                 task.object_key = object_key
                                 task.touch()
@@ -246,10 +248,12 @@ async def pump_transfer_once(
         # File smaller than the peek window: the whole stream is already queued,
         # so detection and the upload start only after the read finished.
         if uploader is None:
-            content_type = detect_content_type(response_headers, first_bytes, complete=True)
+            content_type, extension = resolve_file_type(
+                task.declared_content_type, response_headers.get("content-type"),
+                first_bytes, endpoint, complete=True,
+            )
             object_key = build_object_key(
-                s3_config, asset_id, requester_folder, transfer_process_id,
-                extension_for(content_type),
+                s3_config, asset_id, requester_folder, transfer_process_id, extension,
             )
             task.object_key = object_key
             task.touch()

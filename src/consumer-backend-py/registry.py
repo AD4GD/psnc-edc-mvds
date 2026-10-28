@@ -41,6 +41,7 @@ class TransferTask:
     proxy_path: str = ""
     proxy_query_params: list = field(default_factory=list)
     requester_folder: str = ""
+    declared_content_type: Optional[str] = None
     _progress_lock: object = field(default_factory=threading.Lock, repr=False)
 
     def touch(self) -> None:

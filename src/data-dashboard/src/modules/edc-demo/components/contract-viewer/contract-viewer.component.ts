@@ -32,6 +32,7 @@ interface RunningTransferProcess {
   state: TransferProcessStates;
   storageType: string;
   proxyDataAddressOptions: any;
+  declaredContentType?: string;
   isTransferStarted: boolean;
 }
 
@@ -224,7 +225,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       this.createTransferRequest(contract, storageTypeId, proxyDataAddressOptions)
         .pipe(switchMap(trq => this.transferService.initiateTransfer(trq)))
         .subscribe(transferId => {
-          this.startPolling(transferId, contract.id ?? contract["@id"]!, storageTypeId, proxyDataAddressOptions);
+          this.startPolling(transferId, contract.id ?? contract["@id"]!, storageTypeId, proxyDataAddressOptions, offer.properties.contentType);
         }, error => {
           console.error(error);
           this.notificationService.showError("Error initiating transfer");
@@ -250,7 +251,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
             "events": [
               "transfer.process.started"
             ],
-            "uri": this.getCallbackUrl(backendUrl!, proxyDataAddressOptions),
+            "uri": this.getCallbackUrl(backendUrl!, proxyDataAddressOptions, contractOffer.properties.contentType),
             // EDC forwards the header named by authKey, resolving its value from
             // the consumer connector's vault under authCodeId. Full IRIs: the
             // management/v2 context does not define these terms and drops them.
@@ -310,7 +311,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
     return null;
   }
 
-  private startPolling(transferProcessId: IdResponse, contractId: string, storageType: string, proxyDataAddressOptions: any) {
+  private startPolling(transferProcessId: IdResponse, contractId: string, storageType: string, proxyDataAddressOptions: any, declaredContentType?: string) {
 
     // track this transfer process
     this.runningTransfers.push({
@@ -319,6 +320,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       contractId: contractId,
       storageType: storageType,
       proxyDataAddressOptions: proxyDataAddressOptions,
+      declaredContentType: declaredContentType,
       isTransferStarted: false,
     });
 
@@ -341,8 +343,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
           tap(({ runningTransferProcess, transferProcess }) => {
             try {
               runningTransferProcess.isTransferStarted = true;
-              this.processStartedTransfer(
-                transferProcess, runningTransferProcess.storageType, runningTransferProcess.proxyDataAddressOptions);
+              this.processStartedTransfer(transferProcess, runningTransferProcess);
             } catch {
               runningTransferProcess.isTransferStarted = false;
             }
@@ -358,17 +359,17 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
     }
   }
 
-  private processStartedTransfer = (transfer: TransferProcess, storageType: string, proxyDataAddressOptions: any) => {
+  private processStartedTransfer = (transfer: TransferProcess, running: RunningTransferProcess) => {
 
-    if (storageType == STORAGE_TYPE) {
+    if (running.storageType == STORAGE_TYPE) {
       this.completeTransfer(transfer);
       return;
     }
 
-    this.processStartedLocalTransfer(transfer, proxyDataAddressOptions);
+    this.processStartedLocalTransfer(transfer, running.proxyDataAddressOptions, running.declaredContentType);
   }
 
-  private processStartedLocalTransfer = async (transfer: TransferProcess, proxyDataAddressOptions: any) => {
+  private processStartedLocalTransfer = async (transfer: TransferProcess, proxyDataAddressOptions: any, declaredContentType?: string) => {
     console.log('[Transfer] Starting local transfer for:', transfer);
     try {
       const address = await this.edrService.requestDataAddress(transfer.id).toPromise();
@@ -392,7 +393,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       console.log(data);
 
       this.completeTransfer(transfer);
-      this.saveFileToDownloads(data, transfer, publicEndpoint);
+      this.saveFileToDownloads(data, transfer, publicEndpoint, declaredContentType);
     } catch (e: any) {
       const message = (e as Error).message;
       console.log(e);
@@ -400,18 +401,19 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
     }
   }
 
-  private saveFileToDownloads = async (data: Response, transfer: TransferProcess, endpointUrl?: string) => {
+  private saveFileToDownloads = async (data: Response, transfer: TransferProcess, endpointUrl?: string, declaredContentType?: string) => {
     try {
       const contentType = data.headers.get('Content-Type');
       console.log('[Download] Content-Type:', contentType);
+      console.log('[Download] Declared content type:', declaredContentType);
       console.log('[Download] Endpoint URL:', endpointUrl);
 
       const blob = await data.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      
-      const extension = await fileExtensionFor(contentType, blob, endpointUrl);
+
+      const extension = await fileExtensionFor(blob, declaredContentType, contentType, endpointUrl);
       a.download = `${transfer.assetId}${extension}`;
     
       document.body.appendChild(a);
@@ -462,10 +464,13 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
     return result;
   }
 
-  private getCallbackUrl(url: string, proxyDataAddressOptions: any) {
+  private getCallbackUrl(url: string, proxyDataAddressOptions: any, assetContentType?: string) {
     const callbackUrl = new URL(this.getUrlWithQueryParams(url, proxyDataAddressOptions));
     const connectorId = this.appConfigService.getConfig()?.connectorId || 'consumer';
     callbackUrl.searchParams.set('requester', connectorId);
+    if (assetContentType) {
+      callbackUrl.searchParams.set('assetContentType', assetContentType);
+    }
     return callbackUrl.toString();
   }
 

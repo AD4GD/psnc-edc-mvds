@@ -5,8 +5,34 @@ import json
 import mimetypes
 import posixpath
 import re
+from typing import Optional, Tuple
+from urllib.parse import urlparse
 
 import filetype
+
+# Where mimetypes (the image's /etc/mime.types) and the dashboard's mime package differ - an unusual
+# pick such as ".xsl" for XML, or a type one of them lacks. The dashboard's fileExtensionFor holds the
+# same list.
+PREFERRED_EXTENSIONS = {
+    "image/jpeg": ".jpg",
+    "image/tiff": ".tif",
+    "application/xml": ".xml",
+    "application/x-netcdf": ".nc",
+    "application/vnd.apache.parquet": ".parquet",
+    "application/x-hdf5": ".h5",
+    "application/x-bzip2": ".bz2",
+    "audio/mpeg": ".mp3",
+}
+
+# Types that say nothing about the payload, so the file is named from other clues.
+GENERIC_MEDIA_TYPES = {
+    "application/octet-stream",
+    "binary/octet-stream",
+    "application/unknown",
+    "application/download",
+    "application/force-download",
+    "application/x-download",
+}
 
 
 def sanitize_path_segment(value: str, fallback: str = "default") -> str:
@@ -32,73 +58,98 @@ def resolve_requester_folder(s3_config: dict, requester_hint: str = None) -> str
     return sanitize_path_segment(configured_default_folder, fallback="default")
 
 
-def detect_content_type(headers, first_bytes: bytes, complete: bool = False) -> str:
-    """Content type from the provider header, else detection on `first_bytes`.
+def resolve_file_type(
+    declared_type: Optional[str],
+    response_type: Optional[str],
+    first_bytes: bytes,
+    url: Optional[str],
+    complete: bool,
+) -> Tuple[str, str]:
+    """(content type, extension) of a payload, in the order of README "File Type Handling".
 
-    Detection sees only the peeked head (the whole body when `complete`), never the
-    whole file - that is what keeps the pass-through from buffering.
+    Detection sees only the peeked head, never the whole file - that is what keeps
+    the pass-through from buffering.
     """
-    content_type_header = headers.get("content-type")
-    content_type = content_type_header if (content_type_header and content_type_header != "application/octet-stream") else None
+    text = _as_text(first_bytes, complete)
+    for value in (declared_type, response_type):
+        media_type, ext = _describe(value)
+        if ext and _fits(media_type, text, complete):
+            return (value.strip() if "/" in value else media_type or "application/octet-stream"), ext
 
-    if not content_type:
-        kind = filetype.guess(first_bytes)
-        content_type = kind.mime if kind else None
+    ext = _url_extension(url)
+    if ext:
+        return mimetypes.guess_type(f"file{ext}")[0] or "application/octet-stream", ext
 
-    # Magic numbers only name binary formats; JSON and other text are told apart here.
-    if not content_type:
-        content_type = text_content_type(first_bytes, complete)
+    kind = filetype.guess(first_bytes)
+    if kind:
+        return kind.mime, f".{kind.extension}"
 
-    # Never fall back to JSON: unnameable bytes are a binary payload, and a wrong
-    # .json extension follows the object all the way to the user.
-    if not content_type:
-        content_type = "application/octet-stream"
+    if text and text.strip():
+        return ("application/json", ".json") if _looks_like_json(text, complete) else ("text/plain", ".txt")
 
-    return content_type
-
-
-def text_content_type(head: bytes, complete: bool):
-    """application/json or text/plain when `head` is UTF-8 text, None for binary."""
-    try:
-        # final=False: a multi-byte character cut off at the end of the head is not an error
-        text = codecs.getincrementaldecoder("utf-8-sig")().decode(head, final=False)
-    except UnicodeDecodeError:
-        return None
-    stripped = text.lstrip()
-    if not stripped or "\x00" in text:
-        return None
-    # A truncated head cannot be parsed, so only a complete body has to be valid JSON.
-    if stripped[0] in "{[" and (not complete or _is_json(text)):
-        return "application/json"
-    return "text/plain"
+    return "application/octet-stream", ".bin"
 
 
-def _is_json(text: str) -> bool:
-    try:
-        json.loads(text)
-    except ValueError:
-        return False
+def _describe(value: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+    """(media type, extension) of a declared or served type. A bare "MMZX" or ".png" typed into
+    the asset editor has an extension, and a media type when mimetypes knows it."""
+    token = (value or "").split(";")[0].strip().lower()
+    if not token or token in GENERIC_MEDIA_TYPES:
+        return None, None
+    if "/" not in token:
+        name = token.lstrip(".")
+        return (mimetypes.guess_type(f"file.{name}")[0], f".{name}") if _is_extension_token(name) else (None, None)
+    ext = PREFERRED_EXTENSIONS.get(token) or mimetypes.guess_extension(token)
+    if not ext:
+        # unregistered, e.g. application/x-mmzx or application/gpx+xml: name the file after the subtype
+        name = token.split("/", 1)[1].removeprefix("x-").split("+", 1)[0]
+        ext = f".{name}" if _is_extension_token(name) else None
+    return token, ext
+
+
+def _fits(media_type: Optional[str], text: Optional[str], complete: bool) -> bool:
+    """A JSON type needs content that looks like JSON, any other text type UTF-8 text."""
+    media_type = media_type or ""
+    subtype = media_type.rsplit("/", 1)[-1]
+    if subtype == "json" or subtype.endswith("+json"):
+        return text is not None and _looks_like_json(text, complete)
+    if media_type.startswith("text/") or subtype == "xml" or subtype.endswith("+xml"):
+        return text is not None
     return True
 
 
-def extension_for(content_type: str) -> str:
-    ext = mimetypes.guess_extension(content_type)
-    if ext:
-        return ext
+def _url_extension(url: Optional[str]) -> Optional[str]:
+    if not url:
+        return None
+    stem, _, ext = posixpath.basename(urlparse(url).path).rpartition(".")
+    ext = ext.lower()
+    return f".{ext}" if stem and _is_extension_token(ext) else None
 
-    if "json" in content_type:
-        return ".json"
-    if "csv" in content_type:
-        return ".csv"
-    if "pdf" in content_type:
-        return ".pdf"
-    if "html" in content_type:
-        return ".html"
-    if "xml" in content_type:
-        return ".xml"
-    if "text" in content_type:
-        return ".txt"
-    return ".bin"
+
+def _is_extension_token(value: str) -> bool:
+    return re.fullmatch(r"[a-z0-9]{1,10}", value) is not None and re.search(r"[a-z]", value) is not None
+
+
+def _as_text(head: bytes, complete: bool) -> Optional[str]:
+    try:
+        # final=False: a multi-byte character cut off at the end of the head is not an error
+        text = codecs.getincrementaldecoder("utf-8")().decode(head, final=complete)
+    except UnicodeDecodeError:
+        return None
+    return None if "\x00" in text else text.removeprefix("\ufeff")
+
+
+def _looks_like_json(text: str, complete: bool) -> bool:
+    # A truncated head cannot be parsed, so only a complete file has to be valid JSON.
+    if not text.lstrip().startswith(("{", "[")):
+        return False
+    if not complete:
+        return True
+    try:
+        json.loads(text)
+        return True
+    except ValueError:
+        return False
 
 
 def build_object_key(

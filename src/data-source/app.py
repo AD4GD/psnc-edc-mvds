@@ -1,6 +1,9 @@
 import csv
 import os
-from io import StringIO
+import struct
+import zipfile
+import zlib
+from io import BytesIO, StringIO
 
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
@@ -126,6 +129,49 @@ async def get_csv():
 
     # Stream the CSV content
     return StreamingResponse(output, media_type="text/csv", headers={"Content-Disposition": "attachment; filename=data.csv"})
+
+
+def png_sample(size: int = 16) -> bytes:
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    # each row: filter byte 0, then one RGB pixel per column
+    rows = b"".join(b"\x00" + b"".join(bytes((x * 16, y * 16, 128)) for x in range(size)) for y in range(size))
+    header = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)  # 8-bit RGB
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def zip_sample() -> bytes:
+    buffer = BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("sample.img", bytes(range(256)) * 16)
+        archive.writestr("sample.rel", "[VERSIO]\nVers=5\n")
+    return buffer.getvalue()
+
+
+# Binary samples for the file-format smoke tests. The zip stands in for a MiraMon .mmzx package.
+SAMPLES = {
+    "png": (png_sample(), "image/png"),
+    "mmzx": (zip_sample(), "application/zip"),
+}
+
+
+def sample(kind: str) -> bytes:
+    if kind not in SAMPLES:
+        raise HTTPException(status_code=404, detail=f"no sample '{kind}', try one of {sorted(SAMPLES)}")
+    return SAMPLES[kind][0]
+
+
+# A sample with its own media type
+@app.get("/formats/sample/{kind}")
+async def get_sample(kind: str):
+    return Response(content=sample(kind), media_type=SAMPLES[kind][1])
+
+
+# The same bytes from a source that does not say what it serves
+@app.get("/formats/untyped/{kind}")
+async def get_untyped_sample(kind: str):
+    return Response(content=sample(kind), media_type="application/octet-stream")
 
 
 if __name__ == "__main__":

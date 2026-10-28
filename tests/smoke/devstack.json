@@ -1,6 +1,13 @@
 {
   "federated_catalog_url": "http://fc.localhost/api/catalog",
   "asset_base_url": "http://data-source:5000/data",
+  "formats_base_url": "http://data-source:5000/formats",
+  "consumer_backend": {
+    "url": "http://consumer.backend.localhost",
+    "api_key": "password",
+    "auth_code_id": "consumer-callback-api-key",
+    "participant": "consumer"
+  },
   "timeouts": {
     "catalog_seconds": 300,
     "negotiation_seconds": 120,

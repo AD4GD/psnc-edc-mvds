@@ -458,7 +458,7 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             "events": [
                 "transfer.process.started"
             ],
-            "uri": this.getCallbackUrl(backendUrl, proxyDataAddressOptions),
+            "uri": this.getCallbackUrl(backendUrl, proxyDataAddressOptions, this.offer?.properties?.contentType),
             // Full IRIs: the management/v2 context does not define these terms and drops them.
             "https://w3id.org/edc/v0.0.1/ns/authKey": "X-Api-Key",
             "https://w3id.org/edc/v0.0.1/ns/authCodeId": "consumer-callback-api-key"
@@ -636,7 +636,9 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             const a = document.createElement('a');
             a.href = url;
 
-            const extension = await fileExtensionFor(contentType, blob, endpointUrl);
+            const declaredType = this.offer?.properties?.contentType;
+            console.log('[Download] Declared content type:', declaredType);
+            const extension = await fileExtensionFor(blob, declaredType, contentType, endpointUrl);
             a.download = `${transfer.assetId}${extension}`;
 
             console.log('[Download] Initiating browser download:', a.download);
@@ -746,10 +748,13 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         return result;
     }
 
-    private getCallbackUrl(url: string, proxyDataAddressOptions: any) {
+    private getCallbackUrl(url: string, proxyDataAddressOptions: any, assetContentType?: string) {
         const callbackUrl = new URL(this.getUrlWithQueryParams(url, proxyDataAddressOptions));
         const connectorId = this.appConfigService.getConfig()?.connectorId || 'consumer';
         callbackUrl.searchParams.set('requester', connectorId);
+        if (assetContentType) {
+            callbackUrl.searchParams.set('assetContentType', assetContentType);
+        }
         return callbackUrl.toString();
     }
 
