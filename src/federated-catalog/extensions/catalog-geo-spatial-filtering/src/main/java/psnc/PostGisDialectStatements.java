@@ -41,6 +41,7 @@ import static java.util.stream.Collectors.joining;
 public class PostGisDialectStatements extends BaseSqlDialectStatements {
 
     private static final String TABLE_ALIAS = "efc";
+    private static final String PARSED_ALIAS = "cat";
     private static final String DATASETS_FIELD = "datasets";
     private static final String DATA_SERVICES_FIELD = "dataServices";
     private static final String ORIGINATOR_PROPERTY = JsonLdPathResolver.EDC_NAMESPACE + "originator";
@@ -91,8 +92,8 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
                     "SELECT jsonb_path_query(elem, 'lax $.properties.* ? (@.type() == \"string\")')" +
                     " UNION ALL SELECT jsonb_path_query(elem, 'lax $.properties.**.\"@value\" ? (@.type() == \"string\")')" +
                     ") s(v) WHERE v #>> '{}' ILIKE ? ESCAPE '\\')" +
-                    " OR " + TABLE_ALIAS + ".catalog::jsonb ->> 'participantId' ILIKE ? ESCAPE '\\'" +
-                    " OR " + TABLE_ALIAS + ".catalog::jsonb -> 'properties' ->> '" + ORIGINATOR_PROPERTY + "' ILIKE ? ESCAPE '\\')";
+                    " OR " + PARSED_ALIAS + ".head ->> 'participantId' ILIKE ? ESCAPE '\\'" +
+                    " OR " + PARSED_ALIAS + ".head -> 'properties' ->> '" + ORIGINATOR_PROPERTY + "' ILIKE ? ESCAPE '\\')";
 
     private final PostgresDialectStatements fallback = new PostgresDialectStatements();
     private final JsonLdPathResolver pathResolver;
@@ -181,15 +182,15 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
      */
     private SqlQueryStatement matchingDatasetsPerCatalogStatement(QuerySpec querySpec, String datasetFilter, List<Object> datasetParameters) {
         var select = format(
-                "SELECT %3$s.%1$s AS %1$s, jsonb_set(%3$s.%2$s::jsonb, '{%6$s}', filtered.%6$s)::json AS %2$s, %3$s.%4$s AS %4$s" +
-                        " FROM %5$s %3$s" +
+                "SELECT %3$s.%1$s AS %1$s, jsonb_set(%4$s.head, '{%6$s}', filtered.%6$s)::json AS %2$s, %3$s.%5$s AS %5$s" +
+                        " FROM %7$s" +
                         " CROSS JOIN LATERAL (" +
                         "SELECT jsonb_agg(elem) AS %6$s" +
-                        " FROM jsonb_array_elements(%3$s.%2$s::jsonb -> '%6$s') elem" +
-                        " WHERE %7$s" +
+                        " FROM jsonb_array_elements(%4$s.%6$s) elem" +
+                        " WHERE %8$s" +
                         ") filtered",
-                getIdColumn(), getCatalogColumn(), TABLE_ALIAS, getMarkedColumn(), getFederatedCatalogTable(),
-                DATASETS_FIELD, datasetFilter);
+                getIdColumn(), getCatalogColumn(), TABLE_ALIAS, PARSED_ALIAS, getMarkedColumn(), DATASETS_FIELD,
+                parsedCatalogs(), datasetFilter);
 
         var statement = new SqlQueryStatement(select, querySpec.getLimit(), querySpec.getOffset());
         // JDBC binds parameters by position: the LATERAL placeholders come first in the SQL text, so their
@@ -204,14 +205,22 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
      */
     private SqlQueryStatement datasetPerRowStatement(QuerySpec querySpec, String datasetFilter, List<Object> datasetParameters) {
         var select = format(
-                "SELECT %3$s.%1$s AS %1$s, jsonb_set(%3$s.%2$s::jsonb, '{%6$s}', jsonb_build_array(elem))::json AS %2$s, %3$s.%4$s AS %4$s" +
-                        " FROM %5$s %3$s" +
-                        " CROSS JOIN LATERAL jsonb_array_elements(%3$s.%2$s::jsonb -> '%6$s') elem",
-                getIdColumn(), getCatalogColumn(), TABLE_ALIAS, getMarkedColumn(), getFederatedCatalogTable(), DATASETS_FIELD);
+                "SELECT %3$s.%1$s AS %1$s, jsonb_set(%4$s.head, '{%6$s}', jsonb_build_array(elem))::json AS %2$s, %3$s.%5$s AS %5$s" +
+                        " FROM %7$s" +
+                        " CROSS JOIN LATERAL jsonb_array_elements(%4$s.%6$s) elem",
+                getIdColumn(), getCatalogColumn(), TABLE_ALIAS, PARSED_ALIAS, getMarkedColumn(), DATASETS_FIELD, parsedCatalogs());
 
         var statement = new SqlQueryStatement(select, querySpec.getLimit(), querySpec.getOffset());
         statement.addWhereClause(datasetFilter, datasetParameters.toArray());
         return statement;
+    }
+
+    // Every catalog row parsed once, into its head (the catalog without datasets) and its datasets. OFFSET 0 keeps
+    // Postgres from inlining the subqueries, which re-parses the whole catalog for every dataset row (quadratic).
+    private String parsedCatalogs() {
+        return format("%3$s %1$s CROSS JOIN LATERAL (SELECT doc - '%4$s' AS head, doc -> '%4$s' AS %4$s" +
+                        " FROM (SELECT %1$s.%2$s::jsonb AS doc OFFSET 0) parsed OFFSET 0) %5$s",
+                TABLE_ALIAS, getCatalogColumn(), getFederatedCatalogTable(), DATASETS_FIELD, PARSED_ALIAS);
     }
 
     // dataset id first, so pages run through all providers' datasets in one stable order
@@ -220,8 +229,8 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
             throw new IllegalArgumentException(format("Sorting by '%s' cannot be combined with %s: datasets are ordered by id",
                     querySpec.getSortField(), PAGE_DATASETS));
         }
-        return Optional.of(format("TRUE ORDER BY elem ->> 'id', %1$s.%2$s::jsonb ->> 'participantId', %1$s.%3$s",
-                TABLE_ALIAS, getCatalogColumn(), getIdColumn()));
+        return Optional.of(format("TRUE ORDER BY elem ->> 'id', %1$s.head ->> 'participantId', %2$s.%3$s",
+                PARSED_ALIAS, TABLE_ALIAS, getIdColumn()));
     }
 
     private void addGeoPredicate(Criterion criterion, List<String> predicates, List<Object> parameters) {

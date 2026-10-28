@@ -1,5 +1,6 @@
 """Server-side search of the management API (management-text-search): `text:contains` on assets, policy
-definitions and contract definitions, paged in id order as the data dashboard queries them.
+definitions, contract definitions and contract agreements, paged in id order as the data dashboard queries them,
+and the totals of those queries.
 
 Every query also searches for this run's prefix, so entries that other runs or people left on the connector
 stay out of the comparisons.
@@ -46,12 +47,18 @@ class Entries:
 
     def search(self, entity: str, *texts: str, limit: int = 50, offset: int = 0) -> list:
         """Ids matching this run's prefix and every text, in id order."""
+        found = self.participant.call("POST", f"/{entity}/request", {
+            **self._query(texts), "sortField": "id", "limit": limit, "offset": offset})
+        return [item["@id"] for item in found]
+
+    def count(self, entity: str, *texts: str) -> int:
+        """Total of the same search, regardless of paging."""
+        return self.participant.call("POST", f"/{entity}/request/count", self._query(texts))["count"]
+
+    def _query(self, texts) -> dict:
         criteria = [{"@type": "Criterion", "operandLeft": "id", "operator": "text:contains", "operandRight": text}
                     for text in (self.prefix, *texts)]
-        found = self.participant.call("POST", f"/{entity}/request", {
-            "@context": MANAGEMENT_CONTEXT, "@type": "QuerySpec", "sortField": "id",
-            "limit": limit, "offset": offset, "filterExpression": criteria})
-        return [item["@id"] for item in found]
+        return {"@context": MANAGEMENT_CONTEXT, "@type": "QuerySpec", "filterExpression": criteria}
 
     def remove_all(self):
         # contract definitions before the policies they reference
@@ -113,3 +120,16 @@ def test_results_are_paged_after_the_search(entries):
     assert entries.search("assets", limit=2) == [entries.id("a1"), entries.id("a2")]
     assert entries.search("assets", limit=2, offset=2) == [entries.id("a3")]
     assert entries.search("contractdefinitions", entries.id("p2"), limit=1, offset=1) == [entries.id("cd2")]
+
+
+def test_totals_count_every_match(entries):
+    assert entries.count("assets") == 3
+    assert entries.count("assets", "KAYAK") == 1
+    assert entries.count("policydefinitions") == 2
+    assert entries.count("contractdefinitions", entries.id("p2")) == 2
+
+
+def test_contract_agreements_take_the_search_and_are_counted(entries):
+    # no agreement carries this run's prefix: this checks that the agreement query accepts text:contains
+    assert entries.search("contractagreements") == []
+    assert entries.count("contractagreements") == 0

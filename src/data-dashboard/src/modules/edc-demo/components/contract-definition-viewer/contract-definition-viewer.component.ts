@@ -8,7 +8,7 @@ import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation
 import { NotificationService, UtilService } from "../../services";
 import { ContractDefinitionInput } from "../../../management-api-client/model"
 import { PageEvent } from '@angular/material/paginator';
-import { Subject, Subscription } from 'rxjs';
+import { Subject, Subscription, forkJoin } from 'rxjs';
 import { debounceTime, distinctUntilChanged, takeUntil } from 'rxjs/operators';
 import { textSearchCriteria } from '../../../management-api-client/common/query';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
@@ -44,23 +44,27 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
 
   loadContractDefinitions() {
     const { pageIndex, pageSize } = this.paginationState;
+    const search = { filterExpression: textSearchCriteria(this.searchText) };
     // a newer search or page supersedes a request still running
     this.loading?.unsubscribe();
-    this.loading = this.contractDefinitionService.queryAllContractDefinitions({
-      limit: pageSize + 1,
-      offset: pageIndex * pageSize,
-      sortField: 'id',
-      filterExpression: textSearchCriteria(this.searchText),
-    }).subscribe({
-      next: (contractDefinitions: any[]) => {
+    this.loading = forkJoin([
+      this.contractDefinitionService.queryAllContractDefinitions({
+        ...search,
+        limit: pageSize + 1,
+        offset: pageIndex * pageSize,
+        sortField: 'id',
+      }),
+      this.contractDefinitionService.countContractDefinitions(search),
+    ]).subscribe({
+      next: ([contractDefinitions, total]) => {
         const hasMore = contractDefinitions.length > pageSize;
         const page = hasMore ? contractDefinitions.slice(0, pageSize) : contractDefinitions;
 
         this.paginationState.pagedList = page;
         this.paginationState.filteredList = this.paginationState.pagedList;
-        this.totalContractDefinitions = hasMore
+        this.totalContractDefinitions = total ?? (hasMore
           ? (pageIndex + 2) * pageSize
-          : pageIndex * pageSize + page.length;
+          : pageIndex * pageSize + page.length);
       },
       error: (err: HttpErrorResponse) => {
         if (this.unauthorizedState.isUnauthorized('management')) {

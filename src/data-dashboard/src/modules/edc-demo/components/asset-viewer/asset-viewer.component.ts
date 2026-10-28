@@ -10,7 +10,7 @@ import { NotificationService, UtilService } from "../../services";
 import { PageEvent } from '@angular/material/paginator';
 import { MetadataDisplayComponent } from '../common/metadata-display/metadata-display.component';
 import { METADATA_CONTEXT } from 'src/modules/app/variables';
-import { Observable, Subject, Subscription, of } from 'rxjs';
+import { Observable, Subject, Subscription, forkJoin, of } from 'rxjs';
 import { debounceTime, distinctUntilChanged, takeUntil } from 'rxjs/operators';
 import { textSearchCriteria } from '../../../management-api-client/common/query';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
@@ -50,25 +50,27 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
 
   loadAssets() {
     const { pageIndex, pageSize } = this.paginationState;
+    const search = { filterExpression: textSearchCriteria(this.searchText) };
     // a newer search or page supersedes a request still running
     this.loading?.unsubscribe();
-    this.loading = this.assetService.requestAssets({
-      limit: pageSize + 1,   // fetch one extra to detect if there's a next page
-      offset: pageIndex * pageSize,
-      sortField: 'id',
-      filterExpression: textSearchCriteria(this.searchText),
-    }).subscribe({
-      next: (assets: Asset[]) => {
-        // If we got pageSize+1 results, there is at least one more page
+    this.loading = forkJoin([
+      this.assetService.requestAssets({
+        ...search,
+        limit: pageSize + 1,   // one extra to detect a next page when the connector cannot count
+        offset: pageIndex * pageSize,
+        sortField: 'id',
+      }),
+      this.assetService.countAssets(search),
+    ]).subscribe({
+      next: ([assets, total]) => {
         const hasMore = assets.length > pageSize;
         const page = hasMore ? assets.slice(0, pageSize) : assets;
 
         this.paginationState.pagedList = page;
-        // totalAssets drives the paginator length:
-        // show at least up to the next page if there are more results
-        this.totalAssets = hasMore
+        // totalAssets drives the paginator length; without a total, show at least up to the next page
+        this.totalAssets = total ?? (hasMore
           ? (pageIndex + 2) * pageSize
-          : pageIndex * pageSize + page.length;
+          : pageIndex * pageSize + page.length);
         // keep filteredList in sync (used for paginator [length] binding)
         this.paginationState.filteredList = this.paginationState.pagedList;
       },

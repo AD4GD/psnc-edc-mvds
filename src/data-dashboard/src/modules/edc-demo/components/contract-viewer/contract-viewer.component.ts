@@ -3,13 +3,12 @@ import { ChangeDetectorRef, Component, Inject, OnDestroy, OnInit } from '@angula
 import {
   ContractAgreementService,
   fileExtensionFor,
-  QUERY_LIMIT,
   TransferProcessService
 } from "../../../management-api-client";
-import { asyncScheduler, forkJoin, Observable, scheduled } from "rxjs";
+import { asyncScheduler, forkJoin, Observable, of, scheduled, Subscription, throwError } from "rxjs";
 import { ContractAgreement, TransferProcessInput, IdResponse, TransferProcess } from "../../../management-api-client/model";
 import { ContractOffer } from "../../models/contract-offer";
-import { filter, first, map, switchMap, tap } from "rxjs/operators";
+import { catchError, debounceTime, distinctUntilChanged, filter, first, map, switchMap, tap } from "rxjs/operators";
 import { CatalogBrowserTransferDialog } from "../catalog-browser-transfer-dialog/catalog-browser-transfer-dialog.component";
 import { MatDialog } from "@angular/material/dialog";
 import { Router } from "@angular/router";
@@ -19,11 +18,12 @@ import { DATASET_CONTEXT, METADATA_CONTEXT, STORAGE_TYPE } from 'src/modules/app
 import { EdrService } from 'src/modules/management-api-client/api/edr.service';
 import { PublicService } from 'src/modules/management-api-client/api/public.service';
 import { EdcConnectorClientContext } from '@think-it-labs/edc-connector-client';
-import { SorterService, CatalogBrowserService, NotificationService, UtilService } from '../../services';
+import { CatalogBrowserService, NotificationService, UtilService } from '../../services';
 import { MetadataDisplayComponent } from '../common/metadata-display/metadata-display.component';
 import { PageEvent } from '@angular/material/paginator';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { textSearchCriteria } from '../../../management-api-client/common/query';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
 
 interface RunningTransferProcess {
@@ -48,16 +48,17 @@ interface ContractAgreementWithOfferData extends ContractAgreement {
 
 export class ContractViewerComponent implements OnInit, OnDestroy {
   paginationState = {
-    filteredList: [] as ContractAgreementWithOfferData[],
     pagedList: [] as ContractAgreementWithOfferData[],
     pageIndex: 0,
     pageSize: 20
   };
-  allContracts: ContractAgreementWithOfferData[] = [];
+  totalContracts = 0;
   searchText = '';
   isUnauthorized = false;
   private runningTransfers: RunningTransferProcess[] = [];
   private pollingHandleTransfer?: any;
+  private readonly searchChanges = new Subject<string>();
+  private loading?: Subscription;
   private readonly destroy$ = new Subject<void>();
 
   constructor(
@@ -71,7 +72,6 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
     private router: Router,
     private notificationService: NotificationService,
     private appConfigService: AppConfigService,
-    private sorterService: SorterService,
     private readonly cdref: ChangeDetectorRef,
     public readonly utilService: UtilService,
     private readonly unauthorizedState: UnauthorizedStateService,
@@ -87,31 +87,30 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
   }
 
   loadContractAgreements() {
-    this.contractAgreementService.queryAllAgreements({
-      limit: QUERY_LIMIT,
-      offset: 0,
-    }).pipe(
-      switchMap(contracts => {
-        return this.loadContractsWithAssets( contracts )
+    const { pageIndex, pageSize } = this.paginationState;
+    const search = { filterExpression: textSearchCriteria(this.searchText) };
+    // a newer search or page supersedes a request still running
+    this.loading?.unsubscribe();
+    this.loading = forkJoin([
+      this.contractAgreementService.queryAllAgreements({
+        ...search,
+        limit: pageSize + 1,   // one extra to detect a next page when the connector cannot count
+        offset: pageIndex * pageSize,
+        sortField: 'contractSigningDate',
+        sortOrder: 'DESC',
+      }),
+      this.contractAgreementService.countAgreements(search),
+    ]).pipe(
+      switchMap(([agreements, total]) => {
+        const hasMore = agreements.length > pageSize;
+        const page = hasMore ? agreements.slice(0, pageSize) : agreements;
+        this.totalContracts = total ?? (hasMore
+          ? (pageIndex + 2) * pageSize
+          : pageIndex * pageSize + page.length);
+        return this.withOffers(page);
       })
     ).subscribe({
-      next: contracts => {
-        this.allContracts = contracts.sort((a, b) => {
-          // Sort by contractSigningDate (descending)
-          const dateA = a.contractSigningDate || 0;
-          const dateB = b.contractSigningDate || 0;
-          if (dateA !== dateB) {
-            return dateB - dateA; // Newest first
-          }
-          return this.sorterService.naturalSort(a.assetId || '', b.assetId || '');
-        });
-        this.utilService.applyFilterAndPagination(
-          [...this.allContracts],
-          this.filterContracts.bind(this),
-          this.searchText,
-          this.paginationState
-        );
-      },
+      next: contracts => this.paginationState.pagedList = contracts,
       error: (err: HttpErrorResponse) => {
         if (this.unauthorizedState.isUnauthorized('management')) {
           return;
@@ -123,14 +122,19 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.searchChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntil(this.destroy$))
+      .subscribe(() => {
+        this.paginationState.pageIndex = 0;
+        this.loadContractAgreements();
+      });
+
     this.unauthorizedState
       .isUnauthorized$('management')
       .pipe(takeUntil(this.destroy$))
       .subscribe((isUnauthorized) => {
         this.isUnauthorized = isUnauthorized;
         if (isUnauthorized) {
-          this.allContracts = [];
-          this.paginationState.filteredList = [];
           this.paginationState.pagedList = [];
         }
       });
@@ -139,56 +143,35 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.loading?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   }
 
-  filterContracts(mainList: ContractAgreementWithOfferData[]): ContractAgreementWithOfferData[] {
-    return mainList.filter(contractOffer =>
-      contractOffer.id.toLowerCase().includes(this.searchText.toLowerCase()) ||
-      contractOffer.assetId.toLowerCase().includes(this.searchText.toLowerCase()) ||
-      contractOffer.providerId.toLowerCase().includes(this.searchText.toLowerCase()) ||
-      contractOffer.contractOffer?.properties.baseUrl?.toLowerCase().includes(this.searchText.toLowerCase()) ||
-      this.utilService.searchThroughMetadata(this.findMetadataForAsset(contractOffer.contractOffer!), this.searchText)
-    );
-  }
-
   onSearch() {
-    this.paginationState.pageIndex = 0;
-    this.utilService.applyFilterAndPagination(
-      [...this.allContracts],
-      this.filterContracts.bind(this),
-      this.searchText,
-      this.paginationState
-    );
+    this.searchChanges.next(this.searchText.trim());
   }
 
   onPageChange(event: PageEvent) {
-    this.utilService.onPageChange(
-      event, 
-      [...this.allContracts],
-      this.filterContracts.bind(this),
-      this.searchText,
-      this.paginationState
-    );
+    this.paginationState.pageIndex = event.pageIndex;
+    this.paginationState.pageSize = event.pageSize;
+    this.loadContractAgreements();
   }
 
-  loadContractsWithAssets(contracts: ContractAgreement[]): Observable<ContractAgreementWithOfferData[]> {
-    return this.getAllContractOffers().pipe(
-      switchMap((allOffers: ContractOffer[]) => {
-        const contractObservables: Observable<ContractAgreementWithOfferData>[] = contracts.map(contract => {
-          const offerData = this.getContractOfferForAssetId(contract.assetId, allOffers);
-          const contractWithOffer = contract as ContractAgreementWithOfferData;
-          contractWithOffer.contractOffer = offerData;
-          // Wrap the result in an observable
-          return scheduled([contractWithOffer], asyncScheduler);
-        });
-  
-        // Combine all observables
-        return forkJoin(contractObservables).pipe(
-          map(results => results.filter(item => item !== null)));
-      })
-    );
+  // the catalog offers of this page's assets only: the cards show their metadata and a transfer needs the provider's address
+  private withOffers(agreements: ContractAgreement[]): Observable<ContractAgreementWithOfferData[]> {
+    const assetIds = [...new Set(agreements.map(agreement => agreement.assetId).filter((id): id is string => !!id))];
+    const offers = assetIds.length
+      ? this.catalogService.getContractOffersForAssets(assetIds).pipe(catchError(() => of([] as ContractOffer[])))
+      : of([] as ContractOffer[]);
+    return offers.pipe(map(found => agreements.map(agreement =>
+      Object.assign(agreement, { contractOffer: this.offerOf(agreement, found) }))));
+  }
+
+  // an asset id is unique only within its provider's catalog
+  private offerOf(agreement: ContractAgreement, offers: ContractOffer[]): ContractOffer | null {
+    const ofAsset = offers.filter(offer => offer.assetId === agreement.assetId);
+    return ofAsset.find(offer => offer.participantId === agreement.providerId) ?? ofAsset[0] ?? null;
   }
 
   asDate(epochSeconds?: number): string {
@@ -237,8 +220,11 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
     return !!this.runningTransfers.find(rt => rt.contractId === contractId);
   }
 
-  private createTransferRequest(contract: ContractAgreement, storageTypeId: string, proxyDataAddressOptions: any): Observable<TransferProcessInput> {
-    return this.getContractOfferForAssetIdAsync(contract.assetId!).pipe(map(contractOffer => {
+  private createTransferRequest(contract: ContractAgreementWithOfferData, storageTypeId: string, proxyDataAddressOptions: any): Observable<TransferProcessInput> {
+    const offer = contract.contractOffer
+      ? of(contract.contractOffer)
+      : throwError(() => new Error(`No offer found for asset ID ${contract.assetId}`));
+    return offer.pipe(map(contractOffer => {
       const backendUrl = this.appConfigService.getConfig()?.backendUrl;
 
       const callbackAddresses = [];
@@ -278,37 +264,6 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       return iniateTransfer;
     }));
 
-  }
-
-  /**
-   * This method is used to obtain that URL of the connector that is offering a particular asset from the catalog.
-   * This is a bit of a hack, because currently there is no "clean" way to get the counter-party's URL for a ContractAgreement.
-   *
-   * @param assetId Asset ID of the asset that is associated with the contract.
-   */
-  private getContractOfferForAssetIdAsync(assetId: string): Observable<ContractOffer> {
-    return this.catalogService.getContractOffers()
-      .pipe(
-        map(offers => {
-          return offers.find(o => o.assetId === assetId);}
-        ),
-        map(o => {
-          if (o) return o;
-          else throw new Error(`No offer found for asset ID ${assetId}`);
-        }))
-  }
-
-  private getAllContractOffers(): Observable<ContractOffer[]> {
-    return this.catalogService.getContractOffers();
-  }
-
-  private getContractOfferForAssetId(assetId: string, contractOffers: ContractOffer[]): ContractOffer | null {
-    const offer = contractOffers.find(o => o.assetId === assetId);
-    if (offer) {
-      return offer;
-    }
-    console.log(`No offer found for asset ID ${assetId}`);
-    return null;
   }
 
   private startPolling(transferProcessId: IdResponse, contractId: string, storageType: string, proxyDataAddressOptions: any, declaredContentType?: string) {

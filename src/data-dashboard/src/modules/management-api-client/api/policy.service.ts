@@ -5,7 +5,7 @@ import { map } from 'rxjs/operators';
 import { PolicyDefinition, PolicyDefinitionInput, IdResponse, QuerySpec } from '../model';
 import { ManagementRouteService } from '../common/managementRoute.service';
 import { MANAGEMENT_API_CONTEXT } from '../variables';
-import { toJsonLdCriteria } from '../common/query';
+import { toJsonLdCriteria, totalOf } from '../common/query';
 
 @Injectable({
   providedIn: 'root',
@@ -63,6 +63,12 @@ export class PolicyService {
     return this.http.post<any[]>(`${url}/policydefinitions/request`, this.toJsonLdQuerySpec(querySpec)).pipe(
       map(items => items.map(item => this.toPolicyInstance(item)))
     );
+  }
+
+  /** Number of policy definitions the query matches, regardless of its limit and offset; undefined when the connector cannot count. */
+  public countPolicies(querySpec?: QuerySpec): Observable<number | undefined> {
+    const url = this.managementRoute.getManagementBaseUrl();
+    return totalOf(this.http.post<{ count: number }>(`${url}/policydefinitions/request/count`, this.toJsonLdQuerySpec(querySpec)));
   }
 
   private toJsonLdPolicyInput(input: PolicyDefinitionInput): Record<string, any> {

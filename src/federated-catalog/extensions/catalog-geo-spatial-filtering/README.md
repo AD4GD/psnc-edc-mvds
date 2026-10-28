@@ -83,6 +83,13 @@ with only that dataset, ordered by dataset id (then participant id). `limit`/`of
 all providers, so a client can page through the whole data space without loading it. It combines with every other
 criterion here; `sortField` is rejected. The data dashboard's catalog browser always pages this way.
 
+### Total: `POST /api/catalog/v4/catalogs/request/count`
+
+Takes the body of a catalog query and answers `{"count": n}`, the number of rows its `limit`/`offset` page through:
+matching datasets with `page:datasets`, catalogs otherwise. `limit`, `offset` and `sortField` are ignored, and an
+invalid criterion is answered with HTTP 400. The data dashboard calls it through the connector's catalog proxy
+(`POST /api/catalog-proxy/catalog/request/count`) to show the total next to the pages.
+
 ### Paths
 
 Dot-separated segments, relative to the dataset's `properties`, e.g. `metadata.dct:spatial`. Prefixed segments
@@ -120,6 +127,5 @@ the path is searched element by element.
 - Geometries are parsed from the stored WKT on every query; there is no geometry column or spatial index. If
   catalogs grow large, materialize one.
 - Without `page:datasets`, `limit`/`offset` page catalogs, not datasets.
-- There is no total count; the dashboard asks for one dataset more than a page to learn whether a next page exists.
 - An invalid criterion (unknown operator, malformed WKT, bad path) is answered with a bare HTTP 500: the catalog
   query service reports every failure as unexpected. The reason is in the catalog's log.

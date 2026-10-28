@@ -44,23 +44,27 @@ export class PolicyViewComponent implements OnInit, OnDestroy {
 
   loadPolicies() {
     const { pageIndex, pageSize } = this.paginationState;
+    const search = { filterExpression: textSearchCriteria(this.searchText) };
     // a newer search or page supersedes a request still running
     this.loading?.unsubscribe();
-    this.loading = this.policyService.queryAllPolicies({
-      limit: pageSize + 1,
-      offset: pageIndex * pageSize,
-      sortField: 'id',
-      filterExpression: textSearchCriteria(this.searchText),
-    }).subscribe({
-      next: (policies: any[]) => {
+    this.loading = forkJoin([
+      this.policyService.queryAllPolicies({
+        ...search,
+        limit: pageSize + 1,
+        offset: pageIndex * pageSize,
+        sortField: 'id',
+      }),
+      this.policyService.countPolicies(search),
+    ]).subscribe({
+      next: ([policies, total]) => {
         const hasMore = policies.length > pageSize;
         const page = hasMore ? policies.slice(0, pageSize) : policies;
 
         this.paginationState.pagedList = page;
         this.paginationState.filteredList = this.paginationState.pagedList;
-        this.totalPolicies = hasMore
+        this.totalPolicies = total ?? (hasMore
           ? (pageIndex + 2) * pageSize
-          : pageIndex * pageSize + page.length;
+          : pageIndex * pageSize + page.length);
       },
       error: (err: HttpErrorResponse) => {
         if (this.unauthorizedState.isUnauthorized('management')) {

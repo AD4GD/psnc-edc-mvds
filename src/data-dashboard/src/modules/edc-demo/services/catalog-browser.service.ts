@@ -1,6 +1,6 @@
 import {HttpClient, HttpErrorResponse, HttpHeaders, HttpParams} from '@angular/common/http';
 import {Inject, Injectable} from '@angular/core';
-import {asyncScheduler, EMPTY, Observable, scheduled} from 'rxjs';
+import {asyncScheduler, EMPTY, Observable, of, scheduled} from 'rxjs';
 import {catchError, map, reduce} from 'rxjs/operators';
 import {Catalog} from '../models/catalog';
 import {CatalogFilter, CatalogPage} from '../models/catalog-filter';
@@ -63,7 +63,7 @@ export class CatalogBrowserService {
     const dcatPrefix = "dcat:";
     const odrlPrefix = "odrl:";
 
-    return this.queryCatalogs(this.toFilterExpression(filter, page), page)
+    return this.queryCatalogs(this.toFilterExpression(filter, page != null), page)
       .pipe(map(catalogs => catalogs.map(catalog => {
         const arr = Array<ContractOffer>();
         let datasets = this.getItemProperties(catalog, "dataset", dcatPrefix);
@@ -140,6 +140,22 @@ export class CatalogBrowserService {
       }, new Array<ContractOffer>()));
   }
 
+  /** The offers of these datasets (asset ids) from every provider, without loading the rest of the catalog. */
+  getContractOffersForAssets(assetIds: string[]): Observable<ContractOffer[]> {
+    return this.getContractOffers({ assetIds }, { offset: 0, limit: QUERY_LIMIT });
+  }
+
+  /** Number of datasets the filter matches across all providers; undefined when the catalog cannot count them. */
+  countContractOffers(filter: CatalogFilter = {}): Observable<number | undefined> {
+    if (!this.isCatalogProxyUrl(this.catalogApiUrl)) {
+      return of(undefined);
+    }
+    const body = { "@context": [MANAGEMENT_API_CONTEXT], "@type": "QuerySpec", filterExpression: this.toFilterExpression(filter, true) };
+    return this.httpClient
+      .post<{ count: number }>(`${this.catalogApiUrl}/count`, body, { headers: this.buildCatalogRequestAuthHeaders() })
+      .pipe(map(response => response.count), catchError(() => of(undefined)));
+  }
+
   /** Participant ids (DIDs) of every catalog the federated catalog knows, including catalogs without offers. */
   getParticipantIds(): Observable<string[]> {
     return this.queryCatalogs().pipe(
@@ -169,9 +185,9 @@ export class CatalogBrowserService {
 
   // operators of the Federated Catalog's catalog-geo-spatial-filtering extension; the management context
   // defines operandLeft/operator/operandRight only for criteria typed as "Criterion"
-  private toFilterExpression(filter: CatalogFilter, page?: CatalogPage): CriterionInput[] {
+  private toFilterExpression(filter: CatalogFilter, perDataset: boolean): CriterionInput[] {
     const criteria: (CriterionInput & { "@type": string })[] = [];
-    if (page) {
+    if (perDataset) {
       // limit/offset then count datasets, one per returned catalog, instead of whole provider catalogs
       criteria.push({ "@type": "Criterion", operandLeft: "*", operator: "page:datasets", operandRight: "true" });
     }
@@ -186,6 +202,9 @@ export class CatalogBrowserService {
         operator: `geo:${filter.location.relation}`,
         operandRight: filter.location.wkt
       });
+    }
+    if (filter.assetIds?.length) {
+      criteria.push({ "@type": "Criterion", operandLeft: "datasets.id", operator: "in", operandRight: filter.assetIds });
     }
     return criteria;
   }

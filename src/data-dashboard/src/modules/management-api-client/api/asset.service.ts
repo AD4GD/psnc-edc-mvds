@@ -5,7 +5,7 @@ import { map } from 'rxjs/operators';
 import { AssetInput, Asset, IdResponse, QuerySpec } from '../model';
 import { MANAGEMENT_API_CONTEXT } from '../variables';
 import { ManagementRouteService } from '../common/managementRoute.service';
-import { toJsonLdCriteria } from '../common/query';
+import { toJsonLdCriteria, totalOf } from '../common/query';
 
 @Injectable({
   providedIn: 'root',
@@ -67,6 +67,12 @@ export class AssetService {
     return this.http.post<any[]>(`${url}/assets/request`, this.toJsonLdQuerySpec(querySpec)).pipe(
       map(items => items.map(item => this.toAssetInstance(item)))
     );
+  }
+
+  /** Number of assets the query matches, regardless of its limit and offset; undefined when the connector cannot count. */
+  public countAssets(querySpec?: QuerySpec): Observable<number | undefined> {
+    const url = this.managementRoute.getManagementBaseUrl();
+    return totalOf(this.http.post<{ count: number }>(`${url}/assets/request/count`, this.toJsonLdQuerySpec(querySpec)));
   }
 
   private toJsonLdAssetInput(assetInput: AssetInput): Record<string, any> {

@@ -37,8 +37,8 @@ class PostGisDialectStatementsTest {
         var statement = statements.createQuery(query(new Criterion("metadata.dct:spatial", "geo:within", AREA)));
 
         assertThat(statement.getQueryAsString())
-                .contains("jsonb_set(efc.catalog::jsonb, '{datasets}', filtered.datasets)::json AS catalog")
-                .contains("CROSS JOIN LATERAL")
+                .contains("jsonb_set(cat.head, '{datasets}', filtered.datasets)::json AS catalog")
+                .contains("FROM jsonb_array_elements(cat.datasets) elem")
                 .contains("edc_fc_geo_match(?, jsonb_path_query_array(elem, ?::jsonpath), ?)")
                 .contains("WHERE filtered.datasets IS NOT NULL");
         assertThat(statement.getParameters()).containsExactly("within", SPATIAL_PATH, AREA, 50, 0);
@@ -76,7 +76,7 @@ class PostGisDialectStatementsTest {
 
         assertThat(statement.getQueryAsString())
                 .contains("elem ->> 'id' ILIKE ? ESCAPE '\\'")
-                .contains("efc.catalog::jsonb ->> 'participantId' ILIKE ?");
+                .contains("cat.head ->> 'participantId' ILIKE ?");
         assertThat(statement.getParameters()).containsExactly(
                 "%50\\%\\_off%", "%50\\%\\_off%", "%50\\%\\_off%", "%50\\%\\_off%", 50, 0);
     }
@@ -124,12 +124,25 @@ class PostGisDialectStatementsTest {
         var statement = statements.createQuery(querySpec);
 
         assertThat(statement.getQueryAsString())
-                .contains("jsonb_set(efc.catalog::jsonb, '{datasets}', jsonb_build_array(elem))::json AS catalog")
-                .contains("CROSS JOIN LATERAL jsonb_array_elements(efc.catalog::jsonb -> 'datasets') elem WHERE (elem ->> 'id' ILIKE")
-                .contains("TRUE ORDER BY elem ->> 'id', efc.catalog::jsonb ->> 'participantId', efc.id LIMIT ? OFFSET ?")
+                .contains("jsonb_set(cat.head, '{datasets}', jsonb_build_array(elem))::json AS catalog")
+                .contains("CROSS JOIN LATERAL jsonb_array_elements(cat.datasets) elem WHERE (elem ->> 'id' ILIKE")
+                .contains("TRUE ORDER BY elem ->> 'id', cat.head ->> 'participantId', efc.id LIMIT ? OFFSET ?")
                 .doesNotContain("jsonb_agg");
         assertThat(statement.getParameters()).containsExactly(
                 "%baltic%", "%baltic%", "%baltic%", "%baltic%", "did:web:p", 21, 40);
+    }
+
+    @Test
+    void createQuery_parsesEveryCatalogOnce() {
+        var text = new Criterion("*", "text:contains", "baltic");
+        var perDataset = statements.createQuery(query(PAGE, text)).getQueryAsString();
+        var perCatalog = statements.createQuery(query(text)).getQueryAsString();
+
+        // a cast per dataset row made a page take time quadratic in the provider's dataset count
+        assertThat(List.of(perDataset, perCatalog)).allSatisfy(sql -> assertThat(sql)
+                .containsOnlyOnce("::jsonb")
+                .contains("FROM edc_federated_catalog efc CROSS JOIN LATERAL (SELECT doc - 'datasets' AS head," +
+                        " doc -> 'datasets' AS datasets FROM (SELECT efc.catalog::jsonb AS doc OFFSET 0) parsed OFFSET 0) cat"));
     }
 
     @Test

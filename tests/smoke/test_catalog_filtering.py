@@ -125,6 +125,19 @@ def test_datasets_are_paged_in_id_order(federated_catalog, located_assets, prefi
     assert pages[0] + pages[1] == sorted(located_assets.values())
 
 
+def test_count_is_the_total_the_pages_run_through(federated_catalog, located_assets, prefix):
+    assert federated_catalog.count([PAGE_DATASETS, text(prefix)]) == len(located_assets)
+    assert federated_catalog.count([PAGE_DATASETS, text(prefix), location("geo:intersects", CENTRAL_EUROPE)]) == 2
+
+
+def test_datasets_by_asset_id(federated_catalog, located_assets):
+    # how the dashboard's contracts page fetches the offers of the agreements it shows
+    wanted = [located_assets["poland"], located_assets["pacific"]]
+    by_id = [PAGE_DATASETS, {"operandLeft": "datasets.id", "operator": "in", "operandRight": wanted}]
+
+    assert federated_catalog.dataset_ids(by_id) == sorted(wanted)
+
+
 def test_paging_applies_after_the_filters(federated_catalog, located_assets, prefix):
     query = [PAGE_DATASETS, text(prefix), location("geo:intersects", WORLD)]
 
@@ -141,3 +154,4 @@ def test_filters_and_paging_pass_through_the_catalog_proxy(settings, participant
 
     assert set(consumer.proxied_dataset_ids(proxy_url, in_europe)) == {located_assets["poland"], located_assets["poznan"]}
     assert consumer.proxied_dataset_ids(proxy_url, [PAGE_DATASETS, *in_europe], limit=1, offset=1) == [located_assets["poznan"]]
+    assert consumer.proxied_count(proxy_url, [PAGE_DATASETS, *in_europe]) == 2

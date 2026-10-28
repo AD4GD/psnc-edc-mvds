@@ -1,6 +1,7 @@
 package psnc;
 
 import org.eclipse.edc.catalog.cache.sql.FederatedCatalogCacheStatements;
+import org.eclipse.edc.jsonld.spi.JsonLd;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.runtime.metamodel.annotation.Provider;
@@ -9,22 +10,28 @@ import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.query.CriterionOperatorRegistry;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.sql.QueryExecutor;
 import org.eclipse.edc.sql.bootstrapper.SqlSchemaBootstrapper;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
+import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
+import org.eclipse.edc.web.jersey.providers.jsonld.JerseyJsonLdInterceptor;
+import org.eclipse.edc.web.spi.WebService;
+import org.eclipse.edc.web.spi.configuration.ApiContext;
 
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 
 import static java.lang.String.format;
+import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 
 /**
  * Provides the {@link FederatedCatalogCacheStatements} of the SQL federated catalog cache with
  * {@link PostGisDialectStatements}, which adds the geo:, json: and text: dataset filters and page:datasets paging
  * to the catalog query API. The stock cache injects the statements as optional and uses plain Postgres when nobody
- * provides them.
+ * provides them. Also serves the query's total ({@link CatalogCountApiController}).
  * <p>
  * The geo: filters need PostGIS in the catalog database (see README).
  */
@@ -63,6 +70,16 @@ public class GeoSpatialFilteringExtension implements ServiceExtension {
     private QueryExecutor queryExecutor;
     @Inject
     private Monitor monitor;
+    @Inject
+    private WebService webService;
+    @Inject
+    private JsonLd jsonLd;
+    @Inject
+    private TypeManager typeManager;
+    @Inject
+    private TypeTransformerRegistry transformerRegistry;
+
+    private PostGisDialectStatements statements;
 
     @Override
     public String name() {
@@ -77,6 +94,12 @@ public class GeoSpatialFilteringExtension implements ServiceExtension {
                 (property, operandRight) -> {
                     throw new IllegalArgumentException(format("Operator '%s' is only supported by the SQL catalog cache", operator));
                 }));
+
+        var counter = new CatalogCounter(statements(), dataSourceRegistry, dataSourceName, transactionContext, queryExecutor);
+        webService.registerResource(ApiContext.MANAGEMENT, new CatalogCountApiController(counter, transformerRegistry.forContext("management-api")));
+        // the same JSON-LD expansion as the v4 catalog query, whose body the count takes
+        webService.registerDynamicResource(ApiContext.MANAGEMENT, CatalogCountApiController.class,
+                new JerseyJsonLdInterceptor(jsonLd, typeManager, JSON_LD, "MANAGEMENT_API:v4"));
     }
 
     @Override
@@ -89,10 +112,18 @@ public class GeoSpatialFilteringExtension implements ServiceExtension {
 
     @Provider
     public FederatedCatalogCacheStatements postGisDialectStatements() {
-        var pathResolver = new JsonLdPathResolver(parseNamespaces(namespaceOverrides));
-        monitor.info(format("%s: geo:, json:, text: and page: catalog criteria enabled (default geometry path: %s)",
-                NAME, defaultGeometryPath));
-        return new PostGisDialectStatements(monitor, pathResolver, defaultGeometryPath);
+        return statements();
+    }
+
+    // one instance for the catalog cache and the count endpoint
+    private PostGisDialectStatements statements() {
+        if (statements == null) {
+            var pathResolver = new JsonLdPathResolver(parseNamespaces(namespaceOverrides));
+            monitor.info(format("%s: geo:, json:, text: and page: catalog criteria enabled (default geometry path: %s)",
+                    NAME, defaultGeometryPath));
+            statements = new PostGisDialectStatements(monitor, pathResolver, defaultGeometryPath);
+        }
+        return statements;
     }
 
     private boolean isPostGisInstalled() {

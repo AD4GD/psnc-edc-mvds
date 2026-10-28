@@ -14,4 +14,6 @@ export interface CatalogFilter {
     /** WKT in lon/lat order, e.g. POLYGON((14 49, 24 49, 24 55, 14 55, 14 49)) */
     wkt: string;
   };
+  /** Only these datasets (asset ids), from whichever providers offer them */
+  assetIds?: string[];
 }

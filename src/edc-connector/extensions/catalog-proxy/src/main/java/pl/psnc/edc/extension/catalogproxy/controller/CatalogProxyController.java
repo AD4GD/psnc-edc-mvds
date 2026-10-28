@@ -44,6 +44,7 @@ public class CatalogProxyController {
     private final String dspProtocol;
 
     private final String httpTargetUrl;
+    private final String httpCountUrl;
     private final String httpApiKeyHeader;
     private final String httpApiKey;
 
@@ -82,6 +83,11 @@ public class CatalogProxyController {
             "edc.catalog.proxy.http.target.url",
             "http://federated-catalog:8294/api/catalog/v1alpha/catalog/query"
         );
+        // the Federated Catalog serves the total of .../v4/catalogs/request at .../v4/catalogs/request/count
+        this.httpCountUrl = config.getString(
+            "edc.catalog.proxy.http.count.url",
+            httpTargetUrl.replaceAll("/+$", "") + "/count"
+        );
         this.httpApiKeyHeader = config.getString(
             "edc.catalog.proxy.http.apikey.header",
             "x-api-key"
@@ -94,6 +100,15 @@ public class CatalogProxyController {
         this.httpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(10))
         .build();
+    }
+
+    /** Total of a catalog request with the same body, as {"count": n}; used for paging. */
+    @POST
+    @Path("/request/count")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public void countCatalog(String body, @Suspended AsyncResponse responseSuspended) {
+        forwardViaHttp(httpCountUrl, body, responseSuspended);
     }
 
     @POST
@@ -184,6 +199,10 @@ public class CatalogProxyController {
     private void fetchViaHttp(String providerUrl, String body, AsyncResponse responseSuspended) {
         var httpUrl = (providerUrl != null && !providerUrl.isBlank()) ? providerUrl : httpTargetUrl;
         monitor.info("Proxying catalog request via HTTP to: " + httpUrl);
+        forwardViaHttp(httpUrl, body, responseSuspended);
+    }
+
+    private void forwardViaHttp(String httpUrl, String body, AsyncResponse responseSuspended) {
 
         var outgoingBody = normalizeQuerySpecForRest(body);
         var httpRequestBuilder = HttpRequest.newBuilder()

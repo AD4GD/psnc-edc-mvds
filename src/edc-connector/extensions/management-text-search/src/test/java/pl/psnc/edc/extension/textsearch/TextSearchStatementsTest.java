@@ -3,12 +3,15 @@ package pl.psnc.edc.extension.textsearch;
 import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.query.SortOrder;
+import org.eclipse.edc.sql.lease.spi.LeaseStatements;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 class TextSearchStatementsTest {
 
@@ -52,6 +55,24 @@ class TextSearchStatementsTest {
                 .contains("(contract_definition_id ILIKE ? ESCAPE '\\' OR access_policy_id ILIKE ? ESCAPE '\\' OR contract_policy_id ILIKE ?")
                 .contains("jsonb_path_query(assets_selector::jsonb, 'lax $[*].operandRight[*]");
         assertThat(statement.getParameters()).containsExactly("ctx", "%asset-1%", "%asset-1%", "%asset-1%", "%asset-1%", 20, 40);
+    }
+
+    @Test
+    void contractAgreement_searchesIdAssetAndBothParties_newestFirst() {
+        var statements = new TextSearchContractNegotiationStatements(mock(LeaseStatements.class), Clock.systemUTC());
+        var querySpec = QuerySpec.Builder.newInstance()
+                .filter(List.of(OWN_CONTEXT, search("provider")))
+                .sortField("contractSigningDate").sortOrder(SortOrder.DESC)
+                .offset(40).limit(20)
+                .build();
+
+        var statement = statements.createAgreementsQuery(querySpec);
+
+        assertThat(statement.getQueryAsString())
+                .startsWith("SELECT * FROM edc_contract_agreement")
+                .contains("(agr_id ILIKE ? ESCAPE '\\' OR asset_id ILIKE ? ESCAPE '\\' OR provider_agent_id ILIKE ? ESCAPE '\\' OR consumer_agent_id ILIKE ?")
+                .contains("ORDER BY signing_date DESC");
+        assertThat(statement.getParameters()).containsExactly("ctx", "%provider%", "%provider%", "%provider%", "%provider%", 20, 40);
     }
 
     @Test

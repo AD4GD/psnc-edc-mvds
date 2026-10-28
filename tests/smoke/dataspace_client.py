@@ -262,6 +262,22 @@ class Participant:
         poll(f"{self.name}'s transfer {transfer_id}", started, timeout)
         return transfer_id
 
+    # --- catalog-proxy, as the dashboard uses it ---
+
+    def proxied_dataset_ids(self, catalog_proxy_url: str, filter_expression: list, limit: int = 1000, offset: int = 0) -> list:
+        """Dataset ids of a Federated Catalog query sent through this connector's catalog-proxy."""
+        return dataset_ids_in(self._proxy(catalog_proxy_url, catalog_query(filter_expression, limit, offset)))
+
+    def proxied_count(self, catalog_proxy_url: str, filter_expression: list) -> int:
+        """Total of a Federated Catalog query, through this connector's catalog-proxy."""
+        return self._proxy(f"{catalog_proxy_url}/count", catalog_query(filter_expression))["count"]
+
+    def _proxy(self, url: str, body: dict):
+        r = requests.post(url, headers=self._headers(), timeout=30, data=json.dumps(body))
+        if not r.ok:
+            raise DataspaceError(f"{self.name}: catalog-proxy {url} -> HTTP {r.status_code}: {r.text[:500]}")
+        return r.json()
+
 
 class ConsumerBackend:
     """consumer-backend: stores a transfer's payload in S3 when the connector calls it back."""
@@ -307,14 +323,6 @@ class ConsumerBackend:
             raise DataspaceError(f"consumer-backend: download of {transfer_id} -> HTTP {r.status_code}: {r.text[:500]}")
         return r.headers["Location"]
 
-    def proxied_dataset_ids(self, catalog_proxy_url: str, filter_expression: list, limit: int = 1000, offset: int = 0) -> list:
-        """Dataset ids of a Federated Catalog query sent through this connector's catalog-proxy, as the dashboard does."""
-        r = requests.post(catalog_proxy_url, headers=self._headers(), timeout=30,
-                          data=json.dumps(catalog_query(filter_expression, limit, offset)))
-        if not r.ok:
-            raise DataspaceError(f"{self.name}: catalog-proxy query -> HTTP {r.status_code}: {r.text[:500]}")
-        return dataset_ids_in(r.json())
-
 
 class FederatedCatalog:
     def __init__(self, catalog_url: str):
@@ -331,11 +339,18 @@ class FederatedCatalog:
 
     def dataset_ids(self, filter_expression: list, limit: int = 1000, offset: int = 0) -> list:
         """Dataset ids in response order (catalog by catalog)."""
-        r = requests.post(self.url, timeout=30, headers={"Content-Type": "application/json"},
-                          data=json.dumps(catalog_query(filter_expression, limit, offset)))
+        return dataset_ids_in(self._post(self.url, catalog_query(filter_expression, limit, offset)))
+
+    def count(self, filter_expression: list) -> int:
+        """Total of a query: datasets with page:datasets, catalogs otherwise."""
+        return self._post(f"{self.url}/count", catalog_query(filter_expression))["count"]
+
+    @staticmethod
+    def _post(url: str, body: dict):
+        r = requests.post(url, timeout=30, headers={"Content-Type": "application/json"}, data=json.dumps(body))
         if not r.ok:
-            raise DataspaceError(f"Federated Catalog query -> HTTP {r.status_code}: {r.text[:500]}")
-        return dataset_ids_in(r.json())
+            raise DataspaceError(f"Federated Catalog {url} -> HTTP {r.status_code}: {r.text[:500]}")
+        return r.json()
 
 
 def catalog_query(filter_expression: list = None, limit: int = 1000, offset: int = 0) -> dict:

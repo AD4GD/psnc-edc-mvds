@@ -5,7 +5,7 @@ import { Router } from "@angular/router";
 import { ContractOffer } from "../../models/contract-offer";
 import { CatalogFilter, LocationRelation } from "../../models/catalog-filter";
 import { PageEvent } from '@angular/material/paginator';
-import { Subject, of } from 'rxjs';
+import { Subject, forkJoin, of } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, switchMap, takeUntil } from 'rxjs/operators';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
 
@@ -76,9 +76,10 @@ export class CatalogBrowserComponent implements OnInit, OnDestroy {
           this.isLoading = true;
           this.cdr.markForCheck();
           const { pageIndex, pageSize } = this.paginationState;
-          // one offer more than the page holds, only to learn whether a next page exists
+          const filter = this.currentFilter();
+          // one offer more than the page holds, to learn whether a next page exists when the total is unknown
           const page = { offset: pageIndex * pageSize, limit: pageSize + 1 };
-          return this.apiService.getContractOffers(this.currentFilter(), page).pipe(
+          const offers = this.apiService.getContractOffers(filter, page).pipe(
             catchError((err: HttpErrorResponse) => {
               if (!this.unauthorizedState.isUnauthorized('catalog')) {
                 this.notificationService.showError('Failed to load catalog');
@@ -87,17 +88,18 @@ export class CatalogBrowserComponent implements OnInit, OnDestroy {
               return of([] as ContractOffer[]);
             })
           );
+          return forkJoin([offers, this.apiService.countContractOffers(filter)]);
         }),
         takeUntil(this.destroy$)
       )
-      .subscribe(contractOffers => {
+      .subscribe(([contractOffers, total]) => {
         const { pageIndex, pageSize } = this.paginationState;
         const hasNextPage = contractOffers.length > pageSize;
         this.isLoading = false;
         this.paginationState.pagedList = contractOffers.slice(0, pageSize);
-        this.totalOffers = hasNextPage
+        this.totalOffers = total ?? (hasNextPage
           ? (pageIndex + 2) * pageSize
-          : pageIndex * pageSize + this.paginationState.pagedList.length;
+          : pageIndex * pageSize + this.paginationState.pagedList.length);
         this.cdr.markForCheck();
       });
 

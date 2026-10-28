@@ -20,7 +20,7 @@ import { CONNECTOR_MANAGEMENT_API } from '../../app/variables';
 import { TokenClaimsService } from '../../app/auth/token-claims.service';
 import { MANAGEMENT_API_CONTEXT } from '../variables';
 import { ManagementRouteService } from '../common/managementRoute.service';
-import { toJsonLdCriteria } from '../common/query';
+import { toJsonLdCriteria, totalOf } from '../common/query';
 
 @Injectable({
   providedIn: 'root'
@@ -47,6 +47,12 @@ export class ContractAgreementService {
       return this.http.post<any[]>(`${url}/contractagreements/request`, this.toJsonLdQuerySpec(querySpec)).pipe(
         map(items => items.map(item => this.toContractAgreementInstance(item)))
       );
+    }
+
+    /** Number of contract agreements the query matches, regardless of its limit and offset; undefined when the connector cannot count. */
+    public countAgreements(querySpec?: QuerySpec): Observable<number | undefined> {
+      const url = this.managementRoute.getManagementBaseUrl();
+      return totalOf(this.http.post<{ count: number }>(`${url}/contractagreements/request/count`, this.toJsonLdQuerySpec(querySpec)));
     }
 
     private toContractAgreementInstance(raw: any): any {
