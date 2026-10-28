@@ -1,23 +1,42 @@
 ---
-# The catalog's geo: filters (catalog-geo-spatial-filtering extension) need PostGIS in its database. The
-# bitnami/postgresql image of the helm-postgres release ships it, but only the superuser may enable it, so
-# this runs inside the database pod with the password the chart mounts there. Idempotent.
-# A failure is reported and ignored: everything but the geo: filters works without PostGIS.
-- name: "enable PostGIS in the federated catalog database"
-  kubernetes.core.k8s_exec:
+# The catalog's geo: filters (catalog-geo-spatial-filtering extension) need PostGIS in its database, and
+# without it the federated catalog does not start at all: the SQL schema bootstrap dies on
+# 'type "geometry" does not exist'. The bitnami/postgresql image of the helm-postgres release ships it, but
+# only the superuser may enable it, so this runs inside the database pod with the password the chart mounts
+# there. Idempotent.
+- name: "wait for the federated catalog database to be ready"
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Pod
     namespace: "{{ k8s_namespace }}"
-    pod: "{{ federatedcatalog_postgres_pod | default('helm-postgres-federated-catalog-0') }}"
-    command: >-
-      sh -c 'PGPASSWORD="$(cat /opt/bitnami/postgresql/secrets/postgres-password)"
-      psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DATABASE" -v ON_ERROR_STOP=1
-      -c "CREATE EXTENSION IF NOT EXISTS postgis"'
-  register: federatedcatalog_postgis
-  failed_when: federatedcatalog_postgis.failed | default(false) or (federatedcatalog_postgis.rc | default(0)) != 0
-  ignore_errors: true
+    name: "{{ federatedcatalog_postgres_pod | default('helm-postgres-federated-catalog-0') }}"
+    wait: true
+    wait_condition:
+      type: Ready
+      status: "True"
+    wait_timeout: 300
 
-- name: "report that PostGIS is missing in the federated catalog database"
-  debug:
-    msg: >-
-      PostGIS could not be enabled in the federated catalog database, so the catalog's geo: filters fail
-      until it is: {{ federatedcatalog_postgis.stderr | default(federatedcatalog_postgis.msg | default('')) }}
-  when: federatedcatalog_postgis is failed
+- block:
+    - name: "enable PostGIS in the federated catalog database"
+      kubernetes.core.k8s_exec:
+        namespace: "{{ k8s_namespace }}"
+        pod: "{{ federatedcatalog_postgres_pod | default('helm-postgres-federated-catalog-0') }}"
+        command: >-
+          sh -c 'PGPASSWORD="$(cat /opt/bitnami/postgresql/secrets/postgres-password)"
+          psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DATABASE" -v ON_ERROR_STOP=1
+          -c "CREATE EXTENSION IF NOT EXISTS postgis"'
+      register: federatedcatalog_postgis
+      # the readiness probe checks the unix socket, which the image serves before it accepts TCP, and a pod
+      # rolled from outside the deploy can still be mid-start
+      until: not (federatedcatalog_postgis.failed | default(false)) and (federatedcatalog_postgis.rc | default(0)) == 0
+      retries: 5
+      delay: 10
+      # k8s_exec reports a non-zero psql exit in rc without failing the task
+      failed_when: federatedcatalog_postgis.failed | default(false) or (federatedcatalog_postgis.rc | default(0)) != 0
+
+  rescue:
+    - name: "fail the deploy, the federated catalog cannot start without PostGIS"
+      ansible.builtin.fail:
+        msg: >-
+          PostGIS could not be enabled in the federated catalog database, so the federated catalog will not
+          start: {{ federatedcatalog_postgis.stderr | default(federatedcatalog_postgis.msg | default('')) }}
