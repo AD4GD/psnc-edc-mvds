@@ -67,7 +67,8 @@ export class AppConfigService {
             requireHttps = true;
           }
 
-          let scopes = 'openid profile email offline_access';
+          // no offline_access: since Keycloak 26.1 a login requesting it leaves no SSO session, so a new tab must log in again
+          let scopes = 'openid profile email';
           
           if (data.isVirtualConnector) {
             scopes += ' management-api:read management-api:write';
