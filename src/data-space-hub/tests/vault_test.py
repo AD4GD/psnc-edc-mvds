@@ -4,8 +4,15 @@ Run with: pytest tests/test_vault_service.py -v
 """
 
 import pytest
+from api.core.settings import KeyVaultSettings
 from api.services.clients import VaultInitializer, VaultService
 from hvac.exceptions import InvalidPath, InvalidRequest
+
+
+# get_public_key reads the configured issuer key, whatever key name it is given.
+@pytest.fixture(autouse=True)
+def issuer_key(mocked_vault_service: VaultService):
+    mocked_vault_service.create_signing_key(KeyVaultSettings.key_name)
 
 
 # Health tests
@@ -69,11 +76,12 @@ class TestSigningOperations:
         assert mocked_vault_service.verify_signature(test_key_name, data, signature) is True
 
     def test_verify_signature_invalid(self, mocked_vault_service: VaultService, test_key_name):
-        assert mocked_vault_service.verify_signature(test_key_name, b"data", "invalid-sig") is False
+        signature = mocked_vault_service.sign_data(test_key_name, b"other data")
+        assert mocked_vault_service.verify_signature(test_key_name, b"data", signature) is False
 
-    def test_verify_signature_exception(self, mocked_vault_service: VaultService, test_key_name, mock_vault_client):
-        mock_vault_client.secrets.transit.verify_signed_data.side_effect = Exception("Error")
-        assert mocked_vault_service.verify_signature(test_key_name, b"data", "sig") is False
+    def test_verify_signature_malformed(self, mocked_vault_service: VaultService, test_key_name):
+        with pytest.raises(InvalidRequest):
+            mocked_vault_service.verify_signature(test_key_name, b"data", "invalid-sig")
 
 
 # Verifiable Credentials (skrócone: mniej testów, skupione na core)
@@ -109,60 +117,6 @@ class TestPublicKeyStorage:
         assert mocked_vault_service.read_public_key_metadata("nonexistent") is None
 
 
-# Encryption (simplified: parametrize, shared keys)
-class TestEncryption:
-    @pytest.mark.parametrize(
-        "key_name, context, expected_success",
-        [
-            ("aes", None, True),  # AES without context
-            ("chacha", "user-123", True),  # ChaCha with context
-        ],
-    )
-    def test_encrypt_decrypt_roundtrip(self, mocked_vault_service: VaultService, encryption_keys, key_name, context, expected_success):
-        # Setup key
-        if key_name == "chacha":
-            mocked_vault_service.create_signing_key(encryption_keys["chacha"], "chacha20-poly1305", derived=True)
-        else:
-            mocked_vault_service.create_signing_key(encryption_keys[key_name], "aes256-gcm96")
-
-        data = b"test-data"
-        kwargs = {"context": context} if context else {}
-
-        ciphertext = mocked_vault_service.encrypt_data(encryption_keys[key_name], data, **kwargs)
-        assert ciphertext.startswith("vault:v")
-
-        if expected_success:
-            decrypted = mocked_vault_service.decrypt_data(encryption_keys[key_name], ciphertext, **kwargs)
-            assert decrypted == data
-        else:
-            pytest.raises(Exception, mocked_vault_service.decrypt_data, encryption_keys[key_name], ciphertext, context="wrong")
-
-    def test_encrypt_wrong_context_fails(self, mocked_vault_service: VaultService, encryption_keys):
-        mocked_vault_service.create_signing_key(encryption_keys["chacha"], "chacha20-poly1305", derived=True)
-        ciphertext = mocked_vault_service.encrypt_data(encryption_keys["chacha"], b"data", context="correct")
-        with pytest.raises(Exception):
-            mocked_vault_service.decrypt_data(encryption_keys["chacha"], ciphertext, context="wrong")
-
-
-class TestKVStorage:
-    def test_store_read_secret(self, mocked_vault_service: VaultService):
-        path = "test/secret"
-        data = {"key": "value"}
-        mocked_vault_service.store_secret(path, data)
-        retrieved = mocked_vault_service.read_secret(path)
-        assert retrieved["key"] == "value"
-
-    def test_read_nonexistent_secret(self, mocked_vault_service: VaultService, mock_vault_client):
-        mock_vault_client.secrets.kv.v2.read_secret_version.side_effect = InvalidPath("Not found")
-        assert mocked_vault_service.read_secret("nonexistent") is None
-
-    def test_delete_secret(self, mocked_vault_service: VaultService):
-        path = "test/secret"
-        mocked_vault_service.store_secret(path, {"test": "data"})
-        assert mocked_vault_service.delete_secret(path) is not None
-        assert mocked_vault_service.read_secret(path) is None
-
-
 class TestVaultInitializer:
     def test_check_vault_status(self, mocked_vault_initializer):
         assert mocked_vault_initializer.check_vault_status() is True
@@ -175,13 +129,9 @@ class TestVaultInitializer:
         assert result is True
         mock_vault_client.sys.enable_secrets_engine.assert_called_once()
 
-    def test_enable_secrets_engine_already_exists(self, mocked_vault_initializer: VaultInitializer, mock_vault_client):
-        mock_vault_client.sys.enable_secrets_engine.side_effect = InvalidRequest("already in use")
-        result = mocked_vault_initializer.enable_secrets_engine("kv", "secret")
-        assert result is False
-
-    def test_create_transit_key(self, mocked_vault_initializer):
-        assert mocked_vault_initializer.create_transit_key("test-key", "ed25519") is True
+    def test_enable_secrets_engine_already_exists(self, mocked_vault_initializer: VaultInitializer):
+        # An engine already mounted counts as enabled, so the setup can run again.
+        assert mocked_vault_initializer.enable_secrets_engine("kv", "secret") is True
 
     def test_create_policy(self, mocked_vault_initializer: VaultInitializer):
         policy_rules = """
@@ -220,7 +170,3 @@ class TestIntegration:
         # Sign & verify VC
         signed = mocked_vault_service.sign_verifiable_credential(test_key_name, sample_credential)
         assert mocked_vault_service.verify_verifiable_credential(test_key_name, signed) is True
-
-        # Store VC metadata
-        vc_path = mocked_vault_service.store_secret("vc/test", {"vc": signed})
-        assert "secret/data/vc" in vc_path

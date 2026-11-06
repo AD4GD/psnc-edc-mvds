@@ -8,6 +8,10 @@ workflow:
       when: never
     - when: always
 
+# The unit-tests stage (.gitlab/ci/README.md), listed by name.
+include:
+  - local: '.gitlab/ci/unit-tests.yml'
+
 variables:
   GIT_STRATEGY: clone
   SKIP_BUILD:
@@ -17,7 +21,7 @@ variables:
 
 stages:
   - build
-  # - test
+  - unit-tests
   - upload
   - deploy-staging
   - deploy
@@ -324,18 +328,3 @@ Deploy to ceads-bst2-dcp (staging):
   environment:
     name: bst2-dcp/ceads-staging
     deployment_tier: staging
-
-#integration-test:
-#  stage: test
-#  image: docker:latest
-#  rules:
-#    - when: never
-#  services:
-#    - docker:dind
-#  variables:
-#    CI_IMAGE_TAG: $CI_IMAGE_TAG
-#    CI_PROJECT_DIR: $CI_REPO_DIR
-#    CI_REGISTRY_DOMAIN: $CI_REGISTRY_DOMAIN
-#  script:
-#    - cd ${CI_PROJECT_DIR}/bin
-#    - ./devtests up --abort-on-container-exit --exit-code-from integration-tests
