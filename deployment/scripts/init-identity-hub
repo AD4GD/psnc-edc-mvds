@@ -103,8 +103,8 @@ DATASPACE_CONFIG="$CONFIG_DIR/dataspace.json"
 
 DSH_URL=$(jq -r '.data_space_hub.url' "$DATASPACE_CONFIG")
 # Optional: the hub leaves its endpoints unauthenticated when DSH_API_KEY is unset,
-# so an empty value here means "send no x-api-key header".
-DSH_API_KEY=$(jq -r '.data_space_hub.api_key // empty' "$DATASPACE_CONFIG")
+# so an empty value here means "send no x-api-key header". DSH_API_KEY in the environment wins.
+DSH_API_KEY=${DSH_API_KEY:-$(jq -r '.data_space_hub.api_key // empty' "$DATASPACE_CONFIG")}
 MAX_WAIT_SECONDS=$(jq -r '.timeouts.max_wait_seconds // 120' "$DATASPACE_CONFIG")
 POLL_INTERVAL=$(jq -r '.timeouts.poll_interval_seconds // 3' "$DATASPACE_CONFIG")
 

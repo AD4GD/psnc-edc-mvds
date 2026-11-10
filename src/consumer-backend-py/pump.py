@@ -5,6 +5,7 @@ Runs in a background worker, so failures are domain exceptions rather than
 """
 import asyncio
 import hashlib
+import json
 import logging
 import random
 import time
@@ -27,7 +28,7 @@ from config import (
 )
 from errors import ConfigurationError, TruncationDetected, UploadAborted, safe_error
 from models import TransferProcessStarted
-from naming import build_object_key, resolve_file_type
+from naming import build_object_key, resolve_file_type, sanitize_path_segment
 from registry import TaskState, TransferTask
 from s3 import (
     delete_object_best_effort,
@@ -128,6 +129,7 @@ async def pump_transfer_once(
     requester_folder: str,
     transfer_process_id: str,
     asset_id: str,
+    name: Optional[str] = None,
 ) -> PumpResult:
     """One fetch+upload pass over the single-shot stream, never buffering the payload.
 
@@ -206,7 +208,7 @@ async def pump_transfer_once(
                                     first_bytes, endpoint, complete=False,
                                 )
                                 object_key = build_object_key(
-                                    s3_config, asset_id, requester_folder, transfer_process_id, extension,
+                                    s3_config, asset_id, requester_folder, transfer_process_id, extension, name,
                                 )
                                 task.object_key = object_key
                                 task.touch()
@@ -253,7 +255,7 @@ async def pump_transfer_once(
                 first_bytes, endpoint, complete=True,
             )
             object_key = build_object_key(
-                s3_config, asset_id, requester_folder, transfer_process_id, extension,
+                s3_config, asset_id, requester_folder, transfer_process_id, extension, name,
             )
             task.object_key = object_key
             task.touch()
@@ -380,7 +382,8 @@ async def pump_transfer(
     proxy_path: str,
     proxy_query_params: List[tuple],
     requester_folder: str,
-) -> None:
+    name: Optional[str] = None,
+) -> PumpResult:
     """Stream the provider payload through to storage, retrying on breakage.
 
     Every attempt restarts from byte zero: the connector's public API does not
@@ -403,7 +406,7 @@ async def pump_transfer(
         try:
             result = await pump_transfer_once(
                 task, endpoint, auth_code, s3_client, s3_config,
-                requester_folder, transfer_process_id, asset_id,
+                requester_folder, transfer_process_id, asset_id, name,
             )
             if PUMP_VERIFY_AFTER_UPLOAD:
                 verified = await verify_payload(endpoint, auth_code, transfer_process_id, asset_id)
@@ -419,7 +422,7 @@ async def pump_transfer(
             else:
                 task.verification = "DISABLED"
             logger.info("Transfer %s completed after %d attempt(s)", transfer_process_id, attempt)
-            return
+            return result
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - retry/backoff is per-attempt here
@@ -441,18 +444,75 @@ async def pump_transfer(
     raise last_exc
 
 
+def distribution_names(ids: List[str]) -> List[str]:
+    """Object names for distribution ids: safe characters, unique within the bundle."""
+    names: List[str] = []
+    for distribution_id in ids:
+        base = f"distributions/{sanitize_path_segment(distribution_id, fallback='distribution')}"
+        name, n = base, 2
+        while name in names:
+            name, n = f"{base}-{n}", n + 1
+        names.append(name)
+    return names
+
+
+async def pump_bundle(task: TransferTask) -> None:
+    """Fetch every distribution of one transfer through its EDR, each into its own object, then write manifest.json.
+
+    A distribution that fails is recorded in the manifest and the rest still run; the job fails only when none
+    was stored. Each source is read with a single request: a paginated API gives its first page only.
+    """
+    transfer_process_id = task.transfer_process.payload.transfer_process_id
+    asset_id = task.transfer_process.payload.asset_id
+    files = []
+    for distribution, name in zip(task.distributions, distribution_names([d["id"] for d in task.distributions])):
+        entry = {"id": distribution["id"], "title": distribution.get("title"), "mediaType": distribution.get("mediaType"),
+                 "status": "COMPLETED", "objectKey": None, "contentType": None, "bytes": None, "error": None}
+        task.declared_content_type = distribution.get("mediaType")
+        task.object_key = None
+        try:
+            result = await pump_transfer(
+                task, task.transfer_process, f"distributions/{distribution['id']}", task.proxy_query_params,
+                task.requester_folder, name,
+            )
+            entry.update(objectKey=result.object_key, contentType=result.content_type, bytes=result.bytes)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - one source failing must not stop the others
+            logger.warning("Transfer %s: distribution %s failed: %s", transfer_process_id, distribution["id"], safe_error(exc))
+            entry.update(status="FAILED", error=safe_error(exc))
+        files.append(entry)
+        task.files = files
+        task.touch()
+
+    s3_config = get_s3_config()
+    manifest_key = build_object_key(s3_config, asset_id, task.requester_folder, transfer_process_id, ".json", "manifest")
+    manifest = {"transferProcessId": transfer_process_id, "assetId": asset_id, "files": files}
+    s3_client = make_s3_client(s3_config)
+    await asyncio.get_running_loop().run_in_executor(None, lambda: s3_client.put_object(
+        Bucket=s3_config["bucket"], Key=manifest_key, ContentType="application/json",
+        Body=json.dumps(manifest, indent=2, ensure_ascii=False).encode()))
+    task.manifest_key = manifest_key
+    task.object_key = None
+    if all(entry["status"] == "FAILED" for entry in files):
+        raise RuntimeError(f"none of the {len(files)} distributions was stored; see {manifest_key}")
+
+
 async def run_task(task: TransferTask) -> None:
     """Drive one registry task through the pump, recording its outcome."""
     task.state = TaskState.RUNNING
     task.touch()
     try:
-        await pump_transfer(
-            task,
-            task.transfer_process,
-            task.proxy_path,
-            task.proxy_query_params,
-            task.requester_folder,
-        )
+        if task.distributions:
+            await pump_bundle(task)
+        else:
+            await pump_transfer(
+                task,
+                task.transfer_process,
+                task.proxy_path,
+                task.proxy_query_params,
+                task.requester_folder,
+            )
         task.state = TaskState.COMPLETED
         task.touch()
     except asyncio.CancelledError:

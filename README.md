@@ -96,12 +96,16 @@ in `profile.env` or `image_tag` in `shared_vars.yaml` to pin a specific version 
 v: PATCH
 Upgrade notes: (required for MINOR and MAJOR)
 Description:
+Components: `edc-connector`, `data-dashboard`
+
 Release notes in Markdown, as many lines as needed.
 ```
 
 - `v:` is `PATCH`, `MINOR` or `MAJOR`, in any case. Anything else fails the pipeline.
 - `Upgrade notes:` says what the deployer must change. It is required for `MINOR` and `MAJOR`.
-- `Description:` is required and becomes the release notes.
+- `Description:` is required and becomes the release notes. Its first line, `Components:`, lists every
+  component the MR changes, named after its directory in `src/` (`edc-connector`, `federated-catalog`,
+  `data-dashboard`, `consumer-backend-py`, ...), so the notes say which images got new code.
 - The section ends at the next level 1-2 heading. HTML comments are ignored, so the MR template
   (`.gitlab/merge_request_templates/Default.md`) can carry the format without releasing anything.
 

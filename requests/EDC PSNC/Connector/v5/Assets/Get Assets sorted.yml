@@ -1,0 +1,31 @@
+info:
+  name: Get Assets sorted
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/{{MANAGEMENT_V5}}/participants/{{CONNECTOR_CONTEXT_ID}}/assets/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "offset": 0,
+        "limit": 100,
+        "sortField": "dct:title",
+        "sortOrder": "ASC"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

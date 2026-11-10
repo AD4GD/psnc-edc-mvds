@@ -1,9 +1,34 @@
+# Nearly every image uses the repository root as its build context, and BuildKit
+# transfers whatever the Dockerfile COPYs minus the patterns below. Keep this list
+# in sync with the local toolchain: local build caches here are gigabytes
+# (e.g. src/data-dashboard/.angular is ~3.4 GB, src/edc-connector/launchers/*/build ~400 MB).
+
 **/.git
+**/.DS_Store
+
+# Python
 */*.pyc
 **/__pycache__
 **/.pytest_cache
 **/.coverage
 **/venv
+**/.venv
 **/reports
+
+# JS/TS: dependencies, Angular cache, build output
+# (`**/dist` is NOT ignored on purpose: src/edc-connector/dist is a Gradle source
+# module with BOM build scripts, not a build artifact.)
 **/node_modules
+**/.angular
+src/data-dashboard/dist
+src/data-space-portal/dist
+**/out-tsc
+**/coverage
+**/.npm
+**/.cache
+
+# JVM: gradle/maven caches and build output
 **/.gradle
+**/.m2
+**/build
+**/target

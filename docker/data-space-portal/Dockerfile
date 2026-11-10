@@ -3,8 +3,14 @@ ARG BASE_IMAGE
 FROM ${BUILDER_IMAGE} as build
 
 WORKDIR /app
+
+# Dependencies first: editing the sources must not invalidate the (network-heavy)
+# npm install layer. The npm cache mount keeps downloaded tarballs between builds.
+COPY src/data-space-portal/package.json src/data-space-portal/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm install --prefer-offline --no-audit --no-fund
+
 COPY src/data-space-portal /app
-RUN npm install
 RUN npm run build
 
 # Runtime stage (static hosting)
@@ -18,4 +24,3 @@ EXPOSE 8080
 
 HEALTHCHECK --interval=2s --timeout=5s --retries=10 \
   CMD curl -f http://localhost/ || exit 1
-

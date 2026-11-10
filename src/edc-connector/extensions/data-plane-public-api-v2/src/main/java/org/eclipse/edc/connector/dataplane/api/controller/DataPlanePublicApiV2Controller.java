@@ -36,6 +36,7 @@ import org.eclipse.edc.connector.dataplane.spi.response.TransferErrorResponse;
 import org.eclipse.edc.connector.dataplane.util.sink.AsyncStreamingDataSink;
 import org.eclipse.edc.spi.types.domain.transfer.DataFlowStartMessage;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,18 +54,23 @@ import static jakarta.ws.rs.core.Response.status;
 @Deprecated(since = "0.12.0")
 public class DataPlanePublicApiV2Controller implements DataPlanePublicApiV2 {
 
+    private static final String HTTP_DATA = "HttpData";
+
     private final PipelineService pipelineService;
     private final DataFlowRequestSupplier requestSupplier;
     private final ExecutorService executorService;
     private final DataPlaneAuthorizationService authorizationService;
+    private final HttpSourceProxy httpSourceProxy;
 
     public DataPlanePublicApiV2Controller(PipelineService pipelineService,
                                           ExecutorService executorService,
-                                          DataPlaneAuthorizationService authorizationService) {
+                                          DataPlaneAuthorizationService authorizationService,
+                                          HttpSourceProxy httpSourceProxy) {
         this.pipelineService = pipelineService;
         this.authorizationService = authorizationService;
         this.requestSupplier = new DataFlowRequestSupplier();
         this.executorService = executorService;
+        this.httpSourceProxy = httpSourceProxy;
     }
 
     private static Response error(Response.Status status, List<String> errors) {
@@ -146,9 +152,31 @@ public class DataPlanePublicApiV2Controller implements DataPlanePublicApiV2 {
             return;
         }
 
-        var startMessage = requestSupplier.apply(contextApi, sourceDataAddress.getContent());
+        DataFlowStartMessage startMessage;
+        try {
+            startMessage = requestSupplier.apply(contextApi, sourceDataAddress.getContent());
+        } catch (DistributionSelector.SelectionException e) {
+            response.resume(error(Response.Status.fromStatusCode(e.status()), List.of(e.getMessage())));
+            return;
+        }
 
-        processRequest(startMessage, response);
+        if (HTTP_DATA.equals(startMessage.getSourceDataAddress().getType())) {
+            var headers = contextApi.headers();
+            executorService.execute(() -> proxyRequest(startMessage, headers, response));
+        } else {
+            processRequest(startMessage, response);
+        }
+    }
+
+    private void proxyRequest(DataFlowStartMessage startMessage, Map<String, String> headers, AsyncResponse response) {
+        try {
+            var errors = new ArrayList<String>();
+            var proxied = httpSourceProxy.forward(startMessage, headers, errors);
+            response.resume(proxied != null ? proxied : error(INTERNAL_SERVER_ERROR, errors));
+        } catch (Exception e) {
+            var error = "Unhandled exception occurred during data transfer: " + e.getMessage();
+            response.resume(error(INTERNAL_SERVER_ERROR, List.of(error)));
+        }
     }
 
     private Map<String, Object> buildRequestData(ContainerRequestContext requestContext) {

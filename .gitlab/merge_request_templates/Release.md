@@ -24,4 +24,6 @@ Upgrade notes:
 (required for MINOR and MAJOR: what the deployer must change; delete this line for PATCH)
 
 Description:
+Components: `edc-connector`, `data-dashboard` (the src/ directories this MR changes)
+
 Release notes in Markdown.

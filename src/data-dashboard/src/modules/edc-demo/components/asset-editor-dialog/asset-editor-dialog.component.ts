@@ -6,7 +6,12 @@ import { MatTabChangeEvent } from '@angular/material/tabs';
 import { getMediaTypes } from 'src/modules/management-api-client';
 import { OAuth2AssetProps } from '../../models/oauth2-asset-props';
 import { MANAGEMENT_API_CONTEXT } from 'src/modules/management-api-client/variables';
-import { withDcatContext } from './dcat-metadata-context';
+import {
+  DistributionRow, distributionErrors, distributionRows, distributionsForSave, emptyRow, legacyDistributionRows,
+} from './asset-distributions';
+
+// in the dataAddress since the distribution model; older assets still carry them in the properties
+const LEGACY_PROPERTIES = ['metadata', 'baseUrl', 'proxyPath', 'proxyQueryParams'];
 
 export interface AssetEditorDialogData {
   asset?: any;
@@ -33,14 +38,13 @@ export class AssetEditorDialog implements OnInit {
   authToken: string = '';
   apiKey: string = '';
 
-  isProxyPath: boolean = true;
-  isProxyQueryParams: boolean = true;
+  baseUrlWasWithheld: boolean = false;
+  isProxyQueryParams: boolean = false;
 
   authorizationTypeTab: string = 'Authorization Token';
   staticHeaders: { key: string; value: string }[] = [];
   metadataEntries: JsonLdObject = {} as JsonLdObject;
-
-  isDisplayBaseUrl: boolean = true;
+  distributions: DistributionRow[] = [];
 
   mediaTypes: string[] = getMediaTypes(); // Get all available media types
   contenttype: string = 'application/json'; // Default selected content type
@@ -56,8 +60,7 @@ export class AssetEditorDialog implements OnInit {
 
   grantTypes: string[] = ['client_credentials', 'password']
 
-  // properties/dataAddress entries not represented by the form; preserved on save in edit mode
-  private extraProperties: Record<string, any> = {};
+  // dataAddress entries not represented by the form; preserved on save in edit mode
   private extraDataAddressProps: Record<string, any> = {};
 
   constructor(
@@ -84,11 +87,21 @@ export class AssetEditorDialog implements OnInit {
     this.name = properties['name'] ?? '';
     this.version = properties['version'] ?? '';
     this.contenttype = properties['contenttype'] ?? dataAddress['contentType'] ?? '';
-    this.isProxyPath = this.toBoolean(properties['proxyPath'] ?? dataAddress['proxyPath'], true);
-    this.isProxyQueryParams = this.toBoolean(properties['proxyQueryParams'] ?? dataAddress['proxyQueryParams'], true);
+    this.isProxyQueryParams = this.toBoolean(dataAddress['proxyQueryParams'] ?? properties['proxyQueryParams'], false);
     this.baseUrl = dataAddress['baseUrl'] ?? properties['baseUrl'] ?? '';
-    this.isDisplayBaseUrl = properties['baseUrl'] !== undefined && properties['baseUrl'] !== null;
-    this.metadataEntries = (properties['metadata'] ?? {}) as JsonLdObject;
+    this.baseUrlWasWithheld = !!this.baseUrl.trim() && !this.toBoolean(dataAddress['baseUrlDownloadable'], true);
+
+    // saving moves an older asset's metadata record into the flat model
+    const { '@context': _, 'dcat:distribution': legacyDistributions, ...legacyMetadata } = properties['metadata'] ?? {};
+    const knownPropertyKeys = ['id', 'name', 'version', 'contenttype', 'dcat:distribution', ...LEGACY_PROPERTIES];
+    this.metadataEntries = {
+      ...legacyMetadata,
+      ...this.omitKeys(properties, key => knownPropertyKeys.includes(key)),
+    } as JsonLdObject;
+    this.distributions = [
+      ...distributionRows(properties, dataAddress),
+      ...legacyDistributionRows({ 'dcat:distribution': legacyDistributions }),
+    ];
 
     if (this.contenttype && !this.mediaTypes.includes(this.contenttype)) {
       this.isOtherSelected = true;
@@ -124,10 +137,8 @@ export class AssetEditorDialog implements OnInit {
 
     this.staticHeaders = headers.filter(header => !consumedHeaderKeys.has(header.key.toLowerCase()));
 
-    const knownPropertyKeys = ['id', 'name', 'version', 'contenttype', 'proxyPath', 'proxyQueryParams', 'metadata', 'baseUrl'];
-    this.extraProperties = this.omitKeys(properties, key => knownPropertyKeys.includes(key));
-
-    const knownDataAddressKeys = ['@context', '@type', 'type', 'baseUrl', 'proxyPath', 'proxyQueryParams', 'contentType'];
+    const knownDataAddressKeys = ['@context', '@type', 'type', 'baseUrl', 'baseUrlDownloadable', 'proxyPath',
+      'proxyQueryParams', 'contentType', 'distributionUrls'];
     this.extraDataAddressProps = this.omitKeys(dataAddress, key =>
       knownDataAddressKeys.includes(key) || key.startsWith('header:') || key.startsWith('oauth2:'));
   }
@@ -153,32 +164,41 @@ export class AssetEditorDialog implements OnInit {
     return `${value}`.toLowerCase() === 'true';
   }
 
+  get formErrors(): string[] {
+    return distributionErrors(this.distributions, this.baseUrl);
+  }
+
+  addDistribution() {
+    this.distributions.push(emptyRow(this.distributions));
+  }
+
+  removeDistribution(index: number) {
+    this.distributions.splice(index, 1);
+  }
+
   getPublicProperties() {
-    const properties: any = {
+    // the connector's default @context defines the DCAT prefixes; a @context in the properties would be a property
+    const { '@context': _, ...metadata } = this.metadataEntries as Record<string, any>;
+    const { entries } = distributionsForSave(this.distributions);
+    return {
+      ...metadata,
       "name": this.name,
       "version": this.version,
       "contenttype": this.contenttype,
-      "proxyPath": this.isProxyPath.toString(),
-      "proxyQueryParams": this.isProxyQueryParams.toString(),
-      "metadata": withDcatContext(this.metadataEntries),
+      ...(entries.length ? { "dcat:distribution": entries } : {}),
     };
-
-    if (this.isDisplayBaseUrl) {
-      properties.baseUrl = this.baseUrl;
-    }
-
-    return properties;
   }
 
   onSave() {
-    
+    if (this.formErrors.length) return;
     this.baseUrl = this.getWithoutTrailingSlashIfExists(this.baseUrl);
 
     const publicProperties = this.getPublicProperties();
     const dataAddress = this.getDataAddress();
 
     const assetInput: AssetInput = {
-      "@id": this.id,
+      // a new asset gets its id from the connector
+      ...(this.editMode ? { "@id": this.id } : {}),
       properties: publicProperties,
       dataAddress: dataAddress,
     };
@@ -215,10 +235,15 @@ export class AssetEditorDialog implements OnInit {
         MANAGEMENT_API_CONTEXT,
       ],
       "type": "HttpData",
-      "baseUrl": this.baseUrl,
-      "proxyPath": this.isProxyPath.toString(),
+      // the base url is downloadable exactly when it is given
+      ...(this.baseUrl ? { "baseUrl": this.baseUrl } : {}),
+      "baseUrlDownloadable": (!!this.baseUrl).toString(),
+      // consumers choose among the published distributions; a custom sub-path is switched off
+      "proxyPath": "false",
       "proxyQueryParams": this.isProxyQueryParams.toString(),
       "contentType": this.contenttype,
+      ...(this.distributions.length
+        ? { "distributionUrls": JSON.stringify(distributionsForSave(this.distributions).urls) } : {}),
     }
 
     const resultDataAddress = {

@@ -17,20 +17,27 @@ http:
           "https://w3id.org/edc/connector/management/v2"
         ],
         "@type": "Asset",
-        "@id": "{{asset-id}}",
         "properties": {
-          "name": "{{asset-id}}",
+          "name": "Demo asset",
           "contenttype": "application/json"
         },
         "dataAddress": {
           "@type": "DataAddress",
           "type": "HttpData",
           "baseUrl": "https://jsonplaceholder.typicode.com/posts",
-          "proxyPath": "true",
+          "proxyPath": "false",
           "proxyQueryParams": "true"
         }
       }
   auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 200 && res.body["@id"]) {
+          bru.setVar("asset-id", res.body["@id"]);
+        }
 
 settings:
   encodeUrl: true

@@ -3,7 +3,7 @@ import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { first } from 'rxjs/operators';
 import { MatDialog } from '@angular/material/dialog';
 import { ContractDefinitionEditorDialog } from '../contract-definition-editor-dialog/contract-definition-editor-dialog.component';
-import { ContractDefinitionService } from "../../../management-api-client";
+import { ContractDefinitionService, PolicyService } from "../../../management-api-client";
 import { ConfirmationDialogComponent, ConfirmDialogModel } from "../confirmation-dialog/confirmation-dialog.component";
 import { NotificationService, UtilService } from "../../services";
 import { ContractDefinitionInput } from "../../../management-api-client/model"
@@ -29,12 +29,15 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
   totalContractDefinitions = 0;
   searchText = '';
   isUnauthorized = false;
+  // names of the policies the shown page refers to, by id
+  policyNames: Record<string, string> = {};
   private readonly searchChanges = new Subject<string>();
   private loading?: Subscription;
   private readonly destroy$ = new Subject<void>();
 
   constructor(
     private contractDefinitionService: ContractDefinitionService,
+    private policyService: PolicyService,
     private notificationService: NotificationService,
     private readonly dialog: MatDialog,
     private readonly cdref: ChangeDetectorRef,
@@ -62,6 +65,7 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
 
         this.paginationState.pagedList = page;
         this.paginationState.filteredList = this.paginationState.pagedList;
+        this.loadPolicyNames(page);
         this.totalContractDefinitions = total ?? (hasMore
           ? (pageIndex + 2) * pageSize
           : pageIndex * pageSize + page.length);
@@ -73,6 +77,32 @@ export class ContractDefinitionViewerComponent implements OnInit, OnDestroy {
         this.notificationService.showError('Failed to load contract definitions');
         console.error(err);
       }
+    });
+  }
+
+  policyName(policyId: string): string {
+    return this.policyNames[policyId] || policyId;
+  }
+
+  // the cards show the name of a policy when it has one; a failed lookup leaves the ids
+  private loadPolicyNames(contractDefinitions: { accessPolicyId?: string; contractPolicyId?: string }[]) {
+    const ids = [...new Set(contractDefinitions.flatMap(definition => [definition.accessPolicyId, definition.contractPolicyId]))]
+      .filter((id): id is string => !!id);
+    if (!ids.length) {
+      return;
+    }
+    this.policyService.queryAllPolicies({
+      limit: ids.length,
+      offset: 0,
+      filterExpression: [{ operandLeft: 'id', operator: 'in', operandRight: ids }],
+    }).subscribe({
+      next: policies => {
+        this.policyNames = Object.fromEntries(policies
+          .filter(policy => (policy as any).privateProperties?.name)
+          .map(policy => [policy['@id'], (policy as any).privateProperties.name]));
+        this.cdref.markForCheck();
+      },
+      error: err => console.error(err),
     });
   }
 

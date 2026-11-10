@@ -23,10 +23,13 @@ dependencies {
     api(libs.edc.http.spi)
     api(libs.edc.web.spi)
     api(libs.edc.data.plane.spi)
+    api(libs.edc.data.plane.http.spi)
     implementation(libs.edc.util.lib)
 
     implementation(libs.edc.data.plane.util)
+    implementation(libs.edc.data.plane.http)
     implementation(libs.jakarta.rsApi)
+    testImplementation(libs.edc.junit)
     compileOnly("io.swagger.core.v3:swagger-annotations-jakarta:2.2.40")
 }
 

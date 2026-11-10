@@ -38,13 +38,14 @@ class TextSearchStatementsTest {
     }
 
     @Test
-    void policy_searchesIdAssigneeAndConstraintOperands() {
+    void policy_searchesIdNameAssigneeAndConstraintOperands() {
         var statement = new TextSearchPolicyStatements().createQuery(query(search("research")));
 
         assertThat(statement.getQueryAsString())
                 .contains("(policy_id ILIKE ? ESCAPE '\\' OR assignee ILIKE ? ESCAPE '\\'")
-                .contains("jsonb_build_array(permissions::jsonb, prohibitions::jsonb, duties::jsonb), 'lax $.**.value");
-        assertThat(statement.getParameters()).containsExactly("%research%", "%research%", "%research%", 20, 40);
+                .contains("jsonb_build_array(permissions::jsonb, prohibitions::jsonb, duties::jsonb), 'lax $.**.value")
+                .contains("jsonb_path_query(private_properties::jsonb, 'lax $.\"https://w3id.org/edc/v0.0.1/ns/name\".**");
+        assertThat(statement.getParameters()).containsExactly("%research%", "%research%", "%research%", "%research%", 20, 40);
     }
 
     @Test
@@ -73,6 +74,24 @@ class TextSearchStatementsTest {
                 .contains("(agr_id ILIKE ? ESCAPE '\\' OR asset_id ILIKE ? ESCAPE '\\' OR provider_agent_id ILIKE ? ESCAPE '\\' OR consumer_agent_id ILIKE ?")
                 .contains("ORDER BY signing_date DESC");
         assertThat(statement.getParameters()).containsExactly("ctx", "%provider%", "%provider%", "%provider%", "%provider%", 20, 40);
+    }
+
+    @Test
+    void transferProcess_searchesIdAssetContractAndCorrelationId() {
+        var statements = new TextSearchTransferProcessStatements(mock(LeaseStatements.class), Clock.systemUTC());
+        var querySpec = QuerySpec.Builder.newInstance()
+                .filter(List.of(OWN_CONTEXT, search("asset-1")))
+                .sortField("createdAt").sortOrder(SortOrder.DESC)
+                .offset(40).limit(21)
+                .build();
+
+        var statement = statements.createQuery(querySpec);
+
+        assertThat(statement.getQueryAsString())
+                .startsWith("SELECT * FROM edc_transfer_process")
+                .contains("(transferprocess_id ILIKE ? ESCAPE '\\' OR asset_id ILIKE ? ESCAPE '\\' OR contract_id ILIKE ? ESCAPE '\\' OR correlation_id ILIKE ?")
+                .contains("ORDER BY created_at DESC");
+        assertThat(statement.getParameters()).containsExactly("ctx", "%asset-1%", "%asset-1%", "%asset-1%", "%asset-1%", 21, 40);
     }
 
     @Test

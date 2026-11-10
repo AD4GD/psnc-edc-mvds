@@ -59,6 +59,18 @@ All of below scripts can take arguments that are compatible with `docker compose
 
 `./smoke-tests` - runs the end-to-end [smoke tests](../tests/smoke) against the configured devstack; extra arguments go to pytest
 
+`./migrate-asset-metadata` - rewrites the assets of one connector (or one tenant of a virtual connector, `--participant`) from the
+nested `metadata` property to the flat DCAT model of [dcat-distributions](../src/edc-connector/extensions/dcat-distributions/README.md),
+for any environment. It drops `metadata`, `baseUrl`, `proxyPath` and `proxyQueryParams` from the properties and moves distribution URLs
+into the DataAddress; `dcat:landingPage`, `foaf:page` and `dcat:qualifiedRelation` stay as they are. It also makes `name` and `dct:title` the same: `name` takes the value of `dct:title`, and an asset with only one of them gets the other. `--proxy-path keep|off` decides whether migrated assets still allow custom sub-paths. Dry run unless `--apply`,
+which first saves the original assets to a backup file (it holds DataAddress secrets). Needs `requests`; the Keycloak password comes
+from `MIGRATE_PASSWORD` or a prompt. Safe to re-run.
+
+```bash
+./migrate-asset-metadata --management-url https://<connector>/api/management --realm-url https://<keycloak>/realms/Organizations \
+  --username <user> --proxy-path keep            # add --participant <id> for a virtual connector, --apply to write
+```
+
 ### Helpers in `lib/` (called by the scripts above, not directly)
 
 `lib/compose` - loads [secrets](secrets/), renders the configs, then runs docker compose in [compose](../compose) with the arguments it gets.

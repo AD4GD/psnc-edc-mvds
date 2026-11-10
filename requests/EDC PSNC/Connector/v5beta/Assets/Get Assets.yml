@@ -1,7 +1,7 @@
 info:
   name: Get Assets
   type: http
-  seq: 2
+  seq: 6
 
 http:
   method: POST
@@ -18,7 +18,7 @@ http:
         ],
         "@type": "QuerySpec",
         "offset": 0,
-        "limit": 50
+        "limit": 100
       }
   auth: inherit
 

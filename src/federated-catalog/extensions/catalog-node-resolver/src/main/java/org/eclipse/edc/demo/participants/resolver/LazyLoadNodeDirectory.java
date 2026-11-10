@@ -39,6 +39,9 @@ public class LazyLoadNodeDirectory implements TargetNodeDirectory {
     private static final TypeReference<Map<String, String>> MAP_TYPE = new TypeReference<>() {
     };
     private static final String PROTOCOL_ENDPOINT = "ProtocolEndpoint";
+    // the DID lists the unversioned DSP base; the 0.17 crawler needs the 2025-1 path and protocol id
+    private static final String DSP_VERSION_PATH = "/2025-1";
+    private static final String DSP_PROTOCOL = "dataspace-protocol-http:2025-1";
 
     private final ObjectMapper mapper;
     private final File participantListFile;
@@ -85,7 +88,7 @@ public class LazyLoadNodeDirectory implements TargetNodeDirectory {
         }
         var document = didResult.getContent();
         var service = document.getService().stream().filter(s -> s.getType().equalsIgnoreCase(PROTOCOL_ENDPOINT)).findFirst();
-        return service.map(s -> new TargetNode(name, did, s.getServiceEndpoint(), List.of("dataspace-protocol-http")))
+        return service.map(s -> new TargetNode(name, did, s.getServiceEndpoint().replaceAll("/+$", "") + DSP_VERSION_PATH, List.of(DSP_PROTOCOL)))
                 .orElse(null);
     }
 }

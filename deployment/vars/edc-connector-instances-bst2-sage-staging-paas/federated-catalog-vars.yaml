@@ -82,8 +82,8 @@ federatedcatalog_configmap__05_defaults:
   WEB_HTTP_CAPABILITIES_PORT: 8297
   WEB_HTTP_CAPABILITIES_PATH: /capabilities
   ISHARE_PR_URL: https://pr-middleware.gdds.eu
-  ISHARE_CLIENT_ID: EU.EORI.PL77000077
-  ISHARE_PR_ISS: EU.EORI.PL77000077
+  ISHARE_CLIENT_ID: EU.EORI.EORIPL55000001
+  ISHARE_PR_ISS: EU.EORI.EORIPL55000001
   ISHARE_PR_AUD: did:ishare:EU.NL.NTRPL-12345678
   ISHARE_VAULT_KEY_SECRET: ishare-private-key
   ISHARE_VAULT_CERT_SECRET: ishare-certificate-chain
@@ -95,7 +95,7 @@ federatedcatalog_configmap__05_defaults:
   # target node directory: server-side /parties filters (sent as query params to the PR)
   ISHARE_NODES_DATASPACE_ID: EU.DS.GND.SAGE
   ISHARE_NODES_PARTY_ROLE: ServiceProvider
-  ISHARE_NODES_PARTY_TAGS: connector
+  ISHARE_NODES_PARTY_TAGS: staging-edc
   ISHARE_NODES_ADHERENCE_ACTIVE_ONLY: true
   # Defaults (uncomment to override):
   # ISHARE_NODES_REFRESH_SECONDS: 60

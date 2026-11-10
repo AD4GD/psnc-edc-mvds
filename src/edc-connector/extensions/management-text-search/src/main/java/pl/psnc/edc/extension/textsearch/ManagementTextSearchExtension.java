@@ -4,6 +4,7 @@ import org.eclipse.edc.api.auth.spi.AuthorizationService;
 import org.eclipse.edc.connector.controlplane.store.sql.assetindex.schema.AssetStatements;
 import org.eclipse.edc.connector.controlplane.store.sql.contractdefinition.schema.ContractDefinitionStatements;
 import org.eclipse.edc.connector.controlplane.store.sql.contractnegotiation.store.schema.ContractNegotiationStatements;
+import org.eclipse.edc.connector.controlplane.store.sql.transferprocess.store.schema.TransferProcessStoreStatements;
 import org.eclipse.edc.connector.controlplane.store.sql.policydefinition.store.schema.SqlPolicyStoreStatements;
 import org.eclipse.edc.jsonld.spi.JsonLd;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
@@ -31,6 +32,7 @@ import java.util.Map;
 import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 import static pl.psnc.edc.extension.textsearch.ManagementCounter.ASSETS;
 import static pl.psnc.edc.extension.textsearch.ManagementCounter.CONTRACT_AGREEMENTS;
+import static pl.psnc.edc.extension.textsearch.ManagementCounter.TRANSFER_PROCESSES;
 import static pl.psnc.edc.extension.textsearch.ManagementCounter.CONTRACT_DEFINITIONS;
 import static pl.psnc.edc.extension.textsearch.ManagementCounter.POLICY_DEFINITIONS;
 
@@ -58,6 +60,10 @@ public class ManagementTextSearchExtension implements ServiceExtension {
     @Setting(key = "edc.sql.store.contractnegotiation.datasource", description = "Datasource of the contract negotiation store",
             defaultValue = DataSourceRegistry.DEFAULT_DATASOURCE)
     private String contractNegotiationDataSource;
+
+    @Setting(key = "edc.sql.store.transferprocess.datasource", description = "Datasource of the transfer process store",
+            defaultValue = DataSourceRegistry.DEFAULT_DATASOURCE)
+    private String transferProcessDataSource;
 
     @Inject
     private CriterionOperatorRegistry criterionOperatorRegistry;
@@ -100,7 +106,8 @@ public class ManagementTextSearchExtension implements ServiceExtension {
                 ASSETS, new ManagementCounter.Store(assetStatements()::createQuery, assetDataSource),
                 POLICY_DEFINITIONS, new ManagementCounter.Store(policyDefinitionStatements()::createQuery, policyDataSource),
                 CONTRACT_DEFINITIONS, new ManagementCounter.Store(contractDefinitionStatements()::createQuery, contractDefinitionDataSource),
-                CONTRACT_AGREEMENTS, new ManagementCounter.Store(contractNegotiationStatements()::createAgreementsQuery, contractNegotiationDataSource)),
+                CONTRACT_AGREEMENTS, new ManagementCounter.Store(contractNegotiationStatements()::createAgreementsQuery, contractNegotiationDataSource),
+                TRANSFER_PROCESSES, new ManagementCounter.Store(transferProcessStatements()::createQuery, transferProcessDataSource)),
                 dataSourceRegistry, transactionContext, queryExecutor);
         var requests = new CountRequests(counter, transformerRegistry.forContext("management-api"), validator);
         // the same JSON-LD scopes as the stock v3 and v5beta query endpoints, whose bodies the counts take
@@ -132,5 +139,10 @@ public class ManagementTextSearchExtension implements ServiceExtension {
     @Provider
     public ContractNegotiationStatements contractNegotiationStatements() {
         return new TextSearchContractNegotiationStatements(leaseStatements, clock);
+    }
+
+    @Provider
+    public TransferProcessStoreStatements transferProcessStatements() {
+        return new TextSearchTransferProcessStatements(leaseStatements, clock);
     }
 }

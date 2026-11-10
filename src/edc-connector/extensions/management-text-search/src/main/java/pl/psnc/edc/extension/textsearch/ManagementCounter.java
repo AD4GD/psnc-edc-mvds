@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Counts the assets, policy definitions, contract definitions or contract agreements a management API query matches,
+ * Counts the assets, policy definitions, contract definitions, contract agreements or transfer processes a management API query matches,
  * with the statements of their stores, so a client can show the total next to the pages.
  */
 public class ManagementCounter {
@@ -21,6 +21,7 @@ public class ManagementCounter {
     public static final String POLICY_DEFINITIONS = "policydefinitions";
     public static final String CONTRACT_DEFINITIONS = "contractdefinitions";
     public static final String CONTRACT_AGREEMENTS = "contractagreements";
+    public static final String TRANSFER_PROCESSES = "transferprocesses";
 
     public record Store(Function<QuerySpec, SqlQueryStatement> statements, String dataSourceName) {
     }

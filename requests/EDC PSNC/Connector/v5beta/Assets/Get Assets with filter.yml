@@ -1,0 +1,37 @@
+info:
+  name: Get Assets with filter
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/assets/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "offset": 0,
+        "limit": 100,
+        "filterExpression": [
+          {
+            "@type": "Criterion",
+            "operandLeft": "dct:title",
+            "operator": "like",
+            "operandRight": "%users%"
+          }
+        ]
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,86 @@
+info:
+  name: Create Asset - distributions
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v3/assets"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "Asset",
+        "properties": {
+          "contenttype": "application/json",
+          "dct:title": "JSONPlaceholder Users",
+          "dct:description": "User profiles and their posts from JSONPlaceholder.",
+          "dct:identifier": "jsonplaceholder-users",
+          "dct:publisher": "Typicode (JSONPlaceholder)",
+          "dct:license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "dct:language": "en",
+          "dct:issued": "2026-10-01",
+          "dct:modified": "2026-11-02",
+          "dct:accrualPeriodicity": {
+            "@id": "http://publications.europa.eu/resource/authority/frequency/WEEKLY"
+          },
+          "dcat:keyword": [
+            "users",
+            "profiles",
+            "identity"
+          ],
+          "dcat:theme": {
+            "@id": "http://publications.europa.eu/resource/authority/data-theme/SOCI"
+          },
+          "dcat:distribution": [
+            {
+              "@id": "users",
+              "dct:title": "All users",
+              "dct:description": "The complete collection of user profiles",
+              "dcat:mediaType": "application/json"
+            },
+            {
+              "@id": "user-1",
+              "dct:title": "User 1",
+              "dct:description": "A single user profile",
+              "dcat:mediaType": "application/json"
+            },
+            {
+              "@id": "user-1-posts",
+              "dct:title": "Posts of user 1",
+              "dct:description": "Posts nested under user 1",
+              "dcat:mediaType": "application/json"
+            }
+          ]
+        },
+        "dataAddress": {
+          "@type": "DataAddress",
+          "type": "HttpData",
+          "baseUrl": "https://jsonplaceholder.typicode.com",
+          "baseUrlDownloadable": "false",
+          "proxyPath": "false",
+          "proxyQueryParams": "false",
+          "distributionUrls": "{\"users\": \"https://jsonplaceholder.typicode.com/users\", \"user-1\": \"https://jsonplaceholder.typicode.com/users/1\", \"user-1-posts\": \"https://jsonplaceholder.typicode.com/users/1/posts\"}"
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 200 && res.body["@id"]) {
+          bru.setVar("asset-id", res.body["@id"]);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -23,6 +23,7 @@ import static pl.psnc.edc.extension.textsearch.ManagementCounter.ASSETS;
 import static pl.psnc.edc.extension.textsearch.ManagementCounter.CONTRACT_AGREEMENTS;
 import static pl.psnc.edc.extension.textsearch.ManagementCounter.CONTRACT_DEFINITIONS;
 import static pl.psnc.edc.extension.textsearch.ManagementCounter.POLICY_DEFINITIONS;
+import static pl.psnc.edc.extension.textsearch.ManagementCounter.TRANSFER_PROCESSES;
 
 /**
  * Totals of the v5beta queries of a participant context, at {@code .../participants/{id}/<entity>/request/count},
@@ -45,7 +46,7 @@ public abstract class CountApiV5Controller {
 
     public static List<CountApiV5Controller> resources(CountRequests requests, AuthorizationService authorizationService) {
         return List.of(new Assets(requests, authorizationService), new PolicyDefinitions(requests, authorizationService),
-                new ContractDefinitions(requests, authorizationService), new ContractAgreements(requests, authorizationService));
+                new ContractDefinitions(requests, authorizationService), new ContractAgreements(requests, authorizationService), new TransferProcesses(requests, authorizationService));
     }
 
     @POST
@@ -85,6 +86,13 @@ public abstract class CountApiV5Controller {
     public static class ContractAgreements extends CountApiV5Controller {
         ContractAgreements(CountRequests requests, AuthorizationService authorizationService) {
             super(CONTRACT_AGREEMENTS, requests, authorizationService);
+        }
+    }
+
+    @Path(PARTICIPANT + TRANSFER_PROCESSES + "/request/count")
+    public static class TransferProcesses extends CountApiV5Controller {
+        TransferProcesses(CountRequests requests, AuthorizationService authorizationService) {
+            super(TRANSFER_PROCESSES, requests, authorizationService);
         }
     }
 }

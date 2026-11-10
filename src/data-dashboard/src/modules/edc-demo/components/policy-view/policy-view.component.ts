@@ -52,7 +52,7 @@ export class PolicyViewComponent implements OnInit, OnDestroy {
         ...search,
         limit: pageSize + 1,
         offset: pageIndex * pageSize,
-        sortField: 'id',
+        sortField: 'edc:name',   // the name is a private property; ids are generated
       }),
       this.policyService.countPolicies(search),
     ]).subscribe({

@@ -16,7 +16,7 @@ import { map } from 'rxjs/operators';
 import { TransferProcessState, TransferProcess, TransferProcessInput, QuerySpec, IdResponse } from '../model';
 import { ManagementRouteService } from '../common/managementRoute.service';
 import { MANAGEMENT_API_CONTEXT } from '../variables';
-import { toJsonLdCriteria } from '../common/query';
+import { toJsonLdCriteria, totalOf } from '../common/query';
 
 @Injectable({
   providedIn: 'root',
@@ -98,6 +98,12 @@ export class TransferProcessService {
     return this.http.post<any[]>(`${url}/transferprocesses/request`, this.toJsonLdQuerySpec(querySpec)).pipe(
       map(items => items.map(item => this.toTransferProcessInstance(item)))
     );
+  }
+
+  /** Number of transfers the query matches, regardless of its limit and offset; undefined when the connector cannot count. */
+  public countTransferProcesses(querySpec?: QuerySpec): Observable<number | undefined> {
+    const url = this.managementRoute.getManagementBaseUrl();
+    return totalOf(this.http.post<{ count: number }>(`${url}/transferprocesses/request/count`, this.toJsonLdQuerySpec(querySpec)));
   }
 
   private toTransferProcessInstance(raw: any): any {

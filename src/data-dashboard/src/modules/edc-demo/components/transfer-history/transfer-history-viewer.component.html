@@ -2,37 +2,65 @@
   <edc-demo-access-denied-banner *ngIf="isUnauthorized" resourceName="transfer history" details="Please sign in with an account that has access, or ask an admin to grant permissions."></edc-demo-access-denied-banner>
   
   <ng-container *ngIf="!isUnauthorized">
-    <mat-card>
-      <div class="info-box">
-        <mat-icon>info</mat-icon>
-        <span class="text">Please install Storage Explorer for visualizing files transferred to Azure Blob Storage</span>
-        <span class="button">
-          <a mat-stroked-button href="https://azure.microsoft.com/features/storage-explorer/" color="accent">Install Azure Storage Explorer</a>
-        </span>
-      </div>
-    </mat-card>
     
-    <div *ngIf="transferProcesses">
+    <div>
+      <div class="filter-container">
+        <mat-form-field appearance="outline" class="filter-field" color="accent">
+          <mat-label>Search by transfer or asset id</mat-label>
+          <input matInput [(ngModel)]="searchText" (input)="onSearch()">
+          <mat-icon matPrefix>search</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="date-field" color="accent">
+          <mat-label>From</mat-label>
+          <input matInput [matDatepicker]="fromPicker" [(ngModel)]="dateFrom" [max]="dateTo" (dateChange)="onFilterChange()" #fromModel="ngModel">
+          <mat-datepicker-toggle matSuffix [for]="fromPicker"></mat-datepicker-toggle>
+          <mat-datepicker #fromPicker></mat-datepicker>
+          <mat-error *ngIf="rangeError || fromModel.errors?.['matDatepickerMax']">From must not be after To</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="date-field" color="accent">
+          <mat-label>To</mat-label>
+          <input matInput [matDatepicker]="toPicker" [(ngModel)]="dateTo" [min]="dateFrom" (dateChange)="onFilterChange()" #toModel="ngModel">
+          <mat-datepicker-toggle matSuffix [for]="toPicker"></mat-datepicker-toggle>
+          <mat-datepicker #toPicker></mat-datepicker>
+          <mat-error *ngIf="rangeError || toModel.errors?.['matDatepickerMin']">To must not be before From</mat-error>
+        </mat-form-field>
+
+        <button mat-stroked-button (click)="clearFilters()" *ngIf="hasFilter()">
+          <mat-icon>close</mat-icon>
+          Clear
+        </button>
+      </div>
+
       <div class="table-header-container">
       <button mat-stroked-button (click)="loadTransferProcesses()" color="accent">
         <mat-icon>cached</mat-icon>
         Refresh
       </button>
       <mat-paginator
-        [length]="transferProcesses.length" 
+        [length]="totalTransfers"
         [hidePageSize]="false"
         [pageIndex]="paginationState.pageIndex"
         [pageSize]="paginationState.pageSize"
         [pageSizeOptions]="[10, 20, 50]"
-        (page)="onPageChange($event)" 
+        (page)="onPageChange($event)"
       />
     </div>
-    
+
     <table mat-table [dataSource]="paginationState.pagedList" class="transfer-history-table">
       
       <ng-container matColumnDef="id">
         <th mat-header-cell *matHeaderCellDef scope="col">Id</th>
-        <td mat-cell *matCellDef="let item">{{item.id}}</td>
+        <td mat-cell *matCellDef="let item">
+          <div
+            class="overflow-ellipsis id-cell"
+            #idDiv
+            [matTooltip]="utilService.shouldShowTooltip(idDiv, item.id) ? item.id : ''"
+            matTooltipPosition="below"
+            matTooltipClass="tooltip"
+          >{{item.id}}</div>
+        </td>
       </ng-container>
 
       <ng-container matColumnDef="state">
@@ -47,17 +75,49 @@
 
       <ng-container matColumnDef="connectorId">
         <th mat-header-cell *matHeaderCellDef scope="col">ConnectorId</th>
-        <td mat-cell *matCellDef="let item">{{item.connectorId}}</td>
+        <td mat-cell *matCellDef="let item">
+          <div
+            class="overflow-ellipsis id-cell"
+            #connectorIdDiv
+            [matTooltip]="utilService.shouldShowTooltip(connectorIdDiv, item.connectorId) ? item.connectorId : ''"
+            matTooltipPosition="below"
+            matTooltipClass="tooltip"
+          >{{item.connectorId}}</div>
+        </td>
       </ng-container>
 
       <ng-container matColumnDef="assetId">
-        <th mat-header-cell *matHeaderCellDef scope="col">AssetId</th>
-        <td mat-cell *matCellDef="let item">{{item.assetId}}</td>
+        <th mat-header-cell *matHeaderCellDef scope="col">Asset</th>
+        <td mat-cell *matCellDef="let item">
+          <div
+            class="overflow-ellipsis"
+            #assetNameDiv
+            [matTooltip]="utilService.shouldShowTooltip(assetNameDiv, assetNames[item.assetId] || item.assetId) ? (assetNames[item.assetId] || item.assetId) : ''"
+            matTooltipPosition="below"
+            matTooltipClass="tooltip"
+          >{{assetNames[item.assetId] || item.assetId}}</div>
+          <div
+            *ngIf="assetNames[item.assetId]"
+            class="overflow-ellipsis secondary-text"
+            #assetIdDiv
+            [matTooltip]="utilService.shouldShowTooltip(assetIdDiv, item.assetId) ? item.assetId : ''"
+            matTooltipPosition="below"
+            matTooltipClass="tooltip"
+          >{{item.assetId}}</div>
+        </td>
       </ng-container>
 
       <ng-container matColumnDef="contractId">
         <th mat-header-cell *matHeaderCellDef scope="col">ContractId</th>
-        <td mat-cell *matCellDef="let item">{{item.contractId}}</td>
+        <td mat-cell *matCellDef="let item">
+          <div
+            class="overflow-ellipsis id-cell"
+            #contractIdDiv
+            [matTooltip]="utilService.shouldShowTooltip(contractIdDiv, item.contractId) ? item.contractId : ''"
+            matTooltipPosition="below"
+            matTooltipClass="tooltip"
+          >{{item.contractId}}</div>
+        </td>
       </ng-container>
 
       <ng-container matColumnDef="action">
@@ -66,9 +126,6 @@
           <a *ngIf="showStorageExplorerLink(item)" mat-stroked-button mat-button color="accent" [href]="storageExplorerLinkTemplate | replace: item['edc:dataDestination'].properties | safe: 'url'" class="action-button">
             <mat-icon>loupe</mat-icon> Open Storage Explorer
           </a>
-          <button *ngIf="showDeprovisionButton(item)" (click)="onDeprovision(item)" color="warn" mat-stroked-button  class="action-button">
-            <mat-icon>cancel_presentation</mat-icon> Deprovision
-          </button>
         </td>
       </ng-container>
 

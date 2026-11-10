@@ -5,6 +5,7 @@ import {catchError, map, reduce} from 'rxjs/operators';
 import {Catalog} from '../models/catalog';
 import {CatalogFilter, CatalogPage} from '../models/catalog-filter';
 import {ContractOffer} from '../models/contract-offer';
+import {offerDistributions} from '../models/offer-distributions';
 import {
   ContractNegotiationService,
   MANAGEMENT_API_CONTEXT,
@@ -167,10 +168,11 @@ export class CatalogBrowserService {
   }
 
   private queryCatalogs(filterExpression: CriterionInput[] = [], page?: CatalogPage): Observable<any[]> {
+    // a page of datasets is ordered by name (the catalog orders by id otherwise); whole catalogs by newest first
     const querySpec = {
       limit: page?.limit ?? QUERY_LIMIT,
       offset: page?.offset ?? 0,
-      sortOrder: "DESC" as const,
+      ...(page ? { sortField: "edc:name", sortOrder: "ASC" as const } : { sortOrder: "DESC" as const }),
       filterExpression
     };
 
@@ -198,7 +200,7 @@ export class CatalogBrowserService {
     if (filter.location) {
       criteria.push({
         "@type": "Criterion",
-        operandLeft: "metadata.dct:spatial",
+        operandLeft: "dct:spatial",
         operator: `geo:${filter.location.relation}`,
         operandRight: filter.location.wkt
       });
@@ -209,9 +211,10 @@ export class CatalogBrowserService {
     return criteria;
   }
 
+  // {"@id": ...} under "dspace:participantId" or its full IRI, a plain string from older catalogs
   private getCatalogParticipantId(catalog: any): string | undefined {
-    const expanded = this.getItemProperty(catalog, "participantId", "https://w3id.org/dspace/2025/1/");
-    return expanded ? expanded["@id"] : this.getItemProperty(catalog, "participantId", "dspace:");
+    const value = this.getItemProperty(catalog, "participantId", "dspace:");
+    return typeof value === "object" && value !== null ? value["@id"] : value;
   }
 
   // ODRL parties come compacted as a plain string or as {"@id": ...}, under "assignee" or "odrl:assignee"
@@ -430,6 +433,7 @@ export class CatalogBrowserService {
       originator: this.getItemProperty(payload, "originator", "") ?? originator,
       policy: policy,
       participantId: participantId,
+      distributions: offerDistributions(dataset),
     };
   }
 

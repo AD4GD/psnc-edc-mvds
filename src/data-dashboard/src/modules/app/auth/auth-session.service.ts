@@ -12,6 +12,7 @@ export class AuthSessionService {
     private refreshInFlight?: Promise<boolean>;
     private readonly expirySkewMs = 1_000;
     private initialized = false;
+    private login?: Promise<boolean>;
 
     constructor(
         private readonly oauthService: OAuthService,
@@ -84,16 +85,23 @@ export class AuthSessionService {
         }
     }
 
+    /**
+     * Finishes a login redirect once per page load. A second concurrent attempt finds the code already taken, starts a
+     * new login and replaces the nonce, so the first one fails with "Wrong nonce" and logs out.
+     */
+    tryLogin(): Promise<boolean> {
+        return this.login ??= this.oauthService.loadDiscoveryDocumentAndTryLogin();
+    }
+
     logout(): void {
         this.clearActionTimer();
         this.unauthorizedState.clearAll();
-        this.oauthService.logOut();
+        // without an id token (expired or stale session) Keycloak rejects a logout that names neither it nor the client
+        this.oauthService.logOut({ client_id: this.oauthService.clientId });
     }
 
     private logoutDueToInvalidSession(): void {
-        this.clearActionTimer();
-        this.unauthorizedState.clearAll();
-        this.oauthService.logOut();
+        this.logout();
     }
 
     private scheduleActionAtExpiry(): void {

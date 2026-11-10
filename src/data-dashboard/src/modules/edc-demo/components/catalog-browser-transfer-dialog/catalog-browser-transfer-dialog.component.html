@@ -1,21 +1,40 @@
-<mat-dialog-content *ngIf="storageTypes as storageTypes">
+<mat-dialog-content>
 
   <!-- Destination Dropdown -->
   <mat-form-field class="form-field" color="accent" id="form-field-destination">
     <mat-label>Destination</mat-label>
     <mat-select [(ngModel)]="storageTypeId">
-      <mat-option *ngFor="let storageType of storageTypes" [value]="storageType.id">
-        {{storageType.name}}
+      <mat-option *ngFor="let destination of destinations" [value]="destination.id">
+        {{destination.name}}
       </mat-option>
     </mat-select>
   </mat-form-field>
 
+  <div class="distributions" *ngIf="distributions.sources.length">
+    <h4>Distributions</h4>
+    <div class="hint">
+      {{ distributions.hasGeneric && distributions.baseDownloadable
+          ? 'Choose the distributions to transfer, or none for the whole dataset.'
+          : 'Choose at least one distribution to transfer.' }}
+    </div>
+    <mat-checkbox
+      *ngFor="let source of distributions.sources"
+      class="distribution"
+      [checked]="selected.has(source.id)"
+      (change)="toggle(source.id, $event.checked)"
+    >
+      <div class="distribution-title">{{ source.title || source.id }}</div>
+      <div class="distribution-detail" *ngIf="source.description">{{ source.description }}</div>
+      <div class="distribution-detail" *ngIf="source.mediaType">{{ source.mediaType }}</div>
+    </mat-checkbox>
+  </div>
+
   <!-- HttpData Options Section -->
-  <div class="rest-api-options" *ngIf="isProxyPath || isProxyQueryParams">
+  <div class="rest-api-options" *ngIf="(isProxyPath && !selected.size) || isProxyQueryParams">
     <h4>HttpData Source Options</h4>
 
     <!-- Proxy URL Path (Optional) -->
-    <mat-form-field *ngIf="isProxyPath" class="form-field" color="accent" id="form-field-proxy-url">
+    <mat-form-field *ngIf="isProxyPath && !selected.size" class="form-field" color="accent" id="form-field-proxy-url">
       <mat-label>Proxy URL Path (Optional)</mat-label>
       <input matInput [(ngModel)]="proxyUrlPath" placeholder="Enter proxy URL path">
     </mat-form-field>
@@ -48,7 +67,7 @@
 
 <mat-dialog-actions>
   <div>
-    <button (click)="onTransfer()" color="accent" mat-stroked-button [disabled]="!storageTypeId || storageTypeId === ''">
+    <button (click)="onTransfer()" color="accent" mat-stroked-button [disabled]="!canTransfer">
       <mat-icon>downloading</mat-icon> Start transfer
     </button>
 

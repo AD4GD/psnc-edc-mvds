@@ -78,7 +78,7 @@ Typical callback payload from EDC Connector:
     "transferProcessId": "transfer-process-12345",
     "assetId": "data-asset-001",
     "contractId": "contract-agreement-999",
-    "type": "HttpData-PULL",
+    "type": "CONSUMER",
     "callbackAddresses": [
       {
         "uri": "http://consumer-backend:4000/edr-endpoint?requester=consumer",
@@ -107,10 +107,41 @@ Typical callback payload from EDC Connector:
 - `participant` - Alternative name for requester
 - `folder` - Override storage folder name
 - `assetContentType` - Content type the asset declares (its `contenttype` property); names the stored file, see [File Type Handling](#file-type-handling)
+- `distributions` - a bundle, see [Distribution bundles](#distribution-bundles)
 
 None of these is forwarded to the provider.
 
 **Example**: `http://consumer-backend:4000/edr-endpoint?requester=consumer&folder=mycustomer`
+
+### Distribution bundles
+
+With `distributions` - a JSON list `[{"id", "title", "mediaType"}]` of source distributions of the dataset (the
+[distribution model](../edc-connector/extensions/dcat-distributions/README.md)) - one PULL transfer fetches each of
+them through its EDR, from `<endpoint>/distributions/<id>`, into one folder:
+
+```
+[participant]/transfers/[transferProcessId]/
+  ├── manifest.json
+  └── distributions/
+      ├── stac-items.json
+      └── preview.png
+```
+
+- File names are the ids reduced to safe characters (`urn:stac:x:items` becomes `urn-stac-x-items`), with `-2`, `-3`
+  when two ids reduce to the same name; `mediaType` names the extension like `assetContentType`.
+- `manifest.json` lists every distribution: `id`, `title`, `mediaType`, `status` (`COMPLETED` or `FAILED`),
+  `objectKey`, `contentType`, `bytes`, `error`. A failed distribution does not stop the others; the job is `FAILED`
+  only when none was stored. `GET /transfers/{id}` shows the same entries as they finish, with `filesFailed` and
+  `partial` (some failed, some stored) - the state is `COMPLETED` in that case, so check `partial`.
+- `GET /transfers/{id}/download` answers `200` with presigned URLs for the manifest and every stored file.
+- Each source is read with one request, retried like a single transfer: a paginated API (e.g. STAC `/items`) gives
+  its first page only. A provider can offer the pages as separate distributions; a consumer can page through one
+  distribution itself with query parameters on the same EDR (`proxyQueryParams`).
+- All files go through the EDR of one transfer, one after another. A very long bundle can outlive the EDR token;
+  that is not tested yet.
+- Send ids only for a dataset whose catalog entries carry `sourceDistribution`: a provider without that extension
+  would serve another sub-path or its whole base URL. The data dashboard sends them only then. No proxy path with a
+  bundle (`422`).
 
 ### Callback URI Format
 

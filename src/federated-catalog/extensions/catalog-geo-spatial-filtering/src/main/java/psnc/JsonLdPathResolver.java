@@ -7,11 +7,11 @@ import java.util.regex.Pattern;
 import static java.lang.String.format;
 
 /**
- * Translates compact paths into dataset properties (e.g. {@code metadata.dct:spatial}) into SQL/JSON path
- * expressions over a dataset as the Federated Catalog stores it: public properties under full-IRI keys, and the
- * {@code metadata} property as expanded JSON-LD, where each value is an array of {@code @value}/{@code @id} nodes.
+ * Translates compact paths into dataset properties (e.g. {@code dct:spatial}) into SQL/JSON path
+ * expressions over a dataset as the Federated Catalog stores it: properties under full-IRI keys, with nested
+ * values as expanded JSON-LD, where each value is an array of {@code @value}/{@code @id} nodes.
  * <pre>
- * metadata.dct:spatial → lax $.properties."https://w3id.org/edc/v0.0.1/ns/metadata"."http://purl.org/dc/terms/spatial"
+ * dct:spatial → lax $.properties."http://purl.org/dc/terms/spatial"
  * </pre>
  * The paths run in lax mode, so every array along the way is searched element by element. Unprefixed segments
  * use the EDC namespace, {@code @}-keywords and numeric indices are kept verbatim.
@@ -64,6 +64,15 @@ public class JsonLdPathResolver {
             }
         }
         return path.toString();
+    }
+
+    /** A property key as the catalog stores it: prefix:term or a bare term in the EDC namespace, a full IRI as it is. */
+    public String expandKey(String key) {
+        if (key == null || key.isBlank()) {
+            throw new IllegalArgumentException("The property key must not be blank");
+        }
+        var trimmed = key.trim();
+        return trimmed.contains("://") ? trimmed : expand(trimmed);
     }
 
     private String expand(String segment) {

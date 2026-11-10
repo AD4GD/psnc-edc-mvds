@@ -45,9 +45,8 @@ def published_assets(settings, participants, run_id):
 
     def publish(provider_name: str) -> str:
         if provider_name not in published:
-            asset_id = f"smoke-{run_id}-{provider_name}"
-            participants[provider_name].publish(asset_id, settings["asset_base_url"])
-            published[provider_name] = asset_id
+            published[provider_name] = participants[provider_name].publish(
+                f"smoke-{run_id}-{provider_name}", settings["asset_base_url"])
         return published[provider_name]
 
     yield publish

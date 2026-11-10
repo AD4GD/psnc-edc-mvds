@@ -16,7 +16,9 @@ http:
         "@context": {
           "@vocab": "https://w3id.org/edc/v0.0.1/ns/"
         },
-        "@id": "{{policy-id}}",
+        "privateProperties": {
+          "name": "Demo policy"
+        },
         "policy": {
           "@context": "http://www.w3.org/ns/odrl.jsonld",
           "@type": "Set",
@@ -26,6 +28,14 @@ http:
         }
       }
   auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 200 && res.body["@id"]) {
+          bru.setVar("policy-id", res.body["@id"]);
+        }
 
 settings:
   encodeUrl: true

@@ -15,10 +15,14 @@
 package org.eclipse.edc.connector.dataplane.api;
 
 import org.eclipse.edc.connector.dataplane.api.controller.DataPlanePublicApiV2Controller;
+import org.eclipse.edc.connector.dataplane.api.controller.HttpSourceProxy;
+import org.eclipse.edc.connector.dataplane.api.controller.PushDistributionDecorator;
+import org.eclipse.edc.connector.dataplane.http.spi.HttpRequestParamsProvider;
 import org.eclipse.edc.connector.dataplane.spi.Endpoint;
 import org.eclipse.edc.connector.dataplane.spi.iam.DataPlaneAuthorizationService;
 import org.eclipse.edc.connector.dataplane.spi.iam.PublicEndpointGeneratorService;
 import org.eclipse.edc.connector.dataplane.spi.pipeline.PipelineService;
+import org.eclipse.edc.http.spi.EdcHttpClient;
 import org.eclipse.edc.runtime.metamodel.annotation.Configuration;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
@@ -76,6 +80,10 @@ public class DataPlanePublicApiV2Extension implements ServiceExtension {
     private PublicEndpointGeneratorService generatorService;
     @Inject
     private Hostname hostname;
+    @Inject
+    private HttpRequestParamsProvider paramsProvider;
+    @Inject
+    private EdcHttpClient httpClient;
 
     @Override
     public String name() {
@@ -86,6 +94,8 @@ public class DataPlanePublicApiV2Extension implements ServiceExtension {
     public void initialize(ServiceExtensionContext context) {
         context.getMonitor().warning("The `data-plane-public-api-v2` has been deprecated, please provide an" +
                 "alternative implementation for Http Proxy if needed");
+
+        paramsProvider.registerSourceDecorator(new PushDistributionDecorator());
 
         var portMapping = new PortMapping("public", apiConfiguration.port(), apiConfiguration.path());
         portMappingRegistry.register(portMapping);
@@ -105,7 +115,8 @@ public class DataPlanePublicApiV2Extension implements ServiceExtension {
             generatorService.addResponseGeneratorFunction("HttpData", () -> Endpoint.url(publicApiResponseUrl));
         }
 
-        var publicApiController = new DataPlanePublicApiV2Controller(pipelineService, executorService, authorizationService);
+        var publicApiController = new DataPlanePublicApiV2Controller(pipelineService, executorService, authorizationService,
+                new HttpSourceProxy(paramsProvider, httpClient, context.getMonitor()));
         webService.registerResource("public", publicApiController);
     }
 

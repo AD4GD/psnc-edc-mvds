@@ -16,15 +16,8 @@ POZNAN_CRS84 = "<http://www.opengis.net/def/crs/OGC/1.3/CRS84> POINT(16.93 52.41
 CENTRAL_EUROPE = "POLYGON((5 45, 30 45, 30 60, 5 60, 5 45))"
 WARSAW_AREA = "POLYGON((20.5 52.0, 21.5 52.0, 21.5 52.5, 20.5 52.5, 20.5 52.0))"
 
-DATASET_CONTEXT = {
-    "dct": "http://purl.org/dc/terms/",
-    "dcat": "http://www.w3.org/ns/dcat#",
-    "gsp": "http://www.opengis.net/ont/geosparql#",
-}
-
-
 def dataset_metadata(keyword: str, location: dict = None) -> dict:
-    metadata = {"@context": DATASET_CONTEXT, "@type": "dcat:Dataset", "dcat:keyword": [keyword]}
+    metadata = {"dcat:keyword": [keyword]}
     if location:
         metadata["dct:spatial"] = {"@type": "dct:Location", **location}
     return metadata
@@ -53,9 +46,11 @@ def prefix(run_id) -> str:
 @pytest.fixture(scope="module")
 def located_assets(settings, participants, federated_catalog, prefix):
     provider = participants["provider"]
-    ids = {name: f"{prefix}-{name}" for name in ASSETS}
+    ids = {}
     for name, metadata in ASSETS.items():
-        provider.publish(ids[name], settings["asset_base_url"], metadata=metadata)
+        # the generated id carries no prefix, so the title does: the catalog's text search reads metadata values
+        titled = {**metadata, "dct:title": f"{prefix}-{name}"}
+        ids[name] = provider.publish(f"{prefix}-{name}", settings["asset_base_url"], properties=titled)
     try:
         for asset_id in ids.values():
             federated_catalog.find_offer(asset_id, settings["timeouts"]["catalog_seconds"])
@@ -70,11 +65,11 @@ def text(value: str) -> dict:
 
 
 def location(operator: str, area: str) -> dict:
-    return {"operandLeft": "metadata.dct:spatial", "operator": operator, "operandRight": area}
+    return {"operandLeft": "dct:spatial", "operator": operator, "operandRight": area}
 
 
 def keyword(operator: str, value: str) -> dict:
-    return {"operandLeft": "metadata.dcat:keyword", "operator": operator, "operandRight": value}
+    return {"operandLeft": "dcat:keyword", "operator": operator, "operandRight": value}
 
 
 # limit/offset then count datasets (one per returned catalog, in id order) instead of provider catalogs
@@ -141,8 +136,9 @@ def test_datasets_by_asset_id(federated_catalog, located_assets):
 def test_paging_applies_after_the_filters(federated_catalog, located_assets, prefix):
     query = [PAGE_DATASETS, text(prefix), location("geo:intersects", WORLD)]
 
-    assert federated_catalog.dataset_ids(query, limit=3) == [located_assets[name] for name in ("pacific", "patagonia", "poland")]
-    assert federated_catalog.dataset_ids(query, limit=3, offset=3) == [located_assets["poznan"]]
+    located = sorted(located_assets[name] for name in ("pacific", "patagonia", "poland", "poznan"))
+    assert federated_catalog.dataset_ids(query, limit=3) == located[:3]
+    assert federated_catalog.dataset_ids(query, limit=3, offset=3) == located[3:]
 
 
 def test_filters_and_paging_pass_through_the_catalog_proxy(settings, participants, located_assets, prefix):
@@ -153,5 +149,6 @@ def test_filters_and_paging_pass_through_the_catalog_proxy(settings, participant
     in_europe = [text(prefix), location("geo:intersects", CENTRAL_EUROPE)]
 
     assert set(consumer.proxied_dataset_ids(proxy_url, in_europe)) == {located_assets["poland"], located_assets["poznan"]}
-    assert consumer.proxied_dataset_ids(proxy_url, [PAGE_DATASETS, *in_europe], limit=1, offset=1) == [located_assets["poznan"]]
+    second = sorted([located_assets["poland"], located_assets["poznan"]])[1]
+    assert consumer.proxied_dataset_ids(proxy_url, [PAGE_DATASETS, *in_europe], limit=1, offset=1) == [second]
     assert consumer.proxied_count(proxy_url, [PAGE_DATASETS, *in_europe]) == 2

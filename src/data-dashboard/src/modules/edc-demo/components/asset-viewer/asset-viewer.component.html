@@ -38,25 +38,11 @@
             matTooltipPosition="below"
             matTooltipClass="tooltip"
           >
-            {{asset.id}}
+            {{asset.properties.optionalValue('edc','name') || asset.id}}
           </mat-card-title>
         </mat-card-header>
         <mat-card-content>
           <mat-list dense>
-            <mat-list-item>
-              <mat-icon matListItemIcon>info</mat-icon>
-              <div class="asset-property" matListItemTitle>Name</div>
-              <div 
-                matListItemLine
-                class="overflow-ellipsis"
-                #nameDiv
-                [matTooltip]="utilService.shouldShowTooltip(nameDiv, asset.properties.optionalValue('edc','name')) ? asset.properties.optionalValue('edc','name') ?? '' : ''"
-                matTooltipPosition="below"
-                matTooltipClass="tooltip"
-              >
-                {{asset.properties.optionalValue('edc','name')}}
-              </div>
-            </mat-list-item>
             <mat-list-item>
               <mat-icon matListItemIcon>category</mat-icon>
               <div class="asset-property" matListItemTitle>Content Type</div>
@@ -82,18 +68,30 @@
               <div matListItemLine>{{asset.properties.optionalValue('edc','version')}}</div>
             </mat-list-item>
             <mat-list-item>
+              <mat-icon matListItemIcon>download</mat-icon>
+              <div class="asset-property" matListItemTitle>Base url download</div>
+              <div matListItemLine>
+                {{ flag(asset, 'baseUrlDownloadable', true) ? 'Base url is downloadable' : 'Base url is not downloadable' }}
+              </div>
+            </mat-list-item>
+            <mat-list-item>
               <mat-icon matListItemIcon>alt_route</mat-icon>
               <div class="asset-property" matListItemTitle>Proxy path</div>
               <div matListItemLine>
-                {{ isAllowed(asset.properties.optionalValue('edc', 'proxyPath')) ? 'Proxy path is allowed' : 'Proxy path is not allowed' }}
+                {{ flag(asset, 'proxyPath', false) ? 'Proxy path is allowed' : 'Proxy path is not allowed' }}
               </div>
             </mat-list-item>
             <mat-list-item>
               <mat-icon matListItemIcon>explore</mat-icon>
               <div class="asset-property" matListItemTitle>Proxy query params</div>
               <div matListItemLine>
-                {{ isAllowed(asset.properties.optionalValue('edc', 'proxyQueryParams')) ? 'Proxy query params are allowed' : 'Proxy query params are not allowed' }}
+                {{ flag(asset, 'proxyQueryParams', false) ? 'Proxy query params are allowed' : 'Proxy query params are not allowed' }}
               </div>
+            </mat-list-item>
+            <mat-list-item>
+              <mat-icon matListItemIcon>layers</mat-icon>
+              <div class="asset-property" matListItemTitle>Distributions</div>
+              <div matListItemLine>{{ distributionCount(asset) }}</div>
             </mat-list-item>
           </mat-list>
         </mat-card-content>
@@ -108,7 +106,7 @@
           </button>
           <button [disabled]="!shouldDisplayMetadata(asset)" (click)="onSelect(asset)" color="white" mat-stroked-button>
             <mat-icon>view_list</mat-icon>
-            <h3>Display additional metadata</h3>
+            <h3>Display metadata</h3>
           </button>
         </mat-card-actions>
         <mat-card-footer>

@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
-import { asyncScheduler, Subject, scheduled, of } from 'rxjs';
+import { asyncScheduler, Subject, scheduled } from 'rxjs';
 import { filter, first, map, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { EdcConnectorClientContext } from '@think-it-labs/edc-connector-client';
 import {
@@ -19,6 +19,9 @@ import { DATASET_CONTEXT, METADATA_CONTEXT, STORAGE_TYPE } from 'src/modules/app
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
 import { CatalogBrowserTransferDialog } from '../catalog-browser-transfer-dialog/catalog-browser-transfer-dialog.component';
 import { ContractOffer } from '../../models/contract-offer';
+import {
+    downloadName, offerDistributions, PULL, TransferChoice, transferOptions, withoutPushEntries
+} from '../../models/offer-distributions';
 import { toBareRules } from '../../models/odrl-rules';
 import { TransferProcessStates } from '../../models/transfer-process-states';
 import { CatalogBrowserService, NotificationService, UtilService } from '../../services';
@@ -203,7 +206,8 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
 
         const policyFields: Record<string, any> = {};
         policyFields['permission']  = permission.length  > 0 ? toBareRules(permission)  : USE_PERMISSION;
-        policyFields['prohibition'] = prohibition.length > 0 ? toBareRules(prohibition) : USE_PERMISSION;
+        // the request must echo the offer: the consumer rejects an agreement that differs from it
+        if (prohibition.length > 0) policyFields['prohibition'] = toBareRules(prohibition);
         if (obligation.length > 0) policyFields['obligation'] = toBareRules(obligation);
 
         const originator = this.offer.originator.includes('2025-1') ? 
@@ -355,31 +359,26 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             data: {
                 isProxyPath: this.isAllowed(this.offer.properties.proxyPath),
                 isProxyQueryParams: this.isAllowed(this.offer.properties.proxyQueryParams),
+                distributions: this.offer.distributions ?? offerDistributions(undefined),
             }
         });
 
-        dialogRef.afterClosed().pipe(first()).subscribe(result => {
-            if (result === undefined || result.storageTypeId === undefined || result.storageTypeId === "") {
+        dialogRef.afterClosed().pipe(first()).subscribe((choice?: TransferChoice) => {
+            if (!choice?.destination) {
                 return;
             }
 
-            console.log('[Transfer] Dialog result:', result);
+            console.log('[Transfer] Dialog result:', choice);
 
-            const storageTypeId: string = result.storageTypeId;
-            const proxyDataAddressOptions: any = {
-                proxyPath: result.proxyUrlPath,
-                proxyQueryParams: result.proxyQueryParams
-            };
-
-            this.createTransferRequest(this.contractAgreementId!, storageTypeId, proxyDataAddressOptions)
-                .pipe(switchMap(trq => this.transferService.initiateTransfer(trq)))
-                .subscribe(transferId => {
-                    console.log(`[Transfer] Initiated with ID:`, transferId);
-                    this.startPolling(transferId, this.contractAgreementId!, storageTypeId, proxyDataAddressOptions);
-                }, error => {
-                    console.error('[Transfer] Error initiating transfer:', error);
-                    this.notificationService.showError('Error initiating transfer');
-                });
+            const proxyDataAddressOptions: any = transferOptions(choice);
+            const request = this.createTransferRequest(this.contractAgreementId!, choice, proxyDataAddressOptions);
+            this.transferService.initiateTransfer(request).subscribe(transferId => {
+                console.log(`[Transfer] Initiated with ID:`, transferId);
+                this.startPolling(transferId, this.contractAgreementId!, choice.destination, proxyDataAddressOptions);
+            }, error => {
+                console.error('[Transfer] Error initiating transfer:', error);
+                this.notificationService.showError('Error initiating transfer');
+            });
         });
     }
 
@@ -391,6 +390,9 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         const current = this.runningTransfers[0];
         if (!current) {
             return 'IDLE';
+        }
+        if (this.runningTransfers.length > 1) {
+            return `${this.runningTransfers.length} running`;
         }
         if (typeof current.state === 'string') {
             return current.state;
@@ -437,20 +439,15 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
     }
 
     private static isFinishedState(state: string): boolean {
-        return [
-            'STARTED',
-            'COMPLETED',
-            'ERROR',
-            'ENDED'
-        ].includes(state);
+        return ['STARTED', 'COMPLETED', 'ENDED', 'ERROR', 'TERMINATED'].includes(state);
     }
 
-    private createTransferRequest(contractId: string, storageTypeId: string, proxyDataAddressOptions: any) {
+    private createTransferRequest(contractId: string, choice: TransferChoice, proxyDataAddressOptions: any) {
         const backendUrl = this.appConfigService.getConfig()?.backendUrl;
 
         const callbackAddresses = [];
 
-        if (storageTypeId == STORAGE_TYPE && backendUrl) {
+        if (choice.destination == STORAGE_TYPE && backendUrl) {
         callbackAddresses.push(
             {
             "@type": "CallbackAddress",
@@ -475,13 +472,13 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             '@type': 'TransferRequest',
             counterPartyAddress: counterPartyAddress,
             contractId: contractId,
-            transferType: 'HttpData-PULL',
+            transferType: PULL,
             protocol: 'dataspace-protocol-http:2025-1',
             callbackAddresses: callbackAddresses
         };
         console.log('[Transfer] Request payload:', initiateTransfer);
 
-        return of(initiateTransfer);
+        return initiateTransfer;
     }
 
     private startPolling(transferProcessId: IdResponse, contractId: string, storageType: string, proxyDataAddressOptions: any) {
@@ -513,11 +510,11 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             filter(({ runningTransferProcess, transferProcess }) =>
                 OfferDetailsComponent.isFinishedState(transferProcess.state!) && !runningTransferProcess.isTransferStarted),
             tap(({ runningTransferProcess, transferProcess }) => {
-                // Handle error state
-                if (transferProcess.state === 'ERROR') {
+                if (transferProcess.state === 'ERROR' || transferProcess.state === 'TERMINATED') {
                     console.error(`[Transfer] Transfer ${runningTransferProcess.processId} failed`);
                     this.runningTransfers = this.runningTransfers.filter(rtp => rtp.processId !== transferProcess.id);
-                    this.notificationService.showError(`Transfer failed - stopped polling`);
+                    const reason = this.asArray((transferProcess as any).errorDetail)[0];
+                    this.notificationService.showError(reason ? `Transfer failed: ${reason}` : `Transfer failed - stopped polling`);
                     return;
                 }
 
@@ -568,36 +565,34 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         console.log('[Transfer] Starting local transfer for:', transfer);
         try {
             const address = await this.edrService.requestDataAddress(transfer.id).toPromise();
-            console.log('[EDR] Received address:', address);
-
             const endpoint = address.endpoint;
             const authCode = address.authorization;
             console.log('[EDR] Endpoint:', endpoint);
-            console.log('[EDR] AuthCode:', authCode);
             console.log('[EDR] Proxy options:', proxyDataAddressOptions);
 
             const adjustedEndpoint = this.adjustServiceUrl(endpoint);
-            const publicEndpoint = this.getUrlWithQueryParams(adjustedEndpoint, proxyDataAddressOptions);
-            console.log('[EDR] Public endpoint:', publicEndpoint);
-
-            const context = new EdcConnectorClientContext(undefined, {
-                public: publicEndpoint
-            });
-            console.log('[EDR] Context public:', context.public);
-
-            const data: Response = await this.publicService.getTransferredData(authCode, context).toPromise();
-            console.log('[Data] Response:', data);
-
-            // Stop polling immediately - file will download in background
+            // Stop polling - the files download one after another
             this.completeTransfer(transfer);
-            
-            // Start download in background (don't await)
-            this.isDownloading = true;
-            this.downloadProgress = 0;
-            this.downloadedSizeMB = 0;
-            this.hasContentLength = false;
-            this.notificationService.showInfo('Download started, please wait...');
-            this.saveFileToDownloads(data, transfer, publicEndpoint);
+            for (const path of proxyDataAddressOptions.paths as string[]) {
+                const publicEndpoint = this.getUrlWithQueryParams(adjustedEndpoint, { ...proxyDataAddressOptions, proxyPath: path });
+                console.log('[EDR] Public endpoint:', publicEndpoint);
+
+                const context = new EdcConnectorClientContext(undefined, {
+                    public: publicEndpoint
+                });
+                try {
+                    const data: Response = await this.publicService.getTransferredData(authCode, context).toPromise();
+                    console.log('[Data] Response:', data);
+                    this.isDownloading = true;
+                    this.downloadProgress = 0;
+                    this.downloadedSizeMB = 0;
+                    this.hasContentLength = false;
+                    this.notificationService.showInfo('Download started, please wait...');
+                    await this.saveFileToDownloads(data, transfer, publicEndpoint, downloadName(transfer.assetId, path));
+                } catch (e: any) {
+                    this.notificationService.showError(`${path || 'Download'}: ${(e as Error).message}`);
+                }
+            }
         } catch (e: any) {
             const message = (e as Error).message;
             console.log('[Transfer] Error:', e);
@@ -608,7 +603,7 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
         }
     }
 
-    private saveFileToDownloads = async (data: Response, transfer: TransferProcess, endpointUrl?: string) => {
+    private saveFileToDownloads = async (data: Response, transfer: TransferProcess, endpointUrl: string, name: string) => {
         try {
             const contentType = data.headers.get('Content-Type');
             const contentDisposition = data.headers.get('Content-Disposition') || '';
@@ -639,7 +634,7 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             const declaredType = this.offer?.properties?.contentType;
             console.log('[Download] Declared content type:', declaredType);
             const extension = await fileExtensionFor(blob, declaredType, contentType, endpointUrl);
-            a.download = `${transfer.assetId}${extension}`;
+            a.download = `${name}${extension}`;
 
             console.log('[Download] Initiating browser download:', a.download);
             document.body.appendChild(a);
@@ -750,6 +745,10 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
 
     private getCallbackUrl(url: string, proxyDataAddressOptions: any, assetContentType?: string) {
         const callbackUrl = new URL(this.getUrlWithQueryParams(url, proxyDataAddressOptions));
+        if (proxyDataAddressOptions.bundle.length) {
+            // the consumer backend fetches each of them and writes a manifest next to the files
+            callbackUrl.searchParams.set('distributions', JSON.stringify(proxyDataAddressOptions.bundle));
+        }
         const connectorId = this.appConfigService.getConfig()?.connectorId || 'consumer';
         callbackUrl.searchParams.set('requester', connectorId);
         if (assetContentType) {
@@ -801,7 +800,14 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             return dataset[METADATA_CONTEXT][0];
         }
 
-        return {};
+        return OfferDetailsComponent.flatMetadata(dataset);
+    }
+
+    /** DCAT metadata kept flat in the dataset, without the connector's own fields shown elsewhere on the page. */
+    private static flatMetadata(dataset: any): any {
+        const shownElsewhere = ['@id', '@type', '@context', 'id', 'hasPolicy', 'odrl:hasPolicy'];
+        return Object.fromEntries(Object.entries(withoutPushEntries(dataset)).filter(([key]) =>
+            !shownElsewhere.includes(key) && !key.startsWith('edc:') && !key.startsWith('https://w3id.org/edc/')));
     }
 
     private hasMetadataValue(value: any): boolean {

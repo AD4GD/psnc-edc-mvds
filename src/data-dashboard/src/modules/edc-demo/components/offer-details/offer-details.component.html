@@ -168,6 +168,25 @@
         </mat-card-content>
       </mat-card>
 
+      <mat-card class="section-card" *ngIf="offer.distributions?.sources?.length">
+        <mat-card-title>
+          <div class="card-title">
+            <mat-icon>folder_open</mat-icon>
+            Distributions
+          </div>
+        </mat-card-title>
+        <mat-card-content>
+          <div class="detail-list">
+            <div class="distribution" *ngFor="let source of offer.distributions!.sources">
+              <div class="value">{{ source.title || source.description || source.id }}</div>
+              <div class="hint" *ngIf="source.title && source.description">{{ source.description }}</div>
+              <div class="hint">{{ source.id }}<ng-container *ngIf="source.mediaType"> · {{ source.mediaType }}</ng-container></div>
+            </div>
+          </div>
+          <div class="hint" *ngIf="!offer.distributions!.hasGeneric || !offer.distributions!.baseDownloadable">Only these distributions can be transferred: choose at least one.</div>
+        </mat-card-content>
+      </mat-card>
+
       <mat-card class="section-card">
         <mat-card-title>
           <div class="card-title">

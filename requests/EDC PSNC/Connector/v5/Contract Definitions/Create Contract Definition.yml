@@ -17,7 +17,6 @@ http:
           "https://w3id.org/edc/connector/management/v2"
         ],
         "@type": "ContractDefinition",
-        "@id": "{{contract-definition-id}}",
         "accessPolicyId": "{{policy-id}}",
         "contractPolicyId": "{{policy-id}}",
         "assetsSelector": [
@@ -30,6 +29,14 @@ http:
         ]
       }
   auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 200 && res.body["@id"]) {
+          bru.setVar("contract-definition-id", res.body["@id"]);
+        }
 
 settings:
   encodeUrl: true

@@ -4,14 +4,10 @@ info:
   seq: 6
 
 http:
-  method: get
+  method: GET
   url: "{{CONNECTOR_URL}}/api/management/v3/transferprocesses/{{transfer-process-id}}/state"
   auth: inherit
 
-runtime:
-  variables:
-    - name: transfer-process-id
-      value: "{{ENTER_VALUE_HERE}}"
 
 settings:
   encodeUrl: false

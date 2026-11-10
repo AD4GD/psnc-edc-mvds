@@ -21,12 +21,12 @@ export class ContractDefinitionEditorDialog implements OnInit {
   accessPolicy?: PolicyDefinition;
   contractPolicy?: PolicyDefinition;
   assets: Asset[] = [];
-  contractDefinition: ContractDefinitionInput = {
-    "@id": '',
+  // a new contract definition gets its id from the connector
+  contractDefinition = {
     assetsSelector: [],
     accessPolicyId: undefined!,
     contractPolicyId: undefined!
-  };
+  } as ContractDefinitionInput;
 
   constructor(
     private policyService: PolicyService,
@@ -54,8 +54,8 @@ export class ContractDefinitionEditorDialog implements OnInit {
     this.assetService.requestAssets({
       limit: 500,
       offset: 0,
-      sortField: 'createdAt',
-      sortOrder: 'DESC'
+      sortField: 'edc:name',
+      sortOrder: 'ASC'
     }).subscribe(assets => {
       this.availableAssets = assets;
       // preselection; operandRight is an array for 'in' criteria and a scalar for '=' criteria
@@ -67,6 +67,14 @@ export class ContractDefinitionEditorDialog implements OnInit {
         this.assets = this.availableAssets.filter(asset => assetIds.includes(asset.id));
       }
     })
+  }
+
+  policyName(policy: PolicyDefinition): string {
+    return (policy as any).privateProperties?.name || policy['@id'];
+  }
+
+  assetName(asset: Asset): string {
+    return asset.properties?.optionalValue('edc', 'name') || asset.id;
   }
 
   onSave() {

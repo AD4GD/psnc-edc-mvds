@@ -27,7 +27,8 @@ There are two launchers:
 `./gradlew <launcher> (e.g. launchers:daps:build)`
 
 ## APIs
-- `/catalog` - used to query federated catalog
+- `/catalog` - used to query federated catalog; responses are compacted JSON-LD (`dcat:dataset`, `odrl:hasPolicy`, ...)
+  with the prefixes in `@context`, see [catalog-response-context](extensions/catalog-response-context/README.md)
 
 ## Definitions
 - crawler - process that fetches the most recent version of the data catalog from participants

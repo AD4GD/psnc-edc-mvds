@@ -37,15 +37,17 @@ Creating an issue:
   `Zadanie` (general task), `Błąd w programie` (bug), `Nowa funkcja` (new capability),
   `Ulepszenie` (improving something that exists), `Epika` (groups other issues), `Maintenance`
   (upkeep); `Access`, `Agreement` and `Test` are for other purposes
-- component, usually `edc-connector`; others: `edc-ui`, `dpi-enabler`, `dpi-enabler-ui`,
-  `demeter-sso`, `pipelines`, `benchmarking`, `grlc`, `sta`, `semantic-annotation`,
-  `pollination-ui`
+- component always `edc-connector`, whatever part of the repo the work touches
 - priority `Wysoki` unless told otherwise; set it by id (`{"id": "2"}`), the name is rejected
 - summary and description in English, description in Jira wiki markup
 - CC (`customfield_10838`, multi-user picker, set as `[{"name": "<user>"}]`) is not the watcher
-  list. Mateusz (`mswiercz`) and Daniel (`dparkhanovich`) must both be on the issue: when Mateusz
-  creates it Daniel goes into CC, when Daniel creates it Mateusz goes into CC
-- when Mateusz asks to start work, move it to "W toku"
+  list. Both project owners (`mswiercz`, `dparkhanovich`) must be on the issue: the creator is
+  already on it, so put the other one into CC
+- epic: `customfield_10100` (Epic Link) takes the epic key as a plain string, e.g. `"DEM-745"`.
+  Epic Name (`customfield_10102`) cannot be set through the API. To turn an existing issue into an
+  epic, `PUT /issue/{key}` with `{"fields": {"issuetype": {"name": "Epika"}}}`
+- `issue/createmeta` does not work here; use `GET /issue/{key}/editmeta` to see the fields
+- when the user asks to start work, move it to "W toku"
 
 Changing status: `GET /issue/{key}/transitions?expand=transitions.fields` first. Transition ids
 differ per current status, so pick by name, never by remembered id.
@@ -54,21 +56,24 @@ differ per current status, so pick by name, never by remembered id.
 | to | transition | body |
 | --- | --- | --- |
 | W toku | `Start Progress` (from Do zrobienia) | `{"transition": {"id": "<id>"}}` |
-| In tests | `Pass to tests` | also `"fields": {"resolution": {"name": "Gotowe"}}` |
+| In tests | `Pass to tests` | also `"fields": {"resolution": {"id": "10000"}}` |
 | In Review | `Pass to review` | also the resolution |
-| Zamknięte | `Close` | also the resolution |
+| Zamknięte | `Close` (`Confirm review` from In Review) | also the resolution |
 | Do zrobienia | `Stop Progress` | none |
 
-The resolution is required by those three transitions. Allowed names: `Gotowe`, `Won't Do`,
-`Duplikat`, `Nie można odtworzyć`, `Not A Bug`. Use `Gotowe` for finished work and ask before
-any other. Other statuses: `Suspended`, `Needs Explanation`.
+The resolution is required by those three transitions. Set it by id; the name is rejected ("Wybranego
+rozwiązania nie można zastosować"): `10000` Gotowe, `10001` Won't Do, `10002` Duplikat, `10200` Nie można
+odtworzyć, `10406` Not A Bug. Use Gotowe for finished work and ask before any other. Other statuses: `Suspended`, `Needs Explanation`.
 
 Branches:
 
 - name `DEM-<number>_<Short_Name>`
 - usually cut from `origin/develop` with no upstream set (a stray `git push` must not land on develop)
-- occasionally several tickets share one branch, or the base is not develop; Mateusz says so
+- occasionally several tickets share one branch, or the base is not develop; the user says so
   when that is the case, so do not assume
+- an epic's tickets share the epic's branch (`DEM-745_Asset-metadata` for epic DEM-745 and its
+  children); every commit subject starts with the number of the ticket it belongs to, not the
+  epic's: `DEM-792 | <message>`
 
 Releases:
 
@@ -82,6 +87,9 @@ Releases:
   public, irreversible release.
 - The section has `v: PATCH|MINOR|MAJOR`, `Upgrade notes:` (required for MINOR and MAJOR) and
   `Description:` (release notes, Markdown). Without the section the merge releases nothing.
+- `Description:` always starts with `Components:`, the list of every component the MR changes, named after
+  its directory in `src/` (`edc-connector`, `federated-catalog`, `data-dashboard`, `consumer-backend-py`,
+  `notebooks`, ...). Derive it from `git diff --name-only origin/develop...HEAD`, not from memory.
 - Pick the keyword by one question: must the deployer do anything besides pulling the new images
   and running `up`? No: `PATCH` (fixes, backwards-compatible features, docs, dependency bumps, an
   EDC patch update). Yes, because configuration, a profile or a migration changes and there is no

@@ -3,7 +3,7 @@
 Adds dataset filters to the Federated Catalog query API, evaluated in the SQL catalog cache:
 
 - `geo:*`: the dataset's location (e.g. `dct:spatial` with a `dcat:bbox`) against an area, with PostGIS;
-- `json:*`: a value inside a dataset property, typically the expanded JSON-LD `metadata`;
+- `json:*`: a value inside a dataset property, e.g. `dcat:keyword` of the DCAT metadata;
 - `text:contains`: free text in the dataset and its provider (the data dashboard's catalog search);
 - `page:datasets`: page datasets instead of provider catalogs (the data dashboard's catalog pagination).
 
@@ -37,7 +37,7 @@ Give every criterion `"@type": "Criterion"`: the management context defines `ope
   "@type": "QuerySpec",
   "filterExpression": [
     { "@type": "Criterion", "operandLeft": "*", "operator": "text:contains", "operandRight": "baltic" },
-    { "@type": "Criterion", "operandLeft": "metadata.dct:spatial", "operator": "geo:intersects",
+    { "@type": "Criterion", "operandLeft": "dct:spatial", "operator": "geo:intersects",
       "operandRight": "POLYGON((14 49, 24 49, 24 55, 14 55, 14 49))" }
   ]
 }
@@ -46,7 +46,7 @@ Give every criterion `"@type": "Criterion"`: the management context defines `ope
 ### Location: `geo:intersects`, `geo:within`, `geo:covers`, `geo:coversPoint`
 
 - `operandLeft`: path to the dataset's location node (see [Paths](#paths)); blank uses
-  `edc.catalog.query.geo.default.path` (`metadata.dct:spatial`).
+  `edc.catalog.query.geo.default.path` (`dct:spatial`).
 - `operandRight`: a WKT `POINT`, `LINESTRING` or `POLYGON` (or `MULTI…`) in lon/lat order (CRS84).
 - Every WKT literal found anywhere below the node counts, e.g. both a `dcat:bbox` and a `dcat:centroid`, and they
   are tested together: `intersects` = any part overlaps the area, `within` = the dataset lies inside the area,
@@ -58,8 +58,8 @@ Give every criterion `"@type": "Criterion"`: the management context defines `ope
 ### Metadata values: `json:eq`, `json:like`
 
 ```json
-{ "operandLeft": "metadata.dcat:keyword", "operator": "json:eq",   "operandRight": "baltic-sea" }
-{ "operandLeft": "metadata.dct:title",    "operator": "json:like", "operandRight": "%arctic%" }
+{ "operandLeft": "dcat:keyword", "operator": "json:eq",   "operandRight": "baltic-sea" }
+{ "operandLeft": "dct:title",    "operator": "json:like", "operandRight": "%arctic%" }
 ```
 
 - `json:eq` is an exact match, `json:like` a case-insensitive `ILIKE` pattern.
@@ -69,7 +69,7 @@ Give every criterion `"@type": "Criterion"`: the management context defines `ope
 
 - `operandRight`: the text, matched case-insensitively as a substring (`%`, `_` and `\` are taken literally);
   `operandLeft` is ignored (send `*`).
-- Searched: the dataset id, plain property values (name, version, …), literal values in nested metadata (title,
+- Searched: the dataset id, plain property values (name, version, …), literal values in nested properties (title,
   description, keywords, labels, …), and the catalog's participant id and originator. IRIs, types and keys are not.
 
 ### Paging datasets: `page:datasets`
@@ -81,7 +81,12 @@ Give every criterion `"@type": "Criterion"`: the management context defines `ope
 Not a filter. With it, the response holds **one catalog per matching dataset**: a copy of the provider's catalog
 with only that dataset, ordered by dataset id (then participant id). `limit`/`offset` then count datasets across
 all providers, so a client can page through the whole data space without loading it. It combines with every other
-criterion here; `sortField` is rejected. The data dashboard's catalog browser always pages this way.
+criterion here. The data dashboard's catalog browser always pages this way.
+
+`sortField` orders by a dataset property instead: a key with a known prefix or a bare one (`edc:name`, `dct:title`,
+`name`) or a full IRI, in the direction of `sortOrder`; `id` sorts by the dataset id. Ties go by dataset id, then
+participant id, so pages stay stable; datasets without the property come last in `ASC`. Catalog fields
+(`datasets.*`, `dataServices.*`) cannot be sorted on.
 
 ### Total: `POST /api/catalog/v4/catalogs/request/count`
 
@@ -92,7 +97,7 @@ invalid criterion is answered with HTTP 400. The data dashboard calls it through
 
 ### Paths
 
-Dot-separated segments, relative to the dataset's `properties`, e.g. `metadata.dct:spatial`. Prefixed segments
+Dot-separated segments, relative to the dataset's `properties`, e.g. `dct:spatial`. Prefixed segments
 are expanded with the namespaces below; unprefixed ones use the EDC namespace (`https://w3id.org/edc/v0.0.1/ns/`).
 Numeric segments select an array element and `@`-segments (`@id`, `@value`) are kept as they are. Every array along
 the path is searched element by element.
@@ -120,7 +125,7 @@ the path is searched element by element.
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `edc.catalog.query.namespaces` | | Comma-separated `prefix=IRI` pairs merged over the built-in namespaces |
-| `edc.catalog.query.geo.default.path` | `metadata.dct:spatial` | Location path used when a `geo:` criterion has a blank left operand |
+| `edc.catalog.query.geo.default.path` | `dct:spatial` | Location path used when a `geo:` criterion has a blank left operand |
 
 ## Notes
 

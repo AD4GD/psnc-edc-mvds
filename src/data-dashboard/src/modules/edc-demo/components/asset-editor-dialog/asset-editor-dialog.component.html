@@ -7,10 +7,6 @@
   </div>
   <div>
     <mat-form-field class="form-field" color="accent">
-      <mat-label>Id</mat-label>
-      <input [(ngModel)]="id" [disabled]="editMode" matInput>
-    </mat-form-field>
-    <mat-form-field class="form-field" color="accent">
       <mat-label>Name</mat-label>
       <input [(ngModel)]="name" matInput>
     </mat-form-field>
@@ -43,12 +39,13 @@
     </mat-form-field>
   </div>
 
-  <!-- In case of the REST API asset type -->
-  <div>
-    <mat-checkbox [(ngModel)]="isProxyPath" color="accent">
-      Allow proxy path
-    </mat-checkbox>
-  </div>
+  <p class="hint">
+    A base url can be downloaded by consumers. Leave it empty for an asset that has only distributions.
+  </p>
+  <p *ngIf="baseUrlWasWithheld && baseUrl.trim()" class="hint">
+    <mat-icon inline>warning</mat-icon>
+    This asset's base url was not downloadable. Saving makes it downloadable; clear the base url to keep it hidden.
+  </p>
 
   <div>
     <mat-checkbox [(ngModel)]="isProxyQueryParams" color="accent">
@@ -56,17 +53,41 @@
     </mat-checkbox>
   </div>
 
+  <h4>Distributions</h4>
+  <p class="hint">The URLs stay in the data address; the catalog shows the id, title, description and media type.</p>
+  <div *ngFor="let distribution of distributions; let i = index" class="query-param-row">
+    <mat-form-field class="form-field">
+      <mat-label>Id</mat-label>
+      <input matInput [(ngModel)]="distribution.id">
+    </mat-form-field>
+    <mat-form-field class="form-field">
+      <mat-label>URL</mat-label>
+      <input matInput [(ngModel)]="distribution.url" placeholder="https://">
+    </mat-form-field>
+    <mat-form-field class="form-field">
+      <mat-label>Title</mat-label>
+      <input matInput [(ngModel)]="distribution.title">
+    </mat-form-field>
+    <mat-form-field class="form-field">
+      <mat-label>Description</mat-label>
+      <input matInput [(ngModel)]="distribution.description">
+    </mat-form-field>
+    <mat-form-field class="form-field">
+      <mat-label>Media type</mat-label>
+      <input matInput [(ngModel)]="distribution.mediaType" placeholder="application/json">
+    </mat-form-field>
+    <button mat-icon-button color="warn" (click)="removeDistribution(i)">
+      <mat-icon>delete</mat-icon>
+    </button>
+  </div>
+  <button mat-stroked-button color="primary" (click)="addDistribution()">
+    <mat-icon>add</mat-icon> Add distribution
+  </button>
+
   <!-- HttpData Options Section -->
   <div class="rest-api-options">
     <h4>HttpData Source Options</h4>
     
-    <!-- Display options -->
-    <div>
-      <mat-checkbox [(ngModel)]="isDisplayBaseUrl" color="accent">
-        Allow baseUrl display
-      </mat-checkbox>
-    </div>
-
     <!-- Headers -->
     <div>
       <h5>Authentication header (Optional)</h5>
@@ -149,21 +170,24 @@
         <mat-icon>add</mat-icon> Add Header
       </button>
 
-      <!-- Metadata Entries Section as JSONld parser -->
-      <h5>Additional metadata (Optional)</h5>
+      <h5>DCAT metadata (Optional)</h5>
+      <p class="hint">Flat in the asset properties, e.g. dct:title, dct:description, dcat:keyword, dct:spatial.</p>
       <jsonld-code-display [content]="metadataEntries" [isCopyButton]="false" [isEditable]="true" (contentChange)="onJsonLdUpdated($event)"/>
 
     </div>
   </div>
+  <ul *ngIf="formErrors.length" class="form-errors">
+    <li *ngFor="let error of formErrors">{{ error }}</li>
+  </ul>
 </mat-dialog-content>
 
 
 <mat-dialog-actions>
-    <button (click)="onSave()" *ngIf="editMode" color="accent" mat-stroked-button>
+    <button (click)="onSave()" *ngIf="editMode" [disabled]="formErrors.length > 0" color="accent" mat-stroked-button>
         <mat-icon>save</mat-icon> Save
     </button>
 
-    <button (click)="onSave()" *ngIf="!editMode" color="accent" mat-stroked-button>
+    <button (click)="onSave()" *ngIf="!editMode" [disabled]="formErrors.length > 0" color="accent" mat-stroked-button>
         <mat-icon>add_circle_outline</mat-icon> Create
     </button>
 

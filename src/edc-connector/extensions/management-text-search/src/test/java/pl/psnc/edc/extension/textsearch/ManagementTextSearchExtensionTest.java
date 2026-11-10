@@ -44,16 +44,17 @@ class ManagementTextSearchExtensionTest {
         extension.initialize(context);
 
         // one resource per entity and API version
-        verify(webService, times(4)).registerResource(eq(ApiContext.MANAGEMENT), isA(CountApiV3Controller.class));
-        verify(webService, times(4)).registerResource(eq(ApiContext.MANAGEMENT), isA(CountApiV5Controller.class));
+        verify(webService, times(5)).registerResource(eq(ApiContext.MANAGEMENT), isA(CountApiV3Controller.class));
+        verify(webService, times(5)).registerResource(eq(ApiContext.MANAGEMENT), isA(CountApiV5Controller.class));
     }
 
     @Test
-    void providesTheSearchingStatementsOfAllFourStores(ManagementTextSearchExtension extension) {
+    void providesTheSearchingStatementsOfAllFiveStores(ManagementTextSearchExtension extension) {
         assertThat(extension.assetStatements()).isInstanceOf(TextSearchAssetStatements.class);
         assertThat(extension.policyDefinitionStatements()).isInstanceOf(TextSearchPolicyStatements.class);
         assertThat(extension.contractDefinitionStatements()).isInstanceOf(TextSearchContractDefinitionStatements.class);
         assertThat(extension.contractNegotiationStatements()).isInstanceOf(TextSearchContractNegotiationStatements.class);
+        assertThat(extension.transferProcessStatements()).isInstanceOf(TextSearchTransferProcessStatements.class);
     }
 
     private record Item(String id) {

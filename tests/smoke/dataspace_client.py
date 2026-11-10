@@ -16,12 +16,13 @@ EDC_NS = "https://w3id.org/edc/v0.0.1/ns/"
 DCAT_NS = "http://www.w3.org/ns/dcat#"
 ODRL_NS = "http://www.w3.org/ns/odrl/2/"
 DSPACE_NS = "https://w3id.org/dspace/2025/1/"
+DCT_NS = "http://purl.org/dc/terms/"
 DSP_PROTOCOL = "dataspace-protocol-http:2025-1"
 DSP_VERSION_PATH = "2025-1"
 # A policy needs at least one permission and one prohibition; the dashboard fills an empty one with this.
 UNCONSTRAINED_USE = [{"action": "use"}]
 
-_NS_PREFIX = {DCAT_NS: "dcat:", ODRL_NS: "odrl:", DSPACE_NS: "dspace:", EDC_NS: "edc:"}
+_NS_PREFIX = {DCAT_NS: "dcat:", ODRL_NS: "odrl:", DSPACE_NS: "dspace:", EDC_NS: "edc:", DCT_NS: "dct:"}
 # a catalog compacts a one-element list to the element; contract requests need the list
 _ODRL_LIST_TERMS = {"constraint", "duty", "refinement", "and", "or", "xone", "andSequence"}
 
@@ -123,6 +124,9 @@ class Participant:
                            if self.virtual else f"{base}/v3")
         # EDRs are served under /v3 only, for virtual tenants too (as the dashboard reads them)
         self.edrs = f"{base}/v3/edrs"
+        # asset id -> ids of the entries publish() created for it (the connector generates every id)
+        self.contract_definitions = {}
+        self.contract_policies = {}
 
     def _headers(self) -> dict:
         if time.time() > self._token_expires:
@@ -147,46 +151,46 @@ class Participant:
 
     # --- provider side ---
 
-    def publish(self, asset_id: str, base_url: str, contract_parties: dict = None,
-                contract_permission: list = None, metadata: dict = None, access_permission: list = None,
-                content_type: str = "application/json"):
+    def publish(self, name: str, base_url: str, contract_parties: dict = None,
+                contract_permission: list = None, properties: dict = None, access_permission: list = None,
+                content_type: str = "application/json", data_address: dict = None) -> str:
         """Asset + unconstrained "use" policy + contract definition, so the asset shows up in catalogs.
+        Returns the asset id the connector generated; name is the asset's label.
         ODRL parties ({"assignee": did, ...}) and permissions other than an unconstrained "use" go into a separate
-        contract policy, {asset_id}-contract-policy, and an access permission into {asset_id}-access-policy.
-        metadata (JSON-LD with its own @context) becomes the asset's "metadata" property.
-        content_type is the asset's declared "contenttype"; None leaves it out."""
-        properties = {"name": asset_id}
+        contract policy, and an access permission into a separate access policy (see contract_policies).
+        properties (e.g. DCAT metadata with dcat:/dct: keys) are added to the asset's properties.
+        content_type is the asset's declared "contenttype"; None leaves it out. data_address entries override the
+        DataAddress defaults (both proxy flags on)."""
+        properties = {"name": name, **(properties or {})}
         if content_type:
             properties["contenttype"] = content_type
-        if metadata:
-            properties["metadata"] = metadata
-        self.call("POST", "/assets", {
-            "@context": MANAGEMENT_CONTEXT, "@type": "Asset", "@id": asset_id,
+        asset_id = self.call("POST", "/assets", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "Asset",
             "properties": properties,
             "dataAddress": {"type": "HttpData", "baseUrl": base_url,
-                            "proxyPath": "true", "proxyQueryParams": "true"},
-        })
-        access_policy_id = contract_policy_id = f"{asset_id}-policy"
-        self.create_policy(access_policy_id)
+                            "proxyPath": "true", "proxyQueryParams": "true", **(data_address or {})},
+        })["@id"]
+        access_policy_id = contract_policy_id = self.create_policy(f"{name}-policy")
         if contract_parties or contract_permission:
-            contract_policy_id = f"{asset_id}-contract-policy"
-            self.create_policy(contract_policy_id, contract_parties, contract_permission)
+            contract_policy_id = self.create_policy(f"{name}-contract-policy", contract_parties, contract_permission)
         if access_permission:
-            access_policy_id = f"{asset_id}-access-policy"
-            self.create_policy(access_policy_id, permission=access_permission)
-        self.call("POST", "/contractdefinitions", {
-            "@context": MANAGEMENT_CONTEXT, "@type": "ContractDefinition", "@id": f"{asset_id}-contract",
+            access_policy_id = self.create_policy(f"{name}-access-policy", permission=access_permission)
+        self.contract_policies[asset_id] = contract_policy_id
+        self.contract_definitions[asset_id] = self.call("POST", "/contractdefinitions", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "ContractDefinition",
             "accessPolicyId": access_policy_id, "contractPolicyId": contract_policy_id,
             "assetsSelector": [{"@type": "Criterion", "operandLeft": f"{EDC_NS}id",
                                 "operator": "in", "operandRight": [asset_id]}],
-        })
+        })["@id"]
+        return asset_id
 
-    def create_policy(self, policy_id: str, parties: dict = None, permission: list = None):
-        self.call("POST", "/policydefinitions", {
-            "@context": MANAGEMENT_CONTEXT, "@type": "PolicyDefinition", "@id": policy_id,
+    def create_policy(self, name: str, parties: dict = None, permission: list = None) -> str:
+        """Creates a policy definition and returns the id the connector generated; name is its label."""
+        return self.call("POST", "/policydefinitions", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "PolicyDefinition", "privateProperties": {"name": name},
             "policy": {"@context": ODRL_CONTEXT, "@type": "Set", **(parties or {}),
                        **rules(permission=permission or UNCONSTRAINED_USE, prohibition=UNCONSTRAINED_USE)},
-        })
+        })["@id"]
 
     def policy(self, policy_id: str) -> dict:
         """The ODRL policy of a stored policy definition."""
@@ -194,7 +198,7 @@ class Participant:
 
     def unpublish(self, asset_id: str):
         """Take the offer out of the catalog; the asset stays because agreements reference it."""
-        self.call("DELETE", f"/contractdefinitions/{quote(asset_id + '-contract', safe='')}", expect=(200, 204, 404))
+        self.call("DELETE", f"/contractdefinitions/{quote(self.contract_definitions[asset_id], safe='')}", expect=(200, 204, 404))
 
     # --- consumer side ---
 
@@ -209,6 +213,43 @@ class Participant:
         })
         datasets = as_list(jsonld_get(catalog, "dataset", DCAT_NS))
         return any(isinstance(dataset, dict) and dataset.get("@id") == offer["asset_id"] for dataset in datasets)
+
+    def dataset(self, offer: dict) -> dict:
+        """The offer's dataset straight from its provider, with whole distribution entries."""
+        return self.call("POST", "/catalog/dataset/request", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "DatasetRequest", "@id": offer["asset_id"],
+            "counterPartyAddress": offer["counter_party_address"], "counterPartyId": offer["provider_id"],
+            "protocol": DSP_PROTOCOL,
+        })
+
+    def catalog(self, offer: dict) -> dict:
+        """The provider's DSP catalog, as this participant sees it."""
+        return self.call("POST", "/catalog/request", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "CatalogRequest",
+            "counterPartyAddress": offer["counter_party_address"], "counterPartyId": offer["provider_id"],
+            "protocol": DSP_PROTOCOL,
+        })
+
+    def push(self, provider_address: str, agreement_id: str, destination_url: str, distribution: str = None) -> str:
+        """Start a PUSH transfer to destination_url, of one distribution when given, and return its id."""
+        # without @type the management context does not map "type" and the request is rejected
+        destination = {"@type": "DataAddress", "type": "HttpData", "baseUrl": destination_url}
+        if distribution:
+            destination["selectedDistribution"] = distribution
+        return self.call("POST", "/transferprocesses", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "TransferRequest",
+            "counterPartyAddress": provider_address, "contractId": agreement_id,
+            "protocol": DSP_PROTOCOL, "transferType": "HttpData-PUSH", "dataDestination": destination,
+        })["@id"]
+
+    def provider_transfer(self, consumer_transfer_id: str) -> dict:
+        """This provider's side of a transfer, found by the consumer's id (its correlation id)."""
+        transfers = self.call("POST", "/transferprocesses/request", {
+            "@context": MANAGEMENT_CONTEXT, "@type": "QuerySpec", "filterExpression": [{
+                "@type": "Criterion", "operandLeft": "correlationId", "operator": "=",
+                "operandRight": consumer_transfer_id}],
+        })
+        return as_list(transfers)[0] if as_list(transfers) else None
 
     def negotiate(self, offer: dict, timeout: float) -> str:
         """Negotiate a catalog offer and return the contract agreement id."""
@@ -288,11 +329,14 @@ class ConsumerBackend:
         self._auth_code_id = config["auth_code_id"]
         self._headers = {"X-Api-Key": config["api_key"]}
 
-    def callback(self, requester: str, asset_content_type: str = None) -> dict:
-        """The callback address the data dashboard adds to a "Storage" transfer request."""
+    def callback(self, requester: str, asset_content_type: str = None, distributions: list = None) -> dict:
+        """The callback address the data dashboard adds to a "Storage" transfer request; distributions
+        ([{"id", "title", "mediaType"}]) make it a bundle."""
         query = {"requester": requester}
         if asset_content_type:
             query["assetContentType"] = asset_content_type
+        if distributions:
+            query["distributions"] = json.dumps(distributions)
         return {
             "@type": "CallbackAddress", "transactional": False, "events": ["transfer.process.started"],
             "uri": f"{self.url}/edr-endpoint?{urlencode(query)}",
@@ -314,6 +358,13 @@ class ConsumerBackend:
             return status if status["state"] == "COMPLETED" else None
 
         return poll(f"consumer-backend storing transfer {transfer_id}", stored, timeout)
+
+    def bundle(self, transfer_id: str) -> dict:
+        """Presigned URLs of a stored bundle: its manifest and every file."""
+        r = requests.get(f"{self.url}/transfers/{transfer_id}/download", headers=self._headers, timeout=30)
+        if r.status_code != 200:
+            raise DataspaceError(f"consumer-backend: bundle {transfer_id} -> HTTP {r.status_code}: {r.text[:500]}")
+        return r.json()
 
     def download_url(self, transfer_id: str) -> str:
         """The presigned storage URL the download route redirects to."""

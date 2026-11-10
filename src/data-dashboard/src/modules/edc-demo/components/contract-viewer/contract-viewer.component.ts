@@ -8,6 +8,9 @@ import {
 import { asyncScheduler, forkJoin, Observable, of, scheduled, Subscription, throwError } from "rxjs";
 import { ContractAgreement, TransferProcessInput, IdResponse, TransferProcess } from "../../../management-api-client/model";
 import { ContractOffer } from "../../models/contract-offer";
+import {
+  downloadName, offerDistributions, PULL, TransferChoice, transferOptions
+} from "../../models/offer-distributions";
 import { catchError, debounceTime, distinctUntilChanged, filter, first, map, switchMap, tap } from "rxjs/operators";
 import { CatalogBrowserTransferDialog } from "../catalog-browser-transfer-dialog/catalog-browser-transfer-dialog.component";
 import { MatDialog } from "@angular/material/dialog";
@@ -79,11 +82,11 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
   ) { }
 
   private static isFinishedState(state: string): boolean {
-    return [
-      "STARTED",
-      "COMPLETED",
-      "ERROR",
-      "ENDED"].includes(state);
+    return ["STARTED", "COMPLETED", "ENDED", "ERROR", "TERMINATED"].includes(state);
+  }
+
+  private static isAllowed(flag: any): boolean {
+    return flag === true || String(flag).toLowerCase() === 'true';
   }
 
   loadContractAgreements() {
@@ -184,31 +187,32 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
   }
 
   onTransferClicked(contract: ContractAgreementWithOfferData) {
-
     const offer = contract.contractOffer!;
+    // the distributions come from the provider: the federated catalog may have trimmed them
+    this.catalogService.requestDatasetOfferById(offer.originator, offer.assetId, offer.participantId)
+      .pipe(catchError(() => of(offer)))
+      .subscribe(current => this.openTransferDialog(contract, current));
+  }
 
+  private openTransferDialog(contract: ContractAgreementWithOfferData, offer: ContractOffer) {
     const dialogRef = this.dialog.open(CatalogBrowserTransferDialog, {
       data: {
-        isProxyPath: offer.properties.proxyPath ?? false,
-        isProxyQueryParams: offer.properties.proxyQueryParams ?? false,
+        isProxyPath: ContractViewerComponent.isAllowed(offer.properties.proxyPath),
+        isProxyQueryParams: ContractViewerComponent.isAllowed(offer.properties.proxyQueryParams),
+        distributions: offer.distributions ?? offerDistributions(undefined),
       }
     });
 
-    dialogRef.afterClosed().pipe(first()).subscribe(result => {
-      if (result === undefined || result.storageTypeId === undefined || result.storageTypeId === "") {
+    dialogRef.afterClosed().pipe(first()).subscribe((choice?: TransferChoice) => {
+      if (!choice?.destination) {
         return;
       }
 
-      const storageTypeId: string = result.storageTypeId;
-      const proxyDataAddressOptions: any = {
-        proxyPath: result.proxyUrlPath,
-        proxyQueryParams: result.proxyQueryParams
-      }
-
-      this.createTransferRequest(contract, storageTypeId, proxyDataAddressOptions)
+      const proxyDataAddressOptions: any = transferOptions(choice);
+      this.createTransferRequest(contract, choice, proxyDataAddressOptions)
         .pipe(switchMap(trq => this.transferService.initiateTransfer(trq)))
         .subscribe(transferId => {
-          this.startPolling(transferId, contract.id ?? contract["@id"]!, storageTypeId, proxyDataAddressOptions, offer.properties.contentType);
+          this.startPolling(transferId, contract.id ?? contract["@id"]!, choice.destination, proxyDataAddressOptions, offer.properties.contentType);
         }, error => {
           console.error(error);
           this.notificationService.showError("Error initiating transfer");
@@ -220,7 +224,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
     return !!this.runningTransfers.find(rt => rt.contractId === contractId);
   }
 
-  private createTransferRequest(contract: ContractAgreementWithOfferData, storageTypeId: string, proxyDataAddressOptions: any): Observable<TransferProcessInput> {
+  private createTransferRequest(contract: ContractAgreementWithOfferData, choice: TransferChoice, proxyDataAddressOptions: any): Observable<TransferProcessInput> {
     const offer = contract.contractOffer
       ? of(contract.contractOffer)
       : throwError(() => new Error(`No offer found for asset ID ${contract.assetId}`));
@@ -229,7 +233,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
 
       const callbackAddresses = [];
 
-      if (storageTypeId == STORAGE_TYPE) {
+      if (choice.destination == STORAGE_TYPE) {
         callbackAddresses.push(
           {
             "@type": "CallbackAddress",
@@ -256,8 +260,8 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
         '@type': 'TransferRequest',
         counterPartyAddress: counterPartyAddress,
         contractId: contract.id ?? contract["@id"]!,
-        transferType: "HttpData-PULL",
-            protocol: 'dataspace-protocol-http:2025-1',
+        transferType: PULL,
+        protocol: 'dataspace-protocol-http:2025-1',
         callbackAddresses: callbackAddresses
       };
 
@@ -296,6 +300,13 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
         filter(({ runningTransferProcess, transferProcess }) => 
           ContractViewerComponent.isFinishedState(transferProcess.state!) && !runningTransferProcess.isTransferStarted),
           tap(({ runningTransferProcess, transferProcess }) => {
+            if (transferProcess.state === 'ERROR' || transferProcess.state === 'TERMINATED') {
+              this.runningTransfers = this.runningTransfers.filter(rtp => rtp.processId !== transferProcess.id);
+              const detail = (transferProcess as any).errorDetail;
+              const reason = Array.isArray(detail) ? detail[0] : detail;
+              this.notificationService.showError(reason ? `Transfer failed: ${reason}` : 'Transfer failed');
+              return;
+            }
             try {
               runningTransferProcess.isTransferStarted = true;
               this.processStartedTransfer(transferProcess, runningTransferProcess);
@@ -328,35 +339,35 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
     console.log('[Transfer] Starting local transfer for:', transfer);
     try {
       const address = await this.edrService.requestDataAddress(transfer.id).toPromise();
-      console.log(address);
-
       const endpoint = address.endpoint;
       const authCode = address.authorization;
-      console.log('[EDR] Received address:', address);
-      console.log('[EDR] Received auth code:', authCode);
 
       const adjustedEndpoint = this.adjustServiceUrl(endpoint);
-      const publicEndpoint = this.getUrlWithQueryParams(adjustedEndpoint, proxyDataAddressOptions);
-      console.log(publicEndpoint);
-
-      const context = new EdcConnectorClientContext(undefined, {
-        public: publicEndpoint
-      });
-      console.log(context.public);
-
-      const data: Response = await this.publicService.getTransferredData(authCode, context).toPromise();
-      console.log(data);
-
       this.completeTransfer(transfer);
-      this.saveFileToDownloads(data, transfer, publicEndpoint, declaredContentType);
+      for (const path of proxyDataAddressOptions.paths as string[]) {
+        const publicEndpoint = this.getUrlWithQueryParams(adjustedEndpoint, { ...proxyDataAddressOptions, proxyPath: path });
+        console.log(publicEndpoint);
+
+        const context = new EdcConnectorClientContext(undefined, {
+          public: publicEndpoint
+        });
+        try {
+          const data: Response = await this.publicService.getTransferredData(authCode, context).toPromise();
+          console.log(data);
+          await this.saveFileToDownloads(data, transfer, publicEndpoint, declaredContentType, downloadName(transfer.assetId, path));
+        } catch (e: any) {
+          this.notificationService.showError(`${path || 'Download'}: ${(e as Error).message}`);
+        }
+      }
     } catch (e: any) {
       const message = (e as Error).message;
       console.log(e);
+      this.runningTransfers = this.runningTransfers.filter(rtp => rtp.processId !== transfer.id);
       this.notificationService.showError(message);
     }
   }
 
-  private saveFileToDownloads = async (data: Response, transfer: TransferProcess, endpointUrl?: string, declaredContentType?: string) => {
+  private saveFileToDownloads = async (data: Response, transfer: TransferProcess, endpointUrl: string, declaredContentType: string | undefined, name: string) => {
     try {
       const contentType = data.headers.get('Content-Type');
       console.log('[Download] Content-Type:', contentType);
@@ -369,7 +380,7 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
       a.href = url;
 
       const extension = await fileExtensionFor(blob, declaredContentType, contentType, endpointUrl);
-      a.download = `${transfer.assetId}${extension}`;
+      a.download = `${name}${extension}`;
     
       document.body.appendChild(a);
       a.click();
@@ -421,6 +432,10 @@ export class ContractViewerComponent implements OnInit, OnDestroy {
 
   private getCallbackUrl(url: string, proxyDataAddressOptions: any, assetContentType?: string) {
     const callbackUrl = new URL(this.getUrlWithQueryParams(url, proxyDataAddressOptions));
+    if (proxyDataAddressOptions.bundle.length) {
+      // the consumer backend fetches each of them and writes a manifest next to the files
+      callbackUrl.searchParams.set('distributions', JSON.stringify(proxyDataAddressOptions.bundle));
+    }
     const connectorId = this.appConfigService.getConfig()?.connectorId || 'consumer';
     callbackUrl.searchParams.set('requester', connectorId);
     if (assetContentType) {

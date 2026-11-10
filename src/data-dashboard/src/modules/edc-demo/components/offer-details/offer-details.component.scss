@@ -216,3 +216,12 @@
 :host ::ng-deep jsonld-code-display button {
   color: var(--accent);
 }
+
+.distribution {
+  word-break: break-word;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--muted);
+}

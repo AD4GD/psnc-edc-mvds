@@ -15,12 +15,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PostGisDialectStatementsTest {
 
     private static final String SPATIAL_PATH =
-            "lax $.properties.\"https://w3id.org/edc/v0.0.1/ns/metadata\".\"http://purl.org/dc/terms/spatial\"";
+            "lax $.properties.\"http://purl.org/dc/terms/spatial\"";
     private static final String AREA = "POLYGON((14 49, 24 49, 24 55, 14 55, 14 49))";
     private static final Criterion PAGE = new Criterion("*", "page:datasets", "true");
 
     private final PostGisDialectStatements statements = new PostGisDialectStatements(
-            new Monitor() { }, new JsonLdPathResolver(Map.of()), "metadata.dct:spatial");
+            new Monitor() { }, new JsonLdPathResolver(Map.of()), "dct:spatial");
 
     @Test
     void createQuery_withoutDatasetFilters_delegatesToStockStatements() {
@@ -34,7 +34,7 @@ class PostGisDialectStatementsTest {
 
     @Test
     void createQuery_geo_keepsOnlyMatchingDatasets() {
-        var statement = statements.createQuery(query(new Criterion("metadata.dct:spatial", "geo:within", AREA)));
+        var statement = statements.createQuery(query(new Criterion("dct:spatial", "geo:within", AREA)));
 
         assertThat(statement.getQueryAsString())
                 .contains("jsonb_set(cat.head, '{datasets}', filtered.datasets)::json AS catalog")
@@ -62,11 +62,11 @@ class PostGisDialectStatementsTest {
 
     @Test
     void createQuery_json_matchesEveryValueAtThePath() {
-        var statement = statements.createQuery(query(new Criterion("metadata.dcat:keyword", "json:eq", "forecast")));
+        var statement = statements.createQuery(query(new Criterion("dcat:keyword", "json:eq", "forecast")));
 
         assertThat(statement.getQueryAsString()).contains("jsonb_path_query(elem, ?::jsonpath)").contains("= ?)");
         assertThat(statement.getParameters()).containsExactly(
-                "lax $.properties.\"https://w3id.org/edc/v0.0.1/ns/metadata\".\"http://www.w3.org/ns/dcat#keyword\"[*]",
+                "lax $.properties.\"http://www.w3.org/ns/dcat#keyword\"[*]",
                 "forecast", 50, 0);
     }
 
@@ -154,9 +154,36 @@ class PostGisDialectStatementsTest {
     }
 
     @Test
-    void createQuery_pageDatasets_rejectsSortFieldAndUnknownPageOperators() {
-        var sorted = QuerySpec.Builder.newInstance().filter(PAGE).sortField("id").build();
+    void createQuery_pageDatasets_sortsByADatasetPropertyThenById() {
+        var querySpec = QuerySpec.Builder.newInstance().filter(PAGE).sortField("edc:name").sortOrder(SortOrder.DESC).limit(21).offset(20).build();
+
+        var statement = statements.createQuery(querySpec);
+
+        assertThat(statement.getQueryAsString())
+                .contains("TRUE ORDER BY elem #>> ?::text[] DESC, elem ->> 'id', cat.head ->> 'participantId', efc.id LIMIT ? OFFSET ?");
+        assertThat(statement.getParameters()).containsExactly(
+                "{\"properties\",\"https://w3id.org/edc/v0.0.1/ns/name\"}", 21, 20);
+    }
+
+    @Test
+    void createQuery_pageDatasets_sortsByCompactAndFullKeysAndById() {
+        var dct = statements.createQuery(QuerySpec.Builder.newInstance().filter(PAGE).sortField("dct:title").build());
+        var full = statements.createQuery(QuerySpec.Builder.newInstance().filter(PAGE).sortField("http://purl.org/dc/terms/title").build());
+        var bare = statements.createQuery(QuerySpec.Builder.newInstance().filter(PAGE).sortField("name").build());
+        var id = statements.createQuery(QuerySpec.Builder.newInstance().filter(PAGE).sortField("id").sortOrder(SortOrder.DESC).build());
+
+        assertThat(dct.getParameters()[0]).isEqualTo("{\"properties\",\"http://purl.org/dc/terms/title\"}");
+        assertThat(full.getParameters()[0]).isEqualTo(dct.getParameters()[0]);
+        assertThat(bare.getParameters()[0]).isEqualTo("{\"properties\",\"https://w3id.org/edc/v0.0.1/ns/name\"}");
+        assertThat(id.getQueryAsString()).contains("TRUE ORDER BY elem ->> 'id' DESC, cat.head ->> 'participantId', efc.id");
+    }
+
+    @Test
+    void createQuery_pageDatasets_rejectsCatalogFieldsAndUnknownPageOperators() {
+        var sorted = QuerySpec.Builder.newInstance().filter(PAGE).sortField("datasets.id").build();
         assertThatThrownBy(() -> statements.createQuery(sorted)).isInstanceOf(IllegalArgumentException.class);
+        var unknownPrefix = QuerySpec.Builder.newInstance().filter(PAGE).sortField("nope:name").build();
+        assertThatThrownBy(() -> statements.createQuery(unknownPrefix)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> statements.createQuery(query(new Criterion("*", "page:catalogs", "true"))))
                 .isInstanceOf(IllegalArgumentException.class);
     }

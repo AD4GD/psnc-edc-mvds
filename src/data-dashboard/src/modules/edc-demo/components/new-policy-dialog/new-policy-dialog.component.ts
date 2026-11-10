@@ -35,8 +35,9 @@ export class NewPolicyDialogComponent implements OnInit {
   policy: Policy = new Policy();
   policyDefinition: PolicyDefinitionInput = {
     "policy": this.policy,
-    "@id": ''
-  };
+  } as PolicyDefinitionInput;
+  name = '';
+  private privateProperties: Record<string, any> = {};
 
   addedRulesList: RuleListItem[] = [];
 
@@ -116,6 +117,8 @@ export class NewPolicyDialogComponent implements OnInit {
   private prefillFromPolicyDefinition(policyDefinition: any): void {
     this.policyDefinition.id = policyDefinition.id ?? policyDefinition['@id'] ?? '';
     this.policyDefinition['@id'] = this.policyDefinition.id;
+    this.privateProperties = policyDefinition.privateProperties ?? {};
+    this.name = this.privateProperties['name'] ?? '';
 
     const existingPolicy = policyDefinition.policy ?? {};
     // a single ODRL assignee from before participant lists is converted to the list when the policy is saved
@@ -288,7 +291,9 @@ export class NewPolicyDialogComponent implements OnInit {
 
     this.dialogRef.close({
       policy : this.policyDefinition.policy,
-      '@id': this.policyDefinition.id
+      privateProperties: { ...this.privateProperties, ...(this.name ? { name: this.name } : {}) },
+      // a new policy gets its id from the connector
+      ...(this.editMode ? { '@id': this.policyDefinition.id } : {})
     })
   }
 

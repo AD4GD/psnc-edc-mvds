@@ -1,16 +1,20 @@
 # Stage 1: Compile and Build angular codebase
-# FROM node:lts as build
 ARG BUILDER_IMAGE
 ARG BASE_IMAGE
 FROM ${BUILDER_IMAGE} as build
 
 WORKDIR /app
-COPY src/data-dashboard /app
-RUN npm install
+
+# Dependencies first: editing the sources must not invalidate the (network-heavy)
+# npm install layer. The npm cache mount keeps downloaded tarballs between builds.
+COPY src/data-dashboard/package.json src/data-dashboard/package-lock.json src/data-dashboard/.npmrc ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm install --prefer-offline --no-audit --no-fund
+
+COPY src/data-dashboard/ /app
 RUN npm run build
 
 # Stage 2: Serve app with nginx
-# FROM nginx:alpine
 FROM ${BASE_IMAGE}
 
 COPY --from=build /app/dist/edc-demo-client /usr/share/nginx/html

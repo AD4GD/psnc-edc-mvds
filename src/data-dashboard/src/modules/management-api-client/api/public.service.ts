@@ -34,9 +34,11 @@ export class PublicService {
           "Accept": "*/*" // Allow any file type (PDF, CSV, XLSX, ZIP, JSON, etc.)
         }
       })
-      .then(response => {
+      .then(async response => {
         if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
+          // the provider says why, e.g. which distributions there are when the base URL cannot be downloaded
+          const reason = (await response.text().catch(() => '')).slice(0, 500);
+          throw new Error(`HTTP error! status: ${response.status}${reason ? `: ${reason}` : ''}`);
         }
         return response;
       })

@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: MVDS consumer-backend — transfer API
-  version: 1.3.0
+  version: 1.5.0
   summary: 'Storage-track routes: connector callback, transfer progress, file download.'
   description: |
     Contract for the `consumer-backend` routes used by the Storage track
@@ -19,6 +19,13 @@ info:
 
     **1.3.0 (2026-10-20):** optional `assetContentType` query parameter on the callback; it names the
     stored file.
+
+    **1.4.0 (2026-10-30):** optional `distributions` query parameter on the callback: one transfer fetches
+    several distributions of the dataset into one folder with a `manifest.json`. A bundle job reports
+    `files` and `manifestKey`, and its `/download` answers `200` with presigned URLs instead of a redirect.
+
+    **1.5.0 (2026-11-09):** a bundle job also reports `filesFailed` and `partial`: a bundle in which some files
+    failed still ends `COMPLETED`, and `partial` says so without reading the manifest.
 
     Rationale, tenant model, transfer states and the list of pitfalls: `docs/transfer-contract.md`
     (in Polish).
@@ -76,6 +83,7 @@ paths:
         - $ref: '#/components/parameters/RequesterQuery'
         - $ref: '#/components/parameters/FolderQuery'
         - $ref: '#/components/parameters/AssetContentTypeQuery'
+        - $ref: '#/components/parameters/DistributionsQuery'
         - $ref: '#/components/parameters/RequesterHeader'
       requestBody:
         required: true
@@ -125,6 +133,7 @@ paths:
         - $ref: '#/components/parameters/RequesterQuery'
         - $ref: '#/components/parameters/FolderQuery'
         - $ref: '#/components/parameters/AssetContentTypeQuery'
+        - $ref: '#/components/parameters/DistributionsQuery'
         - $ref: '#/components/parameters/RequesterHeader'
       requestBody:
         required: true
@@ -244,6 +253,26 @@ paths:
       parameters:
         - $ref: '#/components/parameters/TransferProcessId'
       responses:
+        '200':
+          description: A bundle job (1.4.0) - presigned GETs for its manifest and for every stored file.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: 'no-store'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [manifest, files]
+                properties:
+                  manifest:
+                    type: string
+                    format: uri
+                  files:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BundleFile'
         '302':
           description: Redirect to the presigned URL.
           headers:
@@ -328,6 +357,22 @@ components:
       schema:
         type: string
       example: 'image/png'
+    DistributionsQuery:
+      name: distributions
+      in: query
+      required: false
+      description: |
+        A bundle: JSON list of the distributions of the dataset to fetch, `[{"id", "title", "mediaType"}]`,
+        with distinct ids matching `^[A-Za-z0-9._~:-]{1,128}$`. Each is read from `<endpoint>/distributions/<id>`
+        with a single request (a paginated source gives its first page) and stored as
+        `<participant>/transfers/<transferProcessId>/distributions/<id>.<ext>`, the id reduced to safe characters
+        and `mediaType` naming the file like `assetContentType`. `manifest.json` in the same folder lists every
+        file with its status; a failed distribution does not stop the others, and the job fails only when none
+        was stored. Not combined with a proxy path (`422`). Not forwarded to the provider. Send ids only to a
+        provider whose catalog entries carry `sourceDistribution`: another provider serves a different path.
+      schema:
+        type: string
+      example: '[{"id":"stac-items","title":"STAC items","mediaType":"application/geo+json"}]'
     RequesterHeader:
       name: X-Requester-Participant
       in: header
@@ -411,6 +456,22 @@ components:
             (`PUMP_VERIFY_AFTER_UPLOAD=false`); a truncated stream can then be stored as complete.
             `null` before `COMPLETED`. Clients may treat `VERIFIED` and `SKIPPED` identically; the
             field is diagnostics for operators.
+        manifestKey:
+          type: [string, 'null']
+          description: A bundle only. Key of `manifest.json`, populated once every distribution was tried.
+        files:
+          type: [array, 'null']
+          description: A bundle only. One entry per distribution tried so far, the same as in `manifest.json`.
+          items:
+            $ref: '#/components/schemas/BundleFile'
+        filesFailed:
+          type: [integer, 'null']
+          description: A bundle only. The number of entries of `files` with status `FAILED`.
+        partial:
+          type: [boolean, 'null']
+          description: >-
+            A bundle only. `true` when some files failed and some were stored; the state is then still `COMPLETED`.
+            Evaluated over the entries in `files`, so it is final once the state is `COMPLETED`.
         createdAt:
           type: string
           format: date-time
@@ -419,6 +480,25 @@ components:
           type: string
           format: date-time
           description: When the state or the byte counter last changed.
+
+    BundleFile:
+      type: object
+      required: [id, status]
+      properties:
+        id: {type: string}
+        title: {type: [string, 'null']}
+        mediaType: {type: [string, 'null']}
+        status:
+          type: string
+          enum: [COMPLETED, FAILED]
+        objectKey: {type: [string, 'null']}
+        contentType: {type: [string, 'null']}
+        bytes: {type: [integer, 'null']}
+        error: {type: [string, 'null']}
+        url:
+          type: [string, 'null']
+          format: uri
+          description: Only in the `/download` answer; a presigned GET for a stored file.
 
     CallbackAccepted:
       type: object

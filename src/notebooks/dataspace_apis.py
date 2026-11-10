@@ -10,6 +10,7 @@ See README.md for the v0.14.0 -> v0.17.0 differences these helpers encode.
 
 import base64
 import json
+import re
 import time
 from collections.abc import Mapping
 from getpass import getpass
@@ -22,6 +23,7 @@ ODRL_CONTEXT = "http://www.w3.org/ns/odrl.jsonld"
 
 EDC_NS = "https://w3id.org/edc/v0.0.1/ns/"
 DCAT_NS = "http://www.w3.org/ns/dcat#"
+DCT_NS = "http://purl.org/dc/terms/"
 ODRL_NS = "http://www.w3.org/ns/odrl/2/"
 DSPACE_NS = "https://w3id.org/dspace/2025/1/"
 
@@ -244,23 +246,40 @@ def _odrl_term(iri: str) -> str:
 # -- Assets -----------------------------------------------------------
 
 
+def created_id(response) -> str:
+    """The id the connector generated for a created asset, policy or contract definition."""
+    response.raise_for_status()
+    return response.json()["@id"]
+
+
 def create_asset(
-    asset_id: str,
+    asset_name: str,
     management: str,
     default_headers: dict,
-    asset_name: str = "",
     content_type: str = "application/json",
     base_url: str = DEMO_DATA_URL,
-    base_url_visibility: bool = True,
+    base_url_downloadable: bool = True,
     additional_metadata: dict = None,
     version: str = "1.0",
     proxy: bool = True,
     data_address: dict = None,
+    distributions: list = None,
+    proxy_path: bool = False,
 ):
+    """The connector generates the asset id (see created_id); asset_name is the label (name and dct:title).
+
+    additional_metadata: DCAT/DCT fields written flat into the properties, e.g. {"dct:description": "..."}.
+    distributions: [{"@id": "items", "url": "https://...", "dct:title": "...", "dcat:mediaType": "..."}];
+    the url goes only to the DataAddress, the rest is published in the catalog.
+    base_url_downloadable=False: a transfer must name a distribution (the base URL is a landing page).
+    proxy: query parameters allowed (proxyQueryParams).
+    proxy_path: a custom sub-path of the base URL allowed (proxyPath); off, consumers choose among the distributions.
+    """
     return requests.post(
         headers=default_headers,
         data=json.dumps(
-            _asset_body(asset_id, asset_name, content_type, base_url, additional_metadata, version, proxy, data_address, base_url_visibility)
+            _asset_body(None, asset_name, content_type, base_url, additional_metadata, version, proxy, data_address,
+                        base_url_downloadable, distributions, proxy_path)
         ),
         url=f"{management}/assets",
     )
@@ -273,47 +292,51 @@ def update_asset(
     asset_name: str = "",
     content_type: str = "application/json",
     base_url: str = DEMO_DATA_URL,
-    base_url_visibility: bool = True,
+    base_url_downloadable: bool = True,
     additional_metadata: dict = None,
     version: str = "1.0",
     proxy: bool = True,
     data_address: dict = None,
+    distributions: list = None,
+    proxy_path: bool = False,
 ):
+    """Replaces the asset; the arguments are those of create_asset."""
     return requests.put(
         headers=default_headers,
         data=json.dumps(
-            _asset_body(asset_id, asset_name, content_type, base_url, additional_metadata, version, proxy, data_address, base_url_visibility)
+            _asset_body(asset_id, asset_name or asset_id, content_type, base_url, additional_metadata, version, proxy,
+                        data_address, base_url_downloadable, distributions, proxy_path)
         ),
         url=f"{management}/assets",
     )
 
 
-def _asset_body(asset_id, asset_name, content_type, base_url, additional_metadata, version, proxy, data_address, base_url_visibility=True):
-    proxy_flag = "true" if proxy else "false"
-    properties = {
-        "name": asset_name or asset_id,
-        "contenttype": content_type,
-        "proxyPath": proxy_flag,
-        "proxyQueryParams": proxy_flag,
-        "version": version,
-        "metadata": additional_metadata or {},
-    }
-    if base_url_visibility:
-        properties["baseUrl"] = base_url
+def _asset_body(asset_id, asset_name, content_type, base_url, additional_metadata, version, proxy, data_address,
+                base_url_downloadable=True, distributions=None, proxy_path=False):
+    """asset_id None leaves @id out (create)."""
+    properties = {"name": asset_name, "contenttype": content_type, "version": version, **(additional_metadata or {})}
+    # name and dct:title are the same label; the title wins when both are given
+    properties["name"] = properties.get("dct:title", asset_name)
+    address = dict(data_address or {
+        "type": "HttpData",
+        "name": asset_name,
+        "baseUrl": base_url,
+        "contentType": content_type,
+        "proxyPath": "true" if proxy_path else "false",
+        "proxyQueryParams": "true" if proxy else "false",
+    })
+    if distributions:
+        properties["dcat:distribution"] = [{key: value for key, value in d.items() if key != "url"} for d in distributions]
+        # a JSON string: EDC would rewrite a nested object into JSON-LD
+        address["distributionUrls"] = json.dumps({d["@id"]: d["url"] for d in distributions})
+    if not base_url_downloadable:
+        address["baseUrlDownloadable"] = "false"
     return {
         "@context": MANAGEMENT_CONTEXT,
         "@type": "Asset",
-        "@id": asset_id,
+        **({"@id": asset_id} if asset_id else {}),
         "properties": properties,
-        "dataAddress": data_address
-        or {
-            "type": "HttpData",
-            "name": asset_name or asset_id,
-            "baseUrl": base_url,
-            "contentType": content_type,
-            "proxyPath": proxy_flag,
-            "proxyQueryParams": proxy_flag,
-        },
+        "dataAddress": address,
     }
 
 
@@ -325,18 +348,32 @@ def delete_asset(asset_id: str, management: str, default_headers: dict):
     return requests.delete(headers=default_headers, url=f"{management}/assets/{quote(asset_id, safe='')}")
 
 
-def list_assets(management: str, default_headers: dict, limit: int = 100, offset: int = 0):
+def asset_criterion(property_iri: str, value: str, operator: str = "=") -> dict:
+    """A filter for list_assets. The operand is a compact key with a known prefix ("dct:title", "edc:name") or the
+    full IRI; a bare "name" matches nothing ("id" works). operator: "=", "like" (with %; case-insensitive in asset queries), "in", ..."""
+    return {"@type": "Criterion", "operandLeft": property_iri, "operator": operator, "operandRight": value}
+
+
+def list_assets(management: str, default_headers: dict, limit: int = 100, offset: int = 0, filter_expression: list = None,
+                sort_field: str = None, sort_order: str = "ASC"):
+    """e.g. filter_expression=[asset_criterion("dct:title", "%river%", "like")], sort_field="dct:title".
+    sort_field follows the rule of the filter operand. Assets without the field come last in ASC and first in DESC,
+    in no defined order among themselves, so pages of such a sort can overlap: sort by a field every asset has."""
     return requests.post(
         headers=default_headers,
-        data=json.dumps(query_spec(limit=limit, offset=offset)),
+        data=json.dumps(query_spec(limit=limit, offset=offset, filter_expression=filter_expression,
+                                   sort_field=sort_field, sort_order=sort_order)),
         url=f"{management}/assets/request",
     )
 
 
-def query_spec(limit: int = 100, offset: int = 0, filter_expression: list = None) -> dict:
+def query_spec(limit: int = 100, offset: int = 0, filter_expression: list = None, sort_field: str = None,
+               sort_order: str = "ASC") -> dict:
     body = {"@context": MANAGEMENT_CONTEXT, "@type": "QuerySpec", "offset": offset, "limit": limit}
     if filter_expression:
         body["filterExpression"] = filter_expression
+    if sort_field:
+        body.update(sortField=sort_field, sortOrder=sort_order)
     return body
 
 
@@ -344,13 +381,15 @@ def query_spec(limit: int = 100, offset: int = 0, filter_expression: list = None
 
 
 def create_policy(
-    policy_id: str,
+    policy_name: str,
     management: str,
     default_headers: dict,
     permissions: list = None,
     prohibitions: list = None,
     obligations: list = None,
 ):
+    # The connector generates the id; the name is a private property, searchable with
+    # privateProperties.'https://w3id.org/edc/v0.0.1/ns/name' and never published in the catalog.
     # v5beta rejects empty rule lists, so only the non-empty ones are sent.
     rules = {"permission": permissions, "prohibition": prohibitions, "obligation": obligations}
     return requests.post(
@@ -359,7 +398,7 @@ def create_policy(
             {
                 "@context": MANAGEMENT_CONTEXT,
                 "@type": "PolicyDefinition",
-                "@id": policy_id,
+                "privateProperties": {"name": policy_name},
                 "policy": {
                     "@context": ODRL_CONTEXT,
                     "@type": "Set",
@@ -376,7 +415,6 @@ def delete_policy(policy_id: str, management: str, default_headers: dict):
 
 
 def create_contract_definition(
-    contract_definition_id: str,
     management: str,
     asset_id: str,
     policy_id: str,
@@ -388,15 +426,15 @@ def create_contract_definition(
             {
                 "@context": MANAGEMENT_CONTEXT,
                 "@type": "ContractDefinition",
-                "@id": contract_definition_id,
                 "accessPolicyId": policy_id,
                 "contractPolicyId": policy_id,
                 "assetsSelector": [
                     {
                         "@type": "Criterion",
                         "operandLeft": f"{EDC_NS}id",
-                        "operator": "in",
-                        "operandRight": [asset_id],
+                        # "=" with a string, unlike "in" with a list, can be matched by find_ids
+                        "operator": "=",
+                        "operandRight": asset_id,
                     }
                 ],
             }
@@ -409,6 +447,91 @@ def delete_contract_definition(contract_definition_id: str, management: str, def
     return requests.delete(
         headers=default_headers,
         url=f"{management}/contractdefinitions/{quote(contract_definition_id, safe='')}",
+    )
+
+
+def find_ids(entity: str, operand_left: str, value: str, management: str, default_headers: dict) -> list:
+    """Ids of the assets, policydefinitions or contractdefinitions whose operand_left equals value."""
+    response = requests.post(
+        headers=default_headers,
+        data=json.dumps(query_spec(filter_expression=[
+            {"@type": "Criterion", "operandLeft": operand_left, "operator": "=", "operandRight": value}])),
+        url=f"{management}/{entity}/request",
+    )
+    response.raise_for_status()
+    return [item["@id"] for item in as_list(response.json())]
+
+
+# -- DCAT records -----------------------------------------------------
+# A DCAT dataset record as an asset of the distribution model (extensions/dcat-distributions/README.md):
+# descriptive fields flat in the properties, each distribution's URL in dataAddress.distributionUrls.
+
+DISTRIBUTION_ID = re.compile(r"^[A-Za-z0-9._~:-]{1,128}$")
+# the connector adds these to the catalog entries and rejects them in an asset
+_DISTRIBUTION_CONNECTOR_FIELDS = ("@type", "dcat:accessURL", "dcat:downloadURL", "dcat:accessService", "dct:format")
+IDENTIFIER_KEY = "'http://purl.org/dc/terms/identifier'"
+
+
+def _link(value):
+    value = value[0] if isinstance(value, list) and value else value
+    return value.get("@id") if isinstance(value, Mapping) else value
+
+
+def _is_url(value) -> bool:
+    return isinstance(value, str) and value.startswith(("http://", "https://"))
+
+
+def distribution_id(raw: str, taken) -> str:
+    """raw when it is a valid distribution id, otherwise a slug of it that is not in taken."""
+    if DISTRIBUTION_ID.match(raw) and raw not in taken:
+        return raw
+    slug = re.sub(r"[^A-Za-z0-9._~:-]+", "-", re.sub(r"^https?://", "", raw)).strip("-")[:120] or "distribution"
+    candidate, n = slug, 1
+    while candidate in taken:
+        n += 1
+        candidate = f"{slug}-{n}"
+    return candidate
+
+
+def dcat_record_asset(record: dict, asset_id: str = None, fallback_url: str = DEMO_DATA_URL) -> dict:
+    """The asset body for a create (asset_id None) or an update of a DCAT dataset record."""
+    identifier = jsonld_value(record.get("dct:identifier")) or record.get("@id")
+    properties = {key: value for key, value in record.items()
+                  if key not in ("@id", "@type", "dcat:distribution")}
+    properties["dct:identifier"] = identifier
+    properties["name"] = jsonld_value(record.get("dct:title")) or identifier
+
+    distributions, urls = [], {}
+    for source in as_list(record.get("dcat:distribution")):
+        url = _link(source.get("dcat:accessURL")) or _link(source.get("dcat:downloadURL"))
+        if not _is_url(url):
+            continue
+        raw_id = source.get("@id") or url
+        entry = {key: value for key, value in source.items() if key not in ("@id", *_DISTRIBUTION_CONNECTOR_FIELDS)}
+        entry["@id"] = distribution_id(raw_id, urls)
+        if entry["@id"] != raw_id:
+            entry["dct:identifier"] = raw_id
+        # dct:format in DSP names the transfer type; the file format is dcat:mediaType
+        if "dct:format" in source and "dcat:mediaType" not in source:
+            entry["dcat:mediaType"] = source["dct:format"]
+        distributions.append(entry)
+        urls[entry["@id"]] = url
+    data_address = {"type": "HttpData", "baseUrl": _link(record.get("dcat:landingPage")) or fallback_url,
+                    "proxyPath": "false", "proxyQueryParams": "false"}
+    if distributions:
+        properties["dcat:distribution"] = distributions
+        # a landing page is not data
+        data_address["baseUrlDownloadable"] = "false"
+        data_address["distributionUrls"] = json.dumps(urls)
+    return {"@context": MANAGEMENT_CONTEXT, "@type": "Asset", **({"@id": asset_id} if asset_id else {}),
+            "properties": properties, "dataAddress": data_address}
+
+
+def put_dcat_record(record: dict, management: str, default_headers: dict, asset_id: str = None):
+    """Creates (asset_id None) or updates the asset of a DCAT dataset record."""
+    return requests.request(
+        "PUT" if asset_id else "POST", url=f"{management}/assets", headers=default_headers,
+        data=json.dumps(dcat_record_asset(record, asset_id)),
     )
 
 

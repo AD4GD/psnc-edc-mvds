@@ -152,7 +152,7 @@ The v0.14.0 versions of these notebooks fail against v0.17.0 for these reasons:
   notebooks publish policies with the data dashboard's defaults
   (`DEFAULT_PERMISSIONS`, `DEFAULT_PROHIBITIONS`), `get_offer()` compacts the
   expanded rules the federated catalog returns, and an offer with an empty policy
-  can only be negotiated through `/v3`. Policies have fixed `@id`s, so one created
+  can only be negotiated through `/v3`. A policy created
   before this change keeps its empty rules until deleted.
 - **Creating a participant context**: `@id` sets the participant context id.
   Sending `participantContextId` instead makes the connector generate its own GUID,
@@ -174,5 +174,8 @@ The v0.14.0 versions of these notebooks fail against v0.17.0 for these reasons:
 - **Catalog latency.** The crawler runs on an interval (60 s on staging), so a
   freshly published asset is not in the federated catalog immediately.
   `request_connector_catalog()` asks the provider directly in the meantime.
-- **Fixed `@id`s.** The demo objects use fixed ids, so re-running answers
-  `409 Conflict`. That is expected, not a failure.
+- **Generated ids.** The connector generates the id of every asset, policy and
+  contract definition and ignores a requested `@id` on create. `created_id(response)`
+  reads it from the create response; the notebooks keep it in `asset_id`, `policy_id`
+  and `contract_definition_id`. Re-running a notebook therefore creates new objects
+  instead of answering `409 Conflict`, so clean up with the `delete_*` cells.

@@ -9,6 +9,7 @@ dependencies {
     implementation(libs.edc.sql.policydef)
     implementation(libs.edc.sql.contractdef)
     implementation(libs.edc.sql.contractneg)
+    implementation(libs.edc.sql.transferprocess)
     implementation(libs.edc.spi.sql.lease)
     implementation(libs.edc.sql.lease)
     implementation(libs.edc.spi.transaction)

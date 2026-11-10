@@ -158,6 +158,7 @@ def build_object_key(
     requester_folder: str,
     transfer_process_id: str,
     ext: str,
+    name: Optional[str] = None,
 ) -> str:
     participant_folder = sanitize_path_segment(
         requester_folder,
@@ -166,5 +167,5 @@ def build_object_key(
     timestamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
     # {participant}/transfers/{transferProcessId}/{asset}-{ts}{ext} - the id keeps the
     # key collision-free and leaves {participant}/assets/... free for other uploads.
-    filename = f"{asset_id}-{timestamp}{ext}"
+    filename = f"{name}{ext}" if name else f"{asset_id}-{timestamp}{ext}"
     return posixpath.join(participant_folder, "transfers", transfer_process_id, filename)

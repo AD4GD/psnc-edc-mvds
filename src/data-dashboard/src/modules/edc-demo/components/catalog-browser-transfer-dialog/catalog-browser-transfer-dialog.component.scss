@@ -6,3 +6,14 @@
 mat-card-actions {
     margin-left: 0;
 }
+.distributions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 12px;
+}
+
+.hint, .distribution-detail {
+    font-size: 12px;
+    opacity: 0.7;
+}

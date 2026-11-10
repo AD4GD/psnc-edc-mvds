@@ -7,8 +7,8 @@ http:
   method: GET
   url: "{{transfer-endpoint}}/"
   headers:
-    - name: Authorization;
-      value: ""
+    - name: Authorization
+      value: "{{transfer-authorization}}"
   auth: inherit
 
 settings:

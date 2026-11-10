@@ -1,0 +1,35 @@
+info:
+  name: Count Assets with filter
+  type: http
+  seq: 11
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v3/assets/request/count"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "filterExpression": [
+          {
+            "@type": "Criterion",
+            "operandLeft": "dct:title",
+            "operandRight": "%users%",
+            "operator": "like"
+          }
+        ]
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

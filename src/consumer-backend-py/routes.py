@@ -1,5 +1,7 @@
 """The only layer that knows about `Request`, status codes and `HTTPException`."""
+import json
 import logging
+import re
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -26,7 +28,11 @@ INTERNAL_QUERY_PARAM_KEYS = {
     "participant",
     "folder",
     "assetcontenttype",
+    "distributions",
 }
+
+# the provider's distribution ids (src/edc-connector/extensions/dcat-distributions/README.md)
+DISTRIBUTION_ID = re.compile(r"^[A-Za-z0-9._~:-]{1,128}$")
 
 
 def _extract_requester_hint(
@@ -84,6 +90,29 @@ def _extract_asset_content_type(
     return None
 
 
+def _extract_distributions(request: Request, transfer_process: TransferProcessStarted) -> list:
+    """The bundle the dashboard asks for: a JSON list of {"id", "title", "mediaType"} in `distributions`."""
+    raw = request.query_params.get("distributions")
+    for callback in transfer_process.payload.callback_addresses:
+        raw = raw or dict(parse_qsl(urlparse(callback.uri).query)).get("distributions")
+    if not raw:
+        return []
+    try:
+        distributions = json.loads(raw)
+    except ValueError:
+        distributions = None
+    valid = isinstance(distributions, list) and all(
+        isinstance(d, dict) and isinstance(d.get("id"), str) and DISTRIBUTION_ID.match(d["id"]) for d in distributions
+    )
+    if not valid or len({d["id"] for d in distributions}) != len(distributions):
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "INVALID_DISTRIBUTIONS",
+                    "message": 'distributions must be a JSON list of {"id", "title", "mediaType"} with distinct valid ids'},
+        )
+    return [{"id": d["id"], "title": d.get("title"), "mediaType": d.get("mediaType")} for d in distributions]
+
+
 def _filter_proxy_query_params(request: Request) -> List[tuple]:
     return [
         (key, value)
@@ -113,6 +142,12 @@ async def edr_endpoint(request: Request, proxy_path: str = ""):
         )
 
     transfer_process_id = transfer_process.payload.transfer_process_id
+    distributions = _extract_distributions(request, transfer_process)
+    if distributions and proxy_path:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "INVALID_REQUEST", "message": "a bundle of distributions takes no proxy path"},
+        )
 
     log_phase(
         "callback_received",
@@ -138,6 +173,7 @@ async def edr_endpoint(request: Request, proxy_path: str = ""):
     task.proxy_query_params = proxy_query_params
     task.requester_folder = requester_folder
     task.declared_content_type = _extract_asset_content_type(request, transfer_process)
+    task.distributions = distributions
 
     await pump_queue.put(task)
 
@@ -152,7 +188,8 @@ async def download_transferred_object(transfer_process_id: str):
     """302 to a presigned GET; bytes never pass through this service.
 
     Redirecting gives the browser range requests and its own download indicator.
-    Not cached, because the signature expires.
+    Not cached, because the signature expires. A bundle answers 200 with a presigned
+    GET for its manifest and for every stored file instead.
     """
     task = await registry.get_by_transfer_process_id(transfer_process_id)
     if task is None:
@@ -160,6 +197,14 @@ async def download_transferred_object(transfer_process_id: str):
             status_code=404,
             detail={"code": "NOT_FOUND", "message": "no job for this transferProcessId"},
         )
+    if task.distributions and task.state == TaskState.COMPLETED:
+        try:
+            files = [{**entry, "url": presign_get(entry["objectKey"]) if entry["objectKey"] else None} for entry in task.files]
+            manifest = presign_get(task.manifest_key)
+        except ConfigurationError as exc:
+            logger.error("Cannot sign a download URL: %s", exc)
+            raise HTTPException(status_code=500, detail="S3 endpoint is not configured")
+        return JSONResponse({"manifest": manifest, "files": files}, headers={"Cache-Control": "no-store"})
     if task.state != TaskState.COMPLETED or not task.object_key:
         raise HTTPException(
             status_code=409,

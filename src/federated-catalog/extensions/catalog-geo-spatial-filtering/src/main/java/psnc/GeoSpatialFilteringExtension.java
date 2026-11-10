@@ -50,7 +50,7 @@ public class GeoSpatialFilteringExtension implements ServiceExtension {
 
     @Setting(key = "edc.catalog.query.geo.default.path",
             description = "Metadata path of the dataset location used when a geo: criterion has a blank left operand",
-            defaultValue = "metadata.dct:spatial")
+            defaultValue = "dct:spatial")
     private String defaultGeometryPath;
 
     @Setting(key = "edc.sql.store.federatedcatalog.datasource",

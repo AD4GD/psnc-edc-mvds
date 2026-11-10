@@ -10,6 +10,6 @@ ENV HEALTH_CHECK_PORT=8080
 
 COPY src/shared-extensions/ /libs/
 COPY src/edc-connector/ /app/
-RUN build-edc
+RUN --mount=type=cache,target=/root/.gradle --mount=type=cache,target=/root/.m2 build-edc
 
 COPY docker/connector/config/* /app/config/

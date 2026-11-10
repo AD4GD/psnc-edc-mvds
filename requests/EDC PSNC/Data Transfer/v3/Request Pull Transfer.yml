@@ -16,11 +16,10 @@ http:
         "@context": {
           "@vocab": "https://w3id.org/edc/v0.0.1/ns/"
         },
-        "@type": "TransferRequestDto",
+        "@type": "TransferRequest",
         "counterPartyId": "{{COUNTERPARTY_DID}}",
         "counterPartyAddress": "{{COUNTERPARTY_DSP_URL}}",
         "contractId": "{{contract-agreement-id}}",
-        "assetId": "{{asset-id}}",
         "protocol": "dataspace-protocol-http:2025-1",
         "transferType": "HttpData-PULL"
       }

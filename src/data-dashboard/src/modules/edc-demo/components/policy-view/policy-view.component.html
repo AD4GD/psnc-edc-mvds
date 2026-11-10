@@ -28,7 +28,7 @@
     
     </div>
 
-  <div fxLayout="column" fxLayoutAlign="space-around stretch">
+  <div fxLayout="row wrap" fxLayoutAlign="start start">
     <mat-card *ngFor="let policyDef of paginationState.pagedList" class="policy-card">
       <mat-card-header>
         <mat-icon mat-card-avatar>attachment</mat-icon>
@@ -39,7 +39,7 @@
           matTooltipPosition="below"
           matTooltipClass="tooltip"
         >
-          {{policyDef.id}}
+          {{policyDef.privateProperties?.name || policyDef.id}}
         </mat-card-title>
       </mat-card-header>
 

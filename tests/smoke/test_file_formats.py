@@ -54,11 +54,10 @@ def offers(settings, participants, federated_catalog, run_id):
     published = {}
     try:
         for provider, name in CASES:
-            asset_id = f"smoke-{run_id}-{provider}-{name}"
             fmt = FORMATS[name]
-            participants[provider].publish(asset_id, f"{settings['formats_base_url']}/{fmt.source}",
-                                           content_type=fmt.declared)
-            published[provider, name] = asset_id
+            published[provider, name] = participants[provider].publish(
+                f"smoke-{run_id}-{provider}-{name}", f"{settings['formats_base_url']}/{fmt.source}",
+                content_type=fmt.declared)
         timeout = settings["timeouts"]["catalog_seconds"]
         yield {case: federated_catalog.find_offer(asset_id, timeout) for case, asset_id in published.items()}
     finally:

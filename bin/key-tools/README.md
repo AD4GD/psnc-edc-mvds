@@ -1,77 +1,75 @@
-# iShare Key Tools
+# iSHARE Key Tools
 
-Helper scripts for preparing and uploading iSHARE key and certificates to Vault.
+Preparing an iSHARE key and certificate for a party and uploading them to Vault.
 
-## Files
+- `upload_private_key_to_vault.py` - splits a combined PEM (private key + certificate chain) into
+  the Vault KV v2 secrets `ishare-private-key` and `ishare-certificate-chain` (field `content`)
+- `requirements.txt` - Python dependencies (`hvac`)
 
-- `upload_private_key_to_vault.py`  
-  Parses a combined PEM file (private key + certificate chain) and stores:
-  - Private key → Vault KV v2 `ishare-private-key` (`content` field)
-  - Certificate chain → Vault KV v2 `ishare-certificate-chain` (`content` field)
+Requirements: Python 3.10+, `pip install -r requirements.txt`, OpenSSL 3.x.
 
-- `requirements.txt`  
-  Python dependencies (`hvac`).
-
-## Requirements
-
-- Python 3.10+
-- `pip install -r requirements.txt`
-- `openssl` in PATH
-
-## Full workflow
-
-### Step 1 — Obtain certificate and convert to PEM
-
-The certificate can be obtained in two ways:
-
-- **Test iSHARE CA** — via [EJBCA enrollment](https://ca7.isharetest.net:8442/ejbca/ra/enrollmakenewrequest.xhtml) (based on CSR)
-- **Production eIDAS CA** — from a trusted certificate service provider
-
-In both cases you receive a `.p12` file (PKCS#12) with a password. Convert to combined PEM (key + all certificates):
+## 1. Key and CSR
 
 ```bash
-openssl pkcs12 -in cert.p12 -out combined.pem -nodes -legacy -password pass:password
+openssl req -new -newkey rsa:4096 -nodes -keyout private.key -out request.csr \
+  -subj "/CN=Edwin Staging/O=Edwin Staging/C=PL/organizationIdentifier=EORIPL55000002"
 ```
 
-> The `-legacy` flag is required for OpenSSL 3.x — P12 uses the deprecated RC2-40-CBC algorithm.
+The party id must be in the subject (`organizationIdentifier=EORI<CC><number>` or
+`serialNumber=EU.EORI.<CC><number>`): the Participant Registry rejects `/connect/token` with
+`unauthorized` for a certificate without it.
 
-### Step 2 — Upload combined PEM to Vault
+The Onboarding Portal prepends `EU.EORI.` to the id typed in: `PL55000002` becomes
+`EU.EORI.PL55000002`, while `EORIPL55000002` becomes `EU.EORI.EORIPL55000002` (the SAGE staging
+parties are registered that way). Everywhere below, use the party id exactly as the registry shows it.
 
-The script parses the file and stores two secrets in Vault KV v2:
+## 2. Certificate
+
+- Test: [iSHARE test CA (EJBCA)](https://ca7.isharetest.net:8442/ejbca/ra/enrollmakenewrequest.xhtml),
+  enroll with `request.csr`, download the certificate with its chain as PEM, save it as `cert.pem`
+- Production: an eIDAS e-seal from a trusted provider
+
+The folder then holds `private.key`, `request.csr` and `cert.pem`.
+
+## 3. PKCS#12 and full chain
 
 ```bash
-export VAULT_ADDR="http://localhost:8200"
+openssl pkcs12 -export -inkey private.key -in cert.pem -out sage.p12 -name sage -passout pass:<password>
+openssl pkcs12 -in sage.p12 -out fullchain.pem -nodes -passin pass:<password>
+```
+
+`fullchain.pem` holds the key and the whole chain. A `.p12` from a CA (not built as above) may use
+RC2-40, which OpenSSL 3 reads only with `-legacy`.
+
+Check that the key matches the certificate (both lines identical):
+
+```bash
+openssl x509 -in cert.pem -noout -pubkey | openssl sha256
+openssl pkey -in private.key -pubout | openssl sha256
+```
+
+## 4. Where it goes
+
+**Connector, federated catalog (own runtime):** upload `fullchain.pem` to the runtime's Vault.
+
+```bash
+export VAULT_ADDR="https://<vault>"
 export VAULT_TOKEN="<token>"
-
-python upload_private_key_to_vault.py \
-  --combined-file ./combined.pem \
-  --mount-point secret
+python upload_private_key_to_vault.py --combined-file ./fullchain.pem --mount-point secret
 ```
 
-With explicit parameters:
+and set the party id in the runtime's vars (`deployment/vars/...`):
 
-```bash
-python upload_private_key_to_vault.py \
-  --vault-url "http://localhost:8200" \
-  --vault-token "<token>" \
-  --combined-file ./combined.pem \
-  --key-secret-path ishare-private-key \
-  --cert-secret-path ishare-certificate-chain \
-  --mount-point secret
+```yaml
+ISHARE_CLIENT_ID: EU.EORI.EORIPL55000002
+ISHARE_PR_ISS: EU.EORI.EORIPL55000002
+ISHARE_VAULT_KEY_SECRET: ishare-private-key
+ISHARE_VAULT_CERT_SECRET: ishare-certificate-chain
 ```
 
-After execution in Vault:
+**Participant of a virtual connector:** the participant uploads `sage.p12` (with its password) in
+the dataspace portal, iSHARE identity section. The hub stores it in the virtual connector's Vault;
+the same upload replaces an expiring certificate. Fill in the party id field: without it the hub
+takes the bare `organizationIdentifier` (`EORIPL55000003`), which the registry does not know.
 
-| Vault path | Field | Content |
-|-----------|-------|---------|
-| `ishare-private-key` | `content` | Private key in PEM format |
-| `ishare-certificate-chain` | `content` | All certificates in PEM format (concatenated) |
-
-### Step 3 — Connector configuration
-
-In `configuration.properties`:
-
-```properties
-ishare.vault.key.secret=ishare-private-key
-ishare.vault.cert.secret=ishare-certificate-chain
-```
+`*.pem` is git-ignored here; never commit keys or `.p12` files.

@@ -31,7 +31,7 @@ import static java.util.stream.Collectors.joining;
  * <ul>
  *   <li>{@code geo:intersects | geo:within | geo:covers | geo:coversPoint}: the dataset's geometries against a
  *   WKT area (PostGIS, via {@code edc_fc_geo_match});</li>
- *   <li>{@code json:eq | json:like}: a value inside a dataset property, e.g. {@code metadata.dcat:keyword};</li>
+ *   <li>{@code json:eq | json:like}: a value inside a dataset property, e.g. {@code dcat:keyword};</li>
  *   <li>{@code text:contains}: free text in the dataset id and property values, or the provider's id and address;</li>
  *   <li>{@code page:datasets}: not a filter, it makes {@code limit}/{@code offset} page datasets instead of catalogs.</li>
  * </ul>
@@ -169,8 +169,11 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
             statement.addWhereClause(whereClause.sql(), whereClause.parameters().toArray());
         }
 
-        var orderBy = pagedByDataset ? datasetOrderClause(querySpec) : createOrderByClause(querySpec);
-        orderBy.ifPresent(statement::addWhereClause);
+        if (pagedByDataset) {
+            addDatasetOrder(statement, querySpec);
+        } else {
+            createOrderByClause(querySpec).ifPresent(statement::addWhereClause);
+        }
 
         monitor.debug(() -> "Dataset-filtering catalog query: " + statement.getQueryAsString());
         return statement;
@@ -223,14 +226,28 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
                 TABLE_ALIAS, getCatalogColumn(), getFederatedCatalogTable(), DATASETS_FIELD, PARSED_ALIAS);
     }
 
-    // dataset id first, so pages run through all providers' datasets in one stable order
-    private Optional<String> datasetOrderClause(QuerySpec querySpec) {
-        if (querySpec.getSortField() != null) {
-            throw new IllegalArgumentException(format("Sorting by '%s' cannot be combined with %s: datasets are ordered by id",
-                    querySpec.getSortField(), PAGE_DATASETS));
+    // by a dataset property (prefix:term or full IRI) when asked, then by dataset id, so pages run through all
+    // providers' datasets in one stable order; datasets without the property come last in ASC
+    private void addDatasetOrder(SqlQueryStatement statement, QuerySpec querySpec) {
+        var tieBreak = format("elem ->> 'id', %1$s.head ->> 'participantId', %2$s.%3$s", PARSED_ALIAS, TABLE_ALIAS, getIdColumn());
+        var sortField = querySpec.getSortField();
+        if (sortField == null) {
+            statement.addWhereClause("TRUE ORDER BY " + tieBreak);
+            return;
         }
-        return Optional.of(format("TRUE ORDER BY elem ->> 'id', %1$s.head ->> 'participantId', %2$s.%3$s",
-                PARSED_ALIAS, TABLE_ALIAS, getIdColumn()));
+        if (sortField.equals(DATASETS_FIELD) || sortField.startsWith(DATASETS_FIELD + ".") ||
+                sortField.equals(DATA_SERVICES_FIELD) || sortField.startsWith(DATA_SERVICES_FIELD + ".")) {
+            throw new IllegalArgumentException(format(
+                    "Sorting by '%s' cannot be combined with %s: use a dataset property such as edc:name", sortField, PAGE_DATASETS));
+        }
+        var direction = querySpec.getSortOrder() == SortOrder.DESC ? "DESC" : "ASC";
+        if (sortField.equals("id")) {
+            statement.addWhereClause("TRUE ORDER BY elem ->> 'id' " + direction
+                    + format(", %s.head ->> 'participantId', %s.%s", PARSED_ALIAS, TABLE_ALIAS, getIdColumn()));
+            return;
+        }
+        var path = "{\"properties\",\"" + pathResolver.expandKey(sortField).replace("\\", "\\\\").replace("\"", "\\\"") + "\"}";
+        statement.addWhereClause(format("TRUE ORDER BY elem #>> ?::text[] %s, %s", direction, tieBreak), path);
     }
 
     private void addGeoPredicate(Criterion criterion, List<String> predicates, List<Object> parameters) {
@@ -263,7 +280,7 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
         }
         if (criterion.getOperandLeft() == null || criterion.getOperandLeft().toString().isBlank()) {
             throw new IllegalArgumentException(format(
-                    "Operator '%s' requires a metadata path as left operand, e.g. 'metadata.dcat:keyword'", criterion.getOperator()));
+                    "Operator '%s' requires a metadata path as left operand, e.g. 'dcat:keyword'", criterion.getOperator()));
         }
         if (criterion.getOperandRight() == null) {
             throw new IllegalArgumentException(format("Operator '%s' requires a non-null right operand", criterion.getOperator()));

@@ -42,6 +42,10 @@ class TransferTask:
     proxy_query_params: list = field(default_factory=list)
     requester_folder: str = ""
     declared_content_type: Optional[str] = None
+    # a bundle: the distributions to fetch, then one entry per stored file
+    distributions: list = field(default_factory=list)
+    files: Optional[list] = None
+    manifest_key: Optional[str] = None
     _progress_lock: object = field(default_factory=threading.Lock, repr=False)
 
     def touch(self) -> None:
@@ -64,7 +68,7 @@ class TransferTask:
         error = None
         if self.state == TaskState.FAILED:
             error = {"code": self.error_code, "message": self.error_message}
-        return {
+        status = {
             "transferProcessId": self.transfer_process_id,
             "participantId": self.tenant,
             "state": self.state.value,
@@ -76,6 +80,14 @@ class TransferTask:
             "createdAt": self.created_at,
             "updatedAt": self.updated_at,
         }
+        if self.distributions:
+            status["manifestKey"] = self.manifest_key
+            status["files"] = self.files
+            files = self.files or []
+            failed = sum(1 for entry in files if entry["status"] == "FAILED")
+            status["filesFailed"] = failed
+            status["partial"] = 0 < failed < len(files)
+        return status
 
 
 class TransferRegistry:

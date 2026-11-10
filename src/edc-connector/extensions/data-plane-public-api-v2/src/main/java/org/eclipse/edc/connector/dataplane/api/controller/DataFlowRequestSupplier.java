@@ -38,11 +38,11 @@ public class DataFlowRequestSupplier implements BiFunction<ContainerRequestConte
     /**
      * Put all properties of the incoming request (method, request body, query params...) into a map.
      */
-    private static Map<String, String> createProps(ContainerRequestContextApi contextApi) {
+    private static Map<String, String> createProps(ContainerRequestContextApi contextApi, String path) {
         var props = new HashMap<String, String>();
         props.put(METHOD, contextApi.method());
         props.put(QUERY_PARAMS, contextApi.queryParams());
-        props.put(PATH, contextApi.path());
+        props.put(PATH, path);
         Optional.ofNullable(contextApi.mediaType())
                 .ifPresent(mediaType -> {
                     props.put(MEDIA_TYPE, mediaType);
@@ -57,13 +57,19 @@ public class DataFlowRequestSupplier implements BiFunction<ContainerRequestConte
      * @param contextApi  Api for accessing request properties.
      * @param dataAddress Source data address.
      * @return DataFlowRequest
+     * @throws DistributionSelector.SelectionException when the path selects nothing
      */
     @Override
     public DataFlowStartMessage apply(ContainerRequestContextApi contextApi, DataAddress dataAddress) {
-        var props = createProps(contextApi);
+        var selection = DistributionSelector.select(contextApi.path(), dataAddress);
+        var props = createProps(contextApi, selection.path());
+        if (DistributionSelector.flag(selection.source(), "proxyQueryParams", false)) {
+            var providerQuery = SourceQuery.of(selection.source().getStringProperty("baseUrl"));
+            props.put(QUERY_PARAMS, SourceQuery.merge(providerQuery, contextApi.queryParams()));
+        }
         return DataFlowStartMessage.Builder.newInstance()
                 .processId(UUID.randomUUID().toString())
-                .sourceDataAddress(dataAddress)
+                .sourceDataAddress(selection.source())
                 .flowType(FlowType.PULL) // if a request hits the public DP API, we can assume a PULL transfer
                 .destinationDataAddress(DataAddress.Builder.newInstance()
                         .type(AsyncStreamingDataSink.TYPE)

@@ -48,7 +48,7 @@ import static org.mockito.Mockito.when;
  */
 class CountApiRoutingTest {
 
-    private static final List<String> ENTITIES = List.of("assets", "policydefinitions", "contractdefinitions", "contractagreements");
+    private static final List<String> ENTITIES = List.of("assets", "policydefinitions", "contractdefinitions", "contractagreements", "transferprocesses");
 
     private final ManagementCounter counter = mock(ManagementCounter.class);
     private ApplicationHandler handler;

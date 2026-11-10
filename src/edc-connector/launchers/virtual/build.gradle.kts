@@ -41,6 +41,8 @@ dependencies {
     runtimeOnly(project(":extensions:data-plane-oauth2-access-token"))
     runtimeOnly(project(":extensions:psnc-policy-engine"))
     implementation(project(":extensions:catalog-proxy"))
+    runtimeOnly(project(":extensions:asset-write"))
+    runtimeOnly(project(":extensions:dcat-distributions"))
 
     // iShare participant registry integration
     implementation(libs.psnc.ishare.core)

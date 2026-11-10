@@ -22,11 +22,16 @@ DATA_SOURCE_ADDRESS="http://data-source:5000"
 HEADERS="-H x-api-key:edc -H Content-Type:application/json"
 RETURN_CODE='--write-out %{http_code}\n -o /dev/null'
 RETURN_SIZE='--write-out %{size_download}\n -o /dev/null'
-# IDs
+# Names; the connector generates the ids (ASSET_ID, POLICY_ID and CONTRACT_DEF_ID are read from the create responses)
 UUID=$(uuidgen)
-ASSET_ID="asset-$UUID"
-POLICY_ID="policy-$UUID"
-CONTRACT_DEF_ID="contract-definition-$UUID"
+ASSET_NAME="asset-$UUID"
+POLICY_NAME="policy-$UUID"
+CREATED_BODY=$(mktemp)
+
+# POST <url> <payload>: prints the HTTP status, leaves the response body in $CREATED_BODY
+function create() {
+	curl -s -X POST --write-out '%{http_code}' -o "$CREATED_BODY" $HEADERS "$1" -d "$2"
+}
 
 urls_to_download=("formats/csv" "formats/text" "formats/html" "formats/binary" "formats/file" "formats/stream")
 
@@ -53,13 +58,11 @@ done
 # Asset upload
 log "=== Add asset ==="
 ASSET_PAYLOAD=$(jq -n \
-	--arg id "$ASSET_ID" \
-	--arg properties_name "$ASSET_ID" \
+	--arg properties_name "$ASSET_NAME" \
 	--arg properties_contenttype "application/json" \
 	--arg baseUrl "$DATA_SOURCE_ADDRESS" \
 	'{
 		"@context" : { "edc" : "https://w3id.org/edc/v0.0.1/ns/" },
-		"@id" : $id,
 		"properties" : {
 			"name" : $properties_name,
 			"contenttype" : $properties_contenttype,
@@ -78,16 +81,17 @@ ASSET_PAYLOAD=$(jq -n \
 		},
 		"dataAddress" : {
 			"type" : "HttpData",
-			"name" : $id,
+			"name" : $properties_name,
 			"proxyPath" : "true",
 			"proxyQueryParams" : "true",
 			"baseUrl" : $baseUrl
 		},
 	}')
-ASSET_RES=$(curl -s -X POST $RETURN_CODE $HEADERS "$PROVIDER_MANAGEMENT/v3/assets" -d "$ASSET_PAYLOAD")
+ASSET_RES=$(create "$PROVIDER_MANAGEMENT/v3/assets" "$ASSET_PAYLOAD")
 
-if [[ $ASSET_RES -eq 200 ]] || [[ $ASSET_RES -eq 409 ]] ; then
-	log "=== Asset added successfully ==="
+if [[ $ASSET_RES -eq 200 ]] ; then
+	ASSET_ID=$(jq -r '.["@id"]' "$CREATED_BODY")
+	log "=== Asset added successfully: $ASSET_ID ==="
 	log $ASSET_RES
 else
 	log "[ERROR] Unable to add asset! Response code: $ASSET_RES"
@@ -97,13 +101,13 @@ fi
 # Policy addition
 log "=== Add policy ==="
 POLICY_PAYLOAD=$(jq -n \
-	--arg id "$POLICY_ID" \
+	--arg name "$POLICY_NAME" \
 	'{
 		"@context": {
 			"edc" : "https://w3id.org/edc/v0.0.1/ns/",
 			"odrl" : "http://www.w3.org/ns/odrl/2/",
 		},
-		"@id" : $id,
+		"privateProperties" : { "name" : $name },
 		"policy" : {
 			"@context" : "http://www.w3.org/ns/odrl.jsonld",
 			"@type" : "Set",
@@ -112,9 +116,10 @@ POLICY_PAYLOAD=$(jq -n \
 			"odrl:obligation": [],
 		},
 	}')
-POLICY_RES=$(curl -s -X POST $RETURN_CODE $HEADERS "${PROVIDER_MANAGEMENT}/v3/policydefinitions" -d "$POLICY_PAYLOAD")
-if [[ $POLICY_RES -eq 200 ]] || [[ $POLICY_RES -eq 409 ]] ; then
-	log "=== Policy added successfully ==="
+POLICY_RES=$(create "${PROVIDER_MANAGEMENT}/v3/policydefinitions" "$POLICY_PAYLOAD")
+if [[ $POLICY_RES -eq 200 ]] ; then
+	POLICY_ID=$(jq -r '.["@id"]' "$CREATED_BODY")
+	log "=== Policy added successfully: $POLICY_ID ==="
 	log $POLICY_RES
 else
 	log "[ERROR] Unable to add asset! Response code: $POLICY_RES"
@@ -124,14 +129,12 @@ fi
 # Contract definition addition
 log "=== Add contract definition ==="
 CONTRACT_DEF_PAYLOAD=$(jq -n \
-	--arg cdef_id "$CONTRACT_DEF_ID" \
 	--arg policy_id "$POLICY_ID" \
 	--arg asset_id "$ASSET_ID" \
 	--arg edc_context "https://w3id.org/edc/v0.0.1/ns/" \
 	--arg operandLeft "https://w3id.org/edc/v0.0.1/ns/id" \
 	'{
 		"@context" : { "edc" : "https://w3id.org/edc/v0.0.1/ns/" },
-		"@id" : $cdef_id,
 		"accessPolicyId" : $policy_id,
 		"contractPolicyId" : $policy_id,
 		"assetsSelector" : [
@@ -142,9 +145,10 @@ CONTRACT_DEF_PAYLOAD=$(jq -n \
 			}
 		],
 	}')
-CDEF_RES=$(curl -s -X POST $RETURN_CODE $HEADERS "$PROVIDER_MANAGEMENT/v3/contractdefinitions" -d "$CONTRACT_DEF_PAYLOAD")
-if [[ $CDEF_RES -eq 200 ]] || [[ $CDEF_RES -eq 409 ]] ; then
-	log "=== Contract definition added successfully ==="
+CDEF_RES=$(create "$PROVIDER_MANAGEMENT/v3/contractdefinitions" "$CONTRACT_DEF_PAYLOAD")
+if [[ $CDEF_RES -eq 200 ]] ; then
+	CONTRACT_DEF_ID=$(jq -r '.["@id"]' "$CREATED_BODY")
+	log "=== Contract definition added successfully: $CONTRACT_DEF_ID ==="
 	log $CDEF_RES
 else
 	log "[ERROR] Unable to add asset! Response code: $CDEF_RES"

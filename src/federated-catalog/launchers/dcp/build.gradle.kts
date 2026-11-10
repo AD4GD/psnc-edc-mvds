@@ -24,6 +24,10 @@ dependencies {
 
     // Custom PSNC extensions / shared libs
     implementation(project(":extensions:catalog-node-management-api"))
+    // tolerant JsonObject -> Dataset; must be on the classpath in both persistence modes
+    runtimeOnly(project(":extensions:catalog-distribution-hardening"))
+    // compact catalogs in the query API responses
+    runtimeOnly(project(":extensions:catalog-response-context"))
     implementation(libs.psnc.dcp.impl)
     implementation(libs.psnc.auth.composite)
 

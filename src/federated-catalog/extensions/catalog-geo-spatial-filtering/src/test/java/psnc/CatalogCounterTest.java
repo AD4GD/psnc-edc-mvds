@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 class CatalogCounterTest {
 
     private final PostGisDialectStatements statements = new PostGisDialectStatements(
-            new Monitor() { }, new JsonLdPathResolver(Map.of()), "metadata.dct:spatial");
+            new Monitor() { }, new JsonLdPathResolver(Map.of()), "dct:spatial");
 
     @Test
     void countSql_countsAllRowsTheQueryPagesThrough() {

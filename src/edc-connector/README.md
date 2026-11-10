@@ -73,6 +73,8 @@ Built from this project:
 
 - `psnc-policy-engine` - the policy vocabulary: credential-aware constraint functions registered with the policy engine, see its [README](extensions/psnc-policy-engine/README.md)
 - `catalog-proxy` - `POST /api/catalog-proxy/catalog/request` on its own web context
+- `asset-write` - default JSON-LD `@context` (`dcat`, `dct`, ...) and validation of the DCAT distribution model for asset writes on the management API, see its [README](extensions/asset-write/README.md)
+- `dcat-distributions` - the DSP catalog advertises each source distribution of an asset per transfer type, see its [README](extensions/dcat-distributions/README.md)
 - `participant-context-config-seed` - writes the runtime's participant context configuration into the SQL store at boot, see [Launchers](#launchers)
 - `data-plane-public-api-v2` - public data plane endpoint that executes requests against the data source
 - `data-plane-oauth2-access-token` - `data-plane-http-oauth2` variant with password-grant support

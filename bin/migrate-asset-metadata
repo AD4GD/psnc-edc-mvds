@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Migrates assets from the nested `metadata` property to the flat DCAT distribution model (DEM-798).
+
+Dry run by default; --apply writes, after saving the original assets to a backup file.
+Model: src/edc-connector/extensions/dcat-distributions/README.md.
+"""
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src" / "notebooks"))
+from dataspace_apis import (  # noqa: E402
+    MANAGEMENT_CONTEXT, as_list, dcat_record_asset, jsonld_value, keycloak_login, list_assets, management_base,
+)
+import requests  # noqa: E402
+
+LEGACY_PROPERTIES = ("metadata", "baseUrl", "proxyPath", "proxyQueryParams")
+# GET compacts only dcat: and dct:; the record helpers match the other prefixes too, and the connector's
+# default @context (DEM-805) expands them again
+PREFIXES = {
+    "http://www.w3.org/ns/dcat#": "dcat:", "http://purl.org/dc/terms/": "dct:", "http://xmlns.com/foaf/0.1/": "foaf:",
+    "http://www.w3.org/ns/adms#": "adms:", "http://www.w3.org/ns/locn#": "locn:", "http://www.w3.org/ns/prov#": "prov:",
+    "http://www.w3.org/2004/02/skos/core#": "skos:", "http://www.opengis.net/ont/geosparql#": "gsp:",
+    "http://www.w3.org/2006/vcard/ns#": "vcard:", "https://stacspec.org/terms/": "stac:",
+}
+
+
+def compact_keys(value):
+    if isinstance(value, list):
+        return [compact_keys(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    return {compact_iri(key): compact_keys(item) for key, item in value.items()}
+
+
+def compact_iri(key: str) -> str:
+    for namespace, prefix in PREFIXES.items():
+        if key.startswith(namespace):
+            return prefix + key.removeprefix(namespace)
+    return key
+
+
+def all_assets(management: str, headers) -> list:
+    assets, page = [], 500
+    while True:
+        response = list_assets(management, headers, limit=page, offset=len(assets))
+        response.raise_for_status()
+        batch = as_list(response.json())
+        assets += batch
+        if len(batch) < page:
+            return assets
+
+
+def aligned_name(properties: dict):
+    """The properties with name and dct:title the same (the title wins, as the connector's write filter does), and
+    what changed; None when they already agree or neither is there."""
+    title = jsonld_value(properties.get("dct:title"))
+    name = properties.get("name")
+    if title and name != title:
+        return {**properties, "name": title}, "name=dct:title" if name else "+name"
+    if name and not title:
+        return {**properties, "dct:title": name}, "+dct:title"
+    return None
+
+
+def aligned_asset(asset: dict):
+    """The PUT body for an asset whose name and dct:title differ or lack one, and the change; None otherwise."""
+    result = aligned_name(asset.get("properties", {}))
+    if not result:
+        return None
+    properties, change = result
+    data_address = {key: value for key, value in asset.get("dataAddress", {}).items() if key != "@type"}
+    return {"@context": MANAGEMENT_CONTEXT, "@type": "Asset", "@id": asset["@id"],
+            "properties": properties, "dataAddress": data_address}, [change]
+
+
+def migrated(asset: dict, proxy_path: str):
+    """The PUT body of the asset in the new model and a summary of the changes, or None when nothing is legacy."""
+    properties = asset.get("properties", {})
+    legacy = [key for key in LEGACY_PROPERTIES if key in properties]
+    if not legacy:
+        return aligned_asset(asset)
+    changes = [f"-{key}" for key in legacy]
+    kept = {key: value for key, value in properties.items() if key not in LEGACY_PROPERTIES}
+    flat = dcat_record_asset(compact_keys(properties.get("metadata") or {}))
+    flat_properties = {key: value for key, value in flat["properties"].items() if value is not None}
+    flat_properties.pop("name", None)
+    # the old uploader moved dct:title into name
+    if "dct:title" not in flat_properties and kept.get("name"):
+        flat_properties["dct:title"] = kept["name"]
+
+    data_address = {key: value for key, value in asset.get("dataAddress", {}).items() if key != "@type"}
+    if "distributionUrls" in flat["dataAddress"]:
+        urls = json.loads(data_address.get("distributionUrls") or "{}")
+        urls.update(json.loads(flat["dataAddress"]["distributionUrls"]))
+        data_address["distributionUrls"] = json.dumps(urls)
+        changes.append(f"+{len(flat_properties['dcat:distribution'])} distributions")
+        # the old uploader put the landing page into baseUrl, as the new one would
+        if "baseUrlDownloadable" not in data_address:
+            data_address["baseUrlDownloadable"] = "false"
+            changes.append("baseUrlDownloadable=false")
+    if proxy_path == "off" and data_address.get("proxyPath") != "false":
+        changes.append(f"proxyPath {data_address.get('proxyPath')}->false")
+        data_address["proxyPath"] = "false"
+
+    properties_after = {**flat_properties, **kept}
+    if aligned := aligned_name(properties_after):
+        properties_after, change = aligned
+        changes.append(change)
+
+    body = {"@context": MANAGEMENT_CONTEXT, "@type": "Asset", "@id": asset["@id"],
+            "properties": properties_after, "dataAddress": data_address}
+    return body, changes
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--management-url", required=True, help="e.g. https://connector.example/api/management")
+    parser.add_argument("--participant", default="", help="participant context id of a virtual connector (v5beta)")
+    parser.add_argument("--realm-url", required=True, help="Keycloak realm of the connector's management API")
+    parser.add_argument("--username", default="")
+    parser.add_argument("--client-id", default="data-space-users")
+    parser.add_argument("--proxy-path", required=True, choices=("keep", "off"),
+                        help="keep: the custom sub-path flag of migrated assets stays as it is; off: set it to false")
+    parser.add_argument("--apply", action="store_true", help="write the changes (default: dry run)")
+    parser.add_argument("--backup", default=f"assets-backup-{datetime.now():%Y%m%d-%H%M%S-%f}.json")
+    parser.add_argument("--show", action="store_true", help="print the new body of every migrated asset")
+    args = parser.parse_args()
+
+    management = management_base(args.management_url, args.participant)
+    headers = keycloak_login(args.realm_url, args.username, os.environ.get("MIGRATE_PASSWORD", ""),
+                             client_id=args.client_id)
+    assets = all_assets(management, headers)
+    plan = [(asset, result) for asset in assets if (result := migrated(asset, args.proxy_path))]
+    print(f"{len(assets)} assets, {len(plan)} to migrate")
+    for asset, (body, changes) in plan:
+        print(f"  {asset['@id']}  {asset['properties'].get('name', '')}: {', '.join(changes)}")
+        if args.show:
+            print(json.dumps(body, indent=2, ensure_ascii=False))
+    if not args.apply or not plan:
+        return
+
+    # the backup holds DataAddress secrets
+    backup = Path(args.backup)
+    backup.touch(mode=0o600, exist_ok=False)
+    backup.write_text(json.dumps([asset for asset, _ in plan], indent=2, ensure_ascii=False))
+    print(f"backup of {len(plan)} assets: {backup.resolve()}")
+
+    failed = 0
+    for asset, (body, _) in plan:
+        response = requests.put(f"{management}/assets", headers=headers, data=json.dumps(body))
+        if response.status_code >= 300:
+            failed += 1
+            print(f"  FAILED {asset['@id']}: {response.status_code} {response.text[:500]}")
+    print(f"migrated {len(plan) - failed}, failed {failed}")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

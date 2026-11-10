@@ -14,6 +14,7 @@ import static pl.psnc.edc.extension.textsearch.ManagementCounter.ASSETS;
 import static pl.psnc.edc.extension.textsearch.ManagementCounter.CONTRACT_AGREEMENTS;
 import static pl.psnc.edc.extension.textsearch.ManagementCounter.CONTRACT_DEFINITIONS;
 import static pl.psnc.edc.extension.textsearch.ManagementCounter.POLICY_DEFINITIONS;
+import static pl.psnc.edc.extension.textsearch.ManagementCounter.TRANSFER_PROCESSES;
 
 /**
  * Totals of the v3 queries, at {@code /v3/<entity>/request/count}. One resource per entity, with the entity spelled
@@ -32,7 +33,7 @@ public abstract class CountApiV3Controller {
 
     public static List<CountApiV3Controller> resources(CountRequests requests) {
         return List.of(new Assets(requests), new PolicyDefinitions(requests), new ContractDefinitions(requests),
-                new ContractAgreements(requests));
+                new ContractAgreements(requests), new TransferProcesses(requests));
     }
 
     @POST
@@ -67,6 +68,13 @@ public abstract class CountApiV3Controller {
     public static class ContractAgreements extends CountApiV3Controller {
         ContractAgreements(CountRequests requests) {
             super(CONTRACT_AGREEMENTS, requests);
+        }
+    }
+
+    @Path("/v3/" + TRANSFER_PROCESSES + "/request/count")
+    public static class TransferProcesses extends CountApiV3Controller {
+        TransferProcesses(CountRequests requests) {
+            super(TRANSFER_PROCESSES, requests);
         }
     }
 }

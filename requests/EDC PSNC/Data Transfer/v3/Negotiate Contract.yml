@@ -21,7 +21,8 @@ http:
               "@type": "Offer",
               "assigner": "{{COUNTERPARTY_DID}}",
               "target": "{{asset-id}}",
-              "permission": []
+              "permission": [{ "action": "use" }],
+              "prohibition": [{ "action": "use" }]
           }
       }
   auth: inherit

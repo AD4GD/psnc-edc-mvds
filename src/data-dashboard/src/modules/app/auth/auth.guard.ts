@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { OAuthService } from 'angular-oauth2-oidc';
 import { AppConfigService } from '../app-config.service';
+import { AuthSessionService } from './auth-session.service';
 
 const clearUrlFromKeycloakParams = () => {
   setTimeout(() => {
@@ -25,10 +26,7 @@ export const authGuard: CanActivateFn = async (route: ActivatedRouteSnapshot, st
   const oauthService = inject(OAuthService);
   const router = inject(Router);
 
-  await oauthService.loadDiscoveryDocumentAndTryLogin();
-
-  console.log(oauthService.getAccessToken());
-  console.log(oauthService.getIdentityClaims());
+  await inject(AuthSessionService).tryLogin();
 
   if (oauthService.hasValidAccessToken()) {
     clearUrlFromKeycloakParams();

@@ -14,6 +14,10 @@ import { Observable, Subject, Subscription, forkJoin, of } from 'rxjs';
 import { debounceTime, distinctUntilChanged, takeUntil } from 'rxjs/operators';
 import { textSearchCriteria } from '../../../management-api-client/common/query';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
+import { asList } from '../asset-editor-dialog/asset-distributions';
+
+// the asset's own fields, not its DCAT metadata
+const NON_METADATA_PROPERTIES = ['id', 'name', 'version', 'contenttype', 'metadata', 'baseUrl', 'proxyPath', 'proxyQueryParams'];
 
 
 @Component({
@@ -58,7 +62,7 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
         ...search,
         limit: pageSize + 1,   // one extra to detect a next page when the connector cannot count
         offset: pageIndex * pageSize,
-        sortField: 'id',
+        sortField: 'edc:name',   // ids are generated, so sorting by id is no order for the user
       }),
       this.assetService.countAssets(search),
     ]).subscribe({
@@ -218,10 +222,23 @@ export class AssetViewerComponent implements OnInit, OnDestroy {
   }
 
   findMetadataForAsset(asset: any) {
-    // v5beta returns plain "metadata" key; fall back to old expanded JSON-LD key
-    return asset.properties?.['metadata']
-      ?? asset.properties?.[METADATA_CONTEXT]?.[0]
-      ?? null;
+    const { optionalValue, ...properties } = asset.properties ?? {};
+    // an asset from before the distribution model nests its record under "metadata"
+    const legacy = properties['metadata'] ?? properties[METADATA_CONTEXT]?.[0] ?? {};
+    return {
+      ...legacy,
+      ...Object.fromEntries(Object.entries(properties).filter(([key]) => !NON_METADATA_PROPERTIES.includes(key))),
+    };
+  }
+
+  /** The flag from the dataAddress, or from the properties of an asset from before the distribution model. */
+  flag(asset: any, name: string, defaultValue: boolean): boolean {
+    const value = asset.dataAddress.optionalValue('edc', name) ?? asset.properties.optionalValue('edc', name);
+    return value === null || value === undefined ? defaultValue : this.isAllowed(value);
+  }
+
+  distributionCount(asset: any): number {
+    return asList(asset.properties.optionalValue('dcat', 'dcat:distribution')).length;
   }
 
   /**

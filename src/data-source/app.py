@@ -1,4 +1,5 @@
 import csv
+import gzip
 import os
 import struct
 import zipfile
@@ -52,6 +53,50 @@ async def get_data(extra_path: str, request: Request):
 
     # Return JSON response showing request data
     return {"extra_path": extra_path, "query_params": query_params, "headers": headers}
+
+
+# Byte i of /ranges/{size} is i % 256, so a test can check any range it gets back
+@app.get("/ranges/{size}")
+async def get_ranges(size: int, requested: str = Header(default=None, alias="Range")):
+    body = bytes(i % 256 for i in range(size))
+    headers = {"Accept-Ranges": "bytes", "ETag": f'"ranges-{size}"'}
+    if not requested:
+        return Response(content=body, media_type="application/octet-stream", headers=headers)
+    start, _, end = requested.removeprefix("bytes=").partition("-")
+    if not start:  # bytes=-n: the last n bytes
+        start, end = max(size - int(end), 0), str(size - 1)
+    start, end = int(start), min(int(end) if end else size - 1, size - 1)
+    if start >= size or start > end:
+        return Response(status_code=416, headers={**headers, "Content-Range": f"bytes */{size}"})
+    return Response(content=body[start:end + 1], status_code=206, media_type="application/octet-stream",
+                    headers={**headers, "Content-Range": f"bytes {start}-{end}/{size}"})
+
+
+# Gzip-encoded when the client accepts it, like a web server with compression on
+@app.get("/gzip/{size}")
+async def get_gzip(size: int, accept_encoding: str = Header(default="")):
+    body = bytes(i % 256 for i in range(size))
+    if "gzip" in accept_encoding:
+        return Response(content=gzip.compress(body), media_type="application/octet-stream", headers={"Content-Encoding": "gzip"})
+    return Response(content=body, media_type="application/octet-stream")
+
+
+# PUSH destination for tests: keeps the last body sent to each key, in memory
+received: dict[str, tuple[bytes, str]] = {}
+
+
+@app.post("/sink/{key:path}")
+async def receive(key: str, request: Request):
+    received[key] = (await request.body(), request.headers.get("content-type", "application/octet-stream"))
+    return Response(status_code=204)
+
+
+@app.get("/sink/{key:path}")
+async def sent(key: str):
+    if key not in received:
+        raise HTTPException(status_code=404, detail="nothing received under this key")
+    body, content_type = received[key]
+    return Response(content=body, media_type=content_type)
 
 
 # Keycloak-protected endpoint: rejects requests without a valid Keycloak bearer token.

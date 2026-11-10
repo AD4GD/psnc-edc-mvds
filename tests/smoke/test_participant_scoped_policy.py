@@ -28,13 +28,11 @@ def test_assigned_offer_is_negotiable_by_the_assignee_only(settings, participant
                                                            provider_name, assignee_name, outsider_name):
     timeouts = settings["timeouts"]
     provider, assignee, outsider = (participants[name] for name in (provider_name, assignee_name, outsider_name))
-    asset_id = f"smoke-{run_id}-{provider_name}-for-{assignee_name}"
-
     # the request claims the outsider as assigner; the provider's connector must overrule it
-    provider.publish(asset_id, settings["asset_base_url"],
-                     contract_parties={"assignee": assignee.did, "assigner": outsider.did})
+    asset_id = provider.publish(f"smoke-{run_id}-{provider_name}-for-{assignee_name}", settings["asset_base_url"],
+                                contract_parties={"assignee": assignee.did, "assigner": outsider.did})
     try:
-        stored = provider.policy(f"{asset_id}-contract-policy")
+        stored = provider.policy(provider.contract_policies[asset_id])
         assert party(stored, "assigner") == provider.did
         assert party(stored, "assignee") == assignee.did
 
@@ -71,13 +69,11 @@ def test_offer_for_a_participant_list(settings, participants, federated_catalog,
                                       provider_name, first_name, second_name):
     timeouts = settings["timeouts"]
     provider, first, second = (participants[name] for name in (provider_name, first_name, second_name))
-    for_both = f"smoke-{run_id}-{provider_name}-for-{first_name}-and-{second_name}"
-    not_second = f"smoke-{run_id}-{provider_name}-not-for-{second_name}"
-
-    provider.publish(for_both, settings["asset_base_url"],
-                     contract_permission=participant_permission("isAnyOf", first, second))
-    provider.publish(not_second, settings["asset_base_url"],
-                     contract_permission=participant_permission("isNoneOf", second))
+    for_both = provider.publish(f"smoke-{run_id}-{provider_name}-for-{first_name}-and-{second_name}",
+                                settings["asset_base_url"],
+                                contract_permission=participant_permission("isAnyOf", first, second))
+    not_second = provider.publish(f"smoke-{run_id}-{provider_name}-not-for-{second_name}", settings["asset_base_url"],
+                                  contract_permission=participant_permission("isNoneOf", second))
     try:
         offer = federated_catalog.find_offer(for_both, timeouts["catalog_seconds"])
         # the list travels as one string, through the catalog and back in the contract request
@@ -102,9 +98,8 @@ def test_offer_with_a_participant_scoped_access_policy(settings, participants, f
                                                        provider_name, listed_name, outsider_name):
     timeouts = settings["timeouts"]
     provider, listed, outsider = (participants[name] for name in (provider_name, listed_name, outsider_name))
-    asset_id = f"smoke-{run_id}-{provider_name}-access-for-{listed_name}"
-
-    provider.publish(asset_id, settings["asset_base_url"], access_permission=participant_permission("isAnyOf", listed))
+    asset_id = provider.publish(f"smoke-{run_id}-{provider_name}-access-for-{listed_name}", settings["asset_base_url"],
+                                access_permission=participant_permission("isAnyOf", listed))
     try:
         offer = federated_catalog.find_offer(asset_id, timeouts["catalog_seconds"])
         assert listed.sees_in_catalog(offer)
@@ -123,12 +118,9 @@ def test_offer_with_a_participant_scoped_access_policy(settings, participants, f
 def test_several_odrl_assignees_are_rejected(participants, run_id, participant_name):
     """EDC would keep only the first assignee; the connector refuses the policy instead."""
     participant = participants[participant_name]
-    policy_id = f"smoke-{run_id}-{participant_name}-two-assignees"
-    try:
-        with pytest.raises(DataspaceError, match="HTTP 400.*one ODRL assignee"):
-            participant.create_policy(policy_id, {"assignee": [participants["consumer"].did, participants["psnc"].did]})
-    finally:
-        participant.call("DELETE", f"/policydefinitions/{policy_id}", expect=(200, 204, 404))
+    with pytest.raises(DataspaceError, match="HTTP 400.*one ODRL assignee"):
+        participant.create_policy(f"smoke-{run_id}-{participant_name}-two-assignees",
+                                  {"assignee": [participants["consumer"].did, participants["psnc"].did]})
 
 
 def assert_data_flows(consumer, offer: dict, agreement_id: str, marker: str, timeouts: dict):
