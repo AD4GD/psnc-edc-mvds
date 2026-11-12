@@ -107,12 +107,7 @@
   ISHARE_CAPABILITIES_URL_KEYCLOAK: "{{ edwin_keycloak_address }}"
   ISHARE_CAPABILITIES_URL_IDENTITYHUB: "{{ edwin_identity_hub_address }}"
 
-  # iSHARE dataspace guard (DEM-634): membership check on incoming DSP requests.
-  # enforce = reject non-members. Bridge: until sage-public + FC have their own certified PR party
-  # registrations (own EORI + participant_did), their DIDs are allow-listed statically so intra-SAGE
-  # traffic keeps working. Remove ISHARE_GUARD_ALLOWED_IDS once the PR registrations are complete.
-  # Each entry must equal that runtime's EDC_PARTICIPANT_ID: the guard compares against
-  # credentialSubject.id of the presented VC, which is the holder participant context DID.
+  # iSHARE dataspace guard (DEM-634): membership check on incoming DSP requests. No allow-list:
+  # every caller, own runtimes included, is resolved from the PR through its v3 capabilities.
   ISHARE_GUARD_MODE: enforce
   ISHARE_GUARD_DATASPACE_ID: EU.DS.GND.SAGE
-  ISHARE_GUARD_ALLOWED_IDS: "did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:anonymous,did:web:edwin-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:edwin,did:web:federated-catalog-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:authority"
