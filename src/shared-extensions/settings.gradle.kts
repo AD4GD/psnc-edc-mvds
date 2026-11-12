@@ -3,22 +3,24 @@ rootProject.name = "shared-extensions"
 pluginManagement {
     repositories {
         mavenLocal()
+        mavenCentral()
+        gradlePluginPortal()
+        // last: the snapshot repo rate-limits (429), and one 429 makes Gradle drop it for the whole build
         maven {
             url = uri("https://oss.sonatype.org/content/repositories/snapshots/")
         }
-        mavenCentral()
-        gradlePluginPortal()
     }
 }
 
 dependencyResolutionManagement {
 
     repositories {
+        mavenCentral()
+        mavenLocal()
+        // last: the snapshot repo rate-limits (429), and one 429 makes Gradle drop it for the whole build
         maven {
             url = uri("https://oss.sonatype.org/content/repositories/snapshots/")
         }
-        mavenCentral()
-        mavenLocal()
     }
 }
 
