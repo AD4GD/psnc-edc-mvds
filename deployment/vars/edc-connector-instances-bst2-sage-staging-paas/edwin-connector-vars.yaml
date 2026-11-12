@@ -111,4 +111,4 @@
   # iSHARE dataspace guard (DEM-634): membership check on incoming DSP requests. No allow-list:
   # every caller, own runtimes included, is resolved from the PR through its v3 capabilities.
   ISHARE_GUARD_MODE: enforce
-  ISHARE_GUARD_DATASPACE_ID: EU.DS.GND.SAGE
+  ISHARE_GUARD_DATASPACE_ID: EU.DS.NEGATIVE.TEST
