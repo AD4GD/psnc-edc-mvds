@@ -8,7 +8,7 @@ import java.util.Base64;
 
 /**
  * Decodes the payload segment of a JWT without verifying its signature. The iShare PR responses
- * ({@code parties_token}) and party capabilities ({@code capabilities_token}) are signed JWTs; the
+ * ({@code parties_token}) and party capabilities ({@code capabilitiesToken}) are signed JWTs; the
  * consumers here only need their claims. Signature verification against the iSHARE trusted list is
  * a deliberate non-goal (same trust level as manually maintained registrations).
  */

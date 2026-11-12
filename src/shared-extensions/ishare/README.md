@@ -6,7 +6,7 @@ EDC extensions for iShare integration, split into five modules under this `ishar
 |--------|----------|----------------|
 | `ishare-core` | `com.psnc.mvds:ishare-core` | JWT signing foundation (key + `x5c` cert chain from Vault), M2M token acquisition/caching, PR client. Provides `IShareTokenService` and `IShareParticipantRegistryClient`. |
 | `ishare-participant-registry` | `com.psnc.mvds:ishare-participant-registry` | REST API `/api/ishare/*` (token, parties, trusted_list, dataspaces, frameworks). Depends on core. |
-| `ishare-capabilities` | `com.psnc.mvds:ishare-capabilities` | iSHARE Satellite `/capabilities` endpoint (signed `capabilities_token`) on its own web context. Depends on core. |
+| `ishare-capabilities` | `com.psnc.mvds:ishare-capabilities` | iSHARE v3.0 `/capabilities` endpoint (signed `capabilitiesToken`) on its own web context. Depends on core. |
 | `ishare-target-node-directory` | `com.psnc.mvds:ishare-target-node-directory` | Federated-catalog `TargetNodeDirectory` backed by the PR: crawl targets resolved from `/parties` + each party's `/capabilities` (DSP feature URL) instead of a stored list. Each target's id is the party's dataspace DID (did:web, from the `participant_did` capabilities claim), not its EORI, so the DCP token audience matches the target connector. Depends on core. |
 | `ishare-dataspace-guard` | `com.psnc.mvds:ishare-dataspace-guard` | Connector-side dataspace membership check on incoming DSP requests (DEM-634): policy-engine post-validators on catalog/negotiation/transfer verify the caller's verified DID against the PR-derived member set (party ids + DIDs read from the capabilities `participant_did` claim). `audit`/`enforce` modes. Depends on core. |
 
@@ -14,7 +14,7 @@ A runtime pulls in `ishare-core` plus whichever of the others it needs (all exte
 auto-register via SPI). Together they provide:
 - OAuth2 M2M token management with cache and validity checks
 - Access to PR endpoints: `/parties`, `/trusted_list`, `/dataspaces`, `/frameworks`
-- iSHARE `/capabilities` endpoint returning a signed `capabilities_token` (iSHARE Satellite role)
+- iSHARE v3.0 `/capabilities` endpoint returning a signed `capabilitiesToken`
 - REST API for integration testing and operational use
 - JWT client assertion signing with certificate chain (`x5c` header), aligned with iShare requirements
 
@@ -142,9 +142,9 @@ ishare.capabilities.token.validity=30
 # tab return a single row). Which satellite registered a party is not a crawl criterion.
 # Crawl targets are resolved from the PR on every refresh: GET /parties (paginated) ->
 # filter (adherence Active, dataspace agreement, not self, capability_url present) ->
-# GET each party's /capabilities -> decode capabilities_token -> take the DSP feature URL AND
+# GET each party's /capabilities -> decode capabilitiesToken -> take the DSP service URL AND
 # read the party's dataspace DID (did:web) from the 'participant_did' claim (legacy fallback: the
-# 'identity-hub-did' DID-document feature).
+# 'identity-hub-did' DID-document service).
 # The DID becomes the TargetNode id: the crawler uses it as the DSP counter-party id, which DCP puts
 # in the self-issued token 'aud'; the target connector validates that against its own
 # EDC_PARTICIPANT_ID (a did:web), so using the iSHARE party_id (EORI) there makes every catalog
@@ -179,7 +179,7 @@ ishare.nodes.capability.timeout.seconds=10
 # Every incoming DSP interaction (catalog, contract negotiation, transfer) is checked against the
 # PR-derived member set: parties (adherence Active + dataspace agreement) count as members by their
 # party_id AND by their dataspace DID, read from capability_url -> /capabilities ->
-# 'participant_did' claim (legacy fallback: the 'identity-hub-did' DID-document feature).
+# 'participant_did' claim (legacy fallback: the 'identity-hub-did' DID-document service).
 # The set refreshes on a background schedule;
 # a PR outage keeps the last known set. The checked identity is ParticipantAgent.getIdentity()
 # (the DCP-verified did:web of the caller).
@@ -240,12 +240,13 @@ Main endpoints:
 | `/api/ishare/dataspaces/{dataspaceId}` | GET | Get dataspace details |
 | `/api/ishare/frameworks` | GET | List frameworks |
 | `/api/ishare/frameworks/{frameworkId}` | GET | Get framework details |
-| `web.http.capabilities.path` | GET | Get signed iSHARE `capabilities_token` (own context/port) |
+| `web.http.capabilities.path` | GET | Get signed iSHARE `capabilitiesToken` (own context/port) |
 
 ### Capabilities endpoint
 
-Implements the iSHARE Satellite [`/capabilities`](https://dev.ishare.eu/version-2.0.1/ishare-satellite-role/capabilities) role.
-Returns `{ "capabilities_token": "<signed JWT>" }`. The JWT is signed with the participant's
+Implements the iSHARE v3.0 [`/capabilities`](https://dev.ishare.eu/all-roles-common-endpoints/capabilities) endpoint.
+Returns `{ "capabilitiesToken": "<signed JWT>" }`. The pre-v3 format (`capabilities_token`,
+`supported_versions[].supported_features[]`) is neither served nor read. The JWT is signed with the participant's
 private key and full certificate chain (`x5c`, `alg=RS256`, `typ=JWT`) — the same signing
 infrastructure used for client assertions.
 
@@ -267,15 +268,17 @@ Each party registers its own route as its `capability_url` in the PR. A context 
 identity is a 404: answering with the default party's document would have peers cache the wrong
 DID for it.
 
-The `capabilities_info` payload (features, ids, descriptions, roles, versions) is the
-dataspace-authority-defined format and is read from a template. Because the extension is shared by
+The token payload is read from a template: each top-level template key becomes a JWT claim. It holds
+`capabilitiesInfo.publicServices[]` (v3.0 services: `identifier`, `title`, `endpointURL`, `status`,
+`serviceType`, `version.capabilityVersion`, `methods`, optional `tokenEndpoint`) and our own
+`participant_did` claim. `iss`/`sub` carry the party id, so the bundled templates have no `party_id`. Because the extension is shared by
 both the connector and the federated catalog — which advertise different features — two templates
 are bundled and selected via `ishare.capabilities.template`:
 
-| Runtime | `ishare.capabilities.template` | Public features |
+| Runtime | `ishare.capabilities.template` | Public services (`identifier`) |
 |---------|--------------------------------|-----------------|
-| Connector | `capabilities-template-connector.json` (default) | Dashboard, Connector-DSP, DSP, Identity-Hub, OIDC, capabilities, ... |
-| Federated Catalog | `capabilities-template-fc.json` | Catalog query only (`{{BASE_URL}}/api/catalog/v4/catalogs/request`) |
+| Connector | `capabilities-template-connector.json` (default) | `get-capabilities-token`, `dashboard`, `connector-dsp`, `connector-public`, `dsp`, `identity-hub-did`, OIDC |
+| Federated Catalog | `capabilities-template-fc.json` | `get-capabilities-token`, `catalog` (`{{BASE_URL}}/api/catalog/v4/catalogs/request`), `identity-hub-did` |
 
 Override either with a fully custom external file via `ishare.capabilities.file` (takes precedence
 over the bundled template). Placeholders substituted at runtime:
@@ -287,34 +290,34 @@ over the bundled template). Placeholders substituted at runtime:
   when not configured (so single-gateway / localhost deployments need no extra config)
 - `{{PARTY_ID}}` ← `ishare.client.id` (the participant's iSHARE identity)
 - `{{PARTICIPANT_DID}}` ← `edc.participant.id` (the participant's dataspace DID, a did:web). Rendered
-  into the top-level `participant_did` claim (next to `party_id`) and used by catalog crawlers / the
+  into the `participant_did` JWT claim (next to `capabilitiesInfo`; iSHARE allows extra claims) and used by catalog crawlers / the
   dataspace guard as the party's DCP identity (the DSP token audience). It is published as an explicit
   claim — rather than relying on the `identity-hub-did` DID-document URL — because it needs no extra
   fetch and no did:web→URL derivation.
 - `{{DID_DOCUMENT_PATH}}` ← derived from `{{PARTICIPANT_DID}}` per the did:web spec
   (`did:web:host:seg` → `/seg/did.json`; host-only → `/.well-known/did.json`). Combined as
   `{{IDENTITYHUB_URL}}{{DID_DOCUMENT_PATH}}` it gives the **resolvable** DID document URL of the
-  `identity-hub-did` feature — path-qualified DIDs (all participant hubs here) publish under
+  `identity-hub-did` service — path-qualified DIDs (all participant hubs here) publish under
   `/<seg>/did.json`, not `/.well-known/did.json` (only the host-only Data Space Hub uses `.well-known`).
-  This keeps the `identity-hub-did` feature URL usable by any consumer, and as the crawler/guard's
+  This keeps the `identity-hub-did` service URL usable by any consumer, and as the crawler/guard's
   legacy DID-resolution fallback.
 
 Current behaviour is **public-only**: the `Authorization` header is ignored, no `aud` claim is set,
-and any `private`/restricted features are stripped from the response.
+and any `restrictedServices` are stripped from the response.
 
-> Feature URLs are built from the request host, so they follow whatever public FQDN the caller used
+> Service URLs are built from the request host, so they follow whatever public FQDN the caller used
 > (typically a single gateway that routes to the connector's paths). The template assumes one public
-> base host fronting all feature paths.
+> base host fronting all service paths.
 
 Devstack (through Traefik; container ports: connectors `8087`, virtual connector `8397`, federated
 catalog `8297`):
 
 ```bash
-curl -s http://consumer.connector.localhost/capabilities | jq -r .capabilities_token
-curl -s http://provider.connector.localhost/capabilities | jq -r .capabilities_token
-curl -s http://fc.localhost/capabilities | jq -r .capabilities_token
+curl -s http://consumer.connector.localhost/capabilities | jq -r .capabilitiesToken
+curl -s http://provider.connector.localhost/capabilities | jq -r .capabilitiesToken
+curl -s http://fc.localhost/capabilities | jq -r .capabilitiesToken
 # virtual connector: one document per tenant with its own iSHARE identity
-curl -s http://virtual.connector.localhost/capabilities/<tenant> | jq -r .capabilities_token
+curl -s http://virtual.connector.localhost/capabilities/<tenant> | jq -r .capabilitiesToken
 ```
 
 OpenAPI:

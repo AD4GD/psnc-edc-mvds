@@ -170,9 +170,9 @@ public class ISharePartiesNodeDirectory implements TargetNodeDirectory {
     private Optional<TargetNode> resolveNode(IShareParty party) {
         var dspUrl = capabilitiesResolver.resolveFeatureUrl(party.capabilityUrl(), dspFeatureIds);
         if (dspUrl.isEmpty()) {
-            var reason = capabilitiesResolver.fetchCapabilitiesInfo(party.capabilityUrl()).isEmpty()
+            var reason = capabilitiesResolver.fetchCapabilities(party.capabilityUrl()).isEmpty()
                     ? "unreachable or not a capabilities document"
-                    : "publish no public feature with id in " + dspFeatureIds;
+                    : "publish no capabilitiesInfo.publicServices entry (iSHARE v3.0) with identifier in " + dspFeatureIds;
             monitor.info("Skipping party '%s': capabilities at '%s' %s".formatted(party.partyId(), party.capabilityUrl(), reason));
             return Optional.empty();
         }

@@ -389,15 +389,15 @@ verify_participant() {
     if [ -n "$capabilities_url" ]; then
         local caps token payload caps_did caps_party caps_dsp
         caps=$(curl -sk --max-time 15 "$capabilities_url" 2>/dev/null) || true
-        token=$(echo "$caps" | jq -r '.capabilities_token // empty' 2>/dev/null || true)
+        token=$(echo "$caps" | jq -r '.capabilitiesToken // empty' 2>/dev/null || true)
         if [ -z "$token" ]; then
-            fail_check "${name}: ${capabilities_url} returned no capabilities_token - catalogs and guards of other parties cannot resolve this connector. Check the iSHARE settings and 'make upload-ishare-identity'"
+            fail_check "${name}: ${capabilities_url} returned no capabilitiesToken - catalogs and guards of other parties cannot resolve this connector. Check the iSHARE settings and 'make upload-ishare-identity'"
         else
             payload=$(jwt_payload "$token")
-            caps_did=$(echo "$payload" | jq -r '.capabilities_info.participant_did // empty' 2>/dev/null || true)
-            caps_party=$(echo "$payload" | jq -r '.capabilities_info.party_id // empty' 2>/dev/null || true)
-            caps_dsp=$(echo "$payload" | jq -r '[.capabilities_info.supported_versions[]?.supported_features[]?.public[]?
-                | select(.id == "connector-dsp" or .id == "dsp") | .url] | first // empty' 2>/dev/null || true)
+            caps_did=$(echo "$payload" | jq -r '.participant_did // empty' 2>/dev/null || true)
+            caps_party=$(echo "$payload" | jq -r '.iss // empty' 2>/dev/null || true)
+            caps_dsp=$(echo "$payload" | jq -r '[.capabilitiesInfo.publicServices[]?
+                | select(.identifier == "connector-dsp" or .identifier == "dsp") | .endpointURL] | first // empty' 2>/dev/null || true)
             if [ "$caps_did" = "$did" ]; then
                 ok "${name}: ${capabilities_url} advertises participant_did ${caps_did} (party ${caps_party:-?})"
             else
@@ -406,7 +406,7 @@ verify_participant() {
             if [ -n "$caps_dsp" ]; then
                 ok "${name}: ${capabilities_url} advertises the DSP endpoint ${caps_dsp}"
             else
-                fail_check "${name}: ${capabilities_url} publishes no 'connector-dsp' feature - the federated catalog skips this party"
+                fail_check "${name}: ${capabilities_url} publishes no 'connector-dsp' service - the federated catalog skips this party"
             fi
             log "  capability_url to register in the Participant Registry: ${capabilities_url}"
         fi

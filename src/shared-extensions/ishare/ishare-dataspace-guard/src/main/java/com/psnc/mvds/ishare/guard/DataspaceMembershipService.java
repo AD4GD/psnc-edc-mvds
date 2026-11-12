@@ -20,8 +20,8 @@ import java.util.concurrent.Future;
  * <ul>
  *   <li>its PR {@code party_id} (EORI or did:ishare), and</li>
  *   <li>its dataspace DID (did:web) — resolved by following the party's {@code capability_url} to
- *       its iSHARE {@code /capabilities} document, taking the {@code identity-hub-did} feature URL
- *       (the DID document location) and reading the {@code id} of the DID document. This is the
+ *       its iSHARE v3.0 {@code /capabilities} token and reading its {@code participant_did} claim
+ *       (fallback: the {@code id} of the DID document behind the {@code identity-hub-did} service). This is the
  *       identity EDC connectors present on DSP calls ({@code ParticipantAgent.getIdentity()}).</li>
  * </ul>
  *

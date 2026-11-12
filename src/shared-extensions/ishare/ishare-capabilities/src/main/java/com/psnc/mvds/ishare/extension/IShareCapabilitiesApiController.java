@@ -26,9 +26,9 @@ import java.util.Map;
 /**
  * REST API exposing the iSHARE {@code /capabilities} endpoint.
  *
- * <p>Returns a JSON object {@code {"capabilities_token": "<signed JWT>"}} as required by the
- * iSHARE Satellite capabilities specification
- * (https://dev.ishare.eu/version-2.0.1/ishare-satellite-role/capabilities).
+ * <p>Returns a JSON object {@code {"capabilitiesToken": "<signed JWT>"}} as required by the
+ * iSHARE v3.0 capabilities specification
+ * (https://dev.ishare.eu/all-roles-common-endpoints/capabilities).
  *
  * <p>Two routes: the context root serves the default participant context, and
  * {@code /{contextId}} serves one virtual tenant. Each party registers its own route as its
@@ -47,7 +47,7 @@ import java.util.Map;
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 @Tag(name = "iShare Capabilities",
-     description = "iSHARE capabilities endpoint returning a signed capabilities_token")
+     description = "iSHARE capabilities endpoint returning a signed capabilitiesToken")
 public class IShareCapabilitiesApiController {
 
     private final IShareCapabilitiesService capabilitiesService;
@@ -70,7 +70,7 @@ public class IShareCapabilitiesApiController {
             description = "Successfully generated capabilities token",
             content = @Content(
                 mediaType = MediaType.APPLICATION_JSON,
-                examples = @ExampleObject(value = "{\"capabilities_token\":\"eyJ4NWMiO...\"}")
+                examples = @ExampleObject(value = "{\"capabilitiesToken\":\"eyJ4NWMiO...\"}")
             )
         ),
         @ApiResponse(responseCode = "500", description = "Failed to generate capabilities token")
@@ -92,7 +92,7 @@ public class IShareCapabilitiesApiController {
             description = "Successfully generated capabilities token",
             content = @Content(
                 mediaType = MediaType.APPLICATION_JSON,
-                examples = @ExampleObject(value = "{\"capabilities_token\":\"eyJ4NWMiO...\"}")
+                examples = @ExampleObject(value = "{\"capabilitiesToken\":\"eyJ4NWMiO...\"}")
             )
         ),
         @ApiResponse(responseCode = "404", description = "No iSHARE identity configured for this participant context"),
@@ -123,7 +123,7 @@ public class IShareCapabilitiesApiController {
         }
 
         Map<String, Object> response = new HashMap<>();
-        response.put("capabilities_token", result.getContent());
+        response.put("capabilitiesToken", result.getContent());
         return Response.ok(response).build();
     }
 

@@ -3,6 +3,13 @@ package com.psnc.mvds.ishare.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
+import java.util.Set;
+
+import com.psnc.mvds.ishare.capabilities.CapabilitiesFeatureResolver;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -26,9 +33,43 @@ class IShareCapabilitiesServiceTest {
                 new IShareContextIdentity("edwin", "EU.EORI.PL0000000002", "did:web:ih.example.org:edwin"));
 
         assertThat(rendered)
-                .contains("EU.EORI.PL0000000002")
                 .contains("did:web:ih.example.org:edwin")
                 .doesNotContain("{{");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"capabilities-template-connector.json", "capabilities-template-fc.json"})
+    void bundledTemplatesFollowTheV3ServiceSchema(String templateName) throws Exception {
+        var svc = new IShareCapabilitiesService(null, templateName, 30, null, null, null, NOOP_MONITOR, new ObjectMapper());
+        var rendered = svc.render(svc.template().getContent(), "https://connector.example.org",
+                new IShareContextIdentity("edwin", "EU.EORI.PL0000000002", "did:web:ih.example.org:edwin"));
+        var payload = new ObjectMapper().readTree(rendered);
+
+        assertThat(payload.path("participant_did").asText()).isEqualTo("did:web:ih.example.org:edwin");
+        var services = payload.path("capabilitiesInfo").path("publicServices");
+        assertThat(services).isNotEmpty();
+        var identifiers = new java.util.HashSet<String>();
+        for (var service : services) {
+            for (var required : List.of("identifier", "title", "endpointURL", "status", "serviceType")) {
+                assertThat(service.path(required).asText()).as(required).isNotBlank();
+            }
+            assertThat(service.path("version").path("capabilityVersion").asText()).isNotBlank();
+            assertThat(identifiers.add(service.path("identifier").asText())).as("unique identifier").isTrue();
+        }
+        assertThat(identifiers).contains("get-capabilities-token", "identity-hub-did");
+    }
+
+    @Test
+    void readersFindTheDspAndDidServicesInTheRenderedTemplate() throws Exception {
+        var svc = service();
+        var payload = new ObjectMapper().readTree(svc.render(svc.template().getContent(), "https://connector.example.org",
+                new IShareContextIdentity("edwin", "EU.EORI.PL0000000002", "did:web:ih.example.org:edwin")));
+        var resolver = new CapabilitiesFeatureResolver(null, new ObjectMapper(), NOOP_MONITOR);
+
+        assertThat(resolver.findFeatureUrl(payload, Set.of("connector-dsp", "dsp")))
+                .contains("https://connector.example.org/api/dsp/edwin/2025-1");
+        assertThat(resolver.findFeatureUrl(payload, Set.of("identity-hub-did")))
+                .contains("https://connector.example.org/edwin/did.json");
     }
 
     @Test
@@ -63,8 +104,8 @@ class IShareCapabilitiesServiceTest {
                 new IShareContextIdentity("anonymous", "EU.EORI.PL0000000001", "did:web:ih.example.org:anonymous"));
 
         assertThat(edwin).isNotEqualTo(anonymous);
-        assertThat(edwin).contains("EU.EORI.PL0000000002").doesNotContain("EU.EORI.PL0000000001");
-        assertThat(anonymous).contains("EU.EORI.PL0000000001").doesNotContain("EU.EORI.PL0000000002");
+        assertThat(edwin).contains("did:web:ih.example.org:edwin").doesNotContain("did:web:ih.example.org:anonymous");
+        assertThat(anonymous).contains("did:web:ih.example.org:anonymous").doesNotContain("did:web:ih.example.org:edwin");
     }
 
     @Test

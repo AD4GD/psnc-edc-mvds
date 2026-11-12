@@ -58,7 +58,7 @@ class DataspaceMembershipServiceTest {
                 party("EU.EORI.PL2", "", "Active", DATASPACE),
                 party("EU.EORI.NL9", "https://foreign.example.com/capabilities", "Active", "OTHER.DS")));
         // PL1 publishes its DID as a participant_did capabilities claim
-        when(resolver.fetchCapabilitiesInfo(eq("https://one.example.com/capabilities")))
+        when(resolver.fetchCapabilities(eq("https://one.example.com/capabilities")))
                 .thenReturn(Optional.of(capabilitiesInfo("{\"participant_did\":\"" + MEMBER_DID + "\"}")));
 
         var service = service(Set.of());
@@ -106,7 +106,7 @@ class DataspaceMembershipServiceTest {
         when(partiesFetcher.fetchAll()).thenReturn(List.of(
                 party("EU.EORI.PL1", "https://one.example.com/capabilities", "Active", DATASPACE)));
         // no participant_did claim and no resolvable did-document feature → DID stays unresolved
-        when(resolver.fetchCapabilitiesInfo(anyString()))
+        when(resolver.fetchCapabilities(anyString()))
                 .thenReturn(Optional.of(capabilitiesInfo("{\"party_id\":\"EU.EORI.PL1\"}")));
         when(resolver.findFeatureUrl(any(), anySet())).thenReturn(Optional.empty());
 

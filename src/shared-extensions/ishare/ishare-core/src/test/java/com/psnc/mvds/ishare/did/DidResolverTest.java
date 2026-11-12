@@ -57,8 +57,8 @@ class DidResolverTest {
 
     @Test
     void resolvesDidFromParticipantDidClaim() {
-        // preferred form: the DID is published directly as a top-level capabilities_info claim.
-        when(capabilitiesResolver.fetchCapabilitiesInfo(anyString()))
+        // preferred form: the DID is published directly as a top-level claim of the capabilities token.
+        when(capabilitiesResolver.fetchCapabilities(anyString()))
                 .thenReturn(Optional.of(capabilitiesInfo("{\"party_id\":\"EU.EORI.PL1\",\"participant_did\":\"" + DID + "\"}")));
 
         assertThat(didResolver().resolveDid("https://one.example.com/capabilities")).contains(DID);
@@ -68,7 +68,7 @@ class DidResolverTest {
     @Test
     void fallsBackToIdentityHubDidFeatureDocument() {
         // no participant_did claim → follow the identity-hub-did feature to the DID document 'id'.
-        when(capabilitiesResolver.fetchCapabilitiesInfo(anyString()))
+        when(capabilitiesResolver.fetchCapabilities(anyString()))
                 .thenReturn(Optional.of(capabilitiesInfo("{\"party_id\":\"EU.EORI.PL1\"}")));
         when(capabilitiesResolver.findFeatureUrl(any(), anySet()))
                 .thenReturn(Optional.of(didServer.url("/bob/did.json").toString()));
@@ -81,14 +81,14 @@ class DidResolverTest {
 
     @Test
     void emptyWhenCapabilitiesUnreachable() {
-        when(capabilitiesResolver.fetchCapabilitiesInfo(anyString())).thenReturn(Optional.empty());
+        when(capabilitiesResolver.fetchCapabilities(anyString())).thenReturn(Optional.empty());
 
         assertThat(didResolver().resolveDid("https://one.example.com/capabilities")).isEmpty();
     }
 
     @Test
     void emptyWhenNeitherClaimNorFeaturePresent() {
-        when(capabilitiesResolver.fetchCapabilitiesInfo(anyString()))
+        when(capabilitiesResolver.fetchCapabilities(anyString()))
                 .thenReturn(Optional.of(capabilitiesInfo("{\"party_id\":\"EU.EORI.PL1\"}")));
         when(capabilitiesResolver.findFeatureUrl(any(), anySet())).thenReturn(Optional.empty());
 
@@ -97,7 +97,7 @@ class DidResolverTest {
 
     @Test
     void emptyWhenFallbackDidDocumentHasNoId() {
-        when(capabilitiesResolver.fetchCapabilitiesInfo(anyString()))
+        when(capabilitiesResolver.fetchCapabilities(anyString()))
                 .thenReturn(Optional.of(capabilitiesInfo("{\"party_id\":\"EU.EORI.PL1\"}")));
         when(capabilitiesResolver.findFeatureUrl(any(), anySet()))
                 .thenReturn(Optional.of(didServer.url("/bob/did.json").toString()));

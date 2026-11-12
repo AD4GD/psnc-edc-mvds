@@ -11,15 +11,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Date;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
  * Builds and signs the iSHARE {@code /capabilities} token.
  *
- * <p>The {@code capabilities_info} payload (features, ids, descriptions, roles, versions) is the
- * dataspace-authority-defined format and is read from a template. The template can be provided as
+ * <p>The token payload (iSHARE v3.0 {@code capabilitiesInfo} plus our {@code participant_did} claim)
+ * is read from a template; every top-level template key becomes a JWT claim. The template can be provided as
  * an external file (configurable path) or, if none is configured/found, from the bundled default
  * resource. These placeholders are injected:
  * <ul>
@@ -90,8 +89,8 @@ public class IShareCapabilitiesService {
 
     /**
      * Generate a signed capabilities token as returned by the iSHARE {@code /capabilities} endpoint.
-     * Currently only public capabilities are exposed (no access token handling, so no {@code aud}
-     * claim and no restricted/private features).
+     * Currently only public services are exposed (no access token handling, so no {@code aud}
+     * claim and no {@code restrictedServices}).
      *
      * @param baseUrl      public base URL (scheme://host[:port]) the feature URLs are built against —
      *                     resolved per request from {@code X-Forwarded-*} headers or the request host
@@ -114,27 +113,29 @@ public class IShareCapabilitiesService {
         String partyId = identity.partyId();
         String rendered = render(templateResult.getContent(), baseUrl, identity);
 
-        Map<String, Object> capabilitiesInfo;
+        Map<String, Object> templateClaims;
         try {
-            capabilitiesInfo = objectMapper.readValue(rendered, new TypeReference<Map<String, Object>>() {});
+            templateClaims = objectMapper.readValue(rendered, new TypeReference<Map<String, Object>>() {});
         } catch (Exception e) {
             String msg = "Failed to parse capabilities template as JSON: " + e.getMessage();
             monitor.severe(msg, e);
             return Result.failure(msg);
         }
 
-        // Defensive: strip any restricted/private features (public-only mode)
-        stripPrivateFeatures(capabilitiesInfo);
+        // public-only mode: no access token is checked, so restricted services must never leak
+        stripRestrictedServices(templateClaims);
 
         long now = System.currentTimeMillis() / 1000;
-        JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+        var claims = new JWTClaimsSet.Builder();
+        templateClaims.forEach(claims::claim);
+        // registered claims are set last so a template cannot override them
+        JWTClaimsSet claimsSet = claims
                 .issuer(partyId)
                 .subject(partyId)
                 .jwtID(UUID.randomUUID().toString())
                 .issueTime(new Date(now * 1000))
                 .notBeforeTime(new Date(now * 1000))
                 .expirationTime(new Date((now + tokenValiditySeconds) * 1000))
-                .claim("capabilities_info", capabilitiesInfo)
                 .build();
 
         return tokenService.signClaims(claimsSet);
@@ -206,29 +207,10 @@ public class IShareCapabilitiesService {
         return path.append("/did.json").toString();
     }
 
-    /**
-     * Remove every {@code private} array from the supported feature blocks so that restricted
-     * capabilities are never leaked while running in public-only mode.
-     */
     @SuppressWarnings("unchecked")
-    private void stripPrivateFeatures(Map<String, Object> capabilitiesInfo) {
-        Object versions = capabilitiesInfo.get("supported_versions");
-        if (!(versions instanceof List)) {
-            return;
-        }
-        for (Object versionObj : (List<Object>) versions) {
-            if (!(versionObj instanceof Map)) {
-                continue;
-            }
-            Object features = ((Map<String, Object>) versionObj).get("supported_features");
-            if (!(features instanceof List)) {
-                continue;
-            }
-            for (Object featureBlock : (List<Object>) features) {
-                if (featureBlock instanceof Map) {
-                    ((Map<String, Object>) featureBlock).remove("private");
-                }
-            }
+    private static void stripRestrictedServices(Map<String, Object> templateClaims) {
+        if (templateClaims.get("capabilitiesInfo") instanceof Map<?, ?> info) {
+            ((Map<String, Object>) info).remove("restrictedServices");
         }
     }
 

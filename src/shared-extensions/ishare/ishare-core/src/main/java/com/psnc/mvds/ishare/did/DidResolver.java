@@ -14,7 +14,7 @@ import java.util.Set;
 /**
  * Resolves a party's dataspace DID (did:web) from its public iSHARE {@code /capabilities} endpoint.
  *
- * <p>Primary source is the top-level {@code participant_did} claim of {@code capabilities_info} (the
+ * <p>Primary source is the top-level {@code participant_did} claim of the capabilities token (the
  * connector publishes its own {@code EDC_PARTICIPANT_ID} there — no second fetch and no
  * did:web→URL path derivation needed). For backward compatibility, if the claim is absent the
  * {@code identity-hub-did} feature is followed to a DID document whose {@code id} is then read.
@@ -29,7 +29,7 @@ import java.util.Set;
  */
 public class DidResolver {
 
-    /** Top-level {@code capabilities_info} claim carrying the party's dataspace DID (did:web). */
+    /** Our own claim next to {@code capabilitiesInfo}; iSHARE allows extra JWT claims. */
     private static final String PARTICIPANT_DID_CLAIM = "participant_did";
 
     private final CapabilitiesFeatureResolver capabilitiesResolver;
@@ -51,23 +51,23 @@ public class DidResolver {
     }
 
     /**
-     * capability_url → capabilities_info → {@code participant_did} claim (preferred), falling back to
-     * the {@code identity-hub-did} feature → DID document → its {@code id}.
+     * capability_url → capabilities token → {@code participant_did} claim (preferred), falling back to
+     * the {@code identity-hub-did} service → DID document → its {@code id}.
      */
     public Optional<String> resolveDid(String capabilityUrl) {
         if (capabilityUrl == null || capabilityUrl.isBlank()) {
             return Optional.empty();
         }
-        return capabilitiesResolver.fetchCapabilitiesInfo(capabilityUrl).flatMap(this::didFrom);
+        return capabilitiesResolver.fetchCapabilities(capabilityUrl).flatMap(this::didFrom);
     }
 
-    private Optional<String> didFrom(JsonNode capabilitiesInfo) {
-        var claim = capabilitiesInfo.path(PARTICIPANT_DID_CLAIM).asText("");
+    private Optional<String> didFrom(JsonNode capabilities) {
+        var claim = capabilities.path(PARTICIPANT_DID_CLAIM).asText("");
         if (!claim.isBlank()) {
             return Optional.of(claim);
         }
         // legacy: no participant_did claim — follow the identity-hub-did feature to the DID document
-        return capabilitiesResolver.findFeatureUrl(capabilitiesInfo, didFeatureIds)
+        return capabilitiesResolver.findFeatureUrl(capabilities, didFeatureIds)
                 .flatMap(this::fetchDidDocumentId);
     }
 

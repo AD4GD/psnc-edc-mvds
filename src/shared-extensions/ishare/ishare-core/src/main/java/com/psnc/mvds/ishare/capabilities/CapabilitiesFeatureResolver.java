@@ -13,11 +13,11 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Resolves feature URLs from a party's public iSHARE {@code /capabilities} endpoint
- * (<a href="https://dev.ishare.eu/version-2.0.1/ishare-satellite-role/capabilities">spec</a>).
+ * Resolves service URLs from a party's public iSHARE v3.0 {@code /capabilities} endpoint
+ * (<a href="https://dev.ishare.eu/all-roles-common-endpoints/capabilities">spec</a>).
  *
- * <p>The endpoint returns {@code {"capabilities_token": "<signed JWT>"}}; the token's
- * {@code capabilities_info} claim lists public features by id (e.g. {@code connector-dsp},
+ * <p>The endpoint returns {@code {"capabilitiesToken": "<signed JWT>"}}; the token's
+ * {@code capabilitiesInfo.publicServices} lists services by {@code identifier} (e.g. {@code connector-dsp},
  * {@code identity-hub-did} in the templates bundled with {@code ishare-capabilities}).
  */
 public class CapabilitiesFeatureResolver {
@@ -34,20 +34,20 @@ public class CapabilitiesFeatureResolver {
 
     /**
      * Fetch the capabilities document at {@code capabilityUrl} and extract the URL of the first
-     * public feature whose id is in {@code featureIds} (lowercase). Never throws — unreachable
+     * public service whose identifier is in {@code featureIds} (lowercase). Never throws — unreachable
      * hosts and malformed documents resolve to empty.
      */
     public Optional<String> resolveFeatureUrl(String capabilityUrl, Set<String> featureIds) {
-        return fetchCapabilitiesInfo(capabilityUrl).flatMap(info -> findFeatureUrl(info, featureIds));
+        return fetchCapabilities(capabilityUrl).flatMap(payload -> findFeatureUrl(payload, featureIds));
     }
 
     /**
-     * Fetch the capabilities document at {@code capabilityUrl} and return its {@code capabilities_info}
-     * node (decoded from the signed {@code capabilities_token}, or read directly from an unsigned/plain
-     * document). Callers can then read top-level claims (e.g. {@code participant_did}) or scan features
-     * via {@link #findFeatureUrl}. Never throws — unreachable hosts / malformed documents resolve to empty.
+     * Fetch the capabilities document at {@code capabilityUrl} and return the payload of its signed
+     * {@code capabilitiesToken} (or the document itself when unsigned). Callers can then read top-level
+     * claims (e.g. {@code participant_did}) or scan services via {@link #findFeatureUrl}. Never throws —
+     * unreachable hosts / malformed documents resolve to empty.
      */
-    public Optional<JsonNode> fetchCapabilitiesInfo(String capabilityUrl) {
+    public Optional<JsonNode> fetchCapabilities(String capabilityUrl) {
         var url = normalizeUrl(capabilityUrl);
         // Request building stays inside the try: a malformed capability_url (the PR does not validate
         // it) makes OkHttp's builder throw, and an unusable registration must degrade to "no feature
@@ -66,15 +66,9 @@ public class CapabilitiesFeatureResolver {
                 var body = response.body() != null ? response.body().string() : "";
                 var json = mapper.readTree(body);
 
-                JsonNode capabilitiesInfo;
-                var token = json.path("capabilities_token").asText(null);
-                if (token != null && !token.isBlank()) {
-                    capabilitiesInfo = JwtPayload.decode(token, mapper).path("capabilities_info");
-                } else {
-                    // tolerate unsigned/plain capabilities documents
-                    capabilitiesInfo = json.has("capabilities_info") ? json.path("capabilities_info") : json;
-                }
-                return Optional.of(capabilitiesInfo);
+                var token = json.path("capabilitiesToken").asText(null);
+                // tolerate unsigned/plain capabilities documents
+                return Optional.of(token == null || token.isBlank() ? json : JwtPayload.decode(token, mapper));
             }
         } catch (Exception e) {
             monitor.debug("Capabilities fetch from %s failed: %s".formatted(url, e.getMessage()));
@@ -96,19 +90,15 @@ public class CapabilitiesFeatureResolver {
     }
 
     /**
-     * Scan {@code supported_versions[].supported_features[].public[]} for the first feature whose
-     * {@code id} matches one of {@code featureIds}.
+     * Scan {@code capabilitiesInfo.publicServices[]} of a capabilities payload for the first service
+     * whose {@code identifier} matches one of {@code featureIds}.
      */
-    public Optional<String> findFeatureUrl(JsonNode capabilitiesInfo, Set<String> featureIds) {
-        for (var version : capabilitiesInfo.path("supported_versions")) {
-            for (var featureGroup : version.path("supported_features")) {
-                for (var feature : featureGroup.path("public")) {
-                    var id = feature.path("id").asText("").toLowerCase(Locale.ROOT);
-                    var url = feature.path("url").asText("");
-                    if (featureIds.contains(id) && !url.isBlank()) {
-                        return Optional.of(url);
-                    }
-                }
+    public Optional<String> findFeatureUrl(JsonNode capabilities, Set<String> featureIds) {
+        for (var service : capabilities.path("capabilitiesInfo").path("publicServices")) {
+            var id = service.path("identifier").asText("").toLowerCase(Locale.ROOT);
+            var url = service.path("endpointURL").asText("");
+            if (featureIds.contains(id) && !url.isBlank()) {
+                return Optional.of(url);
             }
         }
         return Optional.empty();

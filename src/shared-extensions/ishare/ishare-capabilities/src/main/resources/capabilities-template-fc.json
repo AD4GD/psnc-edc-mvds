@@ -1,32 +1,44 @@
 {
-  "party_id": "{{PARTY_ID}}",
   "participant_did": "{{PARTICIPANT_DID}}",
-  "supported_versions": [
-    {
-      "version": "v2.0.1",
-      "supported_features": [
-        {
-          "public": [
-            {
-              "feature": "Catalog",
-              "description": "Federated Catalog query endpoint — retrieve the aggregated catalog",
-              "id": "catalog",
-              "url": "{{BASE_URL}}/api/catalog/v4/catalogs/request"
-            },
-            {
-              "feature": "Identity-Hub-DID",
-              "description": "DID document of the federated catalog's Identity Hub",
-              "id": "identity-hub-did",
-              "url": "{{IDENTITYHUB_URL}}{{DID_DOCUMENT_PATH}}"
-            }
-          ]
-        }
-      ]
-    }
-  ],
-  "ishare_roles": [
-    {
-      "role": "ServiceProvider"
-    }
-  ]
+  "capabilitiesInfo": {
+    "publicServices": [
+      {
+        "identifier": "get-capabilities-token",
+        "title": "Capabilities",
+        "description": "Retrieves iSHARE capabilities",
+        "endpointURL": "{{BASE_URL}}/capabilities",
+        "status": "active",
+        "serviceType": "framework-defined",
+        "version": {
+          "compliesWithFrameworkVersions": ["3.0"],
+          "capabilityVersion": "1.0"
+        },
+        "methods": ["GET"]
+      },
+      {
+        "identifier": "catalog",
+        "title": "Catalog",
+        "description": "Federated Catalog query endpoint — retrieve the aggregated catalog",
+        "endpointURL": "{{BASE_URL}}/api/catalog/v4/catalogs/request",
+        "status": "active",
+        "serviceType": "self-defined",
+        "version": {
+          "capabilityVersion": "1.0"
+        },
+        "methods": ["POST"]
+      },
+      {
+        "identifier": "identity-hub-did",
+        "title": "Identity Hub DID",
+        "description": "DID document of the federated catalog's Identity Hub",
+        "endpointURL": "{{IDENTITYHUB_URL}}{{DID_DOCUMENT_PATH}}",
+        "status": "active",
+        "serviceType": "dataspace-defined",
+        "version": {
+          "capabilityVersion": "1.0"
+        },
+        "methods": ["GET"]
+      }
+    ]
+  }
 }

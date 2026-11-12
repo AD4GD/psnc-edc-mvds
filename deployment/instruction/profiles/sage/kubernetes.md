@@ -109,10 +109,10 @@ Ask the dataspace operator to register your party, or check your existing regist
 | adherence | active | inactive parties are skipped |
 
 The `capability_url` must be reachable from the internet and answer with a signed
-`capabilities_token` whose `participant_did` is your DID and which publishes a `connector-dsp`
-feature; `make verify-identity-hub` checks both. The federated catalog logs every party it
-skips with the reason (`capabilities ... unreachable`, `publish no public feature with id in
-[connector-dsp, dsp]`, `no did:web available`).
+`capabilitiesToken` (iSHARE v3.0) whose `participant_did` is your DID and which publishes a
+`connector-dsp` service; `make verify-identity-hub` checks both. The federated catalog logs every party it
+skips with the reason (`capabilities ... unreachable`, `publish no capabilitiesInfo.publicServices
+entry (iSHARE v3.0) with identifier in [connector-dsp, dsp]`, `no did:web available`).
 
 ### Virtual connector: the runtime's identity and the tenants'
 

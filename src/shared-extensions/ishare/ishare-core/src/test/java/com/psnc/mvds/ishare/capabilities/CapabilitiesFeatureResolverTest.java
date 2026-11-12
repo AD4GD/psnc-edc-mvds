@@ -18,23 +18,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CapabilitiesFeatureResolverTest {
 
     /** Mirrors capabilities-template-connector.json rendered by the ishare-capabilities module. */
-    private static final String CAPABILITIES_INFO = """
+    private static final String CAPABILITIES = """
             {
-              "capabilities_info": {
-                "party_id": "EU.EORI.PL7770002062",
-                "supported_versions": [
-                  {
-                    "version": "v2.0.1",
-                    "supported_features": [
-                      {
-                        "public": [
-                          { "feature": "Dashboard", "id": "dashboard", "url": "https://connector.example.com/" },
-                          { "feature": "Connector-DSP", "id": "connector-dsp", "url": "https://connector.example.com/api/dsp" },
-                          { "feature": "Identity-Hub-DID", "id": "identity-hub-did", "url": "https://ih.example.com/.well-known/did.json" }
-                        ]
-                      }
-                    ]
-                  }
+              "participant_did": "did:web:ih.example.com",
+              "capabilitiesInfo": {
+                "publicServices": [
+                  { "identifier": "dashboard", "title": "Dashboard", "endpointURL": "https://connector.example.com/" },
+                  { "identifier": "connector-dsp", "title": "Connector DSP", "endpointURL": "https://connector.example.com/api/dsp" },
+                  { "identifier": "identity-hub-did", "title": "Identity Hub DID", "endpointURL": "https://ih.example.com/.well-known/did.json" }
                 ]
               }
             }
@@ -63,7 +54,7 @@ class CapabilitiesFeatureResolverTest {
 
     @Test
     void resolvesFeatureUrlFromCapabilitiesToken() {
-        var body = "{\"capabilities_token\":\"" + TestTokens.jwtWithPayload(CAPABILITIES_INFO) + "\"}";
+        var body = "{\"capabilitiesToken\":\"" + TestTokens.jwtWithPayload(CAPABILITIES) + "\"}";
         server.enqueue(new MockResponse().setBody(body).addHeader("Content-Type", "application/json"));
         server.enqueue(new MockResponse().setBody(body).addHeader("Content-Type", "application/json"));
 
@@ -75,7 +66,7 @@ class CapabilitiesFeatureResolverTest {
 
     @Test
     void resolvesFeatureUrlFromPlainJsonCapabilities() {
-        server.enqueue(new MockResponse().setBody(CAPABILITIES_INFO).addHeader("Content-Type", "application/json"));
+        server.enqueue(new MockResponse().setBody(CAPABILITIES).addHeader("Content-Type", "application/json"));
 
         assertThat(resolver.resolveFeatureUrl(server.url("/capabilities").toString(), DSP_IDS))
                 .contains("https://connector.example.com/api/dsp");
@@ -84,15 +75,24 @@ class CapabilitiesFeatureResolverTest {
     @Test
     void emptyWhenNoMatchingFeatureAdvertised() throws Exception {
         var fcCapabilities = """
-                {
-                  "capabilities_info": {
-                    "supported_versions": [ { "version": "v2.0.1", "supported_features": [ { "public": [
-                      { "feature": "Catalog", "id": "catalog", "url": "https://fc.example.com/api/catalog/v1alpha/catalog/query" }
-                    ] } ] } ]
-                  }
-                }
+                { "capabilitiesInfo": { "publicServices": [
+                  { "identifier": "catalog", "endpointURL": "https://fc.example.com/api/catalog/v4/catalogs/request" }
+                ] } }
                 """;
-        assertThat(resolver.findFeatureUrl(mapper.readTree(fcCapabilities).path("capabilities_info"), DSP_IDS)).isEmpty();
+        assertThat(resolver.findFeatureUrl(mapper.readTree(fcCapabilities), DSP_IDS)).isEmpty();
+    }
+
+    @Test
+    void ignoresPreV3CapabilitiesFormat() {
+        var v2 = """
+                { "capabilities_info": { "supported_versions": [ { "supported_features": [ { "public": [
+                  { "id": "connector-dsp", "url": "https://connector.example.com/api/dsp" }
+                ] } ] } ] } }
+                """;
+        var body = "{\"capabilities_token\":\"" + TestTokens.jwtWithPayload(v2) + "\"}";
+        server.enqueue(new MockResponse().setBody(body).addHeader("Content-Type", "application/json"));
+
+        assertThat(resolver.resolveFeatureUrl(server.url("/capabilities").toString(), DSP_IDS)).isEmpty();
     }
 
     @Test
@@ -117,7 +117,7 @@ class CapabilitiesFeatureResolverTest {
     /** The PR does not validate capability_url: several parties are registered as 'host/capabilities'. */
     @Test
     void assumesHttpsWhenRegisteredCapabilityUrlHasNoScheme() {
-        server.enqueue(new MockResponse().setBody(CAPABILITIES_INFO).addHeader("Content-Type", "application/json"));
+        server.enqueue(new MockResponse().setBody(CAPABILITIES).addHeader("Content-Type", "application/json"));
         var schemeless = server.getHostName() + ":" + server.getPort() + "/capabilities";
 
         // https against a plaintext MockWebServer fails the handshake, but reaching the request at all
