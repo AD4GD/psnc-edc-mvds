@@ -119,9 +119,7 @@
   ISHARE_CAPABILITIES_URL_KEYCLOAK: "{{ data_space_keycloak_address }}"
   ISHARE_CAPABILITIES_URL_IDENTITYHUB: "{{ sage_public_identity_hub_address }}"
 
-  # iSHARE dataspace guard (DEM-634): membership check on incoming DSP requests.
-  # Staging shares production's party ids and PR, so only the allow-listed DIDs differ:
-  # each entry must equal that runtime's EDC_PARTICIPANT_ID, which carries the staging host.
+  # iSHARE dataspace guard (DEM-634): membership check on incoming DSP requests. No allow-list:
+  # every caller, own runtimes included, is resolved from the PR through its v3 capabilities.
   ISHARE_GUARD_MODE: enforce
   ISHARE_GUARD_DATASPACE_ID: EU.DS.GND.SAGE
-  ISHARE_GUARD_ALLOWED_IDS: "did:web:sage-public-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl:anonymous,did:web:edwin-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl:edwin,did:web:federated-catalog-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl:authority"
