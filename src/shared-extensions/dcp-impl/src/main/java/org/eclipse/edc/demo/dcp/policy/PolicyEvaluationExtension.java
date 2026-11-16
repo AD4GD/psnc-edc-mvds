@@ -31,6 +31,7 @@ import static org.eclipse.edc.demo.dcp.policy.MembershipCredentialEvaluationFunc
 import static org.eclipse.edc.policy.model.OdrlNamespace.ODRL_SCHEMA;
 
 public class PolicyEvaluationExtension implements ServiceExtension {
+    private static final String EDC_NAMESPACE = "https://w3id.org/edc/v0.0.1/ns/";
 
     @Inject
     private PolicyEngine policyEngine;
@@ -65,15 +66,19 @@ public class PolicyEvaluationExtension implements ServiceExtension {
         ruleBindingRegistry.bind("use", scope);
         ruleBindingRegistry.bind(ODRL_SCHEMA + "use", scope);
         ruleBindingRegistry.bind(constraintType, scope);
+        ruleBindingRegistry.bind(EDC_NAMESPACE + constraintType, scope);
 
         policyEngine.registerFunction(contextClass, Permission.class, constraintType, function);
+        policyEngine.registerFunction(contextClass, Permission.class, EDC_NAMESPACE + constraintType, function);
     }
 
     private <C extends PolicyContext> void bindDutyFunction(AtomicConstraintRuleFunction<Duty, C> function, Class<C> contextClass, String scope, String constraintType) {
         ruleBindingRegistry.bind("use", scope);
         ruleBindingRegistry.bind(ODRL_SCHEMA + "use", scope);
         ruleBindingRegistry.bind(constraintType, scope);
+        ruleBindingRegistry.bind(EDC_NAMESPACE + constraintType, scope);
 
         policyEngine.registerFunction(contextClass, Duty.class, constraintType, function);
+        policyEngine.registerFunction(contextClass, Duty.class, EDC_NAMESPACE + constraintType, function);
     }
 }
