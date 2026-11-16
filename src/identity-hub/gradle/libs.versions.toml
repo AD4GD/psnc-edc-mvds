@@ -24,6 +24,8 @@ psnc-jwt-revocation = { module = "com.psnc.mvds:jwt-revocation", version.ref = "
 edc-configuration-filesystem = { module = "org.eclipse.edc:configuration-filesystem", version.ref = "edc" }
 
 # identityhub SPI modules
+edc-token-spi = { module = "org.eclipse.edc:token-spi", version.ref = "edc" }
+edc-spi = { module = "org.eclipse.edc:core-spi", version.ref = "edc" }
 edc-ih-spi-did = { module = "org.eclipse.edc:did-spi", version.ref = "edc" }
 edc-ih-spi-credentials = { module = "org.eclipse.edc:verifiable-credential-spi", version.ref = "edc" }
 edc-ih-spi = { module = "org.eclipse.edc:identity-hub-spi", version.ref = "edc" }

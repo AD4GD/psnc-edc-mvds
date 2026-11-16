@@ -23,3 +23,4 @@ dependencyResolutionManagement {
 
 include("launchers:dcp")
 include("extensions:superuser-seed")
+include("extensions:presentation-fix")
