@@ -67,9 +67,11 @@ public class PolicyEvaluationExtension implements ServiceExtension {
         ruleBindingRegistry.bind(ODRL_SCHEMA + "use", scope);
         ruleBindingRegistry.bind(constraintType, scope);
         ruleBindingRegistry.bind(EDC_NAMESPACE + constraintType, scope);
+        ruleBindingRegistry.bind("edc:" + constraintType, scope);
 
         policyEngine.registerFunction(contextClass, Permission.class, constraintType, function);
         policyEngine.registerFunction(contextClass, Permission.class, EDC_NAMESPACE + constraintType, function);
+        policyEngine.registerFunction(contextClass, Permission.class, "edc:" + constraintType, function);
     }
 
     private <C extends PolicyContext> void bindDutyFunction(AtomicConstraintRuleFunction<Duty, C> function, Class<C> contextClass, String scope, String constraintType) {
@@ -77,8 +79,10 @@ public class PolicyEvaluationExtension implements ServiceExtension {
         ruleBindingRegistry.bind(ODRL_SCHEMA + "use", scope);
         ruleBindingRegistry.bind(constraintType, scope);
         ruleBindingRegistry.bind(EDC_NAMESPACE + constraintType, scope);
+        ruleBindingRegistry.bind("edc:" + constraintType, scope);
 
         policyEngine.registerFunction(contextClass, Duty.class, constraintType, function);
         policyEngine.registerFunction(contextClass, Duty.class, EDC_NAMESPACE + constraintType, function);
+        policyEngine.registerFunction(contextClass, Duty.class, "edc:" + constraintType, function);
     }
 }
