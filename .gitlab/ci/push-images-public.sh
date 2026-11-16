@@ -12,7 +12,7 @@ set -euo pipefail
 # fails the job instead of publishing a different build.
 #
 # Inputs:
-#   RELEASE_VERSION          set by the release pipeline, see bin/release/plan-release.py
+#   RELEASE_VERSION          set by the release pipeline, see .gitlab/ci/plan-release.py
 #   PUBLIC_IMAGES            optional, space separated override of the image list
 #   PUBLIC_IMAGE_KEEP        optional, default 5 - how many sha-<hex> tags to
 #                            keep per image; 0 disables pruning

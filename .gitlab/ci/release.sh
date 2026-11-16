@@ -4,8 +4,8 @@ set -euo pipefail
 # Read-only release helper. Tags are created by the develop pipeline, never by hand.
 # See README.md, section "Releases and image tags".
 #
-#   bin/release/release.sh check  v0.11.0
-#   bin/release/release.sh status v0.11.0
+#   .gitlab/ci/release.sh check  v0.11.0
+#   .gitlab/ci/release.sh status v0.11.0
 #
 # Pipeline and release status come from the GitLab API and need GITLAB_TOKEN
 # (read_api) in the environment; without it those checks are skipped with a warning.
@@ -18,8 +18,8 @@ info() { echo "==> $*"; }
 usage() {
   cat >&2 <<'EOF'
 usage:
-  bin/release/release.sh check  <vX.Y.Z> [--allow-branch] [--allow-older] [--skip-pipeline]
-  bin/release/release.sh status <vX.Y.Z>
+  .gitlab/ci/release.sh check  <vX.Y.Z> [--allow-branch] [--allow-older] [--skip-pipeline]
+  .gitlab/ci/release.sh status <vX.Y.Z>
 EOF
   exit 2
 }

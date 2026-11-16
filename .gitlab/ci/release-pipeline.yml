@@ -14,11 +14,10 @@ Publish release images:
     # The tag checks need the full history.
     GIT_DEPTH: "0"
   script:
-    - docker/ensure-images-pushed.sh
+    - .gitlab/ci/ensure-images-pushed.sh
     - apt update
     - apt install -y curl jq
-    - cd ${CI_PROJECT_DIR}/docker
-    - ./push-images-public.sh
+    - .gitlab/ci/push-images-public.sh
 
 # The tag is created last, so a failed publish leaves no tag behind and can simply be retried.
 Release:

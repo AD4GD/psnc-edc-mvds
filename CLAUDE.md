@@ -81,7 +81,7 @@ Releases:
   section of the MR description. The full flow, format and GitLab settings are in `README.md`,
   section "Releases and image tags". Read it before touching a release or an MR description.
 - Never create, push, move or delete a tag, and never move `latest`. The pipeline is the only way
-  to make a release. `bin/release/release.sh check|status` and `bin/release/next-version.sh` are
+  to make a release. `.gitlab/ci/release.sh check|status` and `.gitlab/ci/next-version.sh` are
   read-only.
 - Add or change the `## Release` section only when the user asks. Merging with it publishes a
   public, irreversible release.

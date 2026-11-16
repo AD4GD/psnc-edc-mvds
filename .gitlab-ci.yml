@@ -44,7 +44,7 @@ Upload images:
   variables:
     ULIMIT_NOFILE: "16384:16384"
   script:
-    - docker/ensure-images-pushed.sh
+    - .gitlab/ci/ensure-images-pushed.sh
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
@@ -83,8 +83,7 @@ Publish images to public DockerHub:
   script:
     - apt update
     - apt install -y curl jq
-    - cd ${CI_PROJECT_DIR}/docker
-    - ./push-images-public.sh
+    - .gitlab/ci/push-images-public.sh
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
@@ -100,7 +99,7 @@ Check release section:
   script:
     - apt update
     - apt install -y python3
-    - bin/release/plan-release.py check
+    - .gitlab/ci/plan-release.py check
   allow_failure: true
   rules:
     - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH'
@@ -116,7 +115,7 @@ Plan release:
   script:
     - apt update
     - apt install -y python3
-    - bin/release/plan-release.py plan --out release
+    - .gitlab/ci/plan-release.py plan --out release
   artifacts:
     paths:
       - release/
@@ -177,7 +176,7 @@ Release:
         echo "=================================================================="
         exit 1
       fi
-    - '[ "$SKIP_BUILD" = "true" ] || docker/ensure-images-pushed.sh'
+    - '[ "$SKIP_BUILD" = "true" ] || .gitlab/ci/ensure-images-pushed.sh'
   # optional: Build images does not exist when SKIP_BUILD=true.
   needs:
     - job: Build images
@@ -198,8 +197,16 @@ Release:
     - when: manual
       allow_failure: true
 
-Deploy to main project (not active):
+# Production targets are offered only in the develop pipeline.
+.production:
   extends: .deploy
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+      allow_failure: true
+
+Deploy to main project (not active):
+  extends: .production
   variables:
     inventory_repository_name: inventory
     inventory_hostname: $inventory_hostname_psnc
@@ -208,7 +215,7 @@ Deploy to main project (not active):
     name: psnc/main-not-active
 
 Deploy to atos-psnc integration (not active):
-  extends: .deploy
+  extends: .production
   variables:
     inventory_repository_name: atos-integration-inventory
     inventory_hostname: $inventory_hostname_psnc_atos
@@ -217,7 +224,7 @@ Deploy to atos-psnc integration (not active):
     name: psnc/atos-integration-not-active
 
 Deploy to pcss-bst2-dcp:
-  extends: .deploy
+  extends: .production
   variables:
     inventory_repository_name: pcss-data-space-bst2-dcp-inventory
     inventory_hostname: $inventory_hostname_pcss_bst2_dcp
@@ -226,7 +233,7 @@ Deploy to pcss-bst2-dcp:
     name: bst2-dcp/pcss
 
 Deploy to sage-bst2-dcp:
-  extends: .deploy
+  extends: .production
   needs:
     - job: Deploy to sage-bst2-dcp (staging)
       artifacts: false
@@ -237,9 +244,37 @@ Deploy to sage-bst2-dcp:
   environment:
     name: bst2-dcp/sage
     deployment_tier: production
+  # The marker exists only after a successful deploy. `needs` also starts the EGI job after
+  # a failed one, because deploys are allowed to fail.
+  script:
+    - devlab_update_inventory
+    - echo "SAGE_PRODUCTION_DEPLOYED=true" > sage-production.env
+  artifacts:
+    reports:
+      dotenv: sage-production.env
+
+# IM deploys SAGE from the EGI registry, so SAGE gets the build SAGE production runs. Deploying
+# SAGE production is the go-ahead for SAGE: agree a MINOR or MAJOR change with the SAGE
+# techgroup before that deploy.
+#
+# Requires two PROTECTED, masked CI/CD variables (the EGI project's robot account):
+#   EGI_REGISTRY_USER
+#   EGI_REGISTRY_PASSWORD
+Publish images to EGI for SAGE:
+  stage: publish
+  needs:
+    - job: Deploy to sage-bst2-dcp
+      artifacts: true
+  resource_group: egi
+  script:
+    - .gitlab/ci/push-images-egi.sh
+  rules:
+    - if: '$SKIP_BUILD == "true"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
 Deploy to ceads-bst2-dcp:
-  extends: .deploy
+  extends: .production
   needs:
     - job: Deploy to ceads-bst2-dcp (staging)
       artifacts: false

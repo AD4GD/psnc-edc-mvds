@@ -151,7 +151,7 @@ forward. Releases only come from merges to `develop`: there are no pre-releases 
 
 ### Tools and GitLab settings
 
-`bin/release` holds the release tooling:
+`.gitlab/ci` holds the scripts the pipeline runs, among them the release tooling:
 
 - `plan-release.py` parses the Release section and plans the release (`plan`, `check`, `parse`);
   `test_plan_release.py` tests it (`python3 -m unittest` in that directory).
@@ -188,7 +188,7 @@ The pipeline relies on these settings:
   variable `RELEASE_API_TOKEN` to a project access token with `read_api`.
 - The `Release` job uses the official `registry.gitlab.com/gitlab-org/release-cli` image. If the
   runner cannot pull from gitlab.com, mirror it in the internal registry and update `image` in
-  `bin/release/release-pipeline.yml`.
+  `.gitlab/ci/release-pipeline.yml`.
 
 ## Deploy
 Deployment is managed via Ansible playbooks located in `/deployment`. For instructions on how to deploy the solution on your own infrastructure, refer to the `/deployment/instructions` directory.
