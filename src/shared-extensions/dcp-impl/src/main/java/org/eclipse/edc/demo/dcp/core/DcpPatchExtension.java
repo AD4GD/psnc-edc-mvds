@@ -85,8 +85,13 @@ public class DcpPatchExtension implements ServiceExtension {
             context.getMonitor().severe("Failed to parse trusted issuers JSON from '%s': %s".formatted(TRUSTED_ISSUERS_SETTING, e.getMessage()));
         }
 
-        // register a default scope provider
-        var contextMappingFunction = new DefaultScopeMappingFunction(Set.of("org.eclipse.dspace.dcp.vc.type:MembershipCredential:read"));
+        // register a default scope provider; the iSHARE credentials are requested alongside
+        // the membership credential so a provider policy can rely on them
+        var contextMappingFunction = new DefaultScopeMappingFunction(Set.of(
+                "org.eclipse.dspace.dcp.vc.type:MembershipCredential:read",
+                "org.eclipse.dspace.dcp.vc.type:PartyIdCredential:read",
+                "org.eclipse.dspace.dcp.vc.type:FrameworkComplianceCredential:read",
+                "org.eclipse.dspace.dcp.vc.type:TrustedParticipantCredential:read"));
 
         policyEngine.registerPostValidator(RequestCatalogPolicyContext.class, contextMappingFunction::apply);
         policyEngine.registerPostValidator(RequestContractNegotiationPolicyContext.class, contextMappingFunction::apply);
