@@ -13,7 +13,7 @@
 #    have been removed.
 #
 
-ARG KC_VERSION=26.7.3
+ARG KC_VERSION=26.8.2
 
 # ---- Stage 1: build the Onboarding Portal Keycloak SPI provider jar ----
 FROM maven:3-eclipse-temurin-17 AS provider-builder

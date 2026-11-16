@@ -29,8 +29,11 @@
         replicas: "{{ initial_replicas }}"
         revisionHistoryLimit: 0
 
+        # Keycloak upgrades do not support old and new nodes on one database.
+        # The null clears rollingUpdate on existing Deployments; the API rejects it with Recreate.
         strategy:
-          type: RollingUpdate
+          type: Recreate
+          rollingUpdate: null
 
         selector:
           matchLabels:

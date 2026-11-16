@@ -16,7 +16,7 @@
 #    SPDX-License-Identifier: Apache-2.0
 #
 
-ARG KC_VERSION=26.7.3
+ARG KC_VERSION=26.8.2
 
 FROM maven:3-eclipse-temurin-17 AS builder
 ARG KC_VERSION
