@@ -32,6 +32,7 @@ import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.transform.transformer.edc.to.JsonValueToGenericTypeTransformer;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -85,13 +86,16 @@ public class DcpPatchExtension implements ServiceExtension {
             context.getMonitor().severe("Failed to parse trusted issuers JSON from '%s': %s".formatted(TRUSTED_ISSUERS_SETTING, e.getMessage()));
         }
 
-        // register a default scope provider; the iSHARE credentials are requested alongside
-        // the membership credential so a provider policy can rely on them
-        var contextMappingFunction = new DefaultScopeMappingFunction(Set.of(
-                "org.eclipse.dspace.dcp.vc.type:MembershipCredential:read",
-                "org.eclipse.dspace.dcp.vc.type:PartyIdCredential:read",
-                "org.eclipse.dspace.dcp.vc.type:FrameworkComplianceCredential:read",
-                "org.eclipse.dspace.dcp.vc.type:TrustedParticipantCredential:read"));
+        // register a default scope provider; the iSHARE credentials are requested
+        // only where the dataspace actually uses the iSHARE issuer
+        var defaultScopes = new HashSet<String>();
+        defaultScopes.add("org.eclipse.dspace.dcp.vc.type:MembershipCredential:read");
+        if (Boolean.parseBoolean(context.getSetting("ishare.vc.enabled", "false"))) {
+            defaultScopes.add("org.eclipse.dspace.dcp.vc.type:PartyIdCredential:read");
+            defaultScopes.add("org.eclipse.dspace.dcp.vc.type:FrameworkComplianceCredential:read");
+            defaultScopes.add("org.eclipse.dspace.dcp.vc.type:TrustedParticipantCredential:read");
+        }
+        var contextMappingFunction = new DefaultScopeMappingFunction(Set.copyOf(defaultScopes));
 
         policyEngine.registerPostValidator(RequestCatalogPolicyContext.class, contextMappingFunction::apply);
         policyEngine.registerPostValidator(RequestContractNegotiationPolicyContext.class, contextMappingFunction::apply);
