@@ -25,6 +25,8 @@ edc-configuration-filesystem = { module = "org.eclipse.edc:configuration-filesys
 
 # identityhub SPI modules
 edc-token-spi = { module = "org.eclipse.edc:token-spi", version.ref = "edc" }
+edc-token-lib = { module = "org.eclipse.edc:token-lib", version.ref = "edc" }
+edc-jwt-spi = { module = "org.eclipse.edc:jwt-spi", version.ref = "edc" }
 edc-spi = { module = "org.eclipse.edc:core-spi", version.ref = "edc" }
 edc-ih-spi-did = { module = "org.eclipse.edc:did-spi", version.ref = "edc" }
 edc-ih-spi-credentials = { module = "org.eclipse.edc:verifiable-credential-spi", version.ref = "edc" }
