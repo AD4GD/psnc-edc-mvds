@@ -45,6 +45,10 @@ public class PolicyEvaluationExtension implements ServiceExtension {
         bindPermissionFunction(MembershipCredentialEvaluationFunction.create(), ContractNegotiationPolicyContext.class, ContractNegotiationPolicyContext.NEGOTIATION_SCOPE, MEMBERSHIP_CONSTRAINT_KEY);
         bindPermissionFunction(MembershipCredentialEvaluationFunction.create(), CatalogPolicyContext.class, CatalogPolicyContext.CATALOG_SCOPE, MEMBERSHIP_CONSTRAINT_KEY);
 
+        bindPermissionFunction(IShareCredentialEvaluationFunction.create(), TransferProcessPolicyContext.class, TransferProcessPolicyContext.TRANSFER_SCOPE, IShareCredentialEvaluationFunction.ISHARE_CONSTRAINT_KEY);
+        bindPermissionFunction(IShareCredentialEvaluationFunction.create(), ContractNegotiationPolicyContext.class, ContractNegotiationPolicyContext.NEGOTIATION_SCOPE, IShareCredentialEvaluationFunction.ISHARE_CONSTRAINT_KEY);
+        bindPermissionFunction(IShareCredentialEvaluationFunction.create(), CatalogPolicyContext.class, CatalogPolicyContext.CATALOG_SCOPE, IShareCredentialEvaluationFunction.ISHARE_CONSTRAINT_KEY);
+
         registerDataAccessLevelFunction();
 
     }

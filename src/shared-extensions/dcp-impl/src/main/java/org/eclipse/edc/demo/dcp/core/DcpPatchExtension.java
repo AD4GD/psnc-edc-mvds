@@ -93,8 +93,9 @@ public class DcpPatchExtension implements ServiceExtension {
         policyEngine.registerPostValidator(RequestTransferProcessPolicyContext.class, contextMappingFunction::apply);
 
 
-        //register scope extractor
+        //register scope extractors
         scopeExtractorRegistry.registerScopeExtractor(new DataAccessCredentialScopeExtractor());
+        scopeExtractorRegistry.registerScopeExtractor(new IShareCredentialScopeExtractor());
 
 
         typeTransformerRegistry.register(new JsonValueToGenericTypeTransformer(typeManager, JSON_LD));
