@@ -28,6 +28,7 @@ include("auth-composite")
 include("vault-keys-seeder")
 include("dcp-impl")
 include("policy-functions")
+include("jwt-revocation")
 
 // iShare — split into modules under the "ishare/" banner directory
 include("ishare-core")

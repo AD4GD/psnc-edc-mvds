@@ -37,6 +37,7 @@ dependencies {
 
     // custom extensions
     runtimeOnly(libs.psnc.dcp.impl) // some patches/impls for DCP
+    runtimeOnly(libs.psnc.jwt.revocation) // VC-JOSE-COSE Bitstring status lists
     //implementation(libs.psnc.auth.composite)
     runtimeOnly(project(":extensions:data-plane-oauth2-access-token"))
     runtimeOnly(project(":extensions:psnc-policy-engine"))
