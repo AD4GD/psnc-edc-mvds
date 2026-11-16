@@ -14,16 +14,6 @@ dependencies {
     implementation(libs.edc.lib.transform)
     implementation(libs.edc.spi.verifiablecredentials)
     implementation(libs.edc.spi)
-    implementation(libs.edc.token.spi)
-    implementation(libs.edc.http.spi)
-    implementation(libs.edc.util.lib)
-    implementation(libs.jakarta.rsApi)
-    implementation(libs.okhttp)
-    implementation(libs.jackson.databind)
-
-    testImplementation(libs.junit.jupiter)
-    testImplementation(libs.assertj.core)
-    testImplementation(libs.mockito.core)
 }
 
 group = "com.psnc.mvds"
