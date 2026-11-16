@@ -77,6 +77,10 @@
   # trusted issuers (JSON array of DIDs)
   EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl', 'did:web:vc-issuer.gdds.eu'] | to_json }}"
 
+  # EDC 0.17's embedded STS reuses the jti for cached self-issued tokens; the
+  # receiving connector then rejects the second token as a replay.
+  EDC_IAM_ACCESSTOKEN_JTI_VALIDATION: "false"
+
   # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
   # and a token that does not authorize it is refused with 403 by the holder.
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
