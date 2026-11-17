@@ -68,8 +68,8 @@
   # trusted issuers (JSON array of DIDs)
   EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl', 'did:web:vc-issuer.gdds.eu'] | to_json }}"
 
-  # iSHARE VC issuance is a SAGE feature; CEADS/default keep the data-space hub only.
-  ISHARE_VC_ENABLED: "true"
+  # iSHARE VC policy support is derived from the iSHARE core settings below;
+  # CEADS/default do not configure iSHARE core and therefore stay on the data-space hub only.
 
   # EDC 0.17's embedded STS reuses the jti for cached self-issued tokens; the
   # receiving connector then rejects the second token as a replay.

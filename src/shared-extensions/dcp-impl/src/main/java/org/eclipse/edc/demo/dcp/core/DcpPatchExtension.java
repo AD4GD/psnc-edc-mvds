@@ -97,9 +97,12 @@ public class DcpPatchExtension implements ServiceExtension {
 
         //register scope extractors
         scopeExtractorRegistry.registerScopeExtractor(new DataAccessCredentialScopeExtractor());
-        if (Boolean.parseBoolean(context.getSetting("ishare.vc.enabled", "false"))) {
+        var ishareVcEnabled = IShareVcSettings.isEnabled(context);
+        if (ishareVcEnabled) {
             scopeExtractorRegistry.registerScopeExtractor(new IShareCredentialScopeExtractor());
         }
+        context.getMonitor().info("iSHARE VC policy support is %s (derived from the iSHARE core configuration)"
+                .formatted(ishareVcEnabled ? "enabled" : "disabled"));
 
 
         typeTransformerRegistry.register(new JsonValueToGenericTypeTransformer(typeManager, JSON_LD));
