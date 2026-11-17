@@ -44,6 +44,8 @@ consumer_backend_host: "consumer-backend.example.org"
 keyvault_host: "vault.example.org"
 
 # Data space settings: issuer_did, federated_catalog_address and data_space_hub_address come from the profile.
+# ishare_vc_issuer_did is optional; a profile that uses iSHARE VCs (SAGE) sets it.
+ishare_vc_issuer_did: ""
 dataspace_profile: "http-dsp-profile-2025-1"
 
 # iSHARE settings (ishare_*) come from a profile that enables it.

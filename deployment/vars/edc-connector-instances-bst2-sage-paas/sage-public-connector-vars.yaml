@@ -49,7 +49,7 @@
     -Dedc.vault.hashicorp.token.scheduled-renew-enabled=true -Dedc.vault.hashicorp.token.renew-buffer=86400
 
   # trusted issuers (JSON array of DIDs)
-  EDC_TRUSTED_ISSUERS: "{{ ['did:web:' ~ (data_space_hub_address | regex_replace('^https?://', ''))] | to_json }}"
+  EDC_TRUSTED_ISSUERS: "{{ ['did:web:' ~ (data_space_hub_address | regex_replace('^https?://', '')), 'did:web:vc-issuer.gdds.eu'] | to_json }}"
 
   # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
   # and a token that does not authorize it is refused with 403 by the holder.

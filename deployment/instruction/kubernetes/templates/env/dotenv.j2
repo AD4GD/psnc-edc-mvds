@@ -23,6 +23,7 @@ IDENTITY_HUB_ADDRESS={{ (public_scheme ~ '://' ~ identity_hub_host) | to_json }}
 VAULT_ADDRESS={{ (public_scheme ~ '://' ~ keyvault_host) | to_json }}
 
 ISSUER_DID={{ issuer_did | to_json }}
+ISHARE_VC_ISSUER_DID={{ ishare_vc_issuer_did | default("") | to_json }}
 FEDERATED_CATALOG_ADDRESS={{ federated_catalog_address | to_json }}
 DATASPACE_HUB_URL={{ data_space_hub_address | to_json }}
 DSH_API_KEY={{ dsh_api_key | default("") | to_json }}
