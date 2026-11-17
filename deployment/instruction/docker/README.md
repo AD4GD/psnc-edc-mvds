@@ -302,8 +302,14 @@ COMPOSE_PROFILES=keycloak,identity,storage
 
 The profile fills in `ISSUER_DID` (it must equal the Data Space Hub's issuer DID, or every
 credential is rejected), `FEDERATED_CATALOG_ADDRESS` (the catalog publishes its DID itself)
-and `DATASPACE_HUB_URL`. The `default` profile leaves placeholders to replace; for SAGE and CEADS
-they are set, see [profiles/](../profiles/). `DSH_API_KEY` is in `secrets/values.env`.
+and `DATASPACE_HUB_URL`. The SAGE profile also sets `ISHARE_VC_ISSUER_DID=did:web:vc-issuer.gdds.eu`,
+so `edc.trusted.issuers` contains both issuers. The `default` profile leaves placeholders to replace;
+for SAGE and CEADS they are set, see [profiles/](../profiles/). `DSH_API_KEY` is in `secrets/values.env`.
+
+iSHARE VC policy support is derived from the iSHARE core settings (`ISHARE_PR_URL`,
+`ISHARE_CLIENT_ID`, `ISHARE_VAULT_KEY_SECRET`, `ISHARE_VAULT_CERT_SECRET`). There is no separate
+enable flag: a profile that configures iSHARE (SAGE) gets it, and a profile that does not
+(default, CEADS) keeps the Data Space Hub-only behavior.
 
 #### 4.3 Base configuration
 At minimum, verify and set:

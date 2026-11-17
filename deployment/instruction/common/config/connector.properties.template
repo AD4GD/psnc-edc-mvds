@@ -67,7 +67,7 @@ edc.vault.hashicorp.token.ttl=2419200
 edc.vault.hashicorp.token.renew-buffer=86400
 edc.vault.hashicorp.token.scheduled-renew-enabled=true
 
-edc.trusted.issuers=["__ISSUER_DID__"]
+edc.trusted.issuers=__TRUSTED_ISSUERS__
 
 # Default Federated Catalog of each participant; they change their list in the dashboard's Settings.
 edc.federatedcatalog.address=__FEDERATED_CATALOG_DSP_ADDRESS__

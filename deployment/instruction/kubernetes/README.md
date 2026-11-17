@@ -530,8 +530,14 @@ Do not enable only one service from an optional section. The sections are groupe
 
 The profile fills in `issuer_did` (it must equal the Data Space Hub's issuer DID, or every credential
 is rejected), `federated_catalog_address` (the catalog publishes its DID itself) and
-`data_space_hub_address`. The `default` profile leaves placeholders to replace; for SAGE and CEADS
-they are set, see [profiles/](../profiles/).
+`data_space_hub_address`. The SAGE profile also sets `ishare_vc_issuer_did: "did:web:vc-issuer.gdds.eu"`,
+so `edc.trusted.issuers` contains both issuers. The `default` profile leaves placeholders to replace;
+for SAGE and CEADS they are set, see [profiles/](../profiles/).
+
+iSHARE VC policy support is derived from the iSHARE core settings (`ishare_pr_url`,
+`ishare_client_id`, `ishare_vault_key_secret`, `ishare_vault_cert_secret`). There is no separate
+enable flag: a profile that configures iSHARE (SAGE) gets it, and a profile that does not
+(default, CEADS) keeps the Data Space Hub-only behavior.
 
 Most important fields in `vars/shared_vars.yaml`:
 

@@ -8,7 +8,12 @@ Registry (PR), so this is the only profile that enables the iSHARE integration.
 | Image tag | `latest` (same image as the other profiles; this profile enables iSHARE) |
 | Keycloak image | `identity-provider` (the iSHARE variant only runs on the SAGE shared node) |
 | iSHARE | enabled (`ISHARE_ENABLED=true` / `ishare_enabled: true`) |
+| iSHARE VC issuer | `did:web:vc-issuer.gdds.eu` (`ISHARE_VC_ISSUER_DID` / `ishare_vc_issuer_did`) |
 | Dashboard brand | `sage` (`DASHBOARD_BRAND_ID` / `dashboard_brand`) |
+
+iSHARE VC policy support is derived from the iSHARE core settings, so there is no separate
+`ISHARE_VC_ENABLED` flag to set. The profile trusts both the Data Space Hub issuer and the iSHARE
+VC issuer in `edc.trusted.issuers`.
 
 Apply it with `make init PROFILE=sage` in [docker](../../docker/README.md) or
 [kubernetes](../../kubernetes/README.md). The steps that only SAGE needs:

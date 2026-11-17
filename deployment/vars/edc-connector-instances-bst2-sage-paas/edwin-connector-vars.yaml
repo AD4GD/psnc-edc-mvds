@@ -66,7 +66,7 @@
   WEB_HTTP_MANAGEMENT_AUTH_DAC_AUDIENCE: edwin-connector
 
   # trusted issuers (JSON array of DIDs)
-  EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl'] | to_json }}"
+  EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl', 'did:web:vc-issuer.gdds.eu'] | to_json }}"
 
   # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
   # and a token that does not authorize it is refused with 403 by the holder.
