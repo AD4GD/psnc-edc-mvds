@@ -17,6 +17,7 @@ package org.eclipse.edc.demo.dcp.policy;
 import org.eclipse.edc.connector.controlplane.catalog.spi.policy.CatalogPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.spi.policy.ContractNegotiationPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.spi.policy.TransferProcessPolicyContext;
+import org.eclipse.edc.demo.dcp.core.IShareVcSettings;
 import org.eclipse.edc.policy.engine.spi.AtomicConstraintRuleFunction;
 import org.eclipse.edc.policy.engine.spi.PolicyContext;
 import org.eclipse.edc.policy.engine.spi.PolicyEngine;
@@ -46,7 +47,7 @@ public class PolicyEvaluationExtension implements ServiceExtension {
         bindPermissionFunction(MembershipCredentialEvaluationFunction.create(), ContractNegotiationPolicyContext.class, ContractNegotiationPolicyContext.NEGOTIATION_SCOPE, MEMBERSHIP_CONSTRAINT_KEY);
         bindPermissionFunction(MembershipCredentialEvaluationFunction.create(), CatalogPolicyContext.class, CatalogPolicyContext.CATALOG_SCOPE, MEMBERSHIP_CONSTRAINT_KEY);
 
-        if (Boolean.parseBoolean(context.getSetting("ishare.vc.enabled", "false"))) {
+        if (IShareVcSettings.isEnabled(context)) {
             bindPermissionFunction(IShareCredentialEvaluationFunction.create(), TransferProcessPolicyContext.class, TransferProcessPolicyContext.TRANSFER_SCOPE, IShareCredentialEvaluationFunction.ISHARE_CONSTRAINT_KEY);
             bindPermissionFunction(IShareCredentialEvaluationFunction.create(), ContractNegotiationPolicyContext.class, ContractNegotiationPolicyContext.NEGOTIATION_SCOPE, IShareCredentialEvaluationFunction.ISHARE_CONSTRAINT_KEY);
             bindPermissionFunction(IShareCredentialEvaluationFunction.create(), CatalogPolicyContext.class, CatalogPolicyContext.CATALOG_SCOPE, IShareCredentialEvaluationFunction.ISHARE_CONSTRAINT_KEY);

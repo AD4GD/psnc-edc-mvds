@@ -14,6 +14,10 @@ dependencies {
     implementation(libs.edc.lib.transform)
     implementation(libs.edc.spi.verifiablecredentials)
     implementation(libs.edc.spi)
+
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.assertj.core)
+    testImplementation(libs.mockito.core)
 }
 
 group = "com.psnc.mvds"
