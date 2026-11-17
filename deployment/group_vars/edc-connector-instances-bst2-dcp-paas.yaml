@@ -61,8 +61,8 @@ stateless_services_image_tag: "{{ image_tag }}"
 
 # TODO DV-276: this should be a fixed value
 stateful_services_image_tag: "{{ image_tag }}"
-use_backup_velero_io_backup_volumes_annotation: false
-use_storage_backup_velero_io_backup_volumes_annotation: false
+use_backup_velero_io_backup_volumes_annotation: true
+use_storage_backup_velero_io_backup_volumes_annotation: true
 
 stateless_services_image_pull_policy: "{{ 'IfNotPresent' if stateless_services_image_tag.startswith('commit-') else 'Always' }}"
 

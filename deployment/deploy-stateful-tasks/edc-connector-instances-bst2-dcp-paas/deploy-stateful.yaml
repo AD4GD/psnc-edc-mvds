@@ -31,3 +31,8 @@
 # PostGIS for the federated catalog's geo: filters
 - name: "enable PostGIS in the federated catalog database"
   include_tasks: deploy-stateful-tasks/templates/federated-catalog-postgis.yaml
+
+# PaaS Velero backups of the helm-postgres databases; after PostGIS, as the first patch restarts each database
+- name: "annotate the databases for the PaaS Velero backups"
+  include_tasks: deploy-stateful-tasks/templates/postgres-velero-backup.yaml
+  when: use_backup_velero_io_backup_volumes_annotation

@@ -29,6 +29,8 @@
               application: "{{ application }}"
               component: "storage"
               parameters_digest: "{{ (storage_configmap_digest + storage_secret_digest)|hash('sha1') }}"
+            annotations:
+              backup.velero.io/backup-volumes: "{{ 'storage-data' if use_storage_backup_velero_io_backup_volumes_annotation else '' }}"
           spec:
             serviceAccountName: "run-any-uid"
             securityContext:

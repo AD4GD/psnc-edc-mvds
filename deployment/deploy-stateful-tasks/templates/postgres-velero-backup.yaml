@@ -1,0 +1,37 @@
+---
+# The helm-postgres StatefulSets belong to the inventory repos' Helm releases. helm upgrade keeps pod
+# template annotations its chart does not render, so patching them here survives the next helm run.
+- name: "find the helm-postgres databases"
+  k8s_info:
+    api_version: apps/v1
+    kind: StatefulSet
+    namespace: "{{ k8s_namespace }}"
+    label_selectors:
+      - app.kubernetes.io/name=postgresql-simple
+      - app.kubernetes.io/component=primary
+  register: helm_postgres_statefulsets
+
+- name: "annotate the helm-postgres databases for the PaaS Velero backups"
+  loop: "{{ helm_postgres_statefulsets.resources }}"
+  loop_control:
+    label: "{{ item.metadata.name }}"
+  k8s:
+    definition:
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: "{{ item.metadata.name }}"
+      spec:
+        template:
+          metadata:
+            annotations:
+              backup.velero.io/backup-volumes: data
+              # Velero copies the data directory of a running server file by file, which may not start after a
+              # restore; the dump next to it is consistent. gzip keeps it from filling the volume.
+              pre.hook.backup.velero.io/container: postgresql
+              pre.hook.backup.velero.io/timeout: 10m
+              pre.hook.backup.velero.io/command: >-
+                ["/bin/bash", "-c", "set -o pipefail; f=/bitnami/postgresql/velero-dumpall.sql.gz;
+                PGPASSWORD=\"$(cat /opt/bitnami/postgresql/secrets/postgres-password)\"
+                pg_dumpall -h 127.0.0.1 -U postgres --clean --if-exists | gzip > \"$f.$$\"
+                && mv \"$f.$$\" \"$f\" || { rm -f \"$f.$$\"; exit 1; }"]

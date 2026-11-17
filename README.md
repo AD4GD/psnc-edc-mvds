@@ -254,3 +254,28 @@ We have three operational deployments located on the `bst2` PSNC cluster:
 - **Demonstrational deployment** - intended for showcase and demonstration purposes
 - **Project deployment #1** - used for conducting tests and pilots within SAGE project scope
 - **Project deployment #2** - used for conducting tests and pilots within CEADS project scope
+
+### Backups
+
+The PaaS Velero service backs up every object of the bst2 projects, Secrets included, at 03:00 UTC:
+daily backups are kept 2 weeks, weekly 1 month, monthly 2 years ("Project backups" in the `PAAS`
+space on docs.psnc.pl). It copies a volume only when the pod template names it in
+`backup.velero.io/backup-volumes`. The deploy sets that on the Vault and RustFS StatefulSets
+(`use_backup_velero_io_backup_volumes_annotation` and
+`use_storage_backup_velero_io_backup_volumes_annotation` in `group_vars`) and patches it into the
+`helm-postgres-*` StatefulSets the inventory repos install
+(`deployment/deploy-stateful-tasks/templates/postgres-velero-backup.yaml`).
+
+Before it copies a Postgres volume, Velero runs a hook that writes a `pg_dumpall` of the server to
+`/bitnami/postgresql/velero-dumpall.sql.gz` on that volume, so the backup holds a consistent dump
+next to the live data directory. A modification time just after 03:00 UTC shows the backup ran:
+`oc exec <pod> -c postgresql -- ls -l /bitnami/postgresql`. Volumes that were not backed up, or
+failed, are listed in the weekly PaaS email "Velero backups missing in the last 7 attempts".
+
+Only PaaS administrators restore (a `PAAS` ticket on support.pcss.pl). If a restored database does
+not start from its data directory, move `data` aside, let the pod initialise an empty one and load
+the dump with `gunzip -c velero-dumpall.sql.gz | psql -h 127.0.0.1 -U postgres -d postgres`; its
+two errors, `current user cannot be dropped` and `role "postgres" already exists`, are expected. A
+restored Vault unseals with its restored `<application>-<vault_instance>` Secret (`KEY1`). Keep a
+copy of those Secrets outside the cluster as well: the data space hub's VC signing key exists only
+in that Vault's data and cannot be exported.

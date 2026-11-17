@@ -139,6 +139,8 @@
               application: "{{ application }}"
               component: "vault"
               vault_instance: "{{ vault_instance }}"
+            annotations:
+              backup.velero.io/backup-volumes: "{{ 'vault-data' if use_backup_velero_io_backup_volumes_annotation else '' }}"
           spec:
             initContainers:
               - name: volume-permissions
