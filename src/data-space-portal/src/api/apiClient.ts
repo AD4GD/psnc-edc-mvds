@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useConfig } from "../config/ConfigContext";
 import { useAuth } from "../auth/AuthContext";
 
@@ -175,11 +176,17 @@ export interface FcTargetDeleteResult {
 export function useApi() {
   const { apiBaseUrl } = useConfig();
   const { token } = useAuth();
+  // Page helpers capture the API object once (useCallback with []), so a token
+  // captured here would go stale. Read it from a ref: always the current one.
+  const tokenRef = useRef(token);
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
 
   function authHeaders(): Record<string, string> {
     const h: Record<string, string> = { "Content-Type": "application/json" };
-    if (token) {
-      h["Authorization"] = `Bearer ${token}`;
+    if (tokenRef.current) {
+      h["Authorization"] = `Bearer ${tokenRef.current}`;
     }
     return h;
   }
