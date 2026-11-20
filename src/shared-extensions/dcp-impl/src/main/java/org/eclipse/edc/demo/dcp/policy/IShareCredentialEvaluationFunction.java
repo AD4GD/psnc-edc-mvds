@@ -50,6 +50,11 @@ public class IShareCredentialEvaluationFunction<C extends ParticipantAgentPolicy
         }
 
         return credentials.getContent().stream()
-                .anyMatch(vc -> vc.getType().stream().anyMatch(type -> type.endsWith(credentialType)));
+                .anyMatch(vc -> vc.getType().stream().anyMatch(type -> isType(type, credentialType)));
+    }
+
+    // a JSON-LD credential may carry the expanded type IRI instead of the bare name
+    static boolean isType(String type, String expected) {
+        return type.equals(expected) || type.endsWith("#" + expected) || type.endsWith("/" + expected);
     }
 }

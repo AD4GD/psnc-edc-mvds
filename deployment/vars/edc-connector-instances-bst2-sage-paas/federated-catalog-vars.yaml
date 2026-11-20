@@ -70,8 +70,8 @@ federatedcatalog_configmap__05_defaults:
   # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.
   JAVA_TOOL_OPTIONS: -Dedc.vault.hashicorp.token.scheduled-renew-enabled=true -Dedc.vault.hashicorp.token.renew-buffer=86400
 
-  # trusted issuers (JSON array of DIDs)
-  EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl', 'did:web:vc-issuer.gdds.eu'] | to_json }}"
+  # trusted issuers: a DID trusts every credential type, {id, supportedTypes} only those types
+  EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl', {'id': 'did:web:vc-issuer.gdds.eu', 'supportedTypes': ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential']}] | to_json }}"
 
   # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
   # and a token that does not authorize it is refused with 403 by the holder.

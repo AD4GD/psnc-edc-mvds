@@ -65,11 +65,8 @@
   WEB_HTTP_MANAGEMENT_AUTH_AUDIENCE: edwin-connector
   WEB_HTTP_MANAGEMENT_AUTH_DAC_AUDIENCE: edwin-connector
 
-  # trusted issuers (JSON array of DIDs)
-  EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl', 'did:web:vc-issuer.gdds.eu'] | to_json }}"
-
-  # iSHARE VC policy support is derived from the iSHARE core settings below;
-  # CEADS/default do not configure iSHARE core and therefore stay on the data-space hub only.
+  # trusted issuers: a DID trusts every credential type, {id, supportedTypes} only those types
+  EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl', {'id': 'did:web:vc-issuer.gdds.eu', 'supportedTypes': ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential']}] | to_json }}"
 
   # EDC 0.17's embedded STS reuses the jti for cached self-issued tokens; the
   # receiving connector then rejects the second token as a replay.

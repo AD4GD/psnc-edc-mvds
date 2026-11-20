@@ -5,8 +5,8 @@
 image_tag: "latest"
 keycloak_image: "{{ image_registry }}/identity-provider:{{ image_tag }}"
 
-# edc.trusted.issuers: the Data Space Hub and the iSHARE VC issuer, or the corresponding
-# credentials are rejected. iSHARE VC policy support is derived from the iSHARE core settings.
+# edc.trusted.issuers: must be the Data Space Hub's issuer DID, or every credential is rejected.
+# The iSHARE VC issuer is trusted only for the iSHARE credential types.
 issuer_did: "did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl"
 ishare_vc_issuer_did: "did:web:vc-issuer.gdds.eu"
 federated_catalog_address: "https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl"

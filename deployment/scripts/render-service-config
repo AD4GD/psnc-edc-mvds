@@ -84,11 +84,12 @@ ISHARE_PR_ISS="${ISHARE_PR_ISS:-}"
 ISHARE_PR_AUD="${ISHARE_PR_AUD:-}"
 ISHARE_VAULT_KEY_SECRET="${ISHARE_VAULT_KEY_SECRET:-ishare-private-key}"
 ISHARE_VAULT_CERT_SECRET="${ISHARE_VAULT_CERT_SECRET:-ishare-certificate-chain}"
-# Optional extra issuer for iSHARE VCs (SAGE profile sets it). Default/CEADS trust only the DSH.
+# Optional iSHARE VC issuer (SAGE profile sets it), trusted only for the iSHARE credential types.
 ISHARE_VC_ISSUER_DID="${ISHARE_VC_ISSUER_DID:-}"
+ISHARE_VC_TYPES='["PartyIdCredential", "FrameworkComplianceCredential", "TrustedParticipantCredential", "DataspaceParticipantCredential"]'
 TRUSTED_ISSUERS="[\"$ISSUER_DID\"]"
 if [[ -n "$ISHARE_VC_ISSUER_DID" ]]; then
-  TRUSTED_ISSUERS="[\"$ISSUER_DID\", \"$ISHARE_VC_ISSUER_DID\"]"
+  TRUSTED_ISSUERS="[\"$ISSUER_DID\", {\"id\": \"$ISHARE_VC_ISSUER_DID\", \"supportedTypes\": $ISHARE_VC_TYPES}]"
 fi
 export TRUSTED_ISSUERS
 ISHARE_GUARD_ENABLED="${ISHARE_GUARD_ENABLED:-false}"
