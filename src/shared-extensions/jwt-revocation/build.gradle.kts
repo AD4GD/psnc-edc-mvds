@@ -17,6 +17,7 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.assertj.core)
     testImplementation(libs.mockito.core)
+    testImplementation(libs.jackson.datatype.jsr310)
 }
 
 group = "com.psnc.mvds"
@@ -32,4 +33,8 @@ publishing {
             artifactId = "jwt-revocation"
         }
     }
+}
+
+tasks.withType<Test> {
+    useJUnitPlatform()
 }

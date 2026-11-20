@@ -11,6 +11,7 @@
 package org.eclipse.edc.demo.dcp.revocation;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import okhttp3.MediaType;
 import okhttp3.Protocol;
 import okhttp3.Request;
@@ -39,7 +40,7 @@ class JwtBitstringStatusListRevocationServiceTest {
     private static final String URL = "https://vc-issuer.gdds.eu/status-list/673cbedb-8be7-4823-bcd1-df5570ef2e21";
     private static final String ENCODED_LIST = "uH4sIAAAAAAAA_-zAMQEAAADCIPunNsYeGAAAAAAAAAAAAAAAAAAAAJB7AAAA__-G0lSrAEAAAA";
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
     private final EdcHttpClient httpClient = mock(EdcHttpClient.class);
     private final TokenValidationService tokenValidationService = mock(TokenValidationService.class);
     private final DidPublicKeyResolver didPublicKeyResolver = mock(DidPublicKeyResolver.class);
@@ -70,7 +71,7 @@ class JwtBitstringStatusListRevocationServiceTest {
                 "statusListIndex", "0",
                 "statusPurpose", "revocation"));
 
-        assertThat(service.checkValidity(status).succeeded()).isTrue();
+        assertThat(service.checkValidity(status).getFailureMessages()).isEmpty();
     }
 
     private Response response() {
