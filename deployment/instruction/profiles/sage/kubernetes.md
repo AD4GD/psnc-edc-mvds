@@ -9,8 +9,8 @@ The steps and values that only the `sage` profile needs. The rest is in the
 
 | Variable | SAGE value |
 | --- | --- |
-| `issuer_did` | `did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl` - must equal the Data Space Hub's issuer DID, or every credential is rejected |
-| `ishare_vc_issuer_did` | `did:web:vc-issuer.gdds.eu` - the iSHARE VC issuer trusted alongside the Data Space Hub |
+| `issuer_did` | `did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl` - must equal the Data Space Hub's issuer DID, or every credential from it is rejected |
+| `ishare_vc_issuer_did` | `did:web:vc-issuer.gdds.eu` - the iSHARE VC issuer, trusted only for the iSHARE credential types |
 | `federated_catalog_address` | `https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl` - the connector reads the catalog's DID (`did:web:federated-catalog-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:authority`) from `<address>/api/dsp/.well-known/federated-catalog` |
 | `data_space_hub_address` | `https://data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl` |
 | `ishare_pr_url` | `https://pr-middleware.gdds.eu` |

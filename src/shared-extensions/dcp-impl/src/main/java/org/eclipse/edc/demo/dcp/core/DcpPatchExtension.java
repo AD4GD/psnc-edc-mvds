@@ -32,11 +32,9 @@ import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.transform.transformer.edc.to.JsonValueToGenericTypeTransformer;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static org.eclipse.edc.iam.verifiablecredentials.spi.validation.TrustedIssuerRegistry.WILDCARD;
 import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 
 public class DcpPatchExtension implements ServiceExtension {
@@ -67,17 +65,13 @@ public class DcpPatchExtension implements ServiceExtension {
         var suite = new Jws2020SignatureSuite(typeManager.getMapper(JSON_LD));
         signatureSuiteRegistry.register(VcConstants.JWS_2020_SIGNATURE_SUITE, suite);
 
-        // register trusted issuers from configuration (JSON array format, e.g. ["did:web:issuer1","did:web:issuer2"])
         var trustedIssuersRaw = context.getSetting(TRUSTED_ISSUERS_SETTING, "[]");
         try {
-            var issuers = typeManager.getMapper().readValue(trustedIssuersRaw, List.class);
-            for (var issuer : issuers) {
-                var did = issuer.toString().trim();
-                if (!did.isEmpty()) {
-                    context.getMonitor().info("Registering trusted issuer: " + did);
-                    trustedIssuerRegistry.register(new Issuer(did, Map.of()), WILDCARD);
-                }
-            }
+            var issuers = TrustedIssuers.parse(typeManager.getMapper(), trustedIssuersRaw);
+            issuers.forEach((did, types) -> {
+                context.getMonitor().info("Registering trusted issuer: %s for types %s".formatted(did, types));
+                types.forEach(type -> trustedIssuerRegistry.register(new Issuer(did, Map.of()), type));
+            });
             if (issuers.isEmpty()) {
                 context.getMonitor().warning("No trusted issuers configured via '%s'. VC verification may fail.".formatted(TRUSTED_ISSUERS_SETTING));
             }
@@ -97,12 +91,7 @@ public class DcpPatchExtension implements ServiceExtension {
 
         //register scope extractors
         scopeExtractorRegistry.registerScopeExtractor(new DataAccessCredentialScopeExtractor());
-        var ishareVcEnabled = IShareVcSettings.isEnabled(context);
-        if (ishareVcEnabled) {
-            scopeExtractorRegistry.registerScopeExtractor(new IShareCredentialScopeExtractor());
-        }
-        context.getMonitor().info("iSHARE VC policy support is %s (derived from the iSHARE core configuration)"
-                .formatted(ishareVcEnabled ? "enabled" : "disabled"));
+        scopeExtractorRegistry.registerScopeExtractor(new IShareCredentialScopeExtractor());
 
 
         typeTransformerRegistry.register(new JsonValueToGenericTypeTransformer(typeManager, JSON_LD));

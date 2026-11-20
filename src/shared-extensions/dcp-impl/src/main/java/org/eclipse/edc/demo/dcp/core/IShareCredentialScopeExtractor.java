@@ -25,8 +25,7 @@ class IShareCredentialScopeExtractor implements ScopeExtractor {
     public Set<String> extractScopes(Object leftValue, Operator operator, Object rightValue, RequestPolicyContext context) {
         if (leftValue instanceof String left
                 && (ISHARE_CREDENTIAL_CONSTRAINT.equals(left)
-                || (EDC_NAMESPACE + ISHARE_CREDENTIAL_CONSTRAINT).equals(left)
-                || ("edc:" + ISHARE_CREDENTIAL_CONSTRAINT).equals(left))
+                || (EDC_NAMESPACE + ISHARE_CREDENTIAL_CONSTRAINT).equals(left))
                 && rightValue instanceof String type && !type.isBlank()) {
             return Set.of("%s:%s:read".formatted(CREDENTIAL_TYPE_NAMESPACE, type));
         }
