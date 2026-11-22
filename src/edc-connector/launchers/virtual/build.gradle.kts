@@ -84,6 +84,8 @@ dependencies {
         runtimeOnly(libs.edc.vault.hashicorp)
         // text:contains search for the management API's asset, policy and contract definition queries
         runtimeOnly(project(":extensions:management-text-search"))
+        // EDC 0.17 never deletes the JTI validation entries
+        runtimeOnly(project(":extensions:jti-validation-expiry"))
     }
 }
 
