@@ -1,0 +1,61 @@
+# The unit-tests stage, see .gitlab/ci/README.md. Release does not wait for these jobs.
+
+.unit-tests:
+  stage: unit-tests
+  needs: []
+  rules:
+    - if: '$SKIP_BUILD == "true"'
+      when: never
+    # Merge request pipelines have no CI_COMMIT_BRANCH.
+    - if: '$CI_COMMIT_BRANCH || $CI_PIPELINE_SOURCE == "merge_request_event"'
+
+# One job per Gradle build in src/<BUILD>, shown as one "Unit tests" group. The others take the
+# shared extensions from the local Maven repository, so they publish them first, as the image builds do.
+Unit tests:
+  extends: .unit-tests
+  image: bellsoft/liberica-openjdk-debian:17
+  parallel:
+    matrix:
+      - BUILD: [shared-extensions, edc-connector, federated-catalog, identity-hub]
+  variables:
+    GRADLE_USER_HOME: $CI_PROJECT_DIR/.gradle-home
+  cache:
+    key: unit-tests-gradle
+    paths:
+      - .gradle-home/caches/
+      - .gradle-home/wrapper/
+  script:
+    - '[ "$BUILD" = shared-extensions ] || (cd src/shared-extensions && ./gradlew --no-daemon publishToMavenLocal)'
+    - cd "src/$BUILD" && ./gradlew --no-daemon --continue test
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    reports:
+      junit: src/**/build/test-results/test/TEST-*.xml
+
+# Named like the matrix jobs above, so the pipeline shows it in the same "Unit tests" group.
+"Unit tests: [data-space-hub]":
+  extends: .unit-tests
+  image: python:3.13-slim
+  services:
+    - name: hashicorp/vault:1.16
+      alias: vault
+      variables:
+        VAULT_DEV_ROOT_TOKEN_ID: test-token
+        SKIP_SETCAP: "true"
+  # The hub connects to Vault when its modules are imported, before any test runs.
+  variables:
+    VAULT_URL: http://vault:8200
+    VAULT_TOKEN: test-token
+  script:
+    - cd src/data-space-hub
+    - cp ../../docker/data-space-hub/config/config.properties .env
+    - pip install --quiet --disable-pip-version-check -r requirements.txt
+    # vault_test.py signs with transit, which a dev Vault does not mount.
+    - python -c 'import hvac, os; hvac.Client(url=os.environ["VAULT_URL"], token=os.environ["VAULT_TOKEN"]).sys.enable_secrets_engine("transit")'
+    - python -m pytest --junitxml="$CI_PROJECT_DIR/dsh-report.xml"
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    reports:
+      junit: dsh-report.xml

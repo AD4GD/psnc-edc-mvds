@@ -1,0 +1,39 @@
+default:
+  image: registry.paas.psnc.pl/devlab/gitlab-runner:v1
+
+stages:
+  - publish
+  - release
+
+Publish release images:
+  stage: publish
+  variables:
+    RELEASE_VERSION: "@VERSION@"
+    RELEASE_LATEST: "@LATEST@"
+    REGISTRY_PROJECT: "demeter"
+    ULIMIT_NOFILE: "16384:16384"
+    # The tag checks need the full history.
+    GIT_DEPTH: "0"
+  script:
+    - .gitlab/ci/ensure-images-pushed.sh
+    - apt update
+    - apt install -y curl jq
+    - .gitlab/ci/push-images-public.sh
+
+# The tag is created last, so a failed publish leaves no tag behind and can simply be retried.
+Release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - Publish release images
+    - pipeline: $PARENT_PIPELINE_ID
+      job: Plan release
+      artifacts: true
+  script:
+    - echo "Creating release @VERSION@"
+  release:
+    tag_name: "@VERSION@"
+    tag_message: "@VERSION@"
+    ref: $CI_COMMIT_SHA
+    name: "Release @VERSION@"
+    description: release/release_notes.md
