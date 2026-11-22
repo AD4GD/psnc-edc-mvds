@@ -23,7 +23,8 @@ and `deployment/vars/edc-connector-instances-bst2-<tenant>-staging-paas/` for wh
 - The GitLab token cannot play manual jobs. Ask the user to press the button, then follow the job with
   the API (skill `gitlab`): `GET /jobs/<id>` until `status` is `success`/`failed`, log via `/trace`.
 - Deploying `develop` to staging: use the develop push pipeline, not the MR pipeline.
-- Production jobs exist only on `develop` and `need` the tenant's staging job. Never start them yourself.
+- Production jobs exist only on `develop` and `release/X.Y.x` pipelines and `need` the tenant's staging
+  job. Never start them yourself.
 
 Before merging to `develop`, staging runs the branch with `develop` merged into it (CLAUDE.md, Releases).
 

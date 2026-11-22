@@ -5,7 +5,8 @@ set -euo pipefail
 # Publishes this commit's images from Harbor to public DockerHub
 # (https://hub.docker.com/u/psncedcmvds). One image set serves every project.
 #
-#   RELEASE_VERSION=vX.Y.Z   release: vX.Y.Z and latest on DockerHub, vX.Y.Z on Harbor
+#   RELEASE_VERSION=vX.Y.Z   release: vX.Y.Z on DockerHub and Harbor, plus latest on
+#                            DockerHub when RELEASE_LATEST=true
 #   RELEASE_VERSION unset    manual publish: sha-<short-sha> only, then retention
 #
 # The image built and tested on the branch is promoted as is; a missing image
@@ -13,6 +14,8 @@ set -euo pipefail
 #
 # Inputs:
 #   RELEASE_VERSION          set by the release pipeline, see .gitlab/ci/plan-release.py
+#   RELEASE_LATEST           set with RELEASE_VERSION: true on develop, false on a
+#                            release/X.Y.x line
 #   PUBLIC_IMAGES            optional, space separated override of the image list
 #   PUBLIC_IMAGE_KEEP        optional, default 5 - how many sha-<hex> tags to
 #                            keep per image; 0 disables pruning
@@ -34,6 +37,7 @@ DOCKER_REPO="psncedcmvds" # username on DockerHub
 SRC_TAG="commit-${CI_COMMIT_SHA}"
 
 VERSION="${RELEASE_VERSION:-}"
+LATEST="${RELEASE_LATEST:-}"
 SHORT_SHA="${CI_COMMIT_SHORT_SHA:-$(git rev-parse --short HEAD)}"
 KEEP="${PUBLIC_IMAGE_KEEP:-5}"
 PROTECT=" ${PUBLIC_IMAGE_PROTECT:-} "
@@ -52,19 +56,28 @@ block() {
   exit 1
 }
 
-# Release versions are immutable and `latest` only moves forward. The pipeline
-# computes the version from the newest tag, so these fail only when two release
-# pipelines raced. Fail closed on a shallow clone: the checks need every tag.
+# Release versions are immutable and `latest` only moves forward. A develop release
+# must be newer than every release; a line release only newer than the rest of its
+# line. The pipeline computes the version from the tags, so these fail only when two
+# release pipelines raced. Fail closed on a shallow clone: the checks need every tag.
 check_release_version() {
   printf '%s' "${VERSION}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' ||
     block "RELEASE_VERSION '${VERSION}' is not vMAJOR.MINOR.PATCH."
+  case "${LATEST}" in
+    true|false) ;;
+    *) block "RELEASE_LATEST must be true or false with RELEASE_VERSION, got '${LATEST}'." ;;
+  esac
   [ ! -f "$(git rev-parse --git-dir)/shallow" ] || block "shallow clone; the job needs GIT_DEPTH=0."
   git fetch --tags origin >/dev/null 2>&1 || block "cannot fetch tags from origin."
   git rev-parse -q --verify "refs/tags/${VERSION}" >/dev/null && block "tag ${VERSION} already exists."
-  local newest
-  newest="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)" || newest=""
+  local pattern='^v[0-9]+\.[0-9]+\.[0-9]+$' newest
+  if [ "${LATEST}" = "false" ]; then
+    local line="${VERSION%.*}"
+    pattern="^${line//./\\.}\.[0-9]+$"
+  fi
+  newest="$(git tag --list 'v*' --sort=-v:refname | grep -E "${pattern}" | head -1)" || newest=""
   if [ -n "${newest}" ] && [ "$(printf '%s\n%s\n' "${newest}" "${VERSION}" | sort -V | tail -1)" != "${VERSION}" ]; then
-    block "${VERSION} is older than the newest release ${newest}; latest must not move backwards."
+    block "${VERSION} is older than ${newest}, the newest release it must follow."
   fi
 }
 
@@ -76,7 +89,8 @@ read -r -a IMAGES <<<"${PUBLIC_IMAGES:-connector identity-hub consumer-backend d
 read -r -a HARBOR_ONLY_IMAGES <<<"${HARBOR_ONLY_IMAGES:-identity-provider-ishare}"
 
 if [ -n "${VERSION}" ]; then
-  TAGS=("${VERSION}" "latest")
+  TAGS=("${VERSION}")
+  [ "${LATEST}" != "true" ] || TAGS+=("latest")
 else
   TAGS=("sha-${SHORT_SHA}")
 fi

@@ -2,10 +2,15 @@ default:
   image: registry.paas.psnc.pl/devlab/gitlab-runner:v1
 
 # Tags are created by the release job below; a tag pipeline would only repeat it.
+# RELEASE_BRANCH marks the branches that release and deploy to production: develop and
+# the release/X.Y.x lines of older versions (README.md, "Releases and image tags").
 workflow:
   rules:
     - if: '$CI_COMMIT_TAG'
       when: never
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH =~ /^release\/[0-9]+\.[0-9]+\.x$/'
+      variables:
+        RELEASE_BRANCH: "true"
     - when: always
 
 # The unit-tests stage (.gitlab/ci/README.md), listed by name.
@@ -62,17 +67,18 @@ Upload images:
 #
 # One image set serves every project. A release is requested in the merge request
 # description (a "## Release" section, see README.md, "Releases and image tags") and
-# made by the pipeline that runs on develop after the merge:
+# made by the pipeline that runs after the merge, on develop or on a release/X.Y.x line:
 #
 #   Plan release  finds the merged MR, validates the section, computes the version
-#   Release       child pipeline: publishes vX.Y.Z and latest to DockerHub, vX.Y.Z to
-#                 Harbor, then creates the tag and the GitLab release
+#   Release       child pipeline: publishes vX.Y.Z to DockerHub and Harbor (and moves
+#                 latest on DockerHub, develop only), then creates the tag and the
+#                 GitLab release
 #
 # A merge without the section releases nothing. The image promoted is the one built
 # for the merged commit (commit-<sha> in Harbor); it is never rebuilt for a release.
 #
-# Branches can publish sha-<short-sha> by hand (manual, confirmed); it never moves
-# latest. Retention keeps the 5 newest sha-<hex> tags per image and deletes older
+# Branches can publish sha-<short-sha> by hand ("Manual publish", confirmed); it never
+# moves latest. Retention keeps the 5 newest sha-<hex> tags per image and deletes older
 # ones through the DockerHub API. Release tags and latest are never pruned. Tune with
 # PUBLIC_IMAGE_KEEP (0 disables), pin a build with PUBLIC_IMAGE_PROTECT. Deleting
 # requires DOCKERHUB_PASS to be an access token with delete permission; without it the
@@ -81,7 +87,7 @@ Upload images:
 # Reading the MR uses CI_JOB_TOKEN. If the instance refuses it, set RELEASE_API_TOKEN
 # (a read_api project access token, protected variable).
 # ---------------------------------------------------------------------------
-Publish images to public DockerHub:
+Manual publish to DockerHub (sha tag):
   stage: publish
   manual_confirmation: "This publishes only sha-<short-sha> to public DockerHub; no release is made and latest does not move. Continue?"
   script:
@@ -106,7 +112,7 @@ Check release section:
     - .gitlab/ci/plan-release.py check
   allow_failure: true
   rules:
-    - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_BRANCH && $RELEASE_BRANCH != "true"'
 
 Plan release:
   stage: publish
@@ -127,7 +133,7 @@ Plan release:
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$RELEASE_BRANCH == "true"'
 
 # strategy: depend keeps the resource group locked until the child pipeline ends,
 # so two merges cannot release at once.
@@ -146,7 +152,7 @@ Release:
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$RELEASE_BRANCH == "true"'
 
 # ---------------------------------------------------------------------------
 # Deployment
@@ -201,11 +207,12 @@ Release:
     - when: manual
       allow_failure: true
 
-# Production targets are offered only in the develop pipeline.
+# Production targets are offered only in develop and release/X.Y.x pipelines. A release/*
+# branch must be protected (Settings > Repository > Protected branches) like develop.
 .production:
   extends: .deploy
   rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$RELEASE_BRANCH == "true"'
       when: manual
       allow_failure: true
 
@@ -275,7 +282,7 @@ Publish images to EGI for SAGE:
   rules:
     - if: '$SKIP_BUILD == "true"'
       when: never
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$RELEASE_BRANCH == "true"'
 
 Deploy to ceads-bst2-dcp:
   extends: .production

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Plans a release from the "## Release" section of a merge request description.
 
-  plan-release.py plan --out DIR   develop pipeline: find the merged MR, write the release pipeline
+  plan-release.py plan --out DIR   develop or release/X.Y.x pipeline: find the merged MR, write the
+                                   release pipeline
   plan-release.py check            branch pipeline: report what merging the open MR would do
   plan-release.py parse            read a description on stdin, print the parsed section
 
-See README.md, section "Releases and image tags".
+A release/X.Y.x branch is a release line: it takes PATCH releases only, numbered from its newest
+vX.Y.Z tag, and never moves `latest`. See README.md, section "Releases and image tags".
 """
 import argparse
 import json
@@ -24,6 +26,7 @@ BUMPS = ("PATCH", "MINOR", "MAJOR")
 LABELS = {"v": "bump", "upgrade notes": "upgrade_notes", "description": "description"}
 LABEL_LINE = re.compile(r"^(v|upgrade notes|description)\s*:\s*(.*)$", re.IGNORECASE)
 STABLE_TAG = re.compile(r"^v\d+\.\d+\.\d+$")
+LINE_BRANCH = re.compile(r"^release/(\d+)\.(\d+)\.x$")
 FENCES = ("```", "~~~")
 
 
@@ -102,11 +105,25 @@ def parse_description(text):
     return Release(bump, description, upgrade_notes)
 
 
-def release_notes(release, version):
+def release_line(branch):
+    """'0.11' for release/0.11.x, None for develop or any other branch."""
+    match = LINE_BRANCH.match(branch or "")
+    return f"{match.group(1)}.{match.group(2)}" if match else None
+
+
+def check_line_bump(release, line):
+    if line and release.bump != "PATCH":
+        raise ReleaseError(f"release/{line}.x takes PATCH releases only, got '{release.bump}'")
+
+
+def release_notes(release, version, latest=True):
     parts = [release.description]
     if release.upgrade_notes:
         parts.append(f"## Upgrade notes\n\n{release.upgrade_notes}")
-    parts.append(f"Images: `psncedcmvds/*:{version}` and `:latest`.")
+    if latest:
+        parts.append(f"Images: `psncedcmvds/*:{version}` and `:latest`.")
+    else:
+        parts.append(f"Images: `psncedcmvds/*:{version}`. A release of an older line; `:latest` does not move.")
     return "\n\n".join(parts) + "\n"
 
 
@@ -156,24 +173,27 @@ def existing_release_tag(sha):
     return next((tag for tag in tags if STABLE_TAG.match(tag)), None)
 
 
-def next_version(bump):
-    result = subprocess.run([HERE / "next-version.sh", bump.lower()], capture_output=True, text=True)
+def next_version(bump, line=None):
+    command = [HERE / "next-version.sh", bump.lower()] + (["--line", line] if line else [])
+    result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
         raise ReleaseError(f"next-version.sh failed: {result.stderr.strip()}")
     return result.stdout.strip()
 
 
-def write_plan(out_dir, version, notes):
+def write_plan(out_dir, version, notes, latest=False):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "release_notes.md").write_text(notes)
     template = "release-pipeline.yml" if version else "skip-pipeline.yml"
-    (out / "child.yml").write_text((HERE / template).read_text().replace("@VERSION@", version or ""))
+    child = (HERE / template).read_text().replace("@VERSION@", version or "")
+    (out / "child.yml").write_text(child.replace("@LATEST@", "true" if latest else "false"))
 
 
 def cmd_plan(args):
     sha = os.environ["CI_COMMIT_SHA"]
-    target = os.environ["CI_DEFAULT_BRANCH"]
+    branch = os.environ["CI_COMMIT_BRANCH"]
+    line = release_line(branch)
 
     def skip(reason):
         print(f"No release: {reason}")
@@ -182,16 +202,19 @@ def cmd_plan(args):
     already = existing_release_tag(sha)
     if already:
         return skip(f"this commit is already released as {already}")
-    mr = merged_mr_for(sha, target)
+    mr = merged_mr_for(sha, branch)
     if mr is None:
-        return skip(f"no merged MR found for {sha}")
+        return skip(f"no MR merged into {branch} found for {sha}")
     release = parse_description(mr.get("description"))
     if release is None:
         return skip(f"MR !{mr['iid']} has no Release section")
+    check_line_bump(release, line)
 
-    version = next_version(release.bump)
-    print(f"MR !{mr['iid']} asks for {release.bump}: releasing {version} from {sha}")
-    write_plan(args.out, version, release_notes(release, version))
+    version = next_version(release.bump, line)
+    latest = line is None
+    print(f"MR !{mr['iid']} asks for {release.bump}: releasing {version} from {sha} on {branch}"
+          + ("" if latest else "; latest does not move"))
+    write_plan(args.out, version, release_notes(release, version, latest), latest)
 
 
 def cmd_check(_args):
@@ -203,9 +226,11 @@ def cmd_check(_args):
     if release is None:
         print(f"MR !{mr['iid']} has no Release section: merging it will not publish a release.")
         return
-    print(f"MR !{mr['iid']} will publish a {release.bump} release when merged.")
+    line = release_line(mr.get("target_branch"))
+    check_line_bump(release, line)
+    print(f"MR !{mr['iid']} will publish a {release.bump} release on {mr.get('target_branch')} when merged.")
     print("Release notes preview:\n")
-    print(release_notes(release, "<next version>"))
+    print(release_notes(release, "<next version>", latest=line is None))
 
 
 def cmd_parse(_args):

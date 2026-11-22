@@ -4,12 +4,14 @@ set -euo pipefail
 # Prints the next PCSS version, based on the newest version-bearing git tag
 # (vX.Y.Z, or the historical vX.Y.Z-dcp; the suffix is dropped).
 #
-#   .gitlab/ci/next-version.sh patch   # v0.11.0 -> v0.11.1
-#   .gitlab/ci/next-version.sh minor   # v0.11.0 -> v0.12.0
-#   .gitlab/ci/next-version.sh major   # v0.11.0 -> v1.0.0
+#   .gitlab/ci/next-version.sh patch              # v0.11.0 -> v0.11.1
+#   .gitlab/ci/next-version.sh minor              # v0.11.0 -> v0.12.0
+#   .gitlab/ci/next-version.sh major              # v0.11.0 -> v1.0.0
+#   .gitlab/ci/next-version.sh patch --line 0.11  # v0.11.3 -> v0.11.4, even when v0.13.0
+#                                                 # exists (the release/0.11.x line)
 
 usage() {
-  echo "usage: $0 {major|minor|patch} [--from <vX.Y.Z>]" >&2
+  echo "usage: $0 {major|minor|patch} [--from <vX.Y.Z> | --line <X.Y>]" >&2
   exit 2
 }
 
@@ -18,9 +20,11 @@ part="${1:-}"
 shift || true
 
 from=""
+line=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --from) from="${2:-}"; shift 2 ;;
+    --line) line="${2:-}"; shift 2 ;;
     *) usage ;;
   esac
 done
@@ -29,6 +33,14 @@ case "${part}" in
   major|minor|patch) ;;
   *) usage ;;
 esac
+
+if [ -n "${line}" ]; then
+  [ -z "${from}" ] || usage
+  [ "${part}" = "patch" ] || { echo "A release line takes patch releases only." >&2; exit 2; }
+  printf '%s' "${line}" | grep -Eq '^[0-9]+\.[0-9]+$' || { echo "'${line}' is not MAJOR.MINOR." >&2; exit 2; }
+  from="$(git tag --list "v${line}.*" --sort=-v:refname | grep -E "^v${line//./\\.}\.[0-9]+$" | head -1)" || from=""
+  [ -n "${from}" ] || { echo "No v${line}.Z tag found; a release line starts from a release." >&2; exit 1; }
+fi
 
 if [ -z "${from}" ]; then
   # Newest version-bearing tag, including the historical vX.Y.Z-dcp names but

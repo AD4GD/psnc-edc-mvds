@@ -47,12 +47,14 @@ improvement, maintenance); skip it for questions, analysis and throwaway experim
 - an epic's tickets share the epic's branch (`DEM-745_Asset-metadata` for epic DEM-745 and its
   children); every commit subject starts with the number of the ticket it belongs to, not the
   epic's: `DEM-792 | <message>`
+- a fix for an older version is cherry-picked onto `DEM-<number>_<Short_Name>_X.Y`, cut from that
+  version's `release/X.Y.x` line (skill `release`, "Fixing an older version")
 
 ## Releases
 
-A release is made only by the pipeline on `develop` after a merge, from the `## Release` section of
-the MR description; how to prepare and follow one is in skill `release` and `README.md`, section
-"Releases and image tags".
+A release is made only by the pipeline after a merge, on `develop` or on a `release/X.Y.x` line, from
+the `## Release` section of the MR description; how to prepare and follow one is in skill `release`
+and `README.md`, section "Releases and image tags".
 
 - Never create, push, move or delete a tag, and never move `latest`.
 - Add or change the `## Release` section only when the user asks. Merging with it publishes a

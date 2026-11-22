@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Read-only release helper. Tags are created by the develop pipeline, never by hand.
-# See README.md, section "Releases and image tags".
+# Read-only release helper. Tags are created by the pipeline of develop or of a release/X.Y.x
+# line, never by hand. See README.md, section "Releases and image tags".
 #
-#   .gitlab/ci/release.sh check  v0.11.0
+#   .gitlab/ci/release.sh check  v0.11.0    # on develop, or on release/0.11.x for a line release
 #   .gitlab/ci/release.sh status v0.11.0
 #
 # Pipeline and release status come from the GitLab API and need GITLAB_TOKEN
@@ -59,17 +59,32 @@ check_clean_tree() {
   [ -z "$(git status --porcelain)" ] || die "working tree is not clean"
 }
 
-check_branch() {
-  local allow_branch="$1" branch
+# The branch a version is released from: release/X.Y.x when that line is checked out, else develop.
+release_ref() {
+  local version="${1%%-*}" branch line
   branch="$(git rev-parse --abbrev-ref HEAD)"
-  if [ "${allow_branch}" != "true" ] && [ "${branch}" != "develop" ]; then
-    die "current branch is '${branch}', release tags are created on develop (use --allow-branch to override)"
+  line="${version#v}"
+  line="${line%.*}"
+  if [ "${branch}" = "release/${line}.x" ]; then printf '%s' "${branch}"; else printf 'develop'; fi
+}
+
+check_branch() {
+  local allow_branch="$1" ref="$2" branch
+  branch="$(git rev-parse --abbrev-ref HEAD)"
+  if [ "${allow_branch}" != "true" ] && [ "${branch}" != "${ref}" ]; then
+    die "current branch is '${branch}', this version is tagged on ${ref} (use --allow-branch to override)"
   fi
 }
 
+# A line release follows the rest of its line only; a develop release follows every release.
 check_version_order() {
-  local version="$1" newest highest
-  newest="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' | head -1)" || newest=""
+  local version="$1" ref="$2" pattern='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' line newest highest
+  if [ "${ref}" != "develop" ]; then
+    line="${ref#release/}"
+    line="${line%.x}"
+    pattern="^v${line//./\\.}\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+  fi
+  newest="$(git tag --list 'v*' --sort=-v:refname | grep -E "${pattern}" | head -1)" || newest=""
   [ -n "${newest}" ] || return 0
   highest="$(printf '%s\n%s\n' "${newest}" "${version}" | sort -V | tail -1)"
   [ "${highest}" = "${version}" ] || die "version ${version} is not newer than the newest tag ${newest}"
@@ -83,15 +98,15 @@ check_tag_free() {
 }
 
 check_pushed() {
-  local allow_older="$1"
+  local allow_older="$1" ref="$2"
   git fetch --tags origin >/dev/null 2>&1 || die "git fetch origin failed"
-  git merge-base --is-ancestor HEAD origin/develop ||
-    die "HEAD is not on origin/develop; push the commit first"
-  if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/develop)" ]; then
+  git merge-base --is-ancestor HEAD "origin/${ref}" ||
+    die "HEAD is not on origin/${ref}; push the commit first"
+  if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/${ref}")" ]; then
     if [ "${allow_older}" = "true" ]; then
-      info "warning: HEAD is not the tip of origin/develop; tagging an older commit"
+      info "warning: HEAD is not the tip of origin/${ref}; tagging an older commit"
     else
-      die "HEAD is not the tip of origin/develop; pull first or pass --allow-older"
+      die "HEAD is not the tip of origin/${ref}; pull first or pass --allow-older"
     fi
   fi
 }
@@ -102,9 +117,9 @@ pipeline_for() {
 }
 
 check_pipeline() {
-  local sha="$1" body status
+  local sha="$1" ref="$2" body status
   [ -n "${GITLAB_TOKEN:-}" ] || { info "warning: no GitLab token, skipping pipeline check"; return 0; }
-  body="$(pipeline_for "${sha}" develop)" || { info "warning: cannot query the pipeline, skipping check"; return 0; }
+  body="$(pipeline_for "${sha}" "${ref}")" || { info "warning: cannot query the pipeline, skipping check"; return 0; }
   status="$(printf '%s' "${body}" | json_first_field status)"
   [ -n "${status}" ] || { info "warning: no pipeline found for ${sha}, skipping check"; return 0; }
   [ "${status}" = "success" ] || die "pipeline for ${sha} is '${status}', not success"
@@ -120,23 +135,24 @@ check_harbor() {
   for img in ${images}; do
     ref="${HARBOR_URL%/}/demeter/edc-connector/${img}:commit-${sha}"
     docker manifest inspect "${ref}" >/dev/null 2>&1 ||
-      die "image ${ref} not found (build this commit on develop first)"
+      die "image ${ref} not found (build this commit first)"
   done
   info "Harbor images for ${sha}: present"
 }
 
 run_check() {
-  local version="$1" allow_branch="$2" skip_pipeline="$3" allow_older="$4" sha
+  local version="$1" allow_branch="$2" skip_pipeline="$3" allow_older="$4" sha ref
   validate_version "${version}"
+  ref="$(release_ref "${version}")"
   check_clean_tree
-  check_branch "${allow_branch}"
-  check_pushed "${allow_older}"
-  check_version_order "${version}"
+  check_branch "${allow_branch}" "${ref}"
+  check_pushed "${allow_older}" "${ref}"
+  check_version_order "${version}" "${ref}"
   check_tag_free "${version}"
   sha="$(git rev-parse HEAD)"
-  info "version ${version} on $(git rev-parse --short HEAD) (${sha})"
+  info "version ${version} on ${ref} at $(git rev-parse --short HEAD) (${sha})"
   if [ "${skip_pipeline}" != "true" ]; then
-    check_pipeline "${sha}"
+    check_pipeline "${sha}" "${ref}"
   fi
   check_harbor "${sha}"
 }

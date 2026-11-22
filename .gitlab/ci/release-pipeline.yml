@@ -9,6 +9,7 @@ Publish release images:
   stage: publish
   variables:
     RELEASE_VERSION: "@VERSION@"
+    RELEASE_LATEST: "@LATEST@"
     REGISTRY_PROJECT: "demeter"
     ULIMIT_NOFILE: "16384:16384"
     # The tag checks need the full history.

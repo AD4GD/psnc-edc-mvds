@@ -56,12 +56,13 @@ all of them.
 | Tag | Where | Created | Use |
 | --- | --- | --- | --- |
 | `commit-<full-sha>` | Harbor | when a build is uploaded or deployed | internal deploys |
-| `vX.Y.Z` | Harbor, DockerHub | release pipeline | production, release notes |
-| `latest` | DockerHub | release pipeline | convenience; never pin production to it |
-| `sha-<short-sha>` | DockerHub | manual job only | pin a one-off build |
+| `vX.Y.Z` | Harbor, DockerHub | release pipeline (`develop` or a `release/X.Y.x` line) | production, release notes |
+| `latest` | DockerHub | release pipeline, `develop` releases only | convenience; never pin production to it |
+| `sha-<short-sha>` | DockerHub | "Manual publish" job only | pin a one-off build |
 
-A release is requested in the merge request and made by the pipeline that runs on `develop` after
-the merge. Nobody creates release tags by hand.
+A release is requested in the merge request and made by the pipeline that runs after the merge, on
+`develop` or, for an older version, on its release line (see "Fixing an older version"). Nobody
+creates release tags by hand.
 
 ### Release flow
 
@@ -131,9 +132,45 @@ question: **does the deployer have to do anything besides pulling the new images
 
 While the major version is 0, `MINOR` is the one that breaks, as SemVer allows for 0.y.z.
 
+### Fixing an older version (release lines)
+
+When production runs an older version than `develop` (CEADS and SAGE on 0.11 while `develop` is
+past a `MINOR`), a fix reaches it through a release line: a protected `release/X.Y.x` branch that
+starts at the newest `vX.Y.Z` tag and takes `PATCH` releases only. The same fix lands twice, as two
+merge requests:
+
+```
+develop          ... v0.13.0 ── A ──────── v0.13.1     MR 1: DEM-830_Fix_A      -> develop
+release/0.11.x   v0.11.1 ────────── A' ─── v0.11.2     MR 2: DEM-830_Fix_A_0.11 -> release/0.11.x
+                                    (A' = git cherry-pick -x A)
+```
+
+1. Fix it on `develop` first, the usual way, with `v: PATCH`. That releases the newest version.
+2. If the line does not exist yet, create it from the newest tag of that version: Repository >
+   Branches > New branch, `release/0.11.x` from `v0.11.1`. Protection blocks creating it with
+   `git push`. `release/*` must be protected (see the settings below), otherwise its deploy jobs
+   stop with "DEPLOYMENT BLOCKED".
+3. Cut `DEM-<number>_<Short_Name>_0.11` from `release/0.11.x` and `git cherry-pick -x` the fix's
+   commits from `develop`, never a merge commit. `-x` records the commit it copies. A clean
+   cherry-pick can still miss a class or a setting that 0.11 does not have, so build and test it on
+   the 0.11 code (devstack, or staging from the branch pipeline).
+4. A new line still carries the CI of its tag, which cannot release from a line. The first merge
+   request into a new line therefore starts with one commit that copies `.gitlab-ci.yml` and
+   `.gitlab/` from `develop`; check that every job in it fits the line's code.
+5. Open the MR into `release/0.11.x` with its own `## Release` section: `v: PATCH`, and notes that
+   name the `develop` release with the same fix. `MINOR` and `MAJOR` fail on a line.
+6. Merge. The line's pipeline releases `v0.11.2`, numbered from the newest `v0.11.*` tag: published
+   to DockerHub and Harbor, tagged, released. `latest` stays with `develop`. GitLab's Releases page
+   sorts by date, so a line release appears on top.
+7. Deploy from the same pipeline: staging, then production (the production job needs the staging
+   deploy), and for SAGE the EGI push follows. Then deploy `develop` to staging again.
+
+Never merge a line into `develop`: it holds copies of commits `develop` already has. Once no data
+space runs a line, delete its branch; the tags stay.
+
 ### Manual publishing of a sha tag
 
-"Publish images to public DockerHub" is a manual job on branches and asks for confirmation. It
+"Manual publish to DockerHub (sha tag)" is a manual job on branches and asks for confirmation. It
 publishes only `sha-<short-sha>`; it never makes a release or moves `latest`. It needs no deploy,
 only the image in Harbor: run "Upload images" first (any deploy job uploads it too). If the image
 is missing, the job fails rather than publishing a different build.
@@ -147,7 +184,7 @@ names that must never be deleted.
 
 Rollback means deploying the previous `vX.Y.Z` tag; it does not mean moving `latest` back. If a
 release is broken, merge a fix with a `## Release` section; the next version moves `latest`
-forward. Releases only come from merges to `develop`: there are no pre-releases and no backports.
+forward. Releases come from merges to `develop` or to a release line; there are no pre-releases.
 
 ### Tools and GitLab settings
 
@@ -157,9 +194,11 @@ forward. Releases only come from merges to `develop`: there are no pre-releases 
   `test_plan_release.py` tests it (`python3 -m unittest` in that directory).
 - `next-version.sh patch|minor|major` prints the next version from the newest `vX.Y.Z` tag. The
   historical `-dcp` suffix is ignored, so while `v0.10.0-dcp` is the newest tag, `minor` prints
-  `v0.11.0`, the first release of the single-branch layout.
+  `v0.11.0`, the first release of the single-branch layout. `patch --line 0.11` counts from the
+  newest `v0.11.*` tag instead, as a release line does.
 - `release.sh check|status` is read-only: `check` validates a version against the tags and the
-  pipeline, `status` shows the tag, its pipeline and its release. It never creates a tag. The
+  pipeline (on `release/X.Y.x`, against that line), `status` shows the tag, its pipeline and its
+  release. It never creates a tag. The
   pipeline and release checks read `GITLAB_TOKEN` (scope `read_api`) from the environment and are
   skipped with a warning without it.
 - `release-pipeline.yml` and `skip-pipeline.yml` are the child pipelines `plan-release.py` picks.
@@ -179,10 +218,11 @@ renamed, forced and dropped values are in `deployment/scripts/upgrade-map.json`;
 The pipeline relies on these settings:
 
 - `Settings > Merge requests`: merge method `Fast-forward merge`.
-- `Settings > Repository > Protected branches`: `develop` accepts no direct push; merging is
-  limited to the roles allowed to release. Approvals are optional and not enforced.
+- `Settings > Repository > Protected branches`: `develop` and the wildcard `release/*` accept no
+  direct push; merging is limited to the roles allowed to release. Approvals are optional and not
+  enforced. Protection also gives their pipelines the protected deploy variables.
 - `Settings > Repository > Protected tags`: `v*`, allowed to create for the roles that merge to
-  `develop`, because the release job creates the tag as the user who merged. Protection stops
+  `develop` and `release/*`, because the release job creates the tag as the user who merged. Protection stops
   anyone moving or deleting a published tag.
 - `Plan release` reads the MR with `CI_JOB_TOKEN`. If the instance refuses it, set the protected
   variable `RELEASE_API_TOKEN` to a project access token with `read_api`.
