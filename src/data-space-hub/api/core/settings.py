@@ -144,6 +144,10 @@ class FederatedCatalogSettings(BaseSettings):
     credential_region: str = Field("eu", alias="FEDERATED_CATALOG_CREDENTIAL_REGION")
     credential_purpose: str = Field("research", alias="FEDERATED_CATALOG_CREDENTIAL_PURPOSE")
 
+    # Credential types issued to the catalog. None keeps the module default (membership,
+    # data processor and the catalog credential); iSHARE dataspace sets only the last one.
+    credential_types: Optional[list[str]] = Field(None, alias="FEDERATED_CATALOG_CREDENTIAL_TYPES")
+
     provision_participant_context: bool = Field(True, alias="FEDERATED_CATALOG_PROVISION_PARTICIPANT_CONTEXT")
     identity_hub_base_url: str = Field("", alias="FEDERATED_CATALOG_IDENTITY_HUB_BASE_URL")
     vault_url: str = Field("", alias="FEDERATED_CATALOG_VAULT_URL")

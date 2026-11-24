@@ -122,9 +122,9 @@ scopes: base types are EDC `default` scopes in configuration (`edc.iam.dcp.scope
 chooses them in its vars — a DSH dataspace asks for `MembershipCredential`, an iSHARE one for
 `TrustedParticipantCredential`; `DataProcessorCredential` is a separate `default` scope. Credentials such as
 `FrameworkComplianceCredential` are requested only when a policy constraint (`iSHARE.credential`, via `dcp-impl`)
-asks for them. The catalog's credential is instead typed `["VerifiableCredential", "MembershipCredential",
-"FederatedCatalogCredential"]`, and the Identity Hub matches scopes by type, so the catalog presents it with its
-membership. No connector or catalog configuration changes.
+asks for them. The catalog's credential is instead typed `["VerifiableCredential", "FederatedCatalogCredential"]`
+and connectors ask for it with a `default` DCP scope of their own (`edc.iam.dcp.scopes.federatedcatalog`), so the
+catalog presents it without any membership type.
 
 **How it hooks in.** EDC 0.17 builds its `DatasetResolver` inline in the Catalog Core extension. This extension
 provides a second one that wraps it: injecting the type it also provides makes Catalog Core boot first, and EDC keeps

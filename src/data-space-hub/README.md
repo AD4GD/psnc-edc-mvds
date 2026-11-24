@@ -45,19 +45,28 @@ offboard route).
 
 ## Federated Catalog credentials
 
-On startup, and on `POST /api/v1/fc/credentials` (admin), the hub issues the Federated Catalog
-the credential types it does not hold yet: `MembershipCredential`, `DataProcessorCredential` and
-`FederatedCatalogCredential`. With the last one connectors list every offer to the catalog,
-whatever its access policy (`src/edc-connector/extensions/psnc-policy-engine/README.md`,
+On startup, and on `POST /api/v1/fc/credentials` (admin; `?force=true` re-issues everything), the hub
+issues the Federated Catalog the credential types it does not hold yet. The set is configuration
+(`FEDERATED_CATALOG_CREDENTIAL_TYPES`): an iSHARE dataspace issues only `FederatedCatalogCredential`,
+a DSH one also `MembershipCredential`. With the catalog credential connectors list every offer to the
+catalog, whatever its access policy (`src/edc-connector/extensions/psnc-policy-engine/README.md`,
 "Federated Catalog listing").
 
-- It is typed `MembershipCredential` too, with the same claims as the catalog's membership.
-  Connectors only ask for the credential types in their own DCP scopes and the Identity Hub
-  matches scopes by type, so this is how it reaches them without any scope configuration.
+```bash
+# admin token of the hub; the portal's Federated Catalog page has the same action as a button
+curl -X POST "$HUB_URL/api/v1/fc/credentials" -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
+- The catalog credential is typed only `FederatedCatalogCredential`. A second `MembershipCredential`
+  type in the same credential would let the catalog satisfy membership policies: EDC accepts an
+  issuer trusted for any one of a credential's types.
+- Connectors ask for it through a `default` DCP scope of their own
+  (`edc.iam.dcp.scopes.federatedcatalog`), so no policy constraint has to be added anywhere.
 - Participants cannot obtain it: `/verifiable-credentials/request` accepts the two participant
   types only, the bootstrap `/issue` issues those two, and the generator refuses it unless the
   caller explicitly allows it.
-- A catalog that already holds the other two gets it on the next hub start.
+- The claims are the membership claims (`membershipType`, `name`, `since`), so a policy that reads
+  them keeps working when it is pointed at the catalog credential's type.
 
 ## Virtual connector key naming
 Two different identifiers, do not merge them (`api/services/clients/virtual_connector_service.py`):

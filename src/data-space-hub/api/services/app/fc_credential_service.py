@@ -89,9 +89,10 @@ class FederatedCatalogCredentialService:
 
     async def ensure_credentials(self, force: bool = False) -> dict:
         """Issue the credential types the catalog is missing and push them to its Identity Hub."""
+        credential_types = self._credential_types()
         present = self._present_types(await self._list_credentials_provisioning())
-        missing = list(FEDERATED_CATALOG_CREDENTIAL_TYPES) if force else [
-            t for t in FEDERATED_CATALOG_CREDENTIAL_TYPES if t not in present
+        missing = list(credential_types) if force else [
+            t for t in credential_types if t not in present
         ]
 
         if not missing:
@@ -105,7 +106,7 @@ class FederatedCatalogCredentialService:
             vc_format="VC1_0_JWT",
             credential_types=missing,
             claims_by_type=self._claims_for(missing),
-        ), allowed_types=FEDERATED_CATALOG_CREDENTIAL_TYPES)
+        ), allowed_types=credential_types)
 
         issued, failed = [], []
         for vc, credential_type in vcs:
@@ -154,6 +155,10 @@ class FederatedCatalogCredentialService:
             "Federated Catalog credentials not issued - the catalog cannot crawl connectors. "
             "Retry via POST /fc/credentials"
         )
+
+    @staticmethod
+    def _credential_types() -> List[str]:
+        return list(FCS.credential_types or FEDERATED_CATALOG_CREDENTIAL_TYPES)
 
     @staticmethod
     def _claims_for(credential_types: List[str]) -> dict:

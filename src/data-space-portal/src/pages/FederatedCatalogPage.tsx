@@ -13,6 +13,9 @@ export function FederatedCatalogPage() {
   const [notice, setNotice] = useState("");
   const [removing, setRemoving] = useState<FcTarget | null>(null);
   const [busy, setBusy] = useState(false);
+  const [credentialBusy, setCredentialBusy] = useState(false);
+  const [credentialNotice, setCredentialNotice] = useState("");
+  const [credentialError, setCredentialError] = useState("");
   const api = useApi();
   const { user } = useAuth();
   const readOnly = user?.onboarding_mode === "ishare";
@@ -53,6 +56,27 @@ export function FederatedCatalogPage() {
       setActionError(err.message || "Failed to remove the catalog entry");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleIssueCredentials = async (force: boolean) => {
+    setCredentialBusy(true);
+    setCredentialError("");
+    setCredentialNotice("");
+    try {
+      const result = await api.issueFcCredentials(force);
+      const issued = result.issued.length ? `issued: ${result.issued.join(", ")}` : "nothing to issue";
+      const present = result.already_present.length
+        ? `; already present: ${result.already_present.join(", ")}`
+        : "";
+      const failed = result.failed.length
+        ? `; failed: ${result.failed.map((f) => f.credential_type).join(", ")}`
+        : "";
+      setCredentialNotice(`Catalog credentials - ${issued}${present}${failed}.`);
+    } catch (err: any) {
+      setCredentialError(err.message || "Failed to issue the catalog credentials");
+    } finally {
+      setCredentialBusy(false);
     }
   };
 
@@ -125,6 +149,54 @@ export function FederatedCatalogPage() {
       {notice && (
         <div className="success-banner" style={{ marginBottom: "1rem" }}>
           {notice}
+        </div>
+      )}
+
+      {user?.is_admin && (
+        <div className="card" style={{ marginBottom: "1rem" }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "1rem",
+              flexWrap: "wrap",
+            }}
+          >
+            <div>
+              <h3>Catalog credentials</h3>
+              <p className="text-muted" style={{ margin: "0.25rem 0 0", fontSize: "13px", maxWidth: "70ch" }}>
+                The catalog presents its own credentials when it crawls connectors. Issue the ones
+                it is missing, or renew all of them before they expire.
+              </p>
+            </div>
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <button
+                className="btn btn-primary"
+                onClick={() => handleIssueCredentials(false)}
+                disabled={credentialBusy}
+              >
+                {credentialBusy ? "Working..." : "Issue missing"}
+              </button>
+              <button
+                className="btn btn-secondary"
+                onClick={() => handleIssueCredentials(true)}
+                disabled={credentialBusy}
+              >
+                Renew all
+              </button>
+            </div>
+          </div>
+          {credentialNotice && (
+            <div className="success-banner" style={{ marginTop: "0.75rem" }}>
+              {credentialNotice}
+            </div>
+          )}
+          {credentialError && (
+            <div className="error-banner" style={{ marginTop: "0.75rem" }}>
+              {credentialError}
+            </div>
+          )}
         </div>
       )}
 
