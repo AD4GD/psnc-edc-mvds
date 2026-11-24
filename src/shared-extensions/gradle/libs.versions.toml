@@ -26,6 +26,8 @@ edc-token-spi = { module = "org.eclipse.edc:token-spi", version.ref = "edc" }
 
 # dcp-impl
 edc-dcp-core = { module = "org.eclipse.edc:decentralized-claims-core", version.ref = "edc" }
+edc-dcp-lib = { module = "org.eclipse.edc:decentralized-claims-lib", version.ref = "edc" }
+edc-dcp-service = { module = "org.eclipse.edc:decentralized-claims-service", version.ref = "edc" }
 edc-spi-identity-trust = { module = "org.eclipse.edc:decentralized-claims-spi", version.ref = "edc" }
 edc-spi-transform = { module = "org.eclipse.edc:transform-spi", version.ref = "edc" }
 edc-spi-catalog = { module = "org.eclipse.edc:catalog-spi", version.ref = "edc" }
