@@ -74,6 +74,11 @@ federatedcatalog_configmap__05_defaults:
   EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl', {'id': 'did:web:vc-issuer.gdds.eu', 'supportedTypes': ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential']}] | to_json }}"
 
   # The catalog asks for its own credential; the resolver accepts an issuer trusted for this type.
+  # The catalog must also ask for the membership type the connectors request: a provider only requests
+  # credential types the caller's token authorizes, so without it every catalog crawl is rejected.
+  EDC_IAM_DCP_SCOPES_MEMBERSHIP_ID: membership
+  EDC_IAM_DCP_SCOPES_MEMBERSHIP_TYPE: default
+  EDC_IAM_DCP_SCOPES_MEMBERSHIP_VALUE: org.eclipse.dspace.dcp.vc.type:TrustedParticipantCredential:read
   EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_ID: federatedcatalog
   EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_TYPE: default
   EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_VALUE: org.eclipse.dspace.dcp.vc.type:FederatedCatalogCredential:read
