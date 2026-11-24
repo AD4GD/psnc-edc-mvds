@@ -27,8 +27,14 @@ class FederatedCatalogCrawlerTest {
 
     @Test
     void catalogCredentialFromATrustedIssuer_isTheCrawler() {
-        assertThat(crawler.test(agent(CATALOG, HUB, MEMBERSHIP_CREDENTIAL_TYPE, FEDERATED_CATALOG_CREDENTIAL_TYPE))).isTrue();
-        assertThat(crawler.test(agent(CATALOG, CATALOG_ISSUER, MEMBERSHIP_CREDENTIAL_TYPE, FEDERATED_CATALOG_CREDENTIAL_TYPE))).isTrue();
+        assertThat(crawler.test(agent(CATALOG, HUB, FEDERATED_CATALOG_CREDENTIAL_TYPE))).isTrue();
+        assertThat(crawler.test(agent(CATALOG, CATALOG_ISSUER, FEDERATED_CATALOG_CREDENTIAL_TYPE))).isTrue();
+    }
+
+    @Test
+    void doubleTypedCatalogCredential_isNotTheCrawler() {
+        assertThat(crawler.test(agent(CATALOG, HUB, MEMBERSHIP_CREDENTIAL_TYPE, FEDERATED_CATALOG_CREDENTIAL_TYPE))).isFalse();
+        assertThat(crawler.test(agent(CATALOG, CATALOG_ISSUER, MEMBERSHIP_CREDENTIAL_TYPE, FEDERATED_CATALOG_CREDENTIAL_TYPE))).isFalse();
     }
 
     @Test

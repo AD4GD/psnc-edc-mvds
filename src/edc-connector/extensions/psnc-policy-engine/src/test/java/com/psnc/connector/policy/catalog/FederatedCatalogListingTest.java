@@ -88,7 +88,7 @@ class FederatedCatalogListingTest {
     private static final String MEMBERSHIP_ISSUER = "did:web:membership-issuer";
 
     private static final ParticipantAgent CATALOG_AGENT =
-            agent("did:web:catalog", HUB, MEMBERSHIP_CREDENTIAL_TYPE, FEDERATED_CATALOG_CREDENTIAL_TYPE);
+            agent("did:web:catalog", HUB, FEDERATED_CATALOG_CREDENTIAL_TYPE);
     private static final ParticipantAgent LISTED_AGENT = agent(LISTED, HUB, MEMBERSHIP_CREDENTIAL_TYPE);
     private static final ParticipantAgent OUTSIDER_AGENT = agent(OUTSIDER, HUB, MEMBERSHIP_CREDENTIAL_TYPE);
 
