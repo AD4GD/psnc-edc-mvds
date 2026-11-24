@@ -57,7 +57,7 @@ import java.util.stream.Stream;
 
 import static com.psnc.connector.policy.PolicyVocabulary.ACCESS_POLICIES_PROPERTY;
 import static com.psnc.connector.policy.PolicyVocabulary.FEDERATED_CATALOG_CREDENTIAL_TYPE;
-import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_CREDENTIAL_TYPE;
+import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_DSH_CREDENTIAL_TYPE;
 import static com.psnc.connector.policy.PolicyVocabulary.ODRL_USE_ACTION;
 import static com.psnc.connector.policy.PolicyVocabulary.PSNC_POLICY_NAMESPACE;
 import static com.psnc.connector.policy.catalog.TestAgents.HUB;
@@ -89,8 +89,8 @@ class FederatedCatalogListingTest {
 
     private static final ParticipantAgent CATALOG_AGENT =
             agent("did:web:catalog", HUB, FEDERATED_CATALOG_CREDENTIAL_TYPE);
-    private static final ParticipantAgent LISTED_AGENT = agent(LISTED, HUB, MEMBERSHIP_CREDENTIAL_TYPE);
-    private static final ParticipantAgent OUTSIDER_AGENT = agent(OUTSIDER, HUB, MEMBERSHIP_CREDENTIAL_TYPE);
+    private static final ParticipantAgent LISTED_AGENT = agent(LISTED, HUB, MEMBERSHIP_DSH_CREDENTIAL_TYPE);
+    private static final ParticipantAgent OUTSIDER_AGENT = agent(OUTSIDER, HUB, MEMBERSHIP_DSH_CREDENTIAL_TYPE);
 
     private final RuleBindingRegistry ruleBindingRegistry = new RuleBindingRegistryImpl();
     private final PolicyEngine policyEngine = new PolicyEngineImpl(new ScopeFilter(ruleBindingRegistry), new RuleValidator(ruleBindingRegistry));
@@ -137,7 +137,7 @@ class FederatedCatalogListingTest {
                 Result.success(Json.createObjectBuilder().add("policy", invocation.getArgument(0, Policy.class).getPermissions().size()).build()));
         context.registerService(TypeTransformerRegistry.class, transformerRegistry);
         context.registerService(TrustedIssuerRegistry.class, trustedIssuers(Map.of(
-                HUB, Set.of(WILDCARD), MEMBERSHIP_ISSUER, Set.of(MEMBERSHIP_CREDENTIAL_TYPE))));
+                HUB, Set.of(WILDCARD), MEMBERSHIP_ISSUER, Set.of(MEMBERSHIP_DSH_CREDENTIAL_TYPE))));
         datasetResolver = factory.constructInstance(FederatedCatalogListingExtension.class).federatedCatalogDatasetResolver();
     }
 
@@ -154,7 +154,7 @@ class FederatedCatalogListingTest {
     void aCatalogCredentialFromAnIssuerTrustedForMembershipOnly_getsTheAccessPolicyEvaluated() {
         store("access", Policy.Builder.newInstance().permission(use(participant(IS_ANY_OF, LISTED))).build());
 
-        var impostor = agent("did:web:impostor", MEMBERSHIP_ISSUER, MEMBERSHIP_CREDENTIAL_TYPE, FEDERATED_CATALOG_CREDENTIAL_TYPE);
+        var impostor = agent("did:web:impostor", MEMBERSHIP_ISSUER, MEMBERSHIP_DSH_CREDENTIAL_TYPE, FEDERATED_CATALOG_CREDENTIAL_TYPE);
         assertThat(listedTo(impostor)).isEmpty();
     }
 

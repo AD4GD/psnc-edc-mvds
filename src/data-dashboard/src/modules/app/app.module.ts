@@ -19,7 +19,7 @@ import {MatSnackBarModule} from "@angular/material/snack-bar";
 import {CONNECTOR_MANAGEMENT_API, LOCAL_STORAGE_TYPE, STORAGE_TYPE} from "./variables";
 import { EdcConnectorClient } from "@think-it-labs/edc-connector-client";
 import { MatChipsModule } from '@angular/material/chips';
-import { CUSTOM_PRESET, LOCATION_PRESET, PURPOSE_PRESET, TIME_INTERVAL_PRESET } from './policy-presets';
+import { CREDENTIAL_PRESET, CUSTOM_PRESET, LEGAL_ADHERENCE_PRESET, LOCATION_PRESET, MEMBERSHIP_PRESET, PURPOSE_PRESET, ROLE_PRESET, TIME_INTERVAL_PRESET } from './policy-presets';
 import { OBLIGATION_RULE, PERMISSION_RULE, PROHIBITION_RULE } from './policy-rule-types';
 import { OAuthModule } from 'angular-oauth2-oidc';
 import { MatMenuModule } from '@angular/material/menu';
@@ -85,7 +85,7 @@ import { AuthHttpInterceptor } from './auth/auth-http.interceptor';
     },
     {
       provide: 'POLICY_PRESETS',
-      useFactory: () => [TIME_INTERVAL_PRESET, LOCATION_PRESET, PURPOSE_PRESET, CUSTOM_PRESET]
+      useFactory: () => [TIME_INTERVAL_PRESET, LOCATION_PRESET, PURPOSE_PRESET, MEMBERSHIP_PRESET, CREDENTIAL_PRESET, ROLE_PRESET, LEGAL_ADHERENCE_PRESET, CUSTOM_PRESET]
     },
     {
       provide: 'POLICY_RULE_TYPES',

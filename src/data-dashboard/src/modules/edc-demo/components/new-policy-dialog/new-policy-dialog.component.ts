@@ -16,6 +16,8 @@ interface RuleItem {
   odrlJson: JsonLdObject,
   allowedLocation: string,
   allowedPurpose: string,
+  credentialType: string,
+  allowedRoles: string,
   fromDateString: string,
   toDateString: string,
 }
@@ -141,6 +143,8 @@ export class NewPolicyDialogComponent implements OnInit {
       odrlJson: rule,
       allowedLocation: '',
       allowedPurpose: '',
+      credentialType: '',
+      allowedRoles: '',
       fromDateString: '',
       toDateString: '',
       isShowOdrl: false,
@@ -159,6 +163,8 @@ export class NewPolicyDialogComponent implements OnInit {
       odrlJson: JSON.parse(this.availablePresetTypes[0].odrlJsonString),
       allowedLocation: '',
       allowedPurpose: '',
+      credentialType: '',
+      allowedRoles: '',
       fromDateString: '',
       toDateString: '',
     };
