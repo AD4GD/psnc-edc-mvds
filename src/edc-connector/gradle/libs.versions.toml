@@ -15,6 +15,7 @@ shared-extensions = "1.0.0"
 jakartaRs = "3.1.0"
 wiremock = "3.10.0"
 testcontainers = "1.20.4"
+snakeyaml = "2.2"
 
 [libraries]
 # PSNC libs
@@ -234,6 +235,7 @@ testcontainers-postgres = { module = "org.testcontainers:postgresql", version.re
 testcontainers-vault = { module = "org.testcontainers:vault", version.ref = "testcontainers" }
 testcontainers-junit = { module = "org.testcontainers:junit-jupiter", version.ref = "testcontainers" }
 parsson = { module = "org.eclipse.parsson:parsson", version.ref = "parsson" }
+snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 wiremock = { module = "org.wiremock:wiremock-jetty12", version.ref = "wiremock" }
 
 [plugins]
