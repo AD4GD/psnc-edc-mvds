@@ -6,8 +6,8 @@ import java.util.List;
  * The ODRL policy vocabulary understood by this extension.
  * <p>
  * Every constraint is published under the canonical {@link #PSNC_POLICY_NAMESPACE}. The leftOperand IRIs that
- * were historically used by this dataspace (EDC namespace) remain registered as aliases so that policy
- * definitions already stored by participants keep evaluating identically.
+ * were historically used by this dataspace (EDC namespace, bare demo keys) remain registered as aliases so that
+ * policy definitions already stored by participants keep evaluating identically.
  */
 public final class PolicyVocabulary {
 
@@ -28,14 +28,21 @@ public final class PolicyVocabulary {
     public static final List<String> LOCATION_KEYS = List.of(
             PSNC_POLICY_NAMESPACE + "location", EDC_NAMESPACE + "regionLocation");
     public static final List<String> MEMBERSHIP_KEYS = List.of(
-            PSNC_POLICY_NAMESPACE + "membership");
+            PSNC_POLICY_NAMESPACE + "membership", "MembershipCredential", EDC_NAMESPACE + "MembershipCredential");
     public static final List<String> PARTICIPANT_KEYS = List.of(
             PSNC_POLICY_NAMESPACE + "participant");
+    public static final List<String> CREDENTIAL_KEYS = List.of(
+            PSNC_POLICY_NAMESPACE + "credential", "iSHARE.credential", EDC_NAMESPACE + "iSHARE.credential");
+    public static final List<String> ROLE_KEYS = List.of(
+            PSNC_POLICY_NAMESPACE + "role");
+    public static final List<String> LEGAL_ADHERENCE_KEYS = List.of(
+            PSNC_POLICY_NAMESPACE + "legalAdherence");
 
     // Credential vocabulary: which credential carries the claims the constraints evaluate.
     // Membership proves dataspace membership (profile-derived claims); the user-declared
     // operational claims (purpose, region) travel in the DataProcessorCredential.
-    public static final String MEMBERSHIP_CREDENTIAL_TYPE = "MembershipCredential";
+    public static final String MEMBERSHIP_ISHARE_CREDENTIAL_TYPE = "TrustedParticipantCredential";
+    public static final String MEMBERSHIP_DSH_CREDENTIAL_TYPE = "MembershipCredential";
     public static final String DATAPROCESSOR_CREDENTIAL_TYPE = "DataProcessorCredential";
     // The hub issues it to the Federated Catalog only, with this type alone (see README).
     public static final String FEDERATED_CATALOG_CREDENTIAL_TYPE = "FederatedCatalogCredential";
@@ -45,6 +52,13 @@ public final class PolicyVocabulary {
 
     /** Dataset property, only in the Federated Catalog crawler's catalog: {offer id: access policy}. */
     public static final String ACCESS_POLICIES_PROPERTY = PSNC_POLICY_NAMESPACE + "accessPolicies";
+
+    /** iSHARE vocabulary the role / legalAdherence concepts read (see the credential's JSON-LD context). */
+    public static final String ISHARE_CREDENTIALS_NAMESPACE = "https://schemas.ishare.eu/vocab#";
+
+    // Catalog access (invariant 9): a provider asks for these types only when the caller declares them in its
+    // access token. Closed list; the Federated Catalog is the only participant that declares it.
+    public static final List<String> CATALOG_ACCESS_CREDENTIAL_TYPES = List.of(FEDERATED_CATALOG_CREDENTIAL_TYPE);
 
     private PolicyVocabulary() {
     }

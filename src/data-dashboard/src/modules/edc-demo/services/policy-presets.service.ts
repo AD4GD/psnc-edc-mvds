@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@angular/core";
-import { LOCATION_PRESET, PURPOSE_PRESET, TIME_INTERVAL_PRESET } from "src/modules/app/policy-presets";
+import { CREDENTIAL_PRESET, LOCATION_PRESET, PURPOSE_PRESET, ROLE_PRESET, TIME_INTERVAL_PRESET } from "src/modules/app/policy-presets";
 import { DateTimeService } from "./common/date-time.service";
 
 @Injectable({
@@ -43,6 +43,16 @@ export class PolicyPresetsService {
     else if (inputData.presetTypeId == PURPOSE_PRESET.id) {
       return {
         purpose: inputData.allowedPurpose,
+      };
+    }
+    else if (inputData.presetTypeId == CREDENTIAL_PRESET.id) {
+      return {
+        credentialType: inputData.credentialType,
+      };
+    }
+    else if (inputData.presetTypeId == ROLE_PRESET.id) {
+      return {
+        roles: inputData.allowedRoles,
       };
     }
 

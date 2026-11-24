@@ -18,14 +18,16 @@ import java.util.Set;
 
 class IShareCredentialScopeExtractor implements ScopeExtractor {
     public static final String ISHARE_CREDENTIAL_CONSTRAINT = "iSHARE.credential";
+    public static final String CREDENTIAL_CONSTRAINT = "https://w3id.org/psnc/policy/v1/credential";
     private static final String EDC_NAMESPACE = "https://w3id.org/edc/v0.0.1/ns/";
     private static final String CREDENTIAL_TYPE_NAMESPACE = "org.eclipse.dspace.dcp.vc.type";
+    private static final Set<String> KEYS = Set.of(
+            ISHARE_CREDENTIAL_CONSTRAINT, EDC_NAMESPACE + ISHARE_CREDENTIAL_CONSTRAINT, CREDENTIAL_CONSTRAINT);
 
     @Override
     public Set<String> extractScopes(Object leftValue, Operator operator, Object rightValue, RequestPolicyContext context) {
         if (leftValue instanceof String left
-                && (ISHARE_CREDENTIAL_CONSTRAINT.equals(left)
-                || (EDC_NAMESPACE + ISHARE_CREDENTIAL_CONSTRAINT).equals(left))
+                && KEYS.contains(left)
                 && rightValue instanceof String type && !type.isBlank()) {
             return Set.of("%s:%s:read".formatted(CREDENTIAL_TYPE_NAMESPACE, type));
         }

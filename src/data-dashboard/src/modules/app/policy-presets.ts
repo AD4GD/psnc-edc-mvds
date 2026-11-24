@@ -74,6 +74,79 @@ export const TIME_INTERVAL_PRESET: PolicyPresetType = {
     `
 }
 
+
+export const MEMBERSHIP_PRESET: PolicyPresetType = {
+    id: 'membership',
+    name: 'Dataspace membership',
+    odrlJsonString:
+    `
+    {
+        "action": "use",
+        "constraint": [
+            {
+                "leftOperand": "https://w3id.org/psnc/policy/v1/membership",
+                "operator": "eq",
+                "rightOperand": "active"
+            }
+        ]
+    }
+    `
+}
+
+export const CREDENTIAL_PRESET: PolicyPresetType = {
+    id: 'credential',
+    name: 'Credential type',
+    odrlJsonString:
+    `
+    {
+        "action": "use",
+        "constraint": [
+            {
+                "leftOperand": "https://w3id.org/psnc/policy/v1/credential",
+                "operator": "eq",
+                "rightOperand": "{{credentialType}}"
+            }
+        ]
+    }
+    `
+}
+
+export const ROLE_PRESET: PolicyPresetType = {
+    id: 'role',
+    name: 'iSHARE role',
+    odrlJsonString:
+    `
+    {
+        "action": "use",
+        "constraint": [
+            {
+                "leftOperand": "https://w3id.org/psnc/policy/v1/role",
+                "operator": "isAnyOf",
+                "rightOperand": "{{roles}}"
+            }
+        ]
+    }
+    `
+}
+
+export const LEGAL_ADHERENCE_PRESET: PolicyPresetType = {
+    id: 'legaladherence',
+    name: 'iSHARE legal adherence',
+    odrlJsonString:
+    `
+    {
+        "action": "use",
+        "constraint": [
+            {
+                "leftOperand": "https://w3id.org/psnc/policy/v1/legalAdherence",
+                "operator": "eq",
+                "rightOperand": true
+            }
+        ]
+    }
+    `
+}
+
 export const CUSTOM_PRESET: PolicyPresetType = {
     id: 'custom',
     name: 'Custom',

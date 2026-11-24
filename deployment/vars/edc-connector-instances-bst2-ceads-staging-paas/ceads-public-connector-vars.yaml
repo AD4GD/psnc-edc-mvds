@@ -18,6 +18,8 @@
   EDC_FEDERATEDCATALOG_ADDRESS: "{{ federated_catalog_address }}/api/dsp/2025-1"
   EDC_FEDERATEDCATALOG_ID: "{{ federated_catalog_id }}"
   EDC_PARTICIPANT_CONTEXT_ID: anonymous
+  # Policy vocabulary profile: which credential carries each concept (kontrakt §4.2)
+  PSNC_POLICY_CREDENTIAL_PROFILE: dsh
   EDC_MANAGEMENT_CONTEXT_ENABLED: true
   EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: anonymous-sts-secret
   EDC_IAM_STS_OAUTH_CLIENT_ID: did:web:ceads-public-identity-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl:anonymous

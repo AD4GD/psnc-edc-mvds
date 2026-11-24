@@ -1,15 +1,20 @@
 package com.psnc.connector.policy;
 
 import com.psnc.connector.policy.functions.CredentialClaimConstraintFunction;
+import com.psnc.connector.policy.functions.CredentialTypeConstraintFunction;
+import com.psnc.connector.policy.functions.LegalAdherenceConstraintFunction;
 import com.psnc.connector.policy.functions.MembershipConstraintFunction;
 import com.psnc.connector.policy.functions.ParticipantConstraintFunction;
+import com.psnc.connector.policy.functions.RoleConstraintFunction;
 import com.psnc.connector.policy.functions.TimeIntervalConstraintFunction;
+import com.psnc.connector.policy.functions.UnavailableConstraintFunction;
 import com.psnc.connector.policy.party.AssigneeValidator;
 import org.eclipse.edc.connector.controlplane.catalog.spi.policy.CatalogPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.spi.policy.ContractNegotiationPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.spi.policy.TransferProcessPolicyContext;
 import org.eclipse.edc.connector.policy.monitor.spi.PolicyMonitorContext;
 import org.eclipse.edc.participant.spi.ParticipantAgentPolicyContext;
+import org.eclipse.edc.policy.engine.spi.AtomicConstraintRuleFunction;
 import org.eclipse.edc.policy.engine.spi.PolicyContext;
 import org.eclipse.edc.policy.engine.spi.PolicyEngine;
 import org.eclipse.edc.policy.engine.spi.RuleBindingRegistry;
@@ -26,16 +31,18 @@ import java.time.Clock;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static com.psnc.connector.policy.PolicyVocabulary.CREDENTIAL_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.DATAPROCESSOR_CREDENTIAL_TYPE;
 import static com.psnc.connector.policy.PolicyVocabulary.DEFAULT_CREDENTIAL_CLAIMS_NAMESPACE;
+import static com.psnc.connector.policy.PolicyVocabulary.LEGAL_ADHERENCE_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.LOCATION_KEYS;
-import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_CREDENTIAL_TYPE;
 import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.ODRL_USE_ACTION;
 import static com.psnc.connector.policy.PolicyVocabulary.PARTICIPANT_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.PURPOSE_CLAIM;
 import static com.psnc.connector.policy.PolicyVocabulary.PURPOSE_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.REGION_CLAIM;
+import static com.psnc.connector.policy.PolicyVocabulary.ROLE_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.TIME_INTERVAL_KEYS;
 import static org.eclipse.edc.connector.controlplane.catalog.spi.policy.CatalogPolicyContext.CATALOG_SCOPE;
 import static org.eclipse.edc.connector.controlplane.contract.spi.policy.ContractNegotiationPolicyContext.NEGOTIATION_SCOPE;
@@ -56,6 +63,9 @@ import static org.eclipse.edc.connector.policy.monitor.spi.PolicyMonitorContext.
  * {@code AtomicConstraintRuleFunction#validate}, so malformed policy definitions are rejected by the
  * Management API's policy validation instead of failing silently at evaluation time.
  * <p>
+ * Which credential carries each concept depends on {@link CredentialProfile}. A concept the profile cannot
+ * evaluate is bound to a function that rejects it at save and fails closed at evaluation.
+ * <p>
  * In the three participant scopes, {@link AssigneeValidator} additionally restricts a policy that names an ODRL
  * assignee to that participant; the {@code participant} constraint restricts a rule to several.
  */
@@ -75,6 +85,9 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
     public static final String EVALUATION_LOGGING_SETTING = "edc.policy.constraint.logging.enabled";
 
     private static final List<String> PARTICIPANT_SCOPES = List.of(CATALOG_SCOPE, NEGOTIATION_SCOPE, TRANSFER_SCOPE);
+    private static final List<List<String>> ALL_KEYS = List.of(
+            TIME_INTERVAL_KEYS, PURPOSE_KEYS, LOCATION_KEYS, MEMBERSHIP_KEYS, PARTICIPANT_KEYS,
+            CREDENTIAL_KEYS, ROLE_KEYS, LEGAL_ADHERENCE_KEYS);
 
     @Inject
     private RuleBindingRegistry ruleBindingRegistry;
@@ -94,61 +107,69 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
     public void initialize(ServiceExtensionContext context) {
         var claimsNamespace = context.getSetting(CLAIMS_NAMESPACE_SETTING, DEFAULT_CREDENTIAL_CLAIMS_NAMESPACE);
         logEvaluations = Boolean.parseBoolean(context.getSetting(EVALUATION_LOGGING_SETTING, "false"));
+        var profile = CredentialProfile.from(context);
         var clock = Clock.systemUTC();
 
         // make rules with the "use" action and our leftOperands visible to the evaluator in every scope
         PARTICIPANT_SCOPES.forEach(scope -> {
             ruleBindingRegistry.bind(ODRL_USE_ACTION, scope);
-            Stream.of(TIME_INTERVAL_KEYS, PURPOSE_KEYS, LOCATION_KEYS, MEMBERSHIP_KEYS, PARTICIPANT_KEYS)
+            ALL_KEYS.stream()
                     .flatMap(List::stream)
                     .forEach(key -> ruleBindingRegistry.bind(key, scope));
         });
         ruleBindingRegistry.bind(ODRL_USE_ACTION, POLICY_MONITOR_SCOPE);
         TIME_INTERVAL_KEYS.forEach(key -> ruleBindingRegistry.bind(key, POLICY_MONITOR_SCOPE));
 
-        registerParticipantFunctions(CatalogPolicyContext.class, claimsNamespace, clock);
-        registerParticipantFunctions(ContractNegotiationPolicyContext.class, claimsNamespace, clock);
-        registerParticipantFunctions(TransferProcessPolicyContext.class, claimsNamespace, clock);
+        registerParticipantFunctions(CatalogPolicyContext.class, profile, claimsNamespace, clock);
+        registerParticipantFunctions(ContractNegotiationPolicyContext.class, profile, claimsNamespace, clock);
+        registerParticipantFunctions(TransferProcessPolicyContext.class, profile, claimsNamespace, clock);
         TIME_INTERVAL_KEYS.forEach(key -> registerTimeInterval(PolicyMonitorContext.class, key, clock));
 
-        monitor.info("Registered policy constraints [timeInterval, purpose, location, membership, participant] and the assignee check for scopes %s; timeInterval also for '%s'"
-                .formatted(PARTICIPANT_SCOPES, POLICY_MONITOR_SCOPE));
+        monitor.info("Registered policy constraints [timeInterval, purpose, location, membership, participant, credential, role, legalAdherence] for profile '%s' and scopes %s; timeInterval also for '%s'"
+                .formatted(profile.name().toLowerCase(), PARTICIPANT_SCOPES, POLICY_MONITOR_SCOPE));
     }
 
-    private <C extends ParticipantAgentPolicyContext> void registerParticipantFunctions(Class<C> contextType, String claimsNamespace, Clock clock) {
+    private <C extends ParticipantAgentPolicyContext> void registerParticipantFunctions(Class<C> contextType, CredentialProfile profile,
+                                                                                       String claimsNamespace, Clock clock) {
         policyEngine.registerPreValidator(contextType, new AssigneeValidator<>(monitor, logEvaluations));
         TIME_INTERVAL_KEYS.forEach(key -> registerTimeInterval(contextType, key, clock));
-        PURPOSE_KEYS.forEach(key -> registerCredentialClaim(contextType, key, DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, PURPOSE_CLAIM));
-        LOCATION_KEYS.forEach(key -> registerCredentialClaim(contextType, key, DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, REGION_CLAIM));
-        MEMBERSHIP_KEYS.forEach(key -> registerMembership(contextType, key));
-        PARTICIPANT_KEYS.forEach(key -> registerParticipant(contextType, key));
+        MEMBERSHIP_KEYS.forEach(key -> register(contextType, key, new MembershipConstraintFunction<>(profile.membershipCredentialType(), monitor, logEvaluations)));
+        PARTICIPANT_KEYS.forEach(key -> register(contextType, key, new ParticipantConstraintFunction<>(monitor, logEvaluations)));
+        CREDENTIAL_KEYS.forEach(key -> register(contextType, key, new CredentialTypeConstraintFunction<>(monitor, logEvaluations)));
+
+        if (profile.supportsPurposeAndLocation()) {
+            PURPOSE_KEYS.forEach(key -> register(contextType, key, new CredentialClaimConstraintFunction<>(
+                    DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, PURPOSE_CLAIM, monitor, logEvaluations)));
+            LOCATION_KEYS.forEach(key -> register(contextType, key, new CredentialClaimConstraintFunction<>(
+                    DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, REGION_CLAIM, monitor, logEvaluations)));
+        } else {
+            PURPOSE_KEYS.forEach(key -> register(contextType, key, new UnavailableConstraintFunction<>("purpose", profile)));
+            LOCATION_KEYS.forEach(key -> register(contextType, key, new UnavailableConstraintFunction<>("location", profile)));
+        }
+
+        if (profile.supportsRoleAndLegalAdherence()) {
+            ROLE_KEYS.forEach(key -> register(contextType, key, new RoleConstraintFunction<>(monitor, logEvaluations)));
+            LEGAL_ADHERENCE_KEYS.forEach(key -> register(contextType, key, new LegalAdherenceConstraintFunction<>(monitor, logEvaluations)));
+        } else {
+            ROLE_KEYS.forEach(key -> register(contextType, key, new UnavailableConstraintFunction<>("role", profile)));
+            LEGAL_ADHERENCE_KEYS.forEach(key -> register(contextType, key, new UnavailableConstraintFunction<>("legalAdherence", profile)));
+        }
     }
 
     // The engine keys registrations on the concrete rule type, so each of Permission/Prohibition/Duty needs
     // its own registration; real instances (not method references) keep the functions' validate() reachable
     // for the Management API's policy validation.
-    private <C extends ParticipantAgentPolicyContext> void registerCredentialClaim(Class<C> contextType, String key, String credentialType, String claimsNamespace, String claim) {
-        policyEngine.registerFunction(contextType, Permission.class, key,
-                new CredentialClaimConstraintFunction<>(credentialType, claimsNamespace, claim, monitor, logEvaluations));
-        policyEngine.registerFunction(contextType, Prohibition.class, key,
-                new CredentialClaimConstraintFunction<>(credentialType, claimsNamespace, claim, monitor, logEvaluations));
-        policyEngine.registerFunction(contextType, Duty.class, key,
-                new CredentialClaimConstraintFunction<>(credentialType, claimsNamespace, claim, monitor, logEvaluations));
+    private <C extends ParticipantAgentPolicyContext> void register(Class<C> contextType, String key,
+                                                                   AtomicConstraintRuleFunction<?, C> function) {
+        registerFunction(contextType, Permission.class, key, function);
+        registerFunction(contextType, Prohibition.class, key, function);
+        registerFunction(contextType, Duty.class, key, function);
     }
 
-    private <C extends ParticipantAgentPolicyContext> void registerMembership(Class<C> contextType, String key) {
-        policyEngine.registerFunction(contextType, Permission.class, key,
-                new MembershipConstraintFunction<>(MEMBERSHIP_CREDENTIAL_TYPE, monitor, logEvaluations));
-        policyEngine.registerFunction(contextType, Prohibition.class, key,
-                new MembershipConstraintFunction<>(MEMBERSHIP_CREDENTIAL_TYPE, monitor, logEvaluations));
-        policyEngine.registerFunction(contextType, Duty.class, key,
-                new MembershipConstraintFunction<>(MEMBERSHIP_CREDENTIAL_TYPE, monitor, logEvaluations));
-    }
-
-    private <C extends ParticipantAgentPolicyContext> void registerParticipant(Class<C> contextType, String key) {
-        policyEngine.registerFunction(contextType, Permission.class, key, new ParticipantConstraintFunction<>(monitor, logEvaluations));
-        policyEngine.registerFunction(contextType, Prohibition.class, key, new ParticipantConstraintFunction<>(monitor, logEvaluations));
-        policyEngine.registerFunction(contextType, Duty.class, key, new ParticipantConstraintFunction<>(monitor, logEvaluations));
+    @SuppressWarnings("unchecked")
+    private <R extends org.eclipse.edc.policy.model.Rule, C extends ParticipantAgentPolicyContext> void registerFunction(
+            Class<C> contextType, Class<R> ruleType, String key, AtomicConstraintRuleFunction<?, C> function) {
+        policyEngine.registerFunction(contextType, ruleType, key, (AtomicConstraintRuleFunction<R, C>) function);
     }
 
     private <C extends PolicyContext> void registerTimeInterval(Class<C> contextType, String key, Clock clock) {

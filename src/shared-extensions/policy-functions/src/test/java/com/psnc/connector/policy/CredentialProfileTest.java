@@ -1,0 +1,50 @@
+package com.psnc.connector.policy;
+
+import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class CredentialProfileTest {
+
+    private final ServiceExtensionContext context = mock();
+
+    @Test
+    void parsesBothProfilesIgnoringCaseAndWhitespace() {
+        assertThat(profile("ishare")).isEqualTo(CredentialProfile.ISHARE);
+        assertThat(profile(" ISHARE ")).isEqualTo(CredentialProfile.ISHARE);
+        assertThat(profile("dsh")).isEqualTo(CredentialProfile.DSH);
+    }
+
+    @Test
+    void defaultsToDsh() {
+        when(context.getSetting(eq(CredentialProfile.SETTING), anyString())).thenReturn("dsh");
+
+        assertThat(CredentialProfile.from(context)).isEqualTo(CredentialProfile.DSH);
+    }
+
+    @Test
+    void rejectsUnknownProfiles() {
+        assertThatThrownBy(() -> profile("catalog"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(CredentialProfile.SETTING);
+    }
+
+    @Test
+    void mapsTheMembershipCredentialPerProfile() {
+        assertThat(CredentialProfile.ISHARE.membershipCredentialType()).isEqualTo("TrustedParticipantCredential");
+        assertThat(CredentialProfile.DSH.membershipCredentialType()).isEqualTo("MembershipCredential");
+        assertThat(CredentialProfile.ISHARE.supportsPurposeAndLocation()).isFalse();
+        assertThat(CredentialProfile.ISHARE.supportsRoleAndLegalAdherence()).isTrue();
+    }
+
+    private CredentialProfile profile(String value) {
+        when(context.getSetting(eq(CredentialProfile.SETTING), anyString())).thenReturn(value);
+        return CredentialProfile.from(context);
+    }
+}

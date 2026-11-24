@@ -27,15 +27,39 @@ remain registered as aliases so already-stored policies keep working.
 | Time window | `https://w3id.org/psnc/policy/v1/timeInterval` / `https://w3id.org/edc/v0.0.1/ns/timeInterval` | `eq, neq, lt, lteq, gt, gteq` | ISO-8601 date-time (`2026-09-30T23:00:00Z`) or date (`2026-09-30`) |
 | Purpose | `https://w3id.org/psnc/policy/v1/purpose` / `https://w3id.org/edc/v0.0.1/ns/purpose` | `eq, neq, isPartOf(in), isAnyOf, isNoneOf` | string or list of strings |
 | Location | `https://w3id.org/psnc/policy/v1/location` / `https://w3id.org/edc/v0.0.1/ns/regionLocation` | `eq, neq, in, isAnyOf, isNoneOf` | string or list of strings |
-| Membership | `https://w3id.org/psnc/policy/v1/membership` | `eq, neq` | `"active"` |
+| Membership | `https://w3id.org/psnc/policy/v1/membership` (alias: `MembershipCredential`, its EDC-namespace IRI) | `eq, neq` | `"active"` |
 | Participant | `https://w3id.org/psnc/policy/v1/participant` | `eq, neq, isAnyOf, isNoneOf` | a DID, or several separated by commas (see [below](#participant-scoped-policies)) |
+| Credential | `https://w3id.org/psnc/policy/v1/credential` (alias: `iSHARE.credential`, its EDC-namespace IRI) | `eq, neq` | a credential type |
+| Role | `https://w3id.org/psnc/policy/v1/role` | `eq, isAnyOf` | an iSHARE role (`ServiceProvider`, ...), or several separated by commas |
+| Legal adherence | `https://w3id.org/psnc/policy/v1/legalAdherence` | `eq` | `true` / `false` (iSHARE stores `yes` / `no`) |
 
 `purpose`, `location` and `membership` are evaluated against the **verified Verifiable Credentials** presented
-by the counter-party via DCP (credential type `MembershipCredential`); signature, trust chain, expiry and
-revocation are already enforced by the identity layer before the policy engine runs.
+by the counter-party via DCP; signature, trust chain, expiry and revocation are already enforced by the
+identity layer before the policy engine runs. Which credential carries a concept depends on the dataspace
+profile (next section).
 
 For contract validity windows relative to the agreement (e.g. "30 days after signing"), prefer EDC's built-in
 `inForceDate` constraint instead of `timeInterval`.
+
+## Credential profiles
+
+`PSNC_POLICY_CREDENTIAL_PROFILE` (`psnc.policy.credential.profile`) selects which credential carries each
+concept (contract `docs/vc-dual-issuer/kontrakt.md`, §4.2). A concept the profile cannot evaluate is rejected
+when the policy is saved (HTTP 400 with a readable message) and fails closed if such a policy already exists.
+
+| Concept | `dsh` (CEADS) | `ishare` (SAGE) |
+|---|---|---|
+| `membership` | `MembershipCredential` | `TrustedParticipantCredential` (until iSHARE issues `DataspaceParticipantCredential`) |
+| `purpose`, `location` | `DataProcessorCredential` claims | unavailable |
+| `role` | unavailable | `credentialSubject.dataspaces[].roles[].type`, fallback `frameworks[].roles[].type` |
+| `legalAdherence` | unavailable | `dataspaces[].legalAdherence`, `roles[].legalAdherence` (`yes`/`no`) |
+| `credential` | any presented credential type | any presented credential type |
+| `participant` | DID | DID |
+
+The default is `dsh`, so a connector without the setting behaves as before. The catalog access list (which
+credential types a provider may request when the caller declares them) is a separate closed list in
+`PolicyVocabulary.CATALOG_ACCESS_CREDENTIAL_TYPES`; it is not a policy concept and only the Federated Catalog
+declares those types in its DCP scope.
 
 ## Participant-scoped policies
 
@@ -121,10 +145,13 @@ DSP and lists only the offers that requester may see; its API-key query lists pu
 scopes: base types are EDC `default` scopes in configuration (`edc.iam.dcp.scopes.<id>.*`), so every dataspace
 chooses them in its vars — a DSH dataspace asks for `MembershipCredential`, an iSHARE one for
 `TrustedParticipantCredential`; `DataProcessorCredential` is a separate `default` scope. Credentials such as
-`FrameworkComplianceCredential` are requested only when a policy constraint (`iSHARE.credential`, via `dcp-impl`)
-asks for them. The catalog's credential is instead typed `["VerifiableCredential", "FederatedCatalogCredential"]`
-and connectors ask for it with a `default` DCP scope of their own (`edc.iam.dcp.scopes.federatedcatalog`), so the
-catalog presents it without any membership type.
+`FrameworkComplianceCredential` are requested when a policy constraint (`credential`, alias `iSHARE.credential`)
+asks for them; the DCP scope extractor in `dcp-impl` derives the request scope from the constraint. The catalog's
+credential is typed `["VerifiableCredential", "FederatedCatalogCredential"]`; the Federated Catalog declares that
+type in its own `default` DCP scope (`edc.iam.dcp.scopes.federatedcatalog`), and a provider appends it to its
+presentation request only when the caller declared it (invariant 9, `CallerDeclaredScopesPresentationRequestService`
+in `dcp-impl`). Connectors and tenants never carry the catalog type in their `default` scopes: the same registry
+feeds the presentation request, so they would start demanding it from everyone.
 
 **How it hooks in.** EDC 0.17 builds its `DatasetResolver` inline in the Catalog Core extension. This extension
 provides a second one that wraps it: injecting the type it also provides makes Catalog Core boot first, and EDC keeps
@@ -138,6 +165,7 @@ EDC's `DatasetResolverImpl` with `UnrestrictedContractDefinitionResolver`, which
 | Setting | Default | Purpose |
 |---|---|---|
 | `edc.policy.credential.claims.namespace` | `https://w3id.org/mvd/credentials/` | Namespace under which claims are looked up inside the credential subject |
+| `psnc.policy.credential.profile` (`PSNC_POLICY_CREDENTIAL_PROFILE`) | `dsh` | Which credential carries each concept (`dsh` / `ishare`, see [Credential profiles](#credential-profiles)) |
 
 ## Example policy definitions (Management API `POST /v5beta/participants/<id>/policydefinitions`)
 
@@ -225,7 +253,9 @@ policyEngine.registerFunction(contextType, Permission.class, PSNC_POLICY_NAMESPA
         new CredentialClaimConstraintFunction<>(MEMBERSHIP_CREDENTIAL_TYPE, claimsNamespace, "sector", monitor));
 ```
 
-(and bind the new key to the desired scopes via `ruleBindingRegistry.bind(...)`).
+(and bind the new key to the desired scopes via `ruleBindingRegistry.bind(...)`). A concept that only one
+profile can evaluate must also be registered as `UnavailableConstraintFunction` on the other profile, so a
+policy using it is rejected at save and fails closed at evaluation.
 
 ## Module layout
 
@@ -233,8 +263,14 @@ The vocabulary and the constraint functions live in `src/shared-extensions/polic
 Catalog evaluates access policies with them too:
 
 - `PsncPolicyFunctionsExtension` — scope bindings, function and assignee-check registrations
-- `PolicyVocabulary` — namespaces and leftOperand aliases
+- `PolicyVocabulary` — namespaces, leftOperand aliases and the catalog access list
+- `CredentialProfile` — per-dataspace mapping of concepts to credentials
+- `vc/IShareClaims` — reads iSHARE roles and legal adherence from the credential subject
 - `functions/CredentialClaimConstraintFunction` — generic VC-claim predicate (purpose, location, ...)
+- `functions/CredentialTypeConstraintFunction` — `credential EQ <type>` (also the `iSHARE.credential` alias)
+- `functions/RoleConstraintFunction` — iSHARE roles (`dataspaces`/`frameworks`)
+- `functions/LegalAdherenceConstraintFunction` — iSHARE `legalAdherence`
+- `functions/UnavailableConstraintFunction` — a concept the profile cannot evaluate
 - `functions/MembershipConstraintFunction` — membership gate
 - `functions/TimeIntervalConstraintFunction` — temporal window, safe parsing
 - `vc/ParticipantCredentials` — reads verified VCs from the `ParticipantAgent`

@@ -1,5 +1,7 @@
 package com.psnc.connector.policy.deployment;
 
+import com.psnc.connector.policy.PolicyVocabulary;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.yaml.snakeyaml.Yaml;
@@ -10,6 +12,7 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -46,6 +49,16 @@ class FederatedCatalogScopesTest {
                 .containsExactlyInAnyOrderElementsOf(expected);
     }
 
+    @Test
+    void catalogAccessListMatchesTheOneProvidersUse() throws IOException {
+        var service = repoRoot().resolve(
+                "src/shared-extensions/dcp-impl/src/main/java/org/eclipse/edc/demo/dcp/core/CallerDeclaredScopesPresentationRequestService.java");
+        var matcher = Pattern.compile("FEDERATED_CATALOG_CREDENTIAL_TYPE = \"([^\"]+)\"").matcher(Files.readString(service));
+        assertThat(matcher.find()).as("constant in %s", service).isTrue();
+
+        assertThat(PolicyVocabulary.CATALOG_ACCESS_CREDENTIAL_TYPES).containsExactly(matcher.group(1));
+    }
+
     private static Set<String> defaultScopes(Path file) throws IOException {
         var scopes = new HashSet<String>();
         collectDefaultScopes(new Yaml().load(Files.readString(file)), scopes);
@@ -71,11 +84,14 @@ class FederatedCatalogScopesTest {
     }
 
     private static Path varsDir() {
+        return repoRoot().resolve("deployment/vars");
+    }
+
+    private static Path repoRoot() {
         var dir = Path.of("").toAbsolutePath();
         while (dir != null) {
-            var candidate = dir.resolve("deployment/vars");
-            if (Files.isDirectory(candidate)) {
-                return candidate;
+            if (Files.isDirectory(dir.resolve("deployment/vars"))) {
+                return dir;
             }
             dir = dir.getParent();
         }

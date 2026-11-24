@@ -94,6 +94,16 @@
         <input [(ngModel)]="currentRuleItem.allowedPurpose" matInput />
       </mat-form-field>
 
+      <mat-form-field *ngIf="currentRuleItem.presetTypeId === 'credential'" class="form-field form-field-stretch" id="form-field-rule-credential">
+        <mat-label>Credential type (FrameworkComplianceCredential, ...)</mat-label>
+        <input [(ngModel)]="currentRuleItem.credentialType" matInput />
+      </mat-form-field>
+
+      <mat-form-field *ngIf="currentRuleItem.presetTypeId === 'role'" class="form-field form-field-stretch" id="form-field-rule-role">
+        <mat-label>iSHARE roles (ServiceProvider, ServiceConsumer, ...)</mat-label>
+        <input [(ngModel)]="currentRuleItem.allowedRoles" matInput />
+      </mat-form-field>
+
       <div *ngIf="currentRuleItem.presetTypeId === 'timeinterval'">
         <mat-form-field class="form-field form-field-half" id="form-field-rule-fromdate">
           <mat-label>From Date</mat-label>

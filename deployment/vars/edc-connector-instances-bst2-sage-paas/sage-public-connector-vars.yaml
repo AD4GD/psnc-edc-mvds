@@ -18,6 +18,8 @@
   EDC_FEDERATEDCATALOG_ADDRESS: "{{ federated_catalog_address }}/api/dsp/2025-1"
   EDC_FEDERATEDCATALOG_ID: "{{ federated_catalog_id }}"
   EDC_PARTICIPANT_CONTEXT_ID: sage-virtual-participant-1
+  # Policy vocabulary profile: which credential carries each concept (kontrakt §4.2)
+  PSNC_POLICY_CREDENTIAL_PROFILE: ishare
   EDC_PARTICIPANT_CONFIG_SEED_ENABLED: "false"
   EDC_MANAGEMENT_CONTEXT_ENABLED: true
   EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: anonymous-sts-secret
