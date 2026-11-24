@@ -140,7 +140,7 @@ export const LEGAL_ADHERENCE_PRESET: PolicyPresetType = {
             {
                 "leftOperand": "https://w3id.org/psnc/policy/v1/legalAdherence",
                 "operator": "eq",
-                "rightOperand": true
+                "rightOperand": "true"
             }
         ]
     }
