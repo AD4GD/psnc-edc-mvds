@@ -118,9 +118,11 @@ DSP and lists only the offers that requester may see; its API-key query lists pu
 [catalog-geo-spatial-filtering](../../../federated-catalog/extensions/catalog-geo-spatial-filtering/README.md).
 
 **How the credential reaches the provider.** In DCP the verifier decides which credentials it asks for, from its own
-scopes: every connector asks for `MembershipCredential` (`dcp-impl`) and `DataProcessorCredential`
-(`edc.iam.dcp.scopes.dataprocessor`). A credential with a scope of its own would have to be demanded from every
-requester. The catalog's credential is instead typed `["VerifiableCredential", "MembershipCredential",
+scopes: base types are EDC `default` scopes in configuration (`edc.iam.dcp.scopes.<id>.*`), so every dataspace
+chooses them in its vars — a DSH dataspace asks for `MembershipCredential`, an iSHARE one for
+`TrustedParticipantCredential`; `DataProcessorCredential` is a separate `default` scope. Credentials such as
+`FrameworkComplianceCredential` are requested only when a policy constraint (`iSHARE.credential`, via `dcp-impl`)
+asks for them. The catalog's credential is instead typed `["VerifiableCredential", "MembershipCredential",
 "FederatedCatalogCredential"]`, and the Identity Hub matches scopes by type, so the catalog presents it with its
 membership. No connector or catalog configuration changes.
 
