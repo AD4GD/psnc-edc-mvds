@@ -28,5 +28,6 @@ dependencies {
     testImplementation(libs.edc.control.plane.catalog)
     testImplementation(libs.edc.control.plane.contract) // ContractValidationServiceImpl: negotiation's access check
     testImplementation(libs.edc.lib.policy.engine)      // the real policy engine
+    testImplementation(libs.snakeyaml)                  // deployment vars: FC scopes guard
     testRuntimeOnly(libs.parsson)                 // JSON-P implementation for the request validator tests
 }
