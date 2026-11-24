@@ -169,6 +169,12 @@ export interface FcTargetDeleteResult {
   visibility_disabled: boolean;
 }
 
+export interface FcCredentialIssueResult {
+  issued: string[];
+  already_present: string[];
+  failed: { credential_type: string; error: string }[];
+}
+
 /**
  * Returns a set of API helper functions that automatically include
  * the Keycloak bearer token on authenticated requests.
@@ -336,6 +342,16 @@ export function useApi() {
       method: "POST",
       headers: authHeaders(),
       body: JSON.stringify({ participant_id: participantId }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  /** Issues the credentials the catalog is missing into its Identity Hub; force re-issues all. */
+  async function issueFcCredentials(force = false): Promise<FcCredentialIssueResult> {
+    const res = await fetch(`${apiBaseUrl}/v1/fc/credentials${force ? "?force=true" : ""}`, {
+      method: "POST",
+      headers: authHeaders(),
     });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
@@ -510,6 +526,7 @@ export function useApi() {
     getParticipant,
     getFcTargets,
     deleteFcTarget,
+    issueFcCredentials,
     getMyParticipant,
     listMyConnectors,
     getVirtualConnectorRegistration,

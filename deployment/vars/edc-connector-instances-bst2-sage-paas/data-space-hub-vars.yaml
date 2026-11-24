@@ -34,6 +34,8 @@ dataspacehub_configmap__05_defaults:
   # SAGE: the catalog crawls the Participant Registry, it has no targets API to push to.
   FEDERATED_CATALOG_PUSH_TARGETS: "false"
   FEDERATED_CATALOG_PARTICIPANT_CONTEXT_ID: authority
+  # Credential types the catalog may obtain; the catalog credential is single-typed.
+  FEDERATED_CATALOG_CREDENTIAL_TYPES: '["FederatedCatalogCredential"]'
   FEDERATED_CATALOG_IDENTITY_HUB_BASE_URL: https://federated-catalog-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl
   FEDERATED_CATALOG_VAULT_URL: https://federated-catalog-keyvault-sage-data-space.apps.bst2.paas.psnc.pl
   FEDERATED_CATALOG_STS_CLIENT_SECRET_ALIAS: fc-sts-client-secret

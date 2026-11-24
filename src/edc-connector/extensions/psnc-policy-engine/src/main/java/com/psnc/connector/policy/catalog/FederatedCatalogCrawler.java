@@ -28,8 +28,8 @@ public class FederatedCatalogCrawler implements Predicate<ParticipantAgent> {
         return credentials.succeeded() && credentials.getContent().stream().anyMatch(this::isCatalogCredential);
     }
 
-    // The identity layer accepts an issuer trusted for any one of a credential's types, and this credential is
-    // also a MembershipCredential, so its issuer must be trusted for this type itself.
+    // The identity layer accepts an issuer trusted for any one of a credential's types, so the issuer has to be
+    // checked for the catalog type itself.
     private boolean isCatalogCredential(VerifiableCredential credential) {
         if (!credential.getType().contains(FEDERATED_CATALOG_CREDENTIAL_TYPE)) {
             return false;

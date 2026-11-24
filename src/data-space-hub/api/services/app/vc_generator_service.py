@@ -22,6 +22,7 @@ DATAPROCESSOR_CREDENTIAL = "DataProcessorCredential"
 FEDERATED_CATALOG_CREDENTIAL = "FederatedCatalogCredential"
 # what participants can obtain; FEDERATED_CATALOG_CREDENTIAL is issued to the Federated Catalog only
 SUPPORTED_CREDENTIAL_TYPES = [MEMBERSHIP_CREDENTIAL, DATAPROCESSOR_CREDENTIAL]
+# Default set for the catalog. A dataspace can narrow it (iSHARE keeps only the catalog credential).
 FEDERATED_CATALOG_CREDENTIAL_TYPES = [*SUPPORTED_CREDENTIAL_TYPES, FEDERATED_CATALOG_CREDENTIAL]
 
 # JSON-LD term mappings per credential type - must cover the claims the builders below emit.
@@ -31,10 +32,11 @@ CONTEXTS_BY_TYPE = {
     FEDERATED_CATALOG_CREDENTIAL: membership_context_template,
 }
 
-# Connectors request only the types in their own DCP scopes, MembershipCredential among them, so the
-# catalog's credential is typed as a membership too or it would never be presented (see README).
+# The catalog's credential carries only its own type: a second MembershipCredential type in the same
+# credential would make the catalog satisfy membership policies (EDC accepts an issuer trusted for any
+# of a credential's types). Connectors ask for it with a default DCP scope of its own.
 VC_TYPES_BY_CREDENTIAL = {
-    FEDERATED_CATALOG_CREDENTIAL: [MEMBERSHIP_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL],
+    FEDERATED_CATALOG_CREDENTIAL: [FEDERATED_CATALOG_CREDENTIAL],
 }
 
 
