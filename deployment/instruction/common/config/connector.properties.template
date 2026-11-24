@@ -72,10 +72,16 @@ edc.trusted.issuers=__TRUSTED_ISSUERS__
 # Default Federated Catalog of each participant; they change their list in the dashboard's Settings.
 edc.federatedcatalog.address=__FEDERATED_CATALOG_DSP_ADDRESS__
 
-# DCP presentation scopes. Required: the verifier requests DataProcessorCredential
-# alongside MembershipCredential, and a token that does not authorize it is refused
-# by the holder's CredentialService with 403.
+# DCP presentation scopes: the base credential types this connector asks for on every call.
+# They are configuration, not code. A DSH dataspace uses MembershipCredential; an iSHARE one
+# uses the membership type issued by vc-issuer (TrustedParticipantCredential while
+# DataspaceParticipantCredential is not issued).
+# Required: the verifier requests DataProcessorCredential alongside the membership type, and a
+# token that does not authorize it is refused by the holder's CredentialService with 403.
 # The alias must stay a single word: env keys map _ to . , so DATAPROCESSOR is one level.
+edc.iam.dcp.scopes.membership.id=membership
+edc.iam.dcp.scopes.membership.type=default
+edc.iam.dcp.scopes.membership.value=org.eclipse.dspace.dcp.vc.type:MembershipCredential:read
 edc.iam.dcp.scopes.dataprocessor.id=dataprocessor
 edc.iam.dcp.scopes.dataprocessor.type=default
 edc.iam.dcp.scopes.dataprocessor.value=org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
