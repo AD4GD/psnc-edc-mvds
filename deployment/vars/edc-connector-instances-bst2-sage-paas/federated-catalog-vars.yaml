@@ -71,7 +71,7 @@ federatedcatalog_configmap__05_defaults:
   JAVA_TOOL_OPTIONS: -Dedc.vault.hashicorp.token.scheduled-renew-enabled=true -Dedc.vault.hashicorp.token.renew-buffer=86400
 
   # trusted issuers: a DID trusts every credential type, {id, supportedTypes} only those types
-  EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl', {'id': 'did:web:vc-issuer.gdds.eu', 'supportedTypes': ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential']}] | to_json }}"
+  EDC_TRUSTED_ISSUERS: "{{ [{'id': 'did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl', 'supportedTypes': ['FederatedCatalogCredential']}, {'id': 'did:web:vc-issuer.gdds.eu', 'supportedTypes': ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential']}] | to_json }}"
 
   # The catalog asks for its own credential; the resolver accepts an issuer trusted for this type.
   # The catalog must also ask for the membership type the connectors request: a provider only requests

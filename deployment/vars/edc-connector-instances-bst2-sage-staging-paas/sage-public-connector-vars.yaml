@@ -75,18 +75,13 @@
   WEB_HTTP_MANAGEMENT_AUTH_DAC_AUDIENCE: federated-catalog
 
   # trusted issuers: a DID trusts every credential type, {id, supportedTypes} only those types
-  EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl', {'id': 'did:web:vc-issuer.gdds.eu', 'supportedTypes': ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential']}] | to_json }}"
+  EDC_TRUSTED_ISSUERS: "{{ [{'id': 'did:web:data-space-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl', 'supportedTypes': ['FederatedCatalogCredential']}, {'id': 'did:web:vc-issuer.gdds.eu', 'supportedTypes': ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential']}] | to_json }}"
 
   # Base credential types requested on every DSP call. They are configuration, not code:
   # the iSHARE dataspace asks vc-issuer for its membership type, DSH dataspaces for MembershipCredential.
   EDC_IAM_DCP_SCOPES_MEMBERSHIP_ID: membership
   EDC_IAM_DCP_SCOPES_MEMBERSHIP_TYPE: default
   EDC_IAM_DCP_SCOPES_MEMBERSHIP_VALUE: org.eclipse.dspace.dcp.vc.type:TrustedParticipantCredential:read
-  # Required: the verifier requests DataProcessorCredential alongside the membership type,
-  # and a token that does not authorize it is refused with 403 by the holder.
-  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
-  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
-  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
 
   # iSHARE
   WEB_HTTP_CAPABILITIES_PORT: 8087
