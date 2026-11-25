@@ -6,7 +6,7 @@ from api.models.dto.requests import FcTargetDeleteRequest
 from api.models.dto.responses import FcTargetConnectorRef, FcTargetDeleteResponse, FcTargetResponse
 from api.services.app.fc_credential_service import ParticipantContextMissing, fc_credential_service
 from api.services.clients import async_postgres_service, federated_catalog_service
-from api.services.helper import require_admin_or_api_key
+from api.services.helper import require_admin_token
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 
 logger = setup_logging()
@@ -55,7 +55,7 @@ async def _connectors_by_did(node_ids: List[str]) -> Dict[str, FcTargetConnector
     response_model=List[FcTargetResponse],
     summary="List all target nodes registered in the Federated Catalog (admin)",
 )
-async def list_fc_targets(_: None = Depends(require_admin_or_api_key)):
+async def list_fc_targets(token: str = Depends(require_admin_token)):
     """
     The Federated Catalog's target nodes, each joined with the hub connector that owns
     its DID so the admin portal can show who an entry belongs to. `connector` is null
@@ -84,7 +84,7 @@ async def list_fc_targets(_: None = Depends(require_admin_or_api_key)):
 )
 async def delete_fc_target(
     body: Annotated[FcTargetDeleteRequest, Body()],
-    _: None = Depends(require_admin_or_api_key),
+    token: str = Depends(require_admin_token),
 ):
     """
     Removes the target node so the crawler stops visiting it, then hides the matching hub
@@ -132,7 +132,7 @@ async def delete_fc_target(
     "/credentials",
     summary="List the Federated Catalog's own credentials in its Identity Hub (admin)",
 )
-async def list_fc_credentials(_: None = Depends(require_admin_or_api_key)):
+async def list_fc_credentials(token: str = Depends(require_admin_token)):
     """The VCs the catalog presents when crawling connectors."""
     try:
         return await fc_credential_service.list_credentials()
@@ -144,7 +144,7 @@ async def list_fc_credentials(_: None = Depends(require_admin_or_api_key)):
     "/credentials",
     summary="Issue the Federated Catalog's missing credentials into its Identity Hub (admin)",
 )
-async def issue_fc_credentials(force: bool = False, _: None = Depends(require_admin_or_api_key)):
+async def issue_fc_credentials(force: bool = False, token: str = Depends(require_admin_token)):
     """Runs the same issuance as startup: credential types the catalog is missing are
     issued and pushed, the ones it already holds are left alone. Use `force=true` to
     re-issue everything, e.g. to renew before expiry."""
