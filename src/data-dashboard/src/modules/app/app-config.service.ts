@@ -20,6 +20,8 @@ export interface AppConfig {
   connectorId?: string;
   // data space branding, see brand.ts
   brand?: Partial<BrandConfig> & { id: string };
+  // which credentials back the policy vocabulary (psnc-policy-engine CredentialProfile); default 'dsh'
+  credentialProfile?: 'dsh' | 'ishare';
 }
 
 function mergeDeep<T>(base: T, override: Partial<T> | undefined): T {

@@ -97,6 +97,7 @@
       <mat-form-field *ngIf="currentRuleItem.presetTypeId === 'credential'" class="form-field form-field-stretch" id="form-field-rule-credential">
         <mat-label>Credential type (FrameworkComplianceCredential, ...)</mat-label>
         <input [(ngModel)]="currentRuleItem.credentialType" matInput />
+        <mat-hint>Use it in a contract policy. As an access policy it hides the offer unless connectors request this type by default.</mat-hint>
       </mat-form-field>
 
       <mat-form-field *ngIf="currentRuleItem.presetTypeId === 'role'" class="form-field form-field-stretch" id="form-field-rule-role">
