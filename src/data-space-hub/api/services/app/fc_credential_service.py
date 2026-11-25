@@ -16,6 +16,7 @@ participant row and the catalog has none, so the hub keeps no local record of wh
 the catalog holds.
 """
 import asyncio
+from datetime import datetime, timezone
 import json
 from typing import Iterable, List, Set
 
@@ -36,6 +37,7 @@ from api.services.clients.fc_identity_hub_service import fc_identity_hub_service
 from fastapi import HTTPException
 
 from .vc_saver_service import vc_saver_service
+from api.services.app.credential_renewal_service import due_for_renewal
 
 logger = setup_logging()
 
@@ -184,6 +186,9 @@ class FederatedCatalogCredentialService:
                 continue
             state = entry.get("state", entry.get("vcState"))
             if state is not None and state not in ISSUED_STATES:
+                continue
+            if due_for_renewal(entry, datetime.now(timezone.utc)):
+                logger.warning(f"Federated Catalog credential {list(self._types_of(entry))} expires soon - renewing")
                 continue
             present.update(t for t in self._types_of(entry) if t != BASE_CREDENTIAL_TYPE)
         return present

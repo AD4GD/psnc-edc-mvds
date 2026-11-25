@@ -312,6 +312,11 @@ class AsyncPostgresService:
             )
             return list(result.all())
 
+    async def list_virtual_connectors(self) -> List[Connector]:
+        async with self.session_factory() as session:
+            result = await session.execute(select(Connector).where(Connector.is_virtual.is_(True)))
+            return list(result.scalars().all())
+
     async def get_virtual_connector(self, participant_id) -> Optional[Connector]:
         """Return the participant's virtual-connector registration, if any (one per participant)."""
         async with self.session_factory() as session:
