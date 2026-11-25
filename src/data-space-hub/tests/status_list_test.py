@@ -68,8 +68,7 @@ async def test_issued_vc_carries_its_status_entry(vault):
     assert allocate.await_args.args[2] == "did:web:holder"
 
     stored = manifest["verifiableCredentialContainer"]["credential"]["credentialStatus"]
-    assert stored == [{"id": status_entry(42)["id"], "type": "BitstringStatusListEntry",
-                       "additionalProperties": {k: v for k, v in status_entry(42).items() if k not in ("id", "type")}}]
+    assert stored == [status_entry(42)]
 
     signed = vault.make_jwt.await_args.args[0]["vc"]
     assert signed["credentialStatus"] == status_entry(42)

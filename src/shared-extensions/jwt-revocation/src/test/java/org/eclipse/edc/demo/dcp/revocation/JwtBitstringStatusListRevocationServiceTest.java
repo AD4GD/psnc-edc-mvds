@@ -106,6 +106,20 @@ class JwtBitstringStatusListRevocationServiceTest {
         assertThat(service.checkValidity(hubStatus(hubUrl, 41)).getFailureMessages()).isEmpty();
     }
 
+    // The hub stores credentialStatus in the Identity Hub manifest; the IH reads it with Jackson.
+    @Test
+    void identityHubReadsTheHubsStoredStatusEntry() throws Exception {
+        var url = "https://data-space-hub.example/api/v1/status-lists/revocation";
+        var stored = """
+                {"id": "%1$s#7", "type": "BitstringStatusListEntry", "statusPurpose": "revocation",
+                 "statusListIndex": "7", "statusListCredential": "%1$s"}""".formatted(url);
+
+        var status = BitstringStatusListStatus.from(mapper.readValue(stored, CredentialStatus.class));
+
+        assertThat(status.getStatusListIndex()).isEqualTo(7);
+        assertThat(status.getStatusListCredential()).isEqualTo(url);
+    }
+
     private static CredentialStatus hubStatus(String url, int index) {
         return new CredentialStatus(url + "#" + index, BitstringStatusListStatus.TYPE, Map.of(
                 "statusListCredential", url,
