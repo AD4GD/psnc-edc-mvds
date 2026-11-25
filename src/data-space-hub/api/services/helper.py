@@ -109,13 +109,6 @@ async def require_admin_token(token: str = Depends(get_bearer_token)):
     return token
 
 
-async def require_admin_or_api_key(authorization: Optional[str] = Header(None), x_api_key: Optional[str] = Header(None)) -> None:
-    """Admin bearer token, or - for scripts - the DSH_API_KEY when one is configured. Never public."""
-    if x_api_key and ProjectSettings.dsh_api_key and hmac.compare_digest(x_api_key, ProjectSettings.dsh_api_key):
-        return
-    await require_admin_token(get_bearer_token(authorization))
-
-
 async def require_admin_or_self(participant_id: UUID, token: str = Depends(get_bearer_token)) -> str:
     """Dependency allowing admins, or the participant whose id is the route's `participant_id` path parameter."""
     try:

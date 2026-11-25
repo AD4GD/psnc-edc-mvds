@@ -2,7 +2,7 @@ from typing import List, Optional
 from uuid import UUID
 
 from api.services.app.status_list_service import STATUS_PURPOSE, status_list_service
-from api.services.helper import require_admin_or_api_key
+from api.services.helper import require_admin_token
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
@@ -26,8 +26,8 @@ async def revocation_status_list():
 
 @router.post(
     "/verifiable-credentials/revoke",
-    summary="Revoke issued VCs (admin token or x-api-key)",
-    dependencies=[Depends(require_admin_or_api_key)],
+    summary="Revoke issued VCs (admin)",
+    dependencies=[Depends(require_admin_token)],
 )
 async def revoke(body: RevokeRequest):
     if not body.credential_ids and not body.holder_did:
@@ -39,7 +39,7 @@ async def revoke(body: RevokeRequest):
 @router.get(
     "/verifiable-credentials/status",
     summary="Status-list entries of issued VCs (admin)",
-    dependencies=[Depends(require_admin_or_api_key)],
+    dependencies=[Depends(require_admin_token)],
 )
 async def list_status(holder_did: Optional[str] = None):
     return [{
