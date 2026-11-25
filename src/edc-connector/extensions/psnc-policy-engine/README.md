@@ -32,6 +32,7 @@ remain registered as aliases so already-stored policies keep working.
 | Credential | `https://w3id.org/psnc/policy/v1/credential` (alias: `iSHARE.credential`, its EDC-namespace IRI) | `eq, neq` | a credential type |
 | Role | `https://w3id.org/psnc/policy/v1/role` | `eq, isAnyOf` | an iSHARE role (`ServiceProvider`, ...), or several separated by commas |
 | Legal adherence | `https://w3id.org/psnc/policy/v1/legalAdherence` | `eq` | `true` / `false` (iSHARE stores `yes` / `no`) |
+| Data access level (legacy, do not use in new policies) | `DataAccess.level` / its EDC-namespace IRI | `eq` | the `level` claim of the `DataProcessorCredential` (`processing`, ...); `dsh` profile only |
 
 `purpose`, `location` and `membership` are evaluated against the **verified Verifiable Credentials** presented
 by the counter-party via DCP; signature, trust chain, expiry and revocation are already enforced by the

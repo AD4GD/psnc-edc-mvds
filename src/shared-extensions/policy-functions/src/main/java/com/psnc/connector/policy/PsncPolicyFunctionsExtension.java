@@ -32,9 +32,11 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static com.psnc.connector.policy.PolicyVocabulary.CREDENTIAL_KEYS;
+import static com.psnc.connector.policy.PolicyVocabulary.DATA_ACCESS_LEVEL_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.DATAPROCESSOR_CREDENTIAL_TYPE;
 import static com.psnc.connector.policy.PolicyVocabulary.DEFAULT_CREDENTIAL_CLAIMS_NAMESPACE;
 import static com.psnc.connector.policy.PolicyVocabulary.LEGAL_ADHERENCE_KEYS;
+import static com.psnc.connector.policy.PolicyVocabulary.LEVEL_CLAIM;
 import static com.psnc.connector.policy.PolicyVocabulary.LOCATION_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_KEYS;
 import static com.psnc.connector.policy.PolicyVocabulary.ODRL_USE_ACTION;
@@ -87,7 +89,7 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
     private static final List<String> PARTICIPANT_SCOPES = List.of(CATALOG_SCOPE, NEGOTIATION_SCOPE, TRANSFER_SCOPE);
     private static final List<List<String>> ALL_KEYS = List.of(
             TIME_INTERVAL_KEYS, PURPOSE_KEYS, LOCATION_KEYS, MEMBERSHIP_KEYS, PARTICIPANT_KEYS,
-            CREDENTIAL_KEYS, ROLE_KEYS, LEGAL_ADHERENCE_KEYS);
+            CREDENTIAL_KEYS, ROLE_KEYS, LEGAL_ADHERENCE_KEYS, DATA_ACCESS_LEVEL_KEYS);
 
     @Inject
     private RuleBindingRegistry ruleBindingRegistry;
@@ -142,9 +144,12 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
                     DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, PURPOSE_CLAIM, monitor, logEvaluations)));
             LOCATION_KEYS.forEach(key -> register(contextType, key, new CredentialClaimConstraintFunction<>(
                     DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, REGION_CLAIM, monitor, logEvaluations)));
+            DATA_ACCESS_LEVEL_KEYS.forEach(key -> register(contextType, key, new CredentialClaimConstraintFunction<>(
+                    DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, LEVEL_CLAIM, monitor, logEvaluations)));
         } else {
             PURPOSE_KEYS.forEach(key -> register(contextType, key, new UnavailableConstraintFunction<>("purpose", profile)));
             LOCATION_KEYS.forEach(key -> register(contextType, key, new UnavailableConstraintFunction<>("location", profile)));
+            DATA_ACCESS_LEVEL_KEYS.forEach(key -> register(contextType, key, new UnavailableConstraintFunction<>("DataAccess.level", profile)));
         }
 
         if (profile.supportsRoleAndLegalAdherence()) {
