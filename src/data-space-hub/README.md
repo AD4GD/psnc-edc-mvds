@@ -68,6 +68,23 @@ curl -X POST "$HUB_URL/api/v1/fc/credentials" -H "Authorization: Bearer $ADMIN_T
 - The claims are the membership claims (`membershipType`, `name`, `since`), so a policy that reads
   them keeps working when it is pointed at the catalog credential's type.
 
+## Credential revocation
+
+Every credential the hub issues carries a `credentialStatus` entry (`BitstringStatusListEntry`, purpose
+`revocation`) pointing at one public status list, `GET /api/v1/status-lists/revocation`: a JWT-VC
+(`BitstringStatusListCredential`, VC 1.1 `vc` claim) signed with the issuer key. The bit of a credential is
+its `status_index` in table `credential_status_entry`. Connectors and Identity Hubs check it through the
+`jwt-revocation` extension and cache the list (`edc.iam.credential.revocation.cache.validity`, 15 min by
+default), so a revocation takes effect within that time.
+
+- Revoke (admin token): `POST /api/v1/verifiable-credentials/revoke` with `{"credential_ids": [...]}` (the
+  `id` inside the VC) or `{"holder_did": "did:web:..."}` (everything issued to that DID, e.g. the Federated
+  Catalog's credential).
+- Inspect (admin token): `GET /api/v1/verifiable-credentials/status[?holder_did=...]`.
+- Deleting a participant, self-offboarding and leaving the virtual connector revoke that participant's
+  credentials before their records are removed.
+- Credentials issued before this existed have no status entry and cannot be revoked; re-issue them.
+
 ## Virtual connector key naming
 Two different identifiers, do not merge them (`api/services/clients/virtual_connector_service.py`):
 

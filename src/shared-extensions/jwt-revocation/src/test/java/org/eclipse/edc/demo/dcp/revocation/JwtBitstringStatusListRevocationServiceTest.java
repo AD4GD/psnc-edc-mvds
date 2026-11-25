@@ -74,6 +74,45 @@ class JwtBitstringStatusListRevocationServiceTest {
         assertThat(service.checkValidity(status).getFailureMessages()).isEmpty();
     }
 
+    // Exactly what the Data Space Hub signs (status_list_service.py): VC 1.1 `vc` claim, issuer as a
+    // string, list encoded by the hub with bits 0, 7, 8, 42 and 131071 set.
+    @Test
+    void readsTheDataSpaceHubStatusList() throws Exception {
+        var hubUrl = "https://data-space-hub.example/api/v1/status-lists/revocation";
+        var hubList = "uH4sIAGW9BmsC_-3BQQEAAAQEsNNEVJqL4bNtJ0kHAAAAAAAAAAAAAAAAAAAA-FMHzP-QDQBAAAA";
+        var claims = ClaimToken.Builder.newInstance()
+                .claims(Map.of(
+                        "iss", "did:web:data-space-hub.example",
+                        "vc", Map.of(
+                                "@context", List.of("https://www.w3.org/2018/credentials/v1"),
+                                "id", hubUrl,
+                                "type", List.of("VerifiableCredential", "BitstringStatusListCredential"),
+                                "issuer", "did:web:data-space-hub.example",
+                                "issuanceDate", "2026-11-25T12:00:00Z",
+                                "credentialSubject", Map.of(
+                                        "id", hubUrl + "#list",
+                                        "type", "BitstringStatusList",
+                                        "statusPurpose", "revocation",
+                                        "encodedList", hubList))))
+                .build();
+        when(tokenValidationService.validate(anyString(), any(), anyList())).thenReturn(Result.success(claims));
+        when(httpClient.execute(any())).thenAnswer(invocation -> response());
+
+        var service = new JwtBitstringStatusListRevocationService(mapper, 1000,
+                List.of("*/*"), httpClient, tokenValidationService, didPublicKeyResolver);
+
+        assertThat(service.checkValidity(hubStatus(hubUrl, 42)).failed()).isTrue();
+        assertThat(service.checkValidity(hubStatus(hubUrl, 131071)).failed()).isTrue();
+        assertThat(service.checkValidity(hubStatus(hubUrl, 41)).getFailureMessages()).isEmpty();
+    }
+
+    private static CredentialStatus hubStatus(String url, int index) {
+        return new CredentialStatus(url + "#" + index, BitstringStatusListStatus.TYPE, Map.of(
+                "statusListCredential", url,
+                "statusListIndex", String.valueOf(index),
+                "statusPurpose", "revocation"));
+    }
+
     private Response response() {
         return new Response.Builder()
                 .request(new Request.Builder().url(URL).build())

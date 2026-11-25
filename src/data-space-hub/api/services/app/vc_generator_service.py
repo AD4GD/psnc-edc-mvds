@@ -5,6 +5,7 @@ from api.core.logging_config import setup_logging
 from api.core.settings import KeyVaultSettings, VerifiableCredentialsSettings
 from api.models.dto.local import PublicKeyType
 from api.models.dto.requests import GenerateVcRequest
+from api.services.app.status_list_service import status_entry, status_list_service
 from api.services.clients import async_postgres_service, vault_service
 from api.templates.credentials import (
     dataprocessor_context_template,
@@ -122,6 +123,10 @@ class VcGeneratorService:
             **claims
         }
 
+        statuses = vc.get("credentialStatus") or []
+        if statuses:
+            vc["credentialStatus"] = {"id": statuses[0]["id"], "type": statuses[0]["type"], **statuses[0]["additionalProperties"]}
+
         vc = {k: v for k, v in vc.items() if v is not None}
 
         now = datetime.now(timezone.utc)
@@ -157,10 +162,11 @@ class VcGeneratorService:
                 "id": req.connector_did,
             }
 
+            vc_id = uuid4()
             vc_credential_str = render_json_template_string(
                 jsonld_vc_credential_template,
                 JsonLdDict(
-                    vc_id=str(uuid4()),
+                    vc_id=str(vc_id),
                     credential_props=cred_props_json,
                     credential_types=["VerifiableCredential", *VC_TYPES_BY_CREDENTIAL.get(credential_type, [credential_type])],
                     issuer_did=VerifiableCredentialsSettings.vc_issuer_did,
@@ -168,6 +174,13 @@ class VcGeneratorService:
                     expiration_date=expiration_iso,
                 ),
             )
+
+            status = status_entry(await status_list_service.allocate(vc_id, credential_type, req.connector_did))
+            # the Identity Hub manifest carries EDC's CredentialStatus shape; the signed VC the W3C one (get_raw_vc)
+            vc_credential_str["credentialStatus"] = [{
+                "id": status["id"], "type": status["type"],
+                "additionalProperties": {k: v for k, v in status.items() if k not in ("id", "type")},
+            }]
 
             raw_vc = await self.get_raw_vc(req, vc_credential_str, verification_method, credential_type, expires_at)
 

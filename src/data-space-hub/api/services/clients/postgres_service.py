@@ -4,6 +4,7 @@ from typing import Any, AsyncGenerator, Dict, List, Optional
 
 from api.core.database import AsyncSessionLocal
 from api.core.logging_config import setup_logging
+from api.models.db.issued_credentials import CredentialStatus
 from api.models.db import Connector, IssuedCredentials, Location, Participant, RegistrationRequest
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
@@ -388,6 +389,14 @@ class AsyncPostgresService:
             stmt = stmt.offset(offset).limit(limit)
             result = await session.execute(stmt)
             return result.scalars().all()
+
+    async def mark_issued_credentials_revoked(self, credential_ids: List) -> None:
+        async with self.session_factory() as session:
+            await session.execute(
+                update(IssuedCredentials).where(IssuedCredentials.credential_id.in_(credential_ids))
+                .values(status=CredentialStatus.REVOKED)
+            )
+            await session.commit()
 
     async def update_issued_credential(self, issued_id, fields: Dict[str, Any]) -> Optional[IssuedCredentials]:
         """Update issued credential fields (partial)."""

@@ -22,7 +22,8 @@ CATALOG_CREDENTIAL_TYPES = ["VerifiableCredential", FEDERATED_CATALOG_CREDENTIAL
 
 @pytest.fixture
 def vault():
-    with patch("api.services.app.vc_generator_service.vault_service") as vault:
+    with patch("api.services.app.vc_generator_service.vault_service") as vault, \
+            patch("api.services.app.vc_generator_service.status_list_service.allocate", AsyncMock(return_value=0)):
         vault.get_public_key.return_value = {"version": 1}
         vault.make_jwt = AsyncMock(return_value="header.payload.signature")
         yield vault

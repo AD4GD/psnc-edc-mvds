@@ -19,6 +19,12 @@ from fastapi import HTTPException
 logger = setup_logging()
 
 
+def vc_id_of(manifest) -> str:
+    """The VC's own id, which the revocation status list is keyed on."""
+    manifest = json.loads(manifest) if isinstance(manifest, str) else manifest
+    return manifest["verifiableCredentialContainer"]["credential"]["id"]
+
+
 class VcSaverService:
 
     async def generate_and_store(self, connector, credential_types, claims_by_type, participant_id: str | None = None):
@@ -52,7 +58,7 @@ class VcSaverService:
           "id": uuid4(),
           "participant_id": participant_id,
           "credential_type": credential_type,
-          "credential_id": uuid4(),
+          "credential_id": vc_id_of(vc_token),
           "credential_hash": vc_hash,
           "credential_storage_ref": None,
           "credential_metadata": {
@@ -146,7 +152,7 @@ class VcSaverService:
               "id": uuid4(),
               "participant_id": participant_id,
               "credential_type": credential_type,
-              "credential_id": uuid4(),
+              "credential_id": vc_id_of(vc_token),
               "credential_hash": vc_hash,
               "credential_storage_ref": ctx.identity_hub_identity_url if ctx.identity_hub_api_key else None,
               "credential_metadata": {

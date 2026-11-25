@@ -10,6 +10,7 @@ from api.services.clients import EmailService, async_postgres_service, keycloak_
 from api.templates.email import participant_offboarded_template
 from api.templates.template_filler import render_jinja_template
 from fastapi import HTTPException, status
+from api.services.app.status_list_service import status_list_service
 
 logger = setup_logging()
 
@@ -164,6 +165,7 @@ class ParticipantService:
         # 2. Delete issued credentials (required before participant deletion due to FK constraint)
         try:
             credentials = await async_postgres_service.list_issued_credentials(participant_id=participant_id)
+            await status_list_service.revoke([cred.credential_id for cred in credentials])
             for cred in credentials:
                 await async_postgres_service.delete_issued_credential(cred.id)
         except Exception as cred_err:
@@ -237,6 +239,7 @@ class ParticipantService:
         # 2. Delete issued credentials (required before participant deletion due to FK constraint)
         try:
             credentials = await async_postgres_service.list_issued_credentials(participant_id=str(participant.id))
+            await status_list_service.revoke([cred.credential_id for cred in credentials])
             for cred in credentials:
                 await async_postgres_service.delete_issued_credential(cred.id)
         except Exception as cred_err:
