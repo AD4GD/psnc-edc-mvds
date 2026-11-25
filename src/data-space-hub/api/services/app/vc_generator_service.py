@@ -125,7 +125,7 @@ class VcGeneratorService:
 
         statuses = vc.get("credentialStatus") or []
         if statuses:
-            vc["credentialStatus"] = {"id": statuses[0]["id"], "type": statuses[0]["type"], **statuses[0]["additionalProperties"]}
+            vc["credentialStatus"] = statuses[0]
 
         vc = {k: v for k, v in vc.items() if v is not None}
 
@@ -175,12 +175,9 @@ class VcGeneratorService:
                 ),
             )
 
-            status = status_entry(await status_list_service.allocate(vc_id, credential_type, req.connector_did))
-            # the Identity Hub manifest carries EDC's CredentialStatus shape; the signed VC the W3C one (get_raw_vc)
-            vc_credential_str["credentialStatus"] = [{
-                "id": status["id"], "type": status["type"],
-                "additionalProperties": {k: v for k, v in status.items() if k not in ("id", "type")},
-            }]
+            # flat: EDC's CredentialStatus collects every key besides id/type with @JsonAnySetter
+            vc_credential_str["credentialStatus"] = [
+                status_entry(await status_list_service.allocate(vc_id, credential_type, req.connector_did))]
 
             raw_vc = await self.get_raw_vc(req, vc_credential_str, verification_method, credential_type, expires_at)
 
