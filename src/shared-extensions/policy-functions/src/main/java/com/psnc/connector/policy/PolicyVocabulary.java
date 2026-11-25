@@ -37,6 +37,9 @@ public final class PolicyVocabulary {
             PSNC_POLICY_NAMESPACE + "role");
     public static final List<String> LEGAL_ADHERENCE_KEYS = List.of(
             PSNC_POLICY_NAMESPACE + "legalAdherence");
+    // Demo-era duty from dcp-impl, kept bound: EDC drops an unbound constraint instead of failing it.
+    public static final List<String> DATA_ACCESS_LEVEL_KEYS = List.of(
+            "DataAccess.level", EDC_NAMESPACE + "DataAccess.level");
 
     // Credential vocabulary: which credential carries the claims the constraints evaluate.
     // Membership proves dataspace membership (profile-derived claims); the user-declared
@@ -49,6 +52,7 @@ public final class PolicyVocabulary {
     public static final String DEFAULT_CREDENTIAL_CLAIMS_NAMESPACE = "https://w3id.org/mvd/credentials/";
     public static final String PURPOSE_CLAIM = "purpose";
     public static final String REGION_CLAIM = "region";
+    public static final String LEVEL_CLAIM = "level";
 
     /** Dataset property, only in the Federated Catalog crawler's catalog: {offer id: access policy}. */
     public static final String ACCESS_POLICIES_PROPERTY = PSNC_POLICY_NAMESPACE + "accessPolicies";
