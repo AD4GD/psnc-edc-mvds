@@ -152,3 +152,11 @@ export const CUSTOM_PRESET: PolicyPresetType = {
     name: 'Custom',
     odrlJsonString: "{}"
 }
+
+// The connector rejects (400) a constraint its credential profile cannot evaluate; offer only the ones it can.
+export function presetsForProfile(profile: 'dsh' | 'ishare' = 'dsh'): PolicyPresetType[] {
+    const profileSpecific = profile === 'ishare'
+        ? [ROLE_PRESET, LEGAL_ADHERENCE_PRESET]
+        : [LOCATION_PRESET, PURPOSE_PRESET];
+    return [TIME_INTERVAL_PRESET, ...profileSpecific, MEMBERSHIP_PRESET, CREDENTIAL_PRESET, CUSTOM_PRESET];
+}

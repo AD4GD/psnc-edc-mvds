@@ -244,6 +244,7 @@ data_space_keycloak_hostname: "data-space-keycloak-sage-staging-data-space.apps.
 sagepublicdashboard_app_config_obj:
   managementApiUrl: "/api/management"
   theme: "theme-4"
+  credentialProfile: "ishare"
   brand:
     id: sage
   # 'local' | 'production' only - 'local' merely rewrites http: URLs, and staging is
@@ -256,6 +257,7 @@ sagepublicdashboard_app_config_obj:
 edwindashboard_app_config_obj:
   managementApiUrl: "/api/management"
   theme: "theme-3"
+  credentialProfile: "ishare"
   brand:
     id: sage
   deploymentMode: "production"

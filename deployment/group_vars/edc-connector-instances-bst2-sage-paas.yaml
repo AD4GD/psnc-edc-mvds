@@ -248,6 +248,7 @@ onboarding_portal_frontend_address: "https://onboarding-portal.gdds.eu"
 sagepublicdashboard_app_config_obj:
   managementApiUrl: "/api/management"
   theme: "theme-4"
+  credentialProfile: "ishare"
   brand:
     id: sage
   deploymentMode: "production"
@@ -258,6 +259,7 @@ sagepublicdashboard_app_config_obj:
 edwindashboard_app_config_obj:
   managementApiUrl: "/api/management"
   theme: "theme-3"
+  credentialProfile: "ishare"
   brand:
     id: sage
   deploymentMode: "production"
