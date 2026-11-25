@@ -85,16 +85,13 @@ default), so a revocation takes effect within that time.
   credentials before their records are removed.
 - Credentials issued before this existed have no status entry and cannot be revoked; re-issue them.
 
-## Credential renewal and script access
+## Credential renewal
 
 Every `VC_RENEWAL_INTERVAL_HOURS` (24) the hub re-issues its credentials that expire within
 `VC_RENEW_BEFORE_DAYS` (30) for the holders whose Identity Hub it manages: the Federated Catalog and the
 virtual connector's tenants (`VIRTUAL_CONNECTOR_CREDENTIAL_TYPES`, default all hub types; `[]` on SAGE, where
 the iSHARE issuer covers membership). A renewed tenant `DataProcessorCredential` keeps the region/purpose the
 user declared. External connectors request new credentials themselves; the portal shows each expiry date.
-
-The admin endpoints under `/fc/...`, `/verifiable-credentials/revoke` and `/verifiable-credentials/status`
-take an admin bearer token or, for scripts, `x-api-key: <DSH_API_KEY>` when that key is configured.
 
 ## Virtual connector key naming
 Two different identifiers, do not merge them (`api/services/clients/virtual_connector_service.py`):
