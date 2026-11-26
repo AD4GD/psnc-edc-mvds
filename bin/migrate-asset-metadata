@@ -11,6 +11,7 @@ import os
 import sys
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src" / "notebooks"))
 from dataspace_apis import (  # noqa: E402
@@ -42,6 +43,12 @@ def compact_iri(key: str) -> str:
         if key.startswith(namespace):
             return prefix + key.removeprefix(namespace)
     return key
+
+
+def uri_safe(url: str) -> str:
+    """The URL with the characters java.net.URI rejects (spaces in old metadata queries) percent-encoded; the
+    connector validates distribution URLs with it."""
+    return quote(url, safe="%:/?#@!$&'()*+,;=~")
 
 
 def all_assets(management: str, headers) -> list:
@@ -96,7 +103,7 @@ def migrated(asset: dict, proxy_path: str):
     data_address = {key: value for key, value in asset.get("dataAddress", {}).items() if key != "@type"}
     if "distributionUrls" in flat["dataAddress"]:
         urls = json.loads(data_address.get("distributionUrls") or "{}")
-        urls.update(json.loads(flat["dataAddress"]["distributionUrls"]))
+        urls.update({key: uri_safe(url) for key, url in json.loads(flat["dataAddress"]["distributionUrls"]).items()})
         data_address["distributionUrls"] = json.dumps(urls)
         changes.append(f"+{len(flat_properties['dcat:distribution'])} distributions")
         # the old uploader put the landing page into baseUrl, as the new one would
