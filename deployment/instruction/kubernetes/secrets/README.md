@@ -74,8 +74,8 @@ Keycloak configuration including admin credentials and database connection.
 - `DB_URL` - "{{ keycloak_db_service }}"
 - `DB_USERNAME` - "keycloak"
 - `DB_PASSWORD` - "change-me-keycloak-db-password"
-- `DASHBOARD_USER` / `DASHBOARD_PASSWORD` - the dashboard sign-in `make configure-keycloak`
-  creates; it can manage the connector, so give it a strong password
+- `DASHBOARD_USER` / `DASHBOARD_PASSWORD` - the dashboard sign-in `make configure-keycloak
+  CREATE_DASHBOARD_USER=true` creates; it can manage the connector, so give it a strong password
 - `CATALOG_CLIENT_SECRET` / `CONNECTOR_CLIENT_SECRET` - secrets of the `federated-catalog` and
   connector clients
 

@@ -2,8 +2,8 @@
 
 Adds the `text:contains` criterion to the management API queries of assets, policy definitions, contract
 definitions, contract agreements and transfer processes (`POST .../assets/request`, `.../policydefinitions/request`,
-`.../contractdefinitions/request`, `.../contractagreements/request`, `.../transferprocesses/request`, on v3 and on the
-virtual connector's v5beta), and serves the total of each such query. The data dashboard uses both to search and page these lists on the server
+`.../contractdefinitions/request`, `.../contractagreements/request`, `.../transferprocesses/request` of
+`/v5beta/participants/{participantContextId}`), and serves the total of each such query. The data dashboard uses both to search and page these lists on the server
 instead of loading every entry.
 
 The extension provides the `AssetStatements`, `SqlPolicyStoreStatements`, `ContractDefinitionStatements`,
@@ -54,9 +54,7 @@ With in-memory stores (no persistence) `text:contains` only compares the `operan
 
 `POST .../{assets|policydefinitions|contractdefinitions|contractagreements|transferprocesses}/request/count` takes the body of the
 matching `.../request` and answers `{"count": n}`, the number of entries it matches; `limit`, `offset` and
-`sortField` are ignored. The v5beta variant (`/v5beta/participants/{participantContextId}/.../request/count`) is
-authorized like the v5beta queries and counts only that participant context's entries; the v3 variant counts what
-the v3 query lists. A criterion the store cannot translate is answered with HTTP 400.
+`sortField` are ignored. It is authorized like the v5beta queries and counts only that participant context's entries. A criterion the store cannot translate is answered with HTTP 400.
 
 Without this extension (in-memory stores) the count endpoints do not exist, and the dashboard falls back to asking
 for one entry more than a page.

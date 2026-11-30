@@ -5,6 +5,5 @@
   "backendUrl": "${CONSUMER_BACKEND_URL}",
   "oauthIssuer": "${PUBLIC_SCHEME}://${KEYCLOAK_HOST}/realms/Organizations",
   "oauthClientId": "data-space-users",
-  "connectorId": "${CONNECTOR_ID}",
-  "isVirtualConnector": false
+  "connectorId": "${CONNECTOR_ID}"
 }

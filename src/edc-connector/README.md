@@ -18,7 +18,7 @@ Connector is composed of the standard EDC packages for the connector (control pl
 ## Launchers
 There is a single launcher, **`virtual`**, bundling the control plane, the data plane, the custom extensions and the PSNC libraries. The name refers to the runtime it is built on, not to a deployment mode: the control plane is multi-tenant underneath, and a single-tenant connector is just the case of one participant context. Both modes run the same build.
 
-- **single-tenant** - the participant is described in the connector's configuration file. The classic single-participant modules (`dsp-single`, Management API v3) serve the requests, and `participant-context-config-seed` writes that file's configuration into the participant context store at boot, so no participant has to be registered at runtime.
+- **single-tenant** - the participant is described in the connector's configuration file. The classic single-participant DSP module (`dsp-single`) serves the protocol, the management API is the same v5beta as in virtual mode (`/api/management/v5beta/participants/<participant-context-id>/...`), and `participant-context-config-seed` writes that file's configuration into the participant context store at boot, so no participant has to be registered at runtime.
 
 - **virtual (multi-tenant)** - one deployment serves multiple participants. Each participant context is created at runtime through the Management API v5 (`/api/management/v5beta/participants/<participant-context-id>/...`), carrying its own DID, STS credentials and keys, and becomes a segment of the DSP path (`/api/dsp/<participant-context-id>`).
 
@@ -40,7 +40,7 @@ Each API is its own web context on its own port:
 | Context | Path | Port | Used for |
 | --- | --- | --- | --- |
 | default | `/api` | 8080 | health check (`/api/check/health`) and utility endpoints |
-| management | `/api/management` | 8081 | managing entities: assets, policies, contract definitions; `/v3` single-tenant, `/v5beta/participants/<participant-context-id>` virtual |
+| management | `/api/management` | 8081 | managing entities: assets, policies, contract definitions, EDRs; `/v5beta/participants/<participant-context-id>` in both modes, no `/v3` (it ignored the tenant) |
 | protocol | `/api/dsp` | 8082 | Dataspace Protocol, `/api/dsp/<participant-context-id>/2025-1` |
 | control | `/api/control` | 8083 | control plane <-> data plane signaling |
 | catalog | `/api/catalog` | 8084 | catalog API |
@@ -75,6 +75,7 @@ Built from this project:
 - `catalog-proxy` - `POST /api/catalog-proxy/catalog/request` on its own web context
 - `asset-write` - default JSON-LD `@context` (`dcat`, `dct`, ...) and validation of the DCAT distribution model for asset writes on the management API, see its [README](extensions/asset-write/README.md)
 - `dcat-distributions` - the DSP catalog advertises each source distribution of an asset per transfer type, see its [README](extensions/dcat-distributions/README.md)
+- `management-edr-api` - the EDR cache of a participant context on the management API v5beta, see its [README](extensions/management-edr-api/README.md)
 - `participant-context-config-seed` - writes the runtime's participant context configuration into the SQL store at boot, see [Launchers](#launchers)
 - `data-plane-public-api-v2` - public data plane endpoint that executes requests against the data source
 - `data-plane-oauth2-access-token` - `data-plane-http-oauth2` variant with password-grant support

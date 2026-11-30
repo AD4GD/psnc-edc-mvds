@@ -12,13 +12,11 @@ This involves:
 
 try:
     from . import keycloak_utils as ku
+    from . import configure_management_claims as claims
 except ImportError:
     import keycloak_utils as ku
+    import configure_management_claims as claims
 from keycloak import KeycloakAdmin
-
-# The EDC 0.17 management API authorizes by the token's "role" (provisioner / participant /
-# admin) and "scope" claims; the dashboard picks the tenant from participant_context_id.
-MANAGEMENT_SCOPES = ("management-api:read", "management-api:write")
 
 def add_connector(kc: KeycloakAdmin, realm: str, connector_client_id: str, connector_secret: str, audience_role: str = "access-connector"):
     """
@@ -49,11 +47,8 @@ def add_connector(kc: KeycloakAdmin, realm: str, connector_client_id: str, conne
         connector_client_id: [audience_role]
     })
 
-    # 4. User: test
-    test_user = ku.env("DASHBOARD_USER_NAME", "psnc")
-    test_pass = ku.env("DASHBOARD_USER_PASS", "edc")
-    print(f"Ensuring test user '{test_user}' with access to connector...")
-    dashboard_uid = ku.ensure_user(kc, realm, test_user, test_pass, groups=[group_name])
+    # 4. Dashboard user, only when CREATE_DASHBOARD_USER=true
+    dashboard_uid = ku.ensure_dashboard_user(kc, realm, [group_name])
 
     # 5. Update 'data-space-users' scope
     users_client_id = ku.env("USER_CLIENT_ID", "data-space-users")
@@ -88,36 +83,13 @@ def add_connector(kc: KeycloakAdmin, realm: str, connector_client_id: str, conne
         print(f"[WARN] Failed to add resolve mapper: {e}")
 
     # 5.3 claims for management API v5, taken from each user's own attributes
-    configure_management_claims(kc, realm, users_client_uuid)
-    if ku.env("IS_VIRTUAL_CONNECTOR", "false").strip().lower() == "true":
-        attributes = {"edc_role": ["provisioner"]}
+    claims.configure_management_claims(kc, realm, users_client_uuid)
+    if dashboard_uid:
+        claims.configure_dashboard_user(kc, realm, dashboard_uid, ku.env("DASHBOARD_USER_NAME", ""))
     else:
-        attributes = {"edc_role": [ku.env("DASHBOARD_USER_ROLE", "participant")]}
-    # In virtual mode this is the seed context the connector boots with; a participant_context_id
-    # naming a context the connector does not have gets every request a 401.
-    context_id = ku.env("PARTICIPANT_CONTEXT_ID", "").strip()
-    if context_id:
-        attributes["participant_context_id"] = [context_id]
-    else:
-        print(f"[WARN] PARTICIPANT_CONTEXT_ID not set; '{test_user}' gets no participant_context_id.")
-    ku.update_user_attributes(kc, realm, dashboard_uid, attributes)
-    print(f"'{test_user}' has edc_role={attributes['edc_role'][0]}.")
+        print("No dashboard user: set DASHBOARD_USER_NAME (and CREATE_DASHBOARD_USER=true to create it).")
 
     print(f"=== Connector '{connector_client_id}' registered successfully. ===")
-
-
-def configure_management_claims(kc: KeycloakAdmin, realm: str, users_client_uuid: str):
-    """The management API authorizes by role, participant_context_id and scope; the first two come
-    from the user attributes edc_role and participant_context_id, so every user carries its own."""
-    ku.ensure_declared_user_attributes(kc, realm, ["participant_context_id", "edc_role"])
-    for mapper in (
-        ku.user_attribute_mapper("participant_context_id"),
-        ku.user_attribute_mapper("edc_role"),
-        ku.user_attribute_mapper("edc_role", claim="role"),
-    ):
-        ku.ensure_protocol_mapper(kc, realm, users_client_uuid, mapper)
-    for scope in MANAGEMENT_SCOPES:
-        ku.ensure_default_client_scope(kc, realm, users_client_uuid, scope)
 
 
 def main():

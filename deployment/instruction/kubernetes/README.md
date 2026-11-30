@@ -170,7 +170,8 @@ Important notes:
   [The participant's signing key](#the-participants-signing-key).
 - **Earlier versions also created the dashboard user `test` with the password `edc`**, which
   can manage your connector. Set `keycloak.dashboard_user_password` in `vars/secrets.yaml` and re-run
-  `make deploy-env configure-keycloak`: it resets that user's password.
+  `CREATE_DASHBOARD_USER=true RESET_PASSWORDS=true make deploy-env configure-keycloak`: without
+  `RESET_PASSWORDS`, the password of an existing user is left as it is.
 
 If you haven't already deployed an EDC connector, follow the instructions below.
 
@@ -278,7 +279,9 @@ kubectl -n "$NS" get secret dockerhub-creds
    and again after every later `make deploy`: it re-applies the secrets from `vars/`, which puts
    the placeholder Vault token back, and the connector and Identity Hub get 403 from Vault until
    this runs.
-11. `make configure-keycloak` - configures Keycloak
+11. `make configure-keycloak` - configures Keycloak. It creates the dashboard user
+    (`keycloak.dashboard_user`) only with `CREATE_DASHBOARD_USER=true`, so on a first install run
+    `make configure-keycloak CREATE_DASHBOARD_USER=true` (`make bootstrap-all` does that for you).
 12. `make init-identity-hub` - configures identity-hub (participant context only; Verifiable
     Credentials are requested through the Data Space Portal). See
     [Shared bootstrap scripts](#shared-bootstrap-scripts).
@@ -588,8 +591,11 @@ that up in realm `Organizations`:
 | default client scopes `management-api:read`, `management-api:write` on `data-space-users` | the dashboard requests them at sign-in, and the connector refuses `v5beta` calls without them |
 | the dashboard sign-in (`keycloak.dashboard_user` in [vars/secrets.yaml](vars/secrets.yaml)) as **provisioner** of the seed context | it administers the connector; `make register-virtual-participant` signs in with it |
 
-Run `make configure-keycloak` before adding tenants, and again after switching an existing
-deployment to virtual mode. An ordinary (single-tenant) connector gets the same attributes,
+Run `make configure-keycloak CREATE_DASHBOARD_USER=true` before adding tenants, and again after
+switching an existing deployment to virtual mode. On a deployment whose Keycloak is already in use, `make
+configure-management-claims` adds just this part (attributes, mappers, scopes, the dashboard
+user's claims) and touches no password, client secret or client definition. It sets the claims on the existing
+user `keycloak.dashboard_user` (`DASHBOARD_USER_NAME`) and creates none. An ordinary (single-tenant) connector gets the same attributes,
 mappers and scopes, and the command gives the dashboard user
 `participant_context_id=$PARTICIPANT_CONTEXT_ID` and `edc_role=$DASHBOARD_USER_ROLE` (default
 `participant`); set both attributes in Keycloak on every other user that should reach the
@@ -700,8 +706,8 @@ register in the Participant Registry.
 
 ### API paths
 
-- Management API: `<public_scheme>://<connector_host>/api/management/v3/…`, or
-  `…/api/management/v5beta/participants/<participant-context-id>/…` in virtual mode. It accepts
+- Management API: `<public_scheme>://<connector_host>/api/management/v5beta/participants/<participant-context-id>/…`,
+  in single-tenant and virtual mode alike (the single-tenant context is `participant_context_id`). It accepts
   Keycloak bearer tokens only - an `x-api-key` is answered with `{"error":"Missing Authorization
   header"}`. For scripts, sign in as the dashboard user:
 
@@ -710,6 +716,15 @@ register in the Participant Registry.
     -d grant_type=password -d client_id=data-space-users \
     --data-urlencode username=<dashboard_user> --data-urlencode password=<dashboard_user_password> | jq -r .access_token
   ```
+
+  Management `/v3/…` is no longer served: it ignored the tenant, so on a virtual connector every
+  token listed, read and deleted the entities and EDRs of every participant context. To migrate a
+  script or client, replace `/api/management/v3/` with
+  `/api/management/v5beta/participants/<participant-context-id>/`; EDRs are at
+  `…/edrs/<transfer-process-id>/dataaddress` and `…/edrs/request`. The token must carry the claims
+  `role` (`participant`), `participant_context_id` and the scopes `management-api:read`/`:write`,
+  which `make configure-management-claims` sets on the dashboard user. A v5beta contract request needs at
+  least one permission and one prohibition, so an offer with an empty policy cannot be negotiated.
 - DSP: `<public_scheme>://<connector_host>/api/dsp/<participant-context-id>/2025-1`,
   protocol string `dataspace-protocol-http:2025-1`.
   `GET <public_scheme>://<connector_host>/api/dsp/<participant-context-id>/.well-known/dspace-version`

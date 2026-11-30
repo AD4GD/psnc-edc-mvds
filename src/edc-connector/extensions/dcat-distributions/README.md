@@ -121,7 +121,7 @@ every entry to `dct:format` and `dcat:accessService`: it shows N×T entries with
 always come from the provider itself:
 
 ```
-POST /api/management/v3/catalog/dataset/request
+POST /api/management/v5beta/participants/<participant context id>/catalog/dataset/request
 {"@context": ["https://w3id.org/edc/connector/management/v2"], "@type": "DatasetRequest",
  "@id": "<asset id>", "counterPartyAddress": "<provider DSP address>", "counterPartyId": "<provider DID>",
  "protocol": "dataspace-protocol-http:2025-1"}

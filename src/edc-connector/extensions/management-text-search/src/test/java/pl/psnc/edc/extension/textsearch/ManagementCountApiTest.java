@@ -69,10 +69,11 @@ class ManagementCountApiTest {
     }
 
     @Test
-    void v3_answersAQueryTheStoreCannotTranslateWithBadRequest() {
+    void answersAQueryTheStoreCannotTranslateWithBadRequest() {
         when(counter.count(any(), any())).thenThrow(new IllegalArgumentException("unknown field"));
+        when(authorizationService.authorize(any(), any(), any(), any())).thenReturn(ServiceResult.success());
 
-        assertThatThrownBy(() -> new CountApiV3Controller.PolicyDefinitions(requests()).countV3(body))
+        assertThatThrownBy(() -> new CountApiV5Controller.PolicyDefinitions(requests(), authorizationService).countV5("ctx", body, mock(SecurityContext.class)))
                 .isInstanceOf(InvalidRequestException.class);
     }
 

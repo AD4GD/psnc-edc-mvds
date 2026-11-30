@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: upgrade help init generate-secrets check-env check-profile check-secrets check-shared-scripts bundle-shared-scripts render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-keycloak-full init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 pull clean
+.PHONY: upgrade help init generate-secrets check-env check-profile check-secrets check-shared-scripts bundle-shared-scripts render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-management-claims configure-keycloak-full init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 pull clean
 
 PROFILES ?=
 # Data space profile (profiles/<name>/): default, ceads or sage. Picked by "make init".
@@ -237,6 +237,17 @@ ensure-connector: check-env python-deps ## Ensure connector client/role/group fo
 		. "$(PYTHON_VENV)/bin/activate"; \
 	fi; \
 	$(PYTHON_BIN) $(KEYCLOAK_SCRIPTS_DIR)/participant_ensure_connector.py
+
+configure-management-claims: check-env python-deps ## Add the management API claims and scopes to a running Keycloak (no passwords or secrets touched)
+	@set -a; \
+	. ./$(ENV_FILE); \
+	. ./secrets/values.env; \
+	. ./secrets/vault.env; \
+	set +a; \
+	if [ "$${VIRTUAL_ENV:-}" != "$(PYTHON_VENV)" ]; then \
+		. "$(PYTHON_VENV)/bin/activate"; \
+	fi; \
+	$(PYTHON_BIN) $(KEYCLOAK_SCRIPTS_DIR)/configure_management_claims.py
 
 configure-keycloak-full: configure-participant ensure-connector ## Run full Keycloak bootstrap (participant + connector)
 

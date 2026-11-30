@@ -111,7 +111,8 @@ Two important notes:
   [The participant's signing key](#the-participants-signing-key).
 - **Earlier versions also created the dashboard user `test` with the password `edc`**, which
   can manage your connector. Set `DASHBOARD_USER_PASS` in `secrets/values.env` and
-  re-run `make configure-keycloak-full`: it resets that user's password. The Keycloak service now
+  re-run `CREATE_DASHBOARD_USER=true RESET_PASSWORDS=true make configure-keycloak-full`: without
+  `RESET_PASSWORDS`, the password of an existing user is left as it is. The Keycloak service now
   needs the Keycloak 26 settings of this `docker-compose.yaml` (`KC_REALM_PROFILE`, and
   `KC_BOOTSTRAP_ADMIN_*` in the `keycloak.env` that `make render` generates), so update it
   together with this guide.
@@ -463,10 +464,12 @@ Note: if `identity` is enabled, `make up` refuses to start until `make vault-ini
 After services are up (especially when `keycloak` profile is enabled), run:
 
 ```bash
-make configure-keycloak-full
+make configure-keycloak-full CREATE_DASHBOARD_USER=true
 ```
 
-This runs:
+`CREATE_DASHBOARD_USER=true` makes it create the dashboard user (`DASHBOARD_USER_NAME`,
+`DASHBOARD_USER_PASS`); without it no user is created, and an existing one only gets its
+management API claims. This runs:
 
 - participant bootstrap (`configure_participant.py`)
 - connector bootstrap (`participant_ensure_connector.py`)
@@ -735,8 +738,11 @@ of that up in realm `Organizations`:
 | default client scopes `management-api:read`, `management-api:write` on `data-space-users` | the dashboard requests them at sign-in, and the connector refuses `v5beta` calls without them |
 | the dashboard sign-in (`DASHBOARD_USER_NAME` in `.env`, `DASHBOARD_USER_PASS` in `secrets/values.env`) as **provisioner** of the seed context | it administers the connector; `make register-virtual-participant` signs in with it |
 
-Run `make configure-keycloak-full` before adding tenants, and again after switching an existing
-deployment to virtual mode. An ordinary (single-tenant) connector gets the same attributes,
+Run `make configure-keycloak-full CREATE_DASHBOARD_USER=true` before adding tenants, and again
+after switching an existing deployment to virtual mode. On a deployment whose Keycloak is already in use, `make
+configure-management-claims` adds just this part (attributes, mappers, scopes, the dashboard
+user's claims) and touches no password, client secret or client definition. It sets the claims on the existing
+`DASHBOARD_USER_NAME` user and creates none. An ordinary (single-tenant) connector gets the same attributes,
 mappers and scopes, and the command gives the dashboard user
 `participant_context_id=$PARTICIPANT_CONTEXT_ID` and `edc_role=$DASHBOARD_USER_ROLE` (default
 `participant`); set both attributes in Keycloak on every other user that should reach the
@@ -820,8 +826,8 @@ Useful checks:
 
 ### API paths
 
-- Management API: `https://<CONNECTOR_HOST>/api/management/v3/…`, or
-  `…/api/management/v5beta/participants/<participant-context-id>/…` in virtual mode. It accepts
+- Management API: `https://<CONNECTOR_HOST>/api/management/v5beta/participants/<participant-context-id>/…`,
+  in single-tenant and virtual mode alike (the single-tenant context is `PARTICIPANT_CONTEXT_ID`). It accepts
   Keycloak bearer tokens only - an `x-api-key` is answered with `{"error":"Missing Authorization
   header"}`. For scripts, sign in as the dashboard user:
 
@@ -830,6 +836,15 @@ Useful checks:
     -d grant_type=password -d client_id=data-space-users \
     --data-urlencode username=<DASHBOARD_USER_NAME> --data-urlencode password=<DASHBOARD_USER_PASS> | jq -r .access_token
   ```
+
+  Management `/v3/…` is no longer served: it ignored the tenant, so on a virtual connector every
+  token listed, read and deleted the entities and EDRs of every participant context. To migrate a
+  script or client, replace `/api/management/v3/` with
+  `/api/management/v5beta/participants/<participant-context-id>/`; EDRs are at
+  `…/edrs/<transfer-process-id>/dataaddress` and `…/edrs/request`. The token must carry the claims
+  `role` (`participant`), `participant_context_id` and the scopes `management-api:read`/`:write`,
+  which `make configure-management-claims` sets on the dashboard user. A v5beta contract request needs at
+  least one permission and one prohibition, so an offer with an empty policy cannot be negotiated.
 - DSP: `https://<CONNECTOR_HOST>/api/dsp/<participant-context-id>/2025-1`,
   protocol string `dataspace-protocol-http:2025-1`.
   `GET https://<CONNECTOR_HOST>/api/dsp/<participant-context-id>/.well-known/dspace-version`

@@ -24,7 +24,7 @@ import static org.eclipse.edc.jsonld.spi.JsonLdKeywords.ID;
 import static org.eclipse.edc.spi.constants.CoreConstants.EDC_NAMESPACE;
 
 /**
- * Prepares asset, contract definition and policy definition writes (v3 and v5beta) before the stock reader, which
+ * Prepares asset, contract definition and policy definition writes before the stock reader, which
  * validates the v5beta schema and expands the JSON-LD: adds the {@link DefaultAssetContext} to assets and drops
  * the {@code @id} of a create, so that the connector generates it. In an asset, policy definition or contract
  * definition query it expands compact keys ({@code dct:title}) in the filter operands and the sort field, which the

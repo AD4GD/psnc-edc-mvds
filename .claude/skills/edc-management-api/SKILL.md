@@ -1,16 +1,17 @@
 ---
 name: edc-management-api
-description: Call the EDC 0.17 management API (v3 and v5beta) of our connectors - Keycloak tokens and the claims v5 needs, virtual connector tenants, assets, policies, contract definitions, catalog, negotiations, transfers, EDRs. Use when scripting or debugging calls to a connector, in any environment.
+description: Call the EDC 0.17 management API (v5beta) of our connectors - Keycloak tokens and the claims v5 needs, virtual connector tenants, assets, policies, contract definitions, catalog, negotiations, transfers, EDRs. Use when scripting or debugging calls to a connector, in any environment.
 ---
 
 # EDC management API
 
-Base `https://<connector>/api/management`; v3 at `/v3/...`, the virtual connector's tenant API at
-`/v5beta/participants/<participant_context_id>/...`. The API takes a Keycloak bearer token
+Base `https://<connector>/api/management`; every connector, single-tenant too, serves
+`/v5beta/participants/<participant_context_id>/...` (EDRs at `.../edrs/<transfer id>/dataaddress`,
+extension `management-edr-api`). There is no `/v3` (404; it ignored the tenant, DEM-829). The API takes a Keycloak bearer token
 (realm `Organizations` of the connector's Keycloak); `x-api-key` is rejected on 0.17 with
 `management.context.enabled`.
 
-## Token for v5beta
+## Token
 
 The token must carry, otherwise:
 

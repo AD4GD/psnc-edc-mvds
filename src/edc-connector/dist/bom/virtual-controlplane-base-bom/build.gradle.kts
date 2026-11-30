@@ -28,7 +28,6 @@ dependencies {
     runtimeOnly(libs.edc.data.plane.signaling.client)
     runtimeOnly(libs.edc.data.plane.signaling.api)
 
-    runtimeOnly(libs.edc.edr.cache.api)
     runtimeOnly(libs.edc.edr.store.core)
     runtimeOnly(libs.edc.edr.store.receiver)
 
@@ -40,7 +39,6 @@ dependencies {
     runtimeOnly(libs.edc.core.mgmtapi.jsonschema)
     runtimeOnly(libs.edc.mgmtapi.authn.oauth2) // replaced by auth-composite extension
     runtimeOnly(libs.edc.mgmtapi.authz)
-    runtimeOnly(libs.edc.api.secrets)
     runtimeOnly(libs.edc.core.connector)
     runtimeOnly(libs.edc.core.cel)
     runtimeOnly(libs.edc.core.runtime)

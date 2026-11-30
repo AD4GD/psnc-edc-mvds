@@ -252,10 +252,6 @@ sagepublicdashboard_app_config_obj:
     id: sage
   deploymentMode: "production"
   backendUrl: "https://sage-public-backend-sage-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
-  # sage-public is the VIRTUAL connector: participants authenticate against the
-  # shared data-space Keycloak, and the dashboard must build v5beta
-  # /participants/{participantContextId}/... management paths.
-  isVirtualConnector: true
   oauthIssuer: "https://data-space-keycloak-sage-data-space.apps.bst2.paas.psnc.pl/realms/Organizations"
   oauthClientId: "data-space-users"
 

@@ -110,15 +110,14 @@ public class ManagementTextSearchExtension implements ServiceExtension {
                 TRANSFER_PROCESSES, new ManagementCounter.Store(transferProcessStatements()::createQuery, transferProcessDataSource)),
                 dataSourceRegistry, transactionContext, queryExecutor);
         var requests = new CountRequests(counter, transformerRegistry.forContext("management-api"), validator);
-        // the same JSON-LD scopes as the stock v3 and v5beta query endpoints, whose bodies the counts take
-        CountApiV3Controller.resources(requests).forEach(resource -> registerCountResource(resource, "MANAGEMENT_API"));
-        CountApiV5Controller.resources(requests, authorizationService).forEach(resource -> registerCountResource(resource, "MANAGEMENT_API:v4"));
+        // the JSON-LD scope of the stock v5beta query endpoints, whose bodies the counts take
+        CountApiV5Controller.resources(requests, authorizationService).forEach(this::registerCountResource);
     }
 
-    private void registerCountResource(Object resource, String jsonLdScope) {
+    private void registerCountResource(Object resource) {
         webService.registerResource(ApiContext.MANAGEMENT, resource);
         webService.registerDynamicResource(ApiContext.MANAGEMENT, resource.getClass(),
-                new JerseyJsonLdInterceptor(jsonLd, typeManager, JSON_LD, jsonLdScope));
+                new JerseyJsonLdInterceptor(jsonLd, typeManager, JSON_LD, "MANAGEMENT_API:v4"));
     }
 
     @Provider

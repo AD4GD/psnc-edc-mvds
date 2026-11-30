@@ -40,7 +40,7 @@ class DefaultAssetContextTest {
     }
 
     @Test
-    void v3ObjectContext_keepsEdcVocabAndExpandsPrefixes() {
+    void objectContext_keepsEdcVocabAndExpandsPrefixes() {
         var properties = expandedProperties("""
                 {"@vocab": "%s"}""".formatted(EDC));
 
@@ -48,7 +48,7 @@ class DefaultAssetContextTest {
     }
 
     @Test
-    void v3ObjectContextWithoutVocab_stillGetsEdcVocab() {
+    void objectContextWithoutVocab_stillGetsEdcVocab() {
         var properties = expandedProperties("""
                 {"edc": "%s"}""".formatted(EDC));
 
@@ -89,11 +89,11 @@ class DefaultAssetContextTest {
 
     @Test
     void isAssetWrite_onlyCreateAndUpdateOfAssets() {
-        assertThat(AssetContextFilter.isAssetWrite("POST", "v3/assets")).isTrue();
+        assertThat(AssetContextFilter.isAssetWrite("POST", "v5beta/participants/p/assets")).isTrue();
         assertThat(AssetContextFilter.isAssetWrite("PUT", "v5beta/participants/p1/assets/")).isTrue();
-        assertThat(AssetContextFilter.isAssetWrite("POST", "v3/assets/request")).isFalse();
-        assertThat(AssetContextFilter.isAssetWrite("GET", "v3/assets")).isFalse();
-        assertThat(AssetContextFilter.isAssetWrite("POST", "v3/policydefinitions")).isFalse();
+        assertThat(AssetContextFilter.isAssetWrite("POST", "v5beta/participants/p/assets/request")).isFalse();
+        assertThat(AssetContextFilter.isAssetWrite("GET", "v5beta/participants/p/assets")).isFalse();
+        assertThat(AssetContextFilter.isAssetWrite("POST", "v5beta/participants/p/policydefinitions")).isFalse();
     }
 
     private JsonObject expandedProperties(String context) {

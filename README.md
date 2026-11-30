@@ -40,7 +40,7 @@ Run the images locally
 First `./devstack up` run will require to enter `REPO_DIR` (path to the project) and `REGISTRY_DOMAIN` (docker container registry domain).
 
 ## Tests
-Currently there are implemented integration tests but no unit tests. Integration tests are run everytime during pipeline phase. They check operability of services and the connection between them. Components can also be manually tested via Jupyter notebooks located in `/src/notebooks`.
+The pipeline runs the unit tests of the connector extensions. Components can also be manually tested via Jupyter notebooks located in `/src/notebooks`.
 
 End-to-end smoke tests against a configured data space live in [`/tests/smoke`](tests/smoke) (`bin/smoke-tests` runs them against the devstack).
 

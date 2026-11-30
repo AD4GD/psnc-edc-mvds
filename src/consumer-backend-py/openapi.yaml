@@ -65,7 +65,7 @@ paths:
         The transfer itself runs in the background; progress is read from `GET /transfers/{transferProcessId}`.
 
         The client composes this callback address when starting the transfer: it goes into
-        `callbackAddresses[].uri` of the `POST /v3/transferprocesses` request to the connector management
+        `callbackAddresses[].uri` of the `POST /v5beta/participants/{participantContextId}/transferprocesses` request to the connector management
         API, with `events: ["transfer.process.started"]`.
 
         **Deduplication is mandatory, because EDC retries callbacks.** A repeated call for the same

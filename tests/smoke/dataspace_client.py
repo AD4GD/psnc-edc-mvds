@@ -1,7 +1,7 @@
 """Minimal EDC 0.17 management / Federated Catalog client for the smoke tests.
 
 The request shapes follow src/notebooks/dataspace_apis.py, which documents why each field is
-there. A single-tenant connector serves /v3, a virtual one /v5beta/participants/{context}.
+there. Every connector, single-tenant or virtual, serves /v5beta/participants/{context}.
 """
 
 import json
@@ -74,8 +74,7 @@ def with_dsp_version(address: str) -> str:
 
 def rules(permission=None, prohibition=None, obligation=None) -> dict:
     """ODRL rule lists as the v5beta API accepts them: it validates the raw JSON against a
-    schema that rejects empty lists, prefixed terms and a single constraint given as an object,
-    while v3 accepts all three."""
+    schema that rejects empty lists, prefixed terms and a single constraint given as an object."""
     lists = {"permission": permission, "prohibition": prohibition, "obligation": obligation}
     return {key: bare_odrl(value) for key, value in lists.items() if value}
 
@@ -115,15 +114,11 @@ class Participant:
         self.name = name
         self.did = config["did"]
         self.context_id = config["participant_context_id"]
-        self.virtual = config.get("virtual", False)
         self._token_config = config["token"]
         self._token = None
         self._token_expires = 0.0
         base = config["management_url"].rstrip("/")
-        self.management = (f"{base}/v5beta/participants/{quote(self.context_id, safe='')}"
-                           if self.virtual else f"{base}/v3")
-        # EDRs are served under /v3 only, for virtual tenants too (as the dashboard reads them)
-        self.edrs = f"{base}/v3/edrs"
+        self.management = f"{base}/v5beta/participants/{quote(self.context_id, safe='')}"
         # asset id -> ids of the entries publish() created for it (the connector generates every id)
         self.contract_definitions = {}
         self.contract_policies = {}
@@ -278,7 +273,7 @@ class Participant:
     def pull(self, provider_address: str, agreement_id: str, timeout: float) -> dict:
         """Start a consumer-pull transfer and return its EDR (endpoint + authorization)."""
         transfer_id = self.start_transfer(provider_address, agreement_id, timeout)
-        edr = self.call("GET", f"/{transfer_id}/dataaddress", base=self.edrs)
+        edr = self.call("GET", f"/edrs/{transfer_id}/dataaddress")
         return {key: jsonld_value(jsonld_get(edr, key)) for key in ("endpoint", "authorization")}
 
     def start_transfer(self, provider_address: str, agreement_id: str, timeout: float,

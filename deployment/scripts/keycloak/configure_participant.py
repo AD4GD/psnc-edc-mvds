@@ -21,24 +21,22 @@ def main():
     KC_PASS = ku.env("KEYCLOAK_ADMIN_PASSWORD", "edc")
     REALM = ku.env("REALM_NAME", "Organizations")
     
-    TEST_USER = ku.env("DASHBOARD_USER_NAME", "test")
-    TEST_PASS = ku.env("DASHBOARD_USER_PASS", "edc")
-
     FC_ROLE = "access-catalog"
     FC_GROUP = ku.env("FC_GROUP", "federated-catalog")
     
     # Secrets
     CATALOG_SECRET = ku.env("CATALOG_CLIENT_SECRET", "catalog-secret")
 
+    allow_http = KC_BASE.startswith("http://")
     ku.wait_for_keycloak(KC_BASE)
     conn = ku.get_connection(KC_BASE, KC_USER, KC_PASS)
     kc = ku.get_admin(connection=conn)
 
     print("=== Configuring Master Realm ===")
-    ku.ensure_realm(kc, "master")
+    ku.ensure_realm(kc, "master", allow_http=allow_http)
 
     # 1. Ensure Realm
-    ku.ensure_realm(kc, REALM, base_file="organizations_realm.json")
+    ku.ensure_realm(kc, REALM, allow_http=allow_http, base_file="organizations_realm.json")
     
     # 2. Client: data-space-users (Public, for user login)
     # B. federated-catalog (The target audience)
@@ -117,8 +115,7 @@ def main():
     # Make this group the default for newly self-registered users
     ku.ensure_realm_default_groups(kc, REALM, [FC_GROUP])
     
-    # 5. User: test
-    ku.ensure_user(kc, REALM, TEST_USER, TEST_PASS, groups=[FC_GROUP])
+    ku.ensure_dashboard_user(kc, REALM, [FC_GROUP])
     
     print("=== Participant Configuration Complete ===", file=sys.stderr)
 

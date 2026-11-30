@@ -62,6 +62,17 @@
         "login": "psnc",
         "visible_in_catalog": true
       }
+    },
+    {
+      "name": "Lab",
+      "full_name": "PSNC Lab",
+      "VAT_number": "PL0000000004",
+      "email": "lab@example.com",
+      "location": {"country": "PL", "city": "Poznan", "postal_code": "61-139", "street": "Jana Pawla II", "building_number": "10"},
+      "virtual_connector": {
+        "login": "lab",
+        "visible_in_catalog": false
+      }
     }
   ]
 }

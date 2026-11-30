@@ -31,7 +31,7 @@ Aktualne adresy usług są w tabeli FAQ i w `deployment/vars/`.
 
 Zmienne `*_URL` zawierają sam adres hosta, bez ścieżki. Ścieżka (`/api/management/...`,
 `/api/identity/...`, `/realms/Organizations/...`) jest jawną częścią URL-a w requeście, np.
-`{{CONNECTOR_URL}}/api/management/v3/assets`. Wyjątkiem są `*_DSP_URL` – to pełne adresy
+`{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/assets`. Wyjątkiem są `*_DSP_URL` – to pełne adresy
 protokołu DSP wysyłane w treści requestów.
 
 ### Wybieranie środowiska
@@ -108,13 +108,11 @@ lokalnie w Bruno i nie commituj.
 
 ```
 Connector/
-  v3/              – assety, polityki i contract definitions (management v3)
   v5/              – to samo na management v5 (upstream, ścieżka `/v5`)
   v5beta/          – to samo na management v5beta (EDC 0.17, per participant context)
 Data Transfer/
-  v3/              – katalog, negocjacja, porozumienia, transfer, EDR (management v3)
   v5/              – katalog, negocjacje, porozumienia, transfery (management v5)
-  v5beta/          – to samo na management v5beta (EDC 0.17)
+  v5beta/          – to samo na management v5beta (EDC 0.17), plus EDR
 Federated Catalog/ – zapytania o katalog i lista crawlowanych uczestników (Targets)
 Identity Hub/      – konteksty uczestników, VC, DID, token STS (Identity API v1alpha)
 Virtual Connector/ – tenanty wirtualnego konektora (management v5beta)
@@ -135,7 +133,9 @@ nowszy upstream z `/v5`. Dlatego są dwa foldery z tymi samymi requestami:
 `CONNECTOR_CONTEXT_ID` to kontekst wybranego konektora (np. `edwin`, lokalnie `anonymous`).
 
 Różnice względem dokumentacji upstream: w 0.17 asset nadal ma `dataAddress` (upstream ma
-`dataplaneMetadata`), a EDR (`edrs`) istnieje tylko w v3.
+`dataplaneMetadata`), a EDR (`edrs`) w v5beta dodaje nasze rozszerzenie `management-edr-api`.
+Management v3 nie jest wystawiane (DEM-829): ignorowało tenanta, więc każdy token widział cudze
+assety i EDR-y.
 
 v5 wymaga tokenu z claimem `role` (`participant`, a dla `Virtual Connector` `provisioner`),
 `participant_context_id` istniejącym jako kontekst w konektorze i scope'ami
@@ -145,7 +145,7 @@ v5 wymaga tokenu z claimem `role` (`participant`, a dla `Virtual Connector` `pro
 Oferta negocjowana przez v5 musi mieć w polityce co najmniej jedną regułę w `permission` i w
 `prohibition` (schemat v5), a polityka w żądaniu musi być identyczna z ofertą – dlatego
 `Create Policy` v5 i `Negotiate Contract` v5 używają domyślnie `{ "action": "use" }` w obu listach.
-Oferty z pustą polityką da się negocjować tylko przez v3.
+Ofert z pustą polityką nie da się wynegocjować.
 
 ### Wywoływanie requestu
 
@@ -160,7 +160,7 @@ Oferty z pustą polityką da się negocjować tylko przez v3.
 Requesty używają zmiennych środowiskowych w formacie `{{variableName}}`:
 
 ```
-POST {{CONNECTOR_URL}}/api/management/v3/assets/request
+POST {{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/assets/request
 Authorization: Bearer {{CONNECTOR_BEARER_TOKEN}}
 ```
 

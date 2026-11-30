@@ -25,6 +25,7 @@ include("extensions:management-text-search")
 include("extensions:asset-write")
 include("extensions:dcat-distributions")
 include("extensions:jti-validation-expiry")
+include("extensions:management-edr-api")
 
 // virtual connector — multi-tenant participant context modules (EDC >= 0.17.0)
 include(":extensions:control-plane:tasks:listener:tasks-store-poll-executor")

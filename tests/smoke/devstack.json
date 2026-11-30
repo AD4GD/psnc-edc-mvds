@@ -42,12 +42,22 @@
     "psnc": {
       "did": "did:web:virtual.ih.localhost:psnc",
       "participant_context_id": "psnc",
-      "virtual": true,
       "management_url": "http://virtual.connector.localhost/api/management",
       "token": {
         "url": "http://dsh.keycloak.localhost/realms/Organizations/protocol/openid-connect/token",
         "client_id": "data-space-users",
         "username": "psnc",
+        "password": "edc"
+      }
+    },
+    "lab": {
+      "did": "did:web:virtual.ih.localhost:lab",
+      "participant_context_id": "lab",
+      "management_url": "http://virtual.connector.localhost/api/management",
+      "token": {
+        "url": "http://dsh.keycloak.localhost/realms/Organizations/protocol/openid-connect/token",
+        "client_id": "data-space-users",
+        "username": "lab",
         "password": "edc"
       }
     }

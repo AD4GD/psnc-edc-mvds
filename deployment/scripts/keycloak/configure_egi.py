@@ -10,6 +10,7 @@ try:
 except ImportError:
     import keycloak_utils as ku
 from keycloak import KeycloakAdmin
+from keycloak.exceptions import KeycloakGetError
 
 # (name, mapper type, config)
 IDP_MAPPERS = [
@@ -71,14 +72,15 @@ def configure_egi_idp(kc: KeycloakAdmin, realm_name: str, discovery_endpoint: st
         },
     }
 
+    # Updated in place: deleting an IdP also deletes the users' links to it.
     try:
         kc.get_idp(idp_alias)
-        print(f"IdP '{idp_alias}' exists, recreating it.")
-        kc.delete_idp(idp_alias)
-    except Exception:
-        pass
-    kc.create_idp(idp_payload)
-    print(f"IdP '{idp_alias}' created.")
+    except KeycloakGetError:
+        kc.create_idp(idp_payload)
+        print(f"IdP '{idp_alias}' created.")
+    else:
+        kc.update_idp(idp_alias, idp_payload)
+        print(f"IdP '{idp_alias}' updated.")
 
     for name, mapper_type, config in IDP_MAPPERS:
         ku.ensure_idp_mapper(kc, realm_name, idp_alias, name, mapper_type, config)

@@ -44,7 +44,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Routes requests through Jersey beside stand-ins for the stock management API resources, which own the same path
- * prefixes ({@code /v3/contractagreements}, ...). Jersey picks the root resource with the most literal characters.
+ * prefixes ({@code .../contractagreements}, ...). Jersey picks the root resource with the most literal characters.
  */
 class CountApiRoutingTest {
 
@@ -66,7 +66,7 @@ class CountApiRoutingTest {
         var config = new ResourceConfig().register(new EmptyJsonObjectReader()).register(new MapWriter());
         countResources(transformerRegistry, validator, authorizationService).forEach(config::register);
         for (var entity : ENTITIES) {
-            config.registerResources(stockQuery("/v3/" + entity), stockQuery("/v5beta/participants/{participantContextId}/" + entity));
+            config.registerResources(stockQuery("/v5beta/participants/{participantContextId}/" + entity));
         }
         handler = new ApplicationHandler(config);
     }
@@ -74,16 +74,14 @@ class CountApiRoutingTest {
     @Test
     void everyCountPathReachesItsCountResource() {
         for (var entity : ENTITIES) {
-            assertThat(post("/v3/" + entity + "/request/count")).as("v3 %s count", entity).isEqualTo(200);
             assertThat(post("/v5beta/participants/ctx/" + entity + "/request/count")).as("v5beta %s count", entity).isEqualTo(200);
         }
-        ENTITIES.forEach(entity -> verify(counter, org.mockito.Mockito.times(2)).count(eq(entity), any()));
+        ENTITIES.forEach(entity -> verify(counter).count(eq(entity), any()));
     }
 
     @Test
     void theStockQueriesKeepTheirRoutes() {
         for (var entity : ENTITIES) {
-            assertThat(post("/v3/" + entity + "/request")).as("v3 %s query", entity).isEqualTo(299);
             assertThat(post("/v5beta/participants/ctx/" + entity + "/request")).as("v5beta %s query", entity).isEqualTo(299);
         }
     }
@@ -91,9 +89,7 @@ class CountApiRoutingTest {
     private List<Object> countResources(TypeTransformerRegistry transformerRegistry, JsonObjectValidatorRegistry validator,
                                         AuthorizationService authorizationService) {
         var requests = new CountRequests(counter, transformerRegistry, validator);
-        var resources = new java.util.ArrayList<Object>(CountApiV3Controller.resources(requests));
-        resources.addAll(CountApiV5Controller.resources(requests, authorizationService));
-        return resources;
+        return new java.util.ArrayList<Object>(CountApiV5Controller.resources(requests, authorizationService));
     }
 
     // a stock ".../request" query endpoint, answering a status no count resource uses; an anonymous class, because

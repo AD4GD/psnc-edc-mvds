@@ -55,17 +55,25 @@ def get_admin(base: str = None, user: str = None, password: str = None, connecti
         verify=True
     )
 
-def ensure_realm(kc: KeycloakAdmin, realm_name: str, require_https: bool = False, payload: dict = None, base_file: str = None):
-    # Check if exists
-    desired_ssl = "none" if not require_https else "all"
+def required(name: str) -> str:
+    value = env(name, "")
+    if not value:
+        sys.exit(f"[ERROR] {name} is not set")
+    return value
+
+
+def ensure_realm(kc: KeycloakAdmin, realm_name: str, allow_http: bool = False, payload: dict = None, base_file: str = None):
+    """Create the realm if missing. An existing realm is left alone, except that allow_http
+    (the admin address is plain http, i.e. a dev stack) lets the admin console log in without TLS."""
+    desired_ssl = "none"
     try:
         current = kc.get_realm(realm_name)
     except KeycloakGetError:
         current = None
 
     if current is not None:
-        print(f"[WARN] Realm '{realm_name}' exists.")
-        if current.get("sslRequired") != desired_ssl:
+        print(f"Realm '{realm_name}' exists.")
+        if allow_http and current.get("sslRequired") != desired_ssl:
             print(f"Updating realm '{realm_name}' sslRequired to '{desired_ssl}'...")
             # Keycloak 26 answers a PUT of the full representation with 409 "Realm with same name exists".
             kc.update_realm(realm_name, {"sslRequired": desired_ssl})
@@ -163,9 +171,11 @@ def ensure_group(kc: KeycloakAdmin, realm: str, group_name: str, clientRoles: Di
     return group_id
 
 def ensure_user(kc: KeycloakAdmin, realm: str, username: str, password: str, email : str = None, roles_map : Dict[str, List[str]] = None, groups : List[str] = None) -> str:
+    """The password is set when the user is created; RESET_PASSWORDS=true sets it on an existing user too."""
     kc.change_current_realm(realm)
     uid = kc.get_user_id(username)
-    if not uid:
+    created = not uid
+    if created:
         print(f"Creating user '{username}' in realm '{realm}'...")
         kc.create_user({
             "username": username,
@@ -177,8 +187,9 @@ def ensure_user(kc: KeycloakAdmin, realm: str, username: str, password: str, ema
         })
         uid = kc.get_user_id(username)
     
-    kc.set_user_password(uid, password, temporary=False)
-    
+    if created or env("RESET_PASSWORDS", "").lower() == "true":
+        kc.set_user_password(uid, password, temporary=False)
+
     if roles_map:
         # roles_map = { "client_id": ["role1", "role2"] }
         for cid, roles in roles_map.items():
@@ -207,6 +218,16 @@ def ensure_user(kc: KeycloakAdmin, realm: str, username: str, password: str, ema
             if gid:
                 kc.group_user_add(uid, gid)
     return uid
+
+
+def ensure_dashboard_user(kc: KeycloakAdmin, realm: str, groups: List[str]):
+    """Create the dashboard user only on request (CREATE_DASHBOARD_USER=true), so a Keycloak that does
+    not need one is not filled with users. Otherwise return the existing DASHBOARD_USER_NAME user, or None."""
+    name = env("DASHBOARD_USER_NAME", "")
+    if env("CREATE_DASHBOARD_USER", "").lower() == "true":
+        return ensure_user(kc, realm, required("DASHBOARD_USER_NAME"), required("DASHBOARD_USER_PASS"), groups=groups)
+    kc.change_current_realm(realm)
+    return kc.get_user_id(name) if name else None
 
 
 def ensure_realm_default_groups(kc: KeycloakAdmin, realm: str, group_paths: List[str]) -> None:

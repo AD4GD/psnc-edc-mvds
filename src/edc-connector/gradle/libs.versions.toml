@@ -31,7 +31,6 @@ psnc-ishare-guard = { module = "com.psnc.mvds:ishare-dataspace-guard", version.r
 edc-configuration-filesystem = { module = "org.eclipse.edc:configuration-filesystem", version.ref = "edc" }
 
 # apis
-edc-api-secrets = { module = "org.eclipse.edc:secrets-api", version.ref = "edc" }
 
 # core
 edc-transfer-data-plane-signaling = { module = "org.eclipse.edc:transfer-data-plane-signaling", version.ref = "edc" }
@@ -112,7 +111,6 @@ edc-cel-store-sql = { module = "org.eclipse.edc:cel-store-sql", version.ref = "e
 edc-mgmtapi-v5 = { module = "org.eclipse.edc:management-api-v5", version.ref = "edc" }
 edc-mgmtapi-authn-oauth2 = { module = "org.eclipse.edc:management-api-oauth2-authentication", version.ref = "edc" }
 edc-mgmtapi-authz = { module = "org.eclipse.edc:management-api-authorization", version.ref = "edc" }
-edc-mgmtapi-v3 = { module = "org.eclipse.edc:management-api", version.ref = "edc" }
 
 # BOM
 edc-bom-dataplane = { module = "org.eclipse.edc:dataplane-base-bom", version.ref = "edc" }
@@ -153,9 +151,9 @@ edc-data-plane-iam = { module = "org.eclipse.edc:data-plane-iam", version.ref = 
 edc-control-plane-api-client = { module = "org.eclipse.edc:control-plane-api-client", version.ref = "edc" }
 edc-control-plane-api-configuration = { module = "org.eclipse.edc:control-api-configuration", version.ref = "edc" }
 edc-data-plane-util = { module = "org.eclipse.edc:data-plane-util", version.ref = "edc" }
-edc-edr-cache-api = { module = "org.eclipse.edc:edr-cache-api", version.ref = "edc" }
 edc-edr-store-core = { module = "org.eclipse.edc:edr-store-core", version.ref = "edc" }
 edc-edr-store-receiver = { module = "org.eclipse.edc:edr-store-receiver", version.ref = "edc" }
+edc-spi-edr = { module = "org.eclipse.edc:edr-store-spi", version.ref = "edc" }
 
 # transfer-process callbackAddresses: the dispatcher turns control-plane events into outbound
 # messages, the http one is the scheme handler that actually POSTs them

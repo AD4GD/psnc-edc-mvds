@@ -43,6 +43,7 @@ dependencies {
     implementation(project(":extensions:catalog-proxy"))
     runtimeOnly(project(":extensions:asset-write"))
     runtimeOnly(project(":extensions:dcat-distributions"))
+    runtimeOnly(project(":extensions:management-edr-api"))
 
     // iShare participant registry integration
     implementation(libs.psnc.ishare.core)
@@ -68,8 +69,7 @@ dependencies {
     runtimeOnly(libs.tink)
     implementation(libs.nimbus.jwt)
 
-    // include single participant management api and persistence
-    implementation(libs.edc.mgmtapi.v3)
+    // the single-participant context and DSP; the management API is v5beta only (v3 ignores the tenant)
     implementation(libs.edc.participant.context.connector.classic.core)
     implementation(libs.edc.dsp.single)
 

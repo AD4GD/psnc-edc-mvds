@@ -27,8 +27,9 @@ import static pl.psnc.edc.extension.textsearch.ManagementCounter.TRANSFER_PROCES
 
 /**
  * Totals of the v5beta queries of a participant context, at {@code .../participants/{id}/<entity>/request/count},
- * authorized and scoped like the queries themselves. One resource per entity, for the routing reason given on
- * {@link CountApiV3Controller}.
+ * authorized and scoped like the queries themselves. One resource per entity, with the entity spelled out: Jersey routes
+ * to the root resource with the most literal characters, so a shared {@code {entity}} template loses to the stock
+ * {@code .../contractagreements} resource, which has no count and answers 404.
  */
 public abstract class CountApiV5Controller {
 

@@ -250,10 +250,6 @@ sagepublicdashboard_app_config_obj:
   # https, so 'production' is the correct value here. There is no "staging" mode.
   deploymentMode: "production"
   backendUrl: "https://sage-public-backend-sage-staging-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
-  # sage-public is the VIRTUAL connector: participants authenticate against the
-  # shared data-space Keycloak, and the dashboard must build v5beta
-  # /participants/{participantContextId}/... management paths.
-  isVirtualConnector: true
   oauthIssuer: "https://data-space-keycloak-sage-staging-data-space.apps.bst2.paas.psnc.pl/realms/Organizations"
   oauthClientId: "data-space-users"
 

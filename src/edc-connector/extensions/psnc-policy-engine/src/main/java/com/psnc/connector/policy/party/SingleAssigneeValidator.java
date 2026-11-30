@@ -19,7 +19,7 @@ import static org.eclipse.edc.validator.spi.Violation.violation;
  */
 public class SingleAssigneeValidator implements Validator<JsonObject> {
 
-    // the v3 API validates the expanded request, the virtual connector's v5beta API the request as sent
+    // the request as sent (bare or prefixed terms) or expanded, whichever form the validator is handed
     private static final List<String> POLICY_KEYS = List.of("https://w3id.org/edc/v0.0.1/ns/policy", "policy", "edc:policy");
     private static final List<String> ASSIGNEE_KEYS = List.of("http://www.w3.org/ns/odrl/2/assignee", "assignee", "odrl:assignee");
 

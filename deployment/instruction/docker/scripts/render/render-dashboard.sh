@@ -27,13 +27,6 @@ CONSUMER_BACKEND_URL="http://consumer-backend:4000/edr-endpoint"
 OAUTH_CLIENT_ID="${OAUTH_CLIENT_ID:-data-space-users}"
 CONNECTOR_ID="${CONNECTOR_ID:-connector}"
 
-# JSON booleans, so anything but a literal "true" is false.
-if [[ "${IS_VIRTUAL_CONNECTOR:-false}" == "true" ]]; then
-  IS_VIRTUAL_CONNECTOR_JSON=true
-else
-  IS_VIRTUAL_CONNECTOR_JSON=false
-fi
-
 # The brand is a folder under assets/brand/ in the image; without one the stock look stays.
 BRAND_JSON=""
 if [[ -n "${DASHBOARD_BRAND_ID:-}" ]]; then
@@ -56,8 +49,7 @@ cat > "$CONFIG_FILE" << EOF
   "backendUrl": "${CONSUMER_BACKEND_URL}",
   "oauthIssuer": "${PUBLIC_SCHEME}://${KEYCLOAK_HOST}/realms/Organizations",
   "oauthClientId": "${OAUTH_CLIENT_ID}",
-  "connectorId": "${CONNECTOR_ID}",
-  "isVirtualConnector": ${IS_VIRTUAL_CONNECTOR_JSON}${BRAND_JSON}
+  "connectorId": "${CONNECTOR_ID}"${BRAND_JSON}
 }
 EOF
 

@@ -40,11 +40,10 @@ class ManagementTextSearchExtensionTest {
     }
 
     @Test
-    void initialize_servesTheTotalsOfTheV3AndV5betaQueries(ManagementTextSearchExtension extension, ServiceExtensionContext context) {
+    void initialize_servesTheTotalsOfTheV5betaQueries(ManagementTextSearchExtension extension, ServiceExtensionContext context) {
         extension.initialize(context);
 
-        // one resource per entity and API version
-        verify(webService, times(5)).registerResource(eq(ApiContext.MANAGEMENT), isA(CountApiV3Controller.class));
+        // one resource per entity
         verify(webService, times(5)).registerResource(eq(ApiContext.MANAGEMENT), isA(CountApiV5Controller.class));
     }
 

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@angular/core';
+import { Injectable } from '@angular/core';
 import {
   HttpClient,
   HttpContext,
@@ -8,7 +8,7 @@ import {
 } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-import { CONNECTOR_MANAGEMENT_API } from '../../app/variables';
+import { ManagementRouteService } from '../common/managementRoute.service';
 
 @Injectable({
   providedIn: 'root',
@@ -16,7 +16,7 @@ import { CONNECTOR_MANAGEMENT_API } from '../../app/variables';
 export class EdrService {
   constructor(
     private readonly http: HttpClient,
-    @Inject(CONNECTOR_MANAGEMENT_API) private readonly managementApiUrl: string,
+    private readonly managementRoute: ManagementRouteService,
   ) {}
 
   public requestDataAddress(
@@ -52,8 +52,7 @@ export class EdrService {
       );
     }
 
-    const base = this.managementApiUrl.replace(/\/$/, '');
-    const url = `${base}/v3/edrs/${encodeURIComponent(id)}/dataaddress`;
+    const url = `${this.managementRoute.getManagementBaseUrl()}/edrs/${encodeURIComponent(id)}/dataaddress`;
 
     return this.http.get<any>(url, {
       observe,

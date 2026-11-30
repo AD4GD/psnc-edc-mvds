@@ -1,9 +1,8 @@
 """EDC management API helpers used by the demo notebooks. Targets EDC v0.17.0.
 
-A single-tenant connector serves the management resources under `/v3`. A virtual
-(multi-tenant) connector serves the same resources per participant context under
-`/v5beta/participants/{participant_context_id}`. Build the prefix once with
-`management_base()` and every helper here works against either kind of connector.
+Every connector, single-tenant or virtual (multi-tenant), serves the management
+resources per participant context under `/v5beta/participants/{participant_context_id}`.
+Build the prefix once with `management_base()` and every helper here takes it.
 
 See README.md for the v0.14.0 -> v0.17.0 differences these helpers encode.
 """
@@ -42,7 +41,7 @@ TRANSFER_END_STATES = ("STARTED", "COMPLETED", "SUSPENDED", "TERMINATED", "ERROR
 
 # The data dashboard's default rules. The v5beta contract request needs at least one
 # permission and one prohibition and has to echo the offer, so an offer published
-# with an empty policy can only be negotiated through /v3.
+# with an empty policy cannot be negotiated.
 DEFAULT_PERMISSIONS = [{"action": "use"}]
 DEFAULT_PROHIBITIONS = [{"action": "use"}]
 
@@ -52,13 +51,9 @@ _NS_PREFIX = {DCAT_NS: "dcat:", ODRL_NS: "odrl:", DSPACE_NS: "dspace:", EDC_NS: 
 # -- URLs -------------------------------------------------------------
 
 
-def management_base(management_url: str, participant_context_id: str = "") -> str:
-    """Prefix for every management resource. Pass a participant context id to
-    address one tenant of a virtual connector."""
-    base = management_url.rstrip("/")
-    if participant_context_id:
-        return f"{base}/v5beta/participants/{quote(participant_context_id, safe='')}"
-    return f"{base}/v3"
+def management_base(management_url: str, participant_context_id: str) -> str:
+    """Prefix for every management resource of one participant context."""
+    return f"{management_url.rstrip('/')}/v5beta/participants/{quote(participant_context_id, safe='')}"
 
 
 def dsp_address(connector_url: str, participant_context_id: str, dsp_path: str = "/api/dsp") -> str:
@@ -229,7 +224,7 @@ def jsonld_get(item, term: str, *namespaces: str):
 
 def compact_odrl(value):
     """Rules from the federated catalog are expanded JSON-LD. v5beta validates the
-    bare ODRL terms (`{"action": "use"}`) against a JSON schema; v3 takes either."""
+    bare ODRL terms (`{"action": "use"}`) against a JSON schema."""
     if isinstance(value, list):
         return [compact_odrl(item) for item in value]
     if not isinstance(value, dict):
@@ -836,19 +831,11 @@ def check_existing_transfer(
 
 
 def get_transfer_data_credentials(
-    management_url: str, transfer_id: str, default_headers: dict, participant_context_id: str = None
+    management_url: str, transfer_id: str, default_headers: dict, participant_context_id: str
 ):
-    """EDR (endpoint + bearer) of a started transfer. The participant-scoped path
-    is tried first; connectors that only expose /v3/edrs fall back to it."""
-    if participant_context_id:
-        scoped = requests.get(
-            url=f"{management_base(management_url, participant_context_id)}/edrs/{transfer_id}/dataaddress",
-            headers=default_headers,
-        )
-        if scoped.status_code == 200:
-            return _flatten_data_address(scoped.json())
+    """EDR (endpoint + bearer) of a started transfer."""
     response = requests.get(
-        url=f"{management_base(management_url)}/edrs/{transfer_id}/dataaddress",
+        url=f"{management_base(management_url, participant_context_id)}/edrs/{transfer_id}/dataaddress",
         headers=default_headers,
     )
     return _flatten_data_address(response.json())

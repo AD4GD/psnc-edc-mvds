@@ -135,7 +135,7 @@ EDC's `DatasetResolverImpl` with `UnrestrictedContractDefinitionResolver`, which
 |---|---|---|
 | `edc.policy.credential.claims.namespace` | `https://w3id.org/mvd/credentials/` | Namespace under which claims are looked up inside the credential subject |
 
-## Example policy definitions (Management API `POST /v3/policydefinitions`)
+## Example policy definitions (Management API `POST /v5beta/participants/<id>/policydefinitions`)
 
 Permission — only consumers whose MembershipCredential states `purpose = research` may use the asset,
 and only until end of 2026:

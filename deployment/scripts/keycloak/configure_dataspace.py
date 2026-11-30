@@ -7,19 +7,10 @@ confidential client, the Data Space Portal's public client, the realm roles the 
 and the first administrator. Participant realms are configured by configure_participant.py.
 """
 
-import sys
-
 try:
     from . import keycloak_utils as ku
 except ImportError:
     import keycloak_utils as ku
-
-
-def required(name: str) -> str:
-    value = ku.env(name, "")
-    if not value:
-        sys.exit(f"[ERROR] {name} is not set")
-    return value
 
 
 def ensure_cli_client(kc, realm: str, client_id: str, hub_client_id: str):
@@ -42,19 +33,20 @@ def main():
     realm = ku.env("REALM_NAME", "dataspace")
 
     hub_client_id = ku.env("HUB_CLIENT_ID", "data-space-hub")
-    hub_client_secret = required("HUB_CLIENT_SECRET")
+    hub_client_secret = ku.required("HUB_CLIENT_SECRET")
     portal_client_id = ku.env("PORTAL_CLIENT_ID", "data-space-users")
-    portal_url = required("PORTAL_URL").rstrip("/")
+    portal_url = ku.required("PORTAL_URL").rstrip("/")
 
+    allow_http = kc_base.startswith("http://")
     ku.wait_for_keycloak(kc_base)
     conn = ku.get_connection(kc_base, kc_user, kc_pass)
     kc = ku.get_admin(connection=conn)
 
     print("=== Configuring Master Realm ===")
-    ku.ensure_realm(kc, "master")
+    ku.ensure_realm(kc, "master", allow_http=allow_http)
 
     print(f"=== Configuring Data Space Realm '{realm}' ===")
-    ku.ensure_realm(kc, realm)
+    ku.ensure_realm(kc, realm, allow_http=allow_http)
     # The hub sets these on the users it creates when it approves a registration.
     ku.ensure_declared_user_attributes(kc, realm, ["registration_id", "participant_id"])
     ku.ensure_realm_roles(kc, realm, ["admin", "participant"])
@@ -94,7 +86,7 @@ def main():
 
     admin_username = ku.env("ADMIN_USERNAME", "")
     if admin_username:
-        admin_uid = ku.ensure_user(kc, realm, admin_username, required("ADMIN_PASSWORD"),
+        admin_uid = ku.ensure_user(kc, realm, admin_username, ku.required("ADMIN_PASSWORD"),
                                    email=ku.env("ADMIN_EMAIL", None))
         ku.assign_realm_roles(kc, realm, admin_uid, ["admin"])
         print(f"'{admin_username}' is a data space administrator.")

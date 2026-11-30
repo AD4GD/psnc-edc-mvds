@@ -1,12 +1,12 @@
 # Asset Write
 
-Hooks into asset create and update on the management API (`POST`/`PUT .../v3/assets` and
-`.../v5beta/participants/{id}/assets`), and into the create of contract definitions and policy definitions.
+Hooks into asset create and update on the management API (`POST`/`PUT
+.../v5beta/participants/{id}/assets`), and into the create of contract definitions and policy definitions.
 
 ## Generated ids
 
 The request filter drops the top-level `@id` of every `POST` to `.../assets`, `.../contractdefinitions` and
-`.../policydefinitions` (v3 and v5beta), so the connector always generates the id: the stock builders of `Asset`,
+`.../policydefinitions`, so the connector always generates the id: the stock builders of `Asset`,
 `ContractDefinition` and `PolicyDefinition` assign a random UUID v4 when there is none, and the v5beta schema does not
 require `@id`. The id comes back in the 200 `IdResponse`; a client that sends its own `@id` gets a different one.
 `PUT` keeps using `@id`, and entities that already have a manual id keep working. A contract definition refers to its
@@ -19,7 +19,7 @@ contract definition has none.
 
 Question: can a policy definition carry a `name` that is stored, returned and searchable?
 
-Yes, with no extension. `PolicyDefinition` has `privateProperties` (stock, v3 and v5beta accept it on create):
+Yes, with no extension. `PolicyDefinition` has `privateProperties` (stock, v5beta accepts it on create):
 
 - stored and returned by `GET` and by the query: `"privateProperties": {"name": "..."}`
 - never in the DSP catalog: only the ODRL `Policy` is published, private properties stay in the management API
@@ -83,7 +83,7 @@ an asset, `id`). A contract definition has no name unless a client sets `private
 
 ## Validation of the DCAT distribution model
 
-A validator registered for the Asset type (it runs next to the stock one, on create and update of v3 and v5beta,
+A validator registered for the Asset type (it runs next to the stock one, on create and update,
 on the expanded JSON-LD) answers HTTP 400 with every violation at once:
 
 - a `dcat:distribution` without `@id`, with an id outside `^[A-Za-z0-9._~:-]{1,128}$`, or with a duplicate id

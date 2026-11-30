@@ -98,11 +98,12 @@ connector has no Identity Hub context and cannot take part.
 
 ## Single-tenant vs virtual connectors
 
-The same resources sit at two different prefixes, and every helper in
-`dataspace_apis.py` takes the prefix rather than building it:
+Both serve the management resources per participant context under
+`/v5beta/participants/{id}` (management `/v3` is not served: it ignored the tenant), and
+every helper in `dataspace_apis.py` takes the prefix rather than building it:
 
 ```python
-management_base("https://connector/api/management")            # .../v3
+management_base("https://connector/api/management", "edwin")    # .../v5beta/participants/edwin
 management_base("https://connector/api/management", "my-login") # .../v5beta/participants/my-login
 ```
 
@@ -114,7 +115,7 @@ dsp_address("https://connector", "my-login")   # https://connector/api/dsp/my-lo
 
 A single-tenant connector still has a participant context — the one named by
 `edc.participant.context.id` (`anonymous`, `edwin`, …) — and its DSP address
-includes it, so the two cases differ only in the management prefix.
+includes it, so the two cases look the same to a client.
 
 ## What changed since v0.14.0
 
@@ -132,8 +133,9 @@ The v0.14.0 versions of these notebooks fail against v0.17.0 for these reasons:
 - **Federated Catalog.** The FC REST API moved into the management web context;
   `POST /api/catalog/v1alpha/catalog/query` is gone, use
   `POST /api/catalog/v4/catalogs/request` (v3 is still served).
-- **Virtual connectors.** Management resources are also served per participant
-  context under `/api/management/v5beta/participants/{id}/…`.
+- **Management API.** Resources are served per participant context under
+  `/api/management/v5beta/participants/{id}/…`, on single-tenant connectors too;
+  `/api/management/v3/…` is not served (DEM-829).
 - **Transfer requests.** `@type` is `TransferRequest` (was `TransferRequestDto`);
   the destination is derived from `transferType`, and `connectorId`, `assetId` and
   `dataDestination` are no longer sent for a consumer pull.
@@ -152,7 +154,7 @@ The v0.14.0 versions of these notebooks fail against v0.17.0 for these reasons:
   notebooks publish policies with the data dashboard's defaults
   (`DEFAULT_PERMISSIONS`, `DEFAULT_PROHIBITIONS`), `get_offer()` compacts the
   expanded rules the federated catalog returns, and an offer with an empty policy
-  can only be negotiated through `/v3`. A policy created
+  cannot be negotiated. A policy created
   before this change keeps its empty rules until deleted.
 - **Creating a participant context**: `@id` sets the participant context id.
   Sending `participantContextId` instead makes the connector generate its own GUID,
@@ -169,8 +171,9 @@ The v0.14.0 versions of these notebooks fail against v0.17.0 for these reasons:
 - **Per-context data planes.** A single-tenant connector self-registers its data
   plane on startup; a virtual connector needs one registered per participant
   context.
-- **EDRs.** `get_transfer_data_credentials()` tries the participant-scoped path and
-  falls back to `/v3/edrs/{id}/dataaddress`, which is what the data dashboard uses.
+- **EDRs.** `get_transfer_data_credentials()` reads
+  `/v5beta/participants/{id}/edrs/{transferId}/dataaddress`, served by our
+  `management-edr-api` extension (EDC 0.17 has EDRs on v3 only).
 - **Catalog latency.** The crawler runs on an interval (60 s on staging), so a
   freshly published asset is not in the federated catalog immediately.
   `request_connector_catalog()` asks the provider directly in the meantime.

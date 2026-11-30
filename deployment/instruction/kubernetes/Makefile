@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: upgrade help init shared-vars check-vars generate-secrets check-env check-shared-scripts bundle-shared-scripts deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
+.PHONY: upgrade help init shared-vars check-vars generate-secrets check-env check-shared-scripts bundle-shared-scripts deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-management-claims configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
 
 ANSIBLE_PLAYBOOK ?= ansible-playbook
 ANSIBLE_ARGS ?=
@@ -165,6 +165,15 @@ ensure-connector: check-env python-deps ## Ensure connector client/role/group in
 	fi; \
 	$(PYTHON_BIN) $(KEYCLOAK_SCRIPTS_DIR)/participant_ensure_connector.py
 
+configure-management-claims: check-env python-deps ## Add the management API claims and scopes to a running Keycloak (no passwords or secrets touched)
+	@set -a; \
+	. ./$(ENV_FILE); \
+	set +a; \
+	if [ "$${VIRTUAL_ENV:-}" != "$(PYTHON_VENV)" ]; then \
+		. "$(PYTHON_VENV)/bin/activate"; \
+	fi; \
+	$(PYTHON_BIN) $(KEYCLOAK_SCRIPTS_DIR)/configure_management_claims.py
+
 configure-keycloak: configure-participant ensure-connector ## Run full Keycloak bootstrap
 
 check-shared-scripts: ## Check that the shared scripts are reachable
@@ -256,4 +265,5 @@ migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0
 	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
 	bash $(CONFIGURE_SCRIPTS_DIR)/migrate-edc-v0.14.0-to-v0.17.0.sh $$args
 
+bootstrap-all: export CREATE_DASHBOARD_USER = true
 bootstrap-all: deploy-all-with-init-vault configure-keycloak init-identity-hub verify-identity-hub ## Full end-to-end deploy + init + keycloak + dataspace config

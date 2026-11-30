@@ -24,8 +24,8 @@ public class AssetWriteExtension implements ServiceExtension {
     // only these two: every prefix registered here also changes the compaction of policies, catalogs and
     // the other responses of the management API that existing clients read
     private static final List<String> COMPACTED_PREFIXES = List.of("dcat", "dct");
-    // the JSON-LD scopes of the stock v3 and v5beta management APIs
-    private static final List<String> MANAGEMENT_SCOPES = List.of("MANAGEMENT_API", "MANAGEMENT_API:v4");
+    // the JSON-LD scope of the stock v5beta management API
+    private static final String MANAGEMENT_SCOPE = "MANAGEMENT_API:v4";
 
     @Inject
     private WebService webService;
@@ -44,11 +44,11 @@ public class AssetWriteExtension implements ServiceExtension {
         var defaultContext = DefaultAssetContext.load();
         jsonLd.registerCachedDocument(DefaultAssetContext.URL, defaultContextUri());
         webService.registerResource(ApiContext.MANAGEMENT, new AssetContextFilter(defaultContext));
-        // runs next to the stock asset validator, on create and update of v3 and v5beta
+        // runs next to the stock asset validator, on create and update
         validatorRegistry.register(EDC_ASSET_TYPE, new AssetDistributionValidator());
 
-        MANAGEMENT_SCOPES.forEach(scope -> COMPACTED_PREFIXES.forEach(prefix ->
-                jsonLd.registerNamespace(prefix, defaultContext.prefixes().getString(prefix), scope)));
+        COMPACTED_PREFIXES.forEach(prefix ->
+                jsonLd.registerNamespace(prefix, defaultContext.prefixes().getString(prefix), MANAGEMENT_SCOPE));
     }
 
     private URI defaultContextUri() {

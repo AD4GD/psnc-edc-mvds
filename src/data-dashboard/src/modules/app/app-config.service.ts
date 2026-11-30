@@ -19,8 +19,6 @@ export interface AppConfig {
   edcApiKey?: string;
   // connector identifier for this dashboard instance (e.g., 'consumer', 'provider')
   connectorId?: string;
-  // if true -> use management api v5, if not use v3/v4
-  isVirtualConnector?: boolean;
   // data space branding, see brand.ts
   brand?: Partial<BrandConfig> & { id: string };
 }
@@ -68,11 +66,7 @@ export class AppConfigService {
           }
 
           // no offline_access: since Keycloak 26.1 a login requesting it leaves no SSO session, so a new tab must log in again
-          let scopes = 'openid profile email';
-          
-          if (data.isVirtualConnector) {
-            scopes += ' management-api:read management-api:write';
-          }
+          const scopes = 'openid profile email management-api:read management-api:write';
 
           this.authConfig = {
             issuer: data.oauthIssuer,

@@ -133,7 +133,7 @@ class AssetDistributionValidatorTest {
         return violations(distributions, dataAddress, "");
     }
 
-    // a v3 request as clients send it, through the default context and the expansion the runtime applies
+    // a request as clients send it, through the default context and the expansion the runtime applies
     private List<Violation> violations(String distributions, String dataAddress, String extraProperties) {
         var json = """
                 {
