@@ -77,7 +77,9 @@ What changes for you:
   `CLUSTER=true` the script lists the Routes it finds.
 - The Vault token that `make deploy` applies to the connector and Identity Hub Secrets is the one in
   `secrets/vault.secrets` (copied from your old directory). If the running Secret holds another
-  token, the check with `CLUSTER=true` warns about it.
+  token, the check with `CLUSTER=true` warns about it. That token has no period and expires 32 days
+  after it was made: after the upgrade run `make init-vault` once, see
+  [Vault service token](#vault-service-token).
 
 Steps:
 
@@ -268,8 +270,10 @@ kubectl -n "$NS" get secret dockerhub-creds
 5. `make deploy-env` - renderes `.env` files from `vars/` catalog to allow automatic scripts run later
 6. `make deploy-vault` - step to create vault for the first time. You can skip 6 and 7 if vault is already up & running 
 7. `make init-vault` - initializes vault, creates tokens and saves it to local secret file.
-   Run once. Vault seals itself on every pod restart; use `make unseal-vault` after that
+   Vault seals itself on every pod restart; use `make unseal-vault` after that
    (it unseals only, without re-issuing the service token). See [Vault seal](#vault-seal).
+   The service token is renewed by the runtimes; after an upgrade from an older version run this
+   step once more, see [Vault service token](#vault-service-token).
 8. `sage` profile only: `make upload-ishare-identity P12=./your-party.p12` - validates your iSHARE
    certificate and stores it in Vault (run it with `DRY_RUN=true` first). See
    [profiles/sage/kubernetes.md](../profiles/sage/kubernetes.md).
@@ -773,12 +777,50 @@ Operational note:
 `make deploy` only creates the Vault pod and its persistent storage. Initialization, unseal and
 secret seeding are separate, explicit steps - see [Vault seal](#vault-seal).
 
+### Vault service token
+
+`make init-vault` creates the service token with a period of 28 days. The Connector and Identity Hub
+renew it themselves (`edc.vault.hashicorp.token.scheduled-renew-enabled=true` in the properties
+templates): at every start and once more 24 hours before the period ends. A renewal extends the same
+token, so nothing is re-patched and no restart is needed.
+
+A token made without a period (every token made by `make init-vault` before this version) expires 32
+days after it was made. Then the Identity Hub cannot read the Vault ("invalid token"), every call with
+the super-user key answers 500, `make verify-identity-hub` fails, and DCP signing and data source
+secrets stop working.
+
+**After upgrading, run once:**
+
+```bash
+make init-vault
+```
+
+It is safe on an initialized Vault (it needs `VAULT_ROOT_TOKEN` in `secrets/vault.secrets`): it mints
+a new token, writes it to `secrets/vault.secrets` and to the connector and Identity Hub Secrets, and
+restarts both Deployments. `make upgrade` carries the old token over unchanged, so run it after the
+upgrade too. A token patched only into the Secrets by hand is replaced by `VAULT_SERVICE_TOKEN` from
+`secrets/vault.secrets` on the next `make deploy`; keep the token in that file. `make sync-vault` is
+the same step, so a deployment that runs it after every `make deploy` gets the new token at its next
+deploy.
+
+If a renewal fails (for example the Vault is sealed or unreachable at that moment) the runtime logs
+`Scheduled token renewal failed` and does not try again. Restart the Connector and Identity Hub within
+24 hours (`kubectl rollout restart deploy/<application>-connector deploy/<application>-identity-hub`):
+a start renews the token. A token that expired anyway (both stopped for longer than 28 days, or a
+failed renewal nobody noticed) needs `make init-vault` again.
+
+Do not use the root token as the runtime token (`EDC_VAULT_HASHICORP_TOKEN`). It cannot be renewed, and
+the runtime then logs a warning at every start that contains the token itself. If you do, set
+`edc.vault.hashicorp.token.scheduled-renew-enabled=false` in `common/config/connector.properties.template`
+and `identity-hub.properties.template`.
+
 ### Vault seal
 
 `make init-vault` initializes Vault, unseals it, writes the policy and service token, and
 patches that token into the `<application>-connector-secret` / `<application>-identity-hub-secret`
 Kubernetes secrets.
-Run it once, after `make deploy-vault`.
+Run it after `make deploy-vault`; running it again mints a new service token, see
+[Vault service token](#vault-service-token).
 
 The unseal key and root token are written to `secrets/vault.secrets` on **your workstation**
 and are never stored in the cluster. There is no auto-unseal sidecar, so Vault comes back

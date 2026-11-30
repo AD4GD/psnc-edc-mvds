@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Mints the periodic Vault token for the EDC runtimes that share one bst2 Vault and saves it to a file.
+# Usage: bst2-vault-runtime-token <namespace> <vault-instance> <secret-owner> [out-dir]
+#   e.g. bst2-vault-runtime-token sage-edc-connector-staging keyvaultsagepublic sagepublicconnector
+# The root token comes from VAULT_ROOT_TOKEN, or else from <secret-owner>'s Secret while it still holds root.
+# Tokens never reach stdout or a command line: they go through stdin of `oc exec` and into a 0600 file.
+set -euo pipefail
+
+[[ $# -ge 3 ]] || { sed -n '2,6p' "$0" >&2; exit 2; }
+ns=$1 instance=$2 owner=$3 out_dir=${4:-.}
+app=${APPLICATION:-edc-connector}
+pod="$app-$instance-0"
+out="$out_dir/$ns-$instance.token"
+
+root=${VAULT_ROOT_TOKEN:-$(oc -n "$ns" get secret "$app-$owner" -o jsonpath='{.data.EDC_VAULT_HASHICORP_TOKEN}' | base64 -d)}
+[[ -n "$root" ]] || { echo "no root token: set VAULT_ROOT_TOKEN" >&2; exit 1; }
+
+# The first stdin line is the token; anything after it (here: the policy) stays on stdin for the command.
+in_vault() {
+  printf '%s\n' "$root" ${2:+"$2"} | oc -n "$ns" exec -i "$pod" -- sh -c \
+    'read -r VAULT_TOKEN; export VAULT_TOKEN VAULT_ADDR=http://127.0.0.1:8200; '"$1"
+}
+
+if [[ "$(in_vault 'vault read -field=policies auth/token/lookup-self')" != "[root]" ]]; then
+  echo "the token found is not root ($app-$owner no longer holds it?): set VAULT_ROOT_TOKEN" >&2
+  exit 1
+fi
+
+# Same policy as the Kubernetes instruction (deployment/instruction/kubernetes/scripts/vault-init-unseal.sh).
+policy='path "secret/data/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+path "secret/metadata/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+path "transit/keys/*" { capabilities = ["read", "list"] }
+path "transit/sign/*" { capabilities = ["update"] }
+path "transit/verify/*" { capabilities = ["update"] }
+path "transit/keys/issuer-*" { capabilities = ["create", "update", "read", "list"] }'
+in_vault 'vault policy write edc-runtime - >/dev/null' "$policy"
+
+# -period must match EDC_VAULT_HASHICORP_TOKEN_TTL (2419200 s) in the runtimes' vars.
+token=$(in_vault 'vault token create -policy=edc-runtime -orphan -period=672h -field=token')
+[[ "$token" == hvs.* ]] || { echo "token create failed" >&2; exit 1; }
+# No trailing newline, so `oc set data --from-file` takes the file as it is.
+(umask 077; printf '%s' "$token" > "$out")
+
+root=$token
+echo "$out: policies $(in_vault 'vault read -field=policies auth/token/lookup-self'), period $(in_vault 'vault read -field=period auth/token/lookup-self')"

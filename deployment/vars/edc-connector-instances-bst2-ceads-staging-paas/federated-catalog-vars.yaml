@@ -65,9 +65,10 @@ federatedcatalog_configmap__05_defaults:
   EDC_SQL_STORE_TARGETNODEDIRECTORY_DATASOURCE: default
   EDC_SQL_STORE_FEDERATEDCATALOG_DATASOURCE: default
   EDC_VAULT_HASHICORP_URL: https://federated-catalog-keyvault-ceads-staging-data-space.apps.bst2.paas.psnc.pl
-  EDC_VAULT_HASHICORP_TOKEN_TTL: 0
+  # 28 days, the period of the runtime token; it must be a periodic token, a root token logs itself at start
+  EDC_VAULT_HASHICORP_TOKEN_TTL: 2419200
   # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.
-  JAVA_TOOL_OPTIONS: -Dedc.vault.hashicorp.token.scheduled-renew-enabled=false
+  JAVA_TOOL_OPTIONS: -Dedc.vault.hashicorp.token.scheduled-renew-enabled=true -Dedc.vault.hashicorp.token.renew-buffer=86400
 
   # trusted issuers (JSON array of DIDs)
   EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl'] | to_json }}"

@@ -161,6 +161,10 @@ so the volumes are reused; never run `make clean` or `docker compose down -v`, w
 `IMAGE_TAG` is replaced by the profile's tag (or the one you pass); pin a release such as
 `v0.11.0` rather than `latest`.
 
+The Vault service token is carried over unchanged. It has no period and expires 32 days after it was
+made: after the upgrade run `make vault-init` and `make up` once, see
+[7.3](#73-service-token-renewal).
+
 Rollback: the old directory is untouched. Run `make up` there with the old `IMAGE_TAG`, or
 `docker compose up -d` after setting it back: the data is in the same volumes and the images did
 not migrate it.
@@ -401,13 +405,15 @@ This script:
 - writes snapshot to `secrets/vault.env`
 - prints and checks `${VAULT_ADDRESS}/v1/sys/health` (if `VAULT_ADDRESS` is set)
 
-Run it **once**, before the first `make up`. It is not run automatically.
+Run it before the first `make up`. It is not run automatically. Running it again on an initialized
+Vault is safe and mints a new service token, see [7.3](#73-service-token-renewal).
 
 Token model in this deployment:
 
 - `VAULT_UNSEAL_KEY`: only for `vault operator unseal`
 - `VAULT_ROOT_TOKEN`: admin token used by init script to configure Vault
-- `VAULT_SERVICE_TOKEN`: one runtime token used by both Connector and Identity Hub
+- `VAULT_SERVICE_TOKEN`: one runtime token used by both Connector and Identity Hub, with a period of
+  28 days that the runtimes renew themselves
 
 ### 7.1 Unsealing after a restart
 
@@ -439,6 +445,39 @@ them from `VAULT_UNSEAL_KEYS` (comma-separated) for non-interactive runs.
 Do not put `VAULT_UNSEAL_KEYS` into `.env` or `secrets/vault.env`: that returns every share to the
 Vault host and undoes the split. Changing the threshold on an existing Vault needs
 `vault operator rekey`, not a re-init.
+
+### 7.3 Service token renewal
+
+`make vault-init` creates the service token with a period of 28 days. The Connector and Identity Hub
+renew it themselves (`edc.vault.hashicorp.token.scheduled-renew-enabled=true` in the properties
+templates): at every start and once more 24 hours before the period ends. A renewal extends the same
+token, so nothing is re-rendered and no restart is needed.
+
+A token made without a period (every token made by `make vault-init` before this version) expires 32
+days after it was made. Then the Identity Hub cannot read the Vault ("invalid token"), every call with
+the super-user key answers 500, `make verify-identity-hub` fails, and DCP signing and data source
+secrets stop working.
+
+**After upgrading, run once:**
+
+```bash
+make vault-init
+make up
+```
+
+`make vault-init` mints a new token and writes it to `secrets/vault.env` (it needs `VAULT_ROOT_TOKEN`
+there); `make up` renders it into the configuration and recreates the Connector and Identity Hub.
+`make upgrade` carries the old token over unchanged, so run both after the upgrade too.
+
+If a renewal fails (for example the Vault is sealed or unreachable at that moment) the runtime logs
+`Scheduled token renewal failed` and does not try again. Restart the Connector and Identity Hub within
+24 hours (`docker compose restart connector identity-hub`; not `make restart`, which also restarts
+the Vault and leaves it sealed): a start renews the token. A token that expired anyway (both stopped for
+longer than 28 days, or a failed renewal nobody noticed) needs `make vault-init` and `make up` again.
+Do not use the root token as `VAULT_SERVICE_TOKEN`. It cannot be renewed, and the runtime then logs a
+warning at every start that contains the token itself. If you do, set
+`edc.vault.hashicorp.token.scheduled-renew-enabled=false` in `common/config/connector.properties.template`
+and `identity-hub.properties.template`.
 
 ## 8. Start deployment
 

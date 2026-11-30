@@ -28,5 +28,7 @@ edc.jsonld.https.enabled=true
 
 edc.sql.schema.autocreate=true
 edc.vault.hashicorp.url=__VAULT_INTERNAL_ADDRESS__
-edc.vault.hashicorp.token.ttl=0
-edc.vault.hashicorp.token.scheduled-renew-enabled=false
+# ttl = the 28-day token period in seconds, renewed 24 h before it ends; a root token needs scheduled-renew-enabled=false
+edc.vault.hashicorp.token.ttl=2419200
+edc.vault.hashicorp.token.renew-buffer=86400
+edc.vault.hashicorp.token.scheduled-renew-enabled=true

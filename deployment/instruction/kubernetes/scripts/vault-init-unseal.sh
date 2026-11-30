@@ -209,14 +209,19 @@ path \"secret/data/vc-metadata/*\" {
 }
 EOF"
 
-service_token_json="$(vault_exec "VAULT_ADDR=${VAULT_ADDR_LOCAL} VAULT_TOKEN='${VAULT_ROOT_TOKEN}' vault token create -policy=edc-runtime -orphan -format=json")"
+# Periodic token: the runtimes renew it (token.scheduled-renew-enabled), so it does not expire after the default 32 days.
+# Keep -period in step with edc.vault.hashicorp.token.ttl in the properties templates.
+service_token_json="$(vault_exec "VAULT_ADDR=${VAULT_ADDR_LOCAL} VAULT_TOKEN='${VAULT_ROOT_TOKEN}' vault token create -policy=edc-runtime -orphan -period=672h -format=json")"
 VAULT_SERVICE_TOKEN="$(echo "$service_token_json" | jq -r '.auth.client_token')"
 if [[ -z "$VAULT_SERVICE_TOKEN" || "$VAULT_SERVICE_TOKEN" == "null" ]]; then
   echo "Failed to create Vault service token: ${service_token_json}" >&2
   exit 1
 fi
 
-upsert_env "$VAULT_SECRETS_FILE" "VAULT_UNSEAL_KEY" "$VAULT_UNSEAL_KEY"
+# With a threshold above 1 there is no single unseal key to store.
+if [[ -n "${VAULT_UNSEAL_KEY:-}" ]]; then
+  upsert_env "$VAULT_SECRETS_FILE" "VAULT_UNSEAL_KEY" "$VAULT_UNSEAL_KEY"
+fi
 upsert_env "$VAULT_SECRETS_FILE" "VAULT_ROOT_TOKEN" "$VAULT_ROOT_TOKEN"
 upsert_env "$VAULT_SECRETS_FILE" "VAULT_SERVICE_TOKEN" "$VAULT_SERVICE_TOKEN"
 

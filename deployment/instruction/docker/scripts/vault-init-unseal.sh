@@ -195,8 +195,9 @@ path \"secret/*\" {
 }
 EOF"
 
-# Create service token
-service_token_json="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc 'vault token create -policy=edc-service -orphan -format=json')"
+# Periodic token: the runtimes renew it (token.scheduled-renew-enabled), so it does not expire after the default 32 days.
+# Keep -period in step with edc.vault.hashicorp.token.ttl in the properties templates.
+service_token_json="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T key-vault sh -lc 'vault token create -policy=edc-service -orphan -period=672h -format=json')"
 service_token="$(echo "$service_token_json" | jq -r '.auth.client_token')"
 if [[ -z "$service_token" || "$service_token" == "null" ]]; then
   echo "Failed to create service token: $service_token_json" >&2
