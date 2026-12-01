@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 344" width="800" height="344" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Delegation in PTF</title>
+  <desc id="d">Optionally, a represented party such as a farmer gives the delegator a mandate. 1: The delegator sends a signed delegation request to an issuer appointed for delegation. 2: The issuer issues a DelegationCredential to the delegate, a consumer acting for the delegator, and publishes its status. 3: The delegate presents its MembershipCredential and the DelegationCredential when it asks the provider for data. 4: The provider checks the issuers and the revocation status. 5: The provider sends the data if its policy accepts delegates.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4d5b6e"/>
+    </marker>
+  </defs>
+  <rect width="800" height="344" rx="12" fill="#ffffff"/>
+
+  <g transform="translate(0,64)">
+    <g stroke-width="1.5">
+      <rect x="40" y="-52" width="160" height="42" rx="8" fill="#ffffff" stroke="#9aa8bb" stroke-dasharray="5 4"/>
+      <rect x="20" y="30" width="200" height="64" rx="8" fill="#e8eff8" stroke="#0150b2"/>
+      <rect x="300" y="30" width="200" height="64" rx="8" fill="#0150b2" stroke="#0150b2"/>
+      <rect x="580" y="22" width="200" height="76" rx="8" fill="#f4f7fb" stroke="#9aa8bb"/>
+      <line x1="580" y1="60" x2="780" y2="60" stroke="#9aa8bb"/>
+      <rect x="20" y="200" width="200" height="64" rx="8" fill="#e8eff8" stroke="#0150b2"/>
+      <rect x="580" y="200" width="200" height="64" rx="8" fill="#e8eff8" stroke="#0150b2"/>
+    </g>
+
+    <g text-anchor="middle" font-size="14" font-weight="650">
+      <text x="120" y="57" fill="#01387d">Delegator</text>
+      <text x="400" y="57" fill="#ffffff">Issuer</text>
+      <text x="120" y="227" fill="#01387d">Delegate (consumer)</text>
+      <text x="680" y="227" fill="#01387d">Participant (provider)</text>
+    </g>
+    <g text-anchor="middle" font-size="13" font-weight="650" fill="#1a2433">
+      <text x="120" y="-34">Represented party</text>
+      <text x="680" y="39">Trusted issuer list</text>
+      <text x="680" y="77">Status lists</text>
+    </g>
+    <g text-anchor="middle" font-size="12">
+      <text x="120" y="77" fill="#4d5b6e">entitled to the data</text>
+      <text x="400" y="77" fill="#d1e0f1">appointed for delegation</text>
+      <text x="120" y="247" fill="#4d5b6e">requests data for the delegator</text>
+      <text x="680" y="247" fill="#4d5b6e">policy with delegatedBy</text>
+    </g>
+    <g text-anchor="middle" font-size="11" fill="#4d5b6e">
+      <text x="120" y="-19">optional, e.g. a farmer</text>
+      <text x="680" y="53">published by the authority</text>
+      <text x="680" y="91">published by each issuer</text>
+    </g>
+
+    <g stroke="#4d5b6e" stroke-width="1.5" fill="none">
+      <line x1="120" y1="-10" x2="120" y2="26" marker-end="url(#arrow)"/>
+      <line x1="220" y1="62" x2="296" y2="62" marker-end="url(#arrow)"/>
+      <line x1="500" y1="79" x2="576" y2="79" marker-end="url(#arrow)"/>
+      <line x1="360" y1="94" x2="162" y2="196" marker-end="url(#arrow)"/>
+      <line x1="220" y1="220" x2="576" y2="220" marker-end="url(#arrow)"/>
+      <line x1="580" y1="248" x2="224" y2="248" marker-end="url(#arrow)"/>
+      <line x1="680" y1="198" x2="680" y2="102" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    </g>
+
+    <g fill="#1a2433" font-size="12">
+      <text x="128" y="12">mandate</text>
+      <text x="258" y="55" text-anchor="middle">signed</text>
+      <text x="258" y="77" text-anchor="middle">request</text>
+      <text x="538" y="72" text-anchor="middle">publishes</text>
+      <text x="280" y="150">issues a DelegationCredential</text>
+      <text x="410" y="212" text-anchor="middle">presents both credentials when it asks for data</text>
+      <text x="400" y="268" text-anchor="middle">sends the data if the policy accepts delegates</text>
+      <text x="698" y="143">checks issuers</text>
+      <text x="698" y="159">and revocation</text>
+    </g>
+
+    <g fill="#0150b2" stroke="#ffffff" stroke-width="2.5">
+      <circle cx="20" cy="30" r="11"/>
+      <circle cx="261" cy="145" r="11"/>
+      <circle cx="250" cy="220" r="11"/>
+      <circle cx="680" cy="150" r="11"/>
+      <circle cx="550" cy="248" r="11"/>
+    </g>
+    <g fill="#ffffff" font-size="12" font-weight="700" text-anchor="middle">
+      <text x="20" y="34">1</text>
+      <text x="261" y="149">2</text>
+      <text x="250" y="224">3</text>
+      <text x="680" y="154">4</text>
+      <text x="550" y="252">5</text>
+    </g>
+  </g>
+</svg>

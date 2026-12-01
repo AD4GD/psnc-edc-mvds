@@ -1,0 +1,42 @@
+{
+  "name": "ptf-site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browsable view of the PCSS Trust Framework drafts in ../spec",
+  "scripts": {
+    "start": "docusaurus start --host 0.0.0.0 --port 3100",
+    "build": "docusaurus build",
+    "serve": "docusaurus serve --host 0.0.0.0 --port 3100 --no-open",
+    "preview": "docusaurus build && docusaurus serve --host 0.0.0.0 --port 3100 --no-open",
+    "clear": "docusaurus clear",
+    "release-version": "docusaurus docs:version"
+  },
+  "dependencies": {
+    "@docusaurus/core": "3.8.1",
+    "@docusaurus/preset-classic": "3.8.1",
+    "@easyops-cn/docusaurus-search-local": "0.49.2",
+    "@mdx-js/react": "^3.0.0",
+    "clsx": "^2.0.0",
+    "prism-react-renderer": "^2.3.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "overrides": {
+    "webpackbar": "^7.0.0",
+    "undici": "^6.21.0"
+  },
+  "engines": {
+    "node": ">=18.0"
+  },
+  "browserslist": {
+    "production": [
+      ">0.5%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version"
+    ]
+  }
+}

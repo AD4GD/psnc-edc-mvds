@@ -1,0 +1,340 @@
+:root {
+  --ifm-color-primary: #0150b2;
+  --ifm-color-primary-dark: #0148a0;
+  --ifm-color-primary-darker: #014497;
+  --ifm-color-primary-darkest: #01387d;
+  --ifm-color-primary-light: #0158c4;
+  --ifm-color-primary-lighter: #015ccd;
+  --ifm-color-primary-lightest: #0168e7;
+  /* Infima leaves the light background transparent, which shows a dark canvas to
+     visitors whose system is in dark mode while the site is in light mode. */
+  --ifm-background-color: #ffffff;
+  --ifm-font-size-base: 16px;
+  --ifm-line-height-base: 1.7;
+  --ifm-heading-font-weight: 650;
+  --ifm-navbar-height: 4rem;
+  --ifm-table-border-color: var(--ptf-line);
+  --ifm-table-stripe-background: transparent;
+  --ifm-toc-border-color: var(--ptf-line);
+
+  --ptf-tint: #f4f7fb;
+  --ptf-line: #dfe5ee;
+  --ptf-muted: #4d5b6e;
+  --ptf-ring: rgba(31, 95, 168, 0.12);
+  --ptf-open-bg: #fff7e6;
+  --ptf-open-line: #d99a1c;
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+[data-theme='dark'] {
+  --ifm-background-color: #1b1b1d;
+  --ifm-color-primary: #7fb2ee;
+  --ifm-color-primary-dark: #62a1ea;
+  --ifm-color-primary-darker: #5498e8;
+  --ifm-color-primary-darkest: #2a7fe2;
+  --ifm-color-primary-light: #9cc3f2;
+  --ifm-color-primary-lighter: #aaccf4;
+  --ifm-color-primary-lightest: #d5e5fa;
+
+  --ptf-tint: #20242b;
+  --ptf-line: #343a45;
+  --ptf-muted: #aab4c3;
+  --ptf-ring: rgba(127, 178, 238, 0.16);
+  --ptf-open-bg: #33290f;
+  --ptf-open-line: #d99a1c;
+}
+
+/* Navbar */
+
+.navbar__logo {
+  height: 2.25rem;
+  margin-right: 0.75rem;
+}
+
+/* #0150b2 is the blue of the PCSS logo (sampled; the brand book has the official value). */
+.navbar__title {
+  color: #0150b2;
+}
+
+[data-theme='dark'] .navbar__title {
+  color: #6fb3e0;
+}
+
+/* The logo is blue on a transparent background; lift it on the dark navbar. */
+[data-theme='dark'] .navbar__logo img {
+  filter: brightness(1.9) saturate(0.75);
+}
+
+/* Specification pages: break the text into visible sections. */
+
+.markdown {
+  --ifm-h2-font-size: 1.7rem;
+  --ifm-h3-font-size: 1.2rem;
+  --ifm-h4-font-size: 1.02rem;
+}
+
+.markdown > p,
+.markdown > ul,
+.markdown > ol {
+  max-width: 46rem;
+}
+
+.markdown > header + p {
+  color: var(--ptf-muted);
+  font-size: 1.1rem;
+}
+
+.markdown > h2 {
+  border-top: 1px solid var(--ptf-line);
+  letter-spacing: -0.01em;
+  margin-top: 3.5rem;
+  padding-top: 2.5rem;
+}
+
+.markdown > h3 {
+  color: var(--ifm-color-primary-darkest);
+  margin-top: 2.5rem;
+}
+
+[data-theme='dark'] .markdown > h3 {
+  color: var(--ifm-color-primary-lightest);
+}
+
+.markdown > h4 {
+  margin-top: 1.75rem;
+}
+
+.markdown li + li {
+  margin-top: 0.3rem;
+}
+
+/* Core specification: parts (h2) hold numbered sections (h3) and subsections (h4). The core is
+   the only page with a governance-layer part. */
+
+.markdown:has(> h2#governance-layer) {
+  --ifm-h3-font-size: 1.5rem;
+  --ifm-h4-font-size: 1.2rem;
+  --ifm-h5-font-size: 1.02rem;
+}
+
+.markdown:has(> h2#governance-layer) > h3 {
+  color: inherit;
+  margin-top: 3rem;
+}
+
+.markdown:has(> h2#governance-layer) > h4 {
+  color: var(--ifm-color-primary-darkest);
+  margin-top: 2.25rem;
+}
+
+[data-theme='dark'] .markdown:has(> h2#governance-layer) > h4 {
+  color: var(--ifm-color-primary-lightest);
+}
+
+/* Layer parts of the core, drawn like the layer images. */
+
+.markdown > h2#governance-layer,
+.markdown > h2#legal-layer,
+.markdown > h2#technical-layer {
+  background-position: 1.15rem center;
+  background-repeat: no-repeat;
+  background-size: 2.2rem;
+  border-radius: 10px;
+  border-top: 0;
+  color: #ffffff;
+  padding: 1.1rem 1.25rem 1.1rem 4.25rem;
+}
+
+.markdown > h2#governance-layer .hash-link,
+.markdown > h2#legal-layer .hash-link,
+.markdown > h2#technical-layer .hash-link {
+  color: #d1e0f1;
+}
+
+.markdown > h2#governance-layer {
+  background-color: #01387d;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='4,14 20,4 36,14'/%3E%3Cpath d='M9 17v12M20 17v12M31 17v12M6 31h28M3 35h34'/%3E%3C/svg%3E");
+}
+
+.markdown > h2#legal-layer {
+  background-color: #0150b2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 7v25M12 33h16M6 11h28M6 11 1 23M6 11l5 12M34 11l-5 12M34 11l5 12M1 23q5 6 10 0M29 23q5 6 10 0'/%3E%3Ccircle cx='20' cy='6' r='2' fill='white'/%3E%3C/svg%3E");
+}
+
+.markdown > h2#technical-layer {
+  background-color: #2f70c0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 5l13 5v11c0 8-6 13-13 15-7-2-13-7-13-15V10z'/%3E%3Cpath d='M14 21l4 4 8-9'/%3E%3C/svg%3E");
+}
+
+/* Layer images used as links, on the overview and in the core introduction. */
+
+.markdown img[alt$=' layer'] {
+  border-radius: 10px;
+  display: block;
+  max-width: 720px;
+  width: 100%;
+}
+
+.markdown p:has(> a > img[alt$=' layer']) {
+  margin-bottom: 0.6rem;
+}
+
+.markdown a:hover > img[alt$=' layer'] {
+  filter: brightness(1.12);
+}
+
+/* Tables */
+
+.markdown table {
+  border: 1px solid var(--ptf-line);
+  border-collapse: separate;
+  border-radius: 10px;
+  border-spacing: 0;
+  display: table;
+  font-size: 0.93rem;
+  line-height: 1.5;
+  overflow: hidden;
+  width: 100%;
+}
+
+.markdown table thead tr {
+  background: var(--ptf-tint);
+  border: 0;
+}
+
+.markdown table th {
+  border: 0;
+  border-bottom: 1px solid var(--ptf-line);
+  color: var(--ptf-muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.markdown table td {
+  border: 0;
+  border-top: 1px solid var(--ptf-line);
+  vertical-align: top;
+}
+
+.markdown table tr:first-child td {
+  border-top: 0;
+}
+
+.markdown table td:first-child {
+  font-weight: 600;
+}
+
+.markdown table tbody tr:hover {
+  background: var(--ptf-tint);
+}
+
+@media (max-width: 700px) {
+  .markdown table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+/* "**Open:** ..." paragraphs, marked by src/remark/spec-annotations.js */
+
+.markdown .open-decision {
+  background: var(--ptf-open-bg);
+  border-left: 4px solid var(--ptf-open-line);
+  border-radius: 0 8px 8px 0;
+  margin: 1.25rem 0;
+  max-width: 46rem;
+  padding: 0.8rem 1rem;
+}
+
+.markdown .open-decision > strong:first-child {
+  color: var(--ptf-open-line);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  margin-right: 0.35rem;
+  text-transform: uppercase;
+}
+
+/* Values not set yet ("**\<name\>**"), linked by src/remark/spec-annotations.js */
+
+.markdown a.open-value {
+  background: var(--ptf-open-bg);
+  border: 1px solid var(--ptf-open-line);
+  border-radius: 4px;
+  color: var(--ptf-open-line);
+  font-size: 0.84em;
+  font-weight: 700;
+  padding: 0 0.35em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.markdown a.open-value-def {
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem);
+}
+
+.markdown tr:has(a.open-value-def:target) {
+  background: var(--ptf-ring);
+}
+
+/* MUST, SHOULD, MAY */
+
+.rfc-kw {
+  color: var(--ifm-color-primary);
+  font-size: 0.84em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* The question under a section heading, marked by src/remark/spec-annotations.js */
+
+.markdown .section-question {
+  border-left: 3px solid var(--ifm-color-primary);
+  color: var(--ptf-muted);
+  margin-top: -0.25rem;
+  padding-left: 0.75rem;
+}
+
+/* Profile parameters (P1 ... P23), linked by src/remark/spec-annotations.js */
+
+.markdown a.param-ref,
+.markdown a.param-def {
+  background: var(--ptf-tint);
+  border: 1px solid var(--ptf-line);
+  border-radius: 4px;
+  font-size: 0.84em;
+  font-weight: 650;
+  padding: 0 0.3em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.markdown a.param-ref:hover {
+  border-color: var(--ifm-color-primary);
+}
+
+.markdown a.param-def {
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem);
+}
+
+.markdown tr:has(a.param-def:target) {
+  background: var(--ptf-ring);
+}
+
+/* Sidebar and table of contents */
+
+.menu__link {
+  font-size: 0.95rem;
+}
+
+.table-of-contents__link--active {
+  font-weight: 600;
+}

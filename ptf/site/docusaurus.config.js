@@ -1,0 +1,66 @@
+// @ts-check
+
+const specAnnotations = require('./src/remark/spec-annotations');
+
+/** @type {import('@docusaurus/types').Config} */
+const config = {
+  title: 'PCSS Trust Framework',
+  tagline: 'A lightweight trust framework for data spaces',
+  url: 'http://localhost',
+  baseUrl: '/',
+  onBrokenLinks: 'throw',
+  onBrokenMarkdownLinks: 'throw',
+  // The spec is plain Markdown; 'detect' keeps .md files out of the MDX parser,
+  // which would reject "<" and "{" in ordinary prose.
+  markdown: {format: 'detect'},
+  i18n: {defaultLocale: 'en', locales: ['en']},
+  presets: [
+    [
+      'classic',
+      /** @type {import('@docusaurus/preset-classic').Options} */
+      ({
+        docs: {
+          path: '../spec',
+          routeBasePath: '/',
+          sidebarPath: './sidebars.js',
+          remarkPlugins: [specAnnotations],
+          // ../spec is the version being worked on. Released versions are snapshots made
+          // with "npm run release-version -- <version>" and appear in the navbar dropdown.
+          versions: {current: {label: '0.1'}},
+        },
+        blog: false,
+        theme: {customCss: './src/css/custom.css'},
+      }),
+    ],
+  ],
+  themes: [
+    [
+      // Builds the search index at build time; no external service. The index exists
+      // only in a production build ("npm run build"), not under "npm start".
+      require.resolve('@easyops-cn/docusaurus-search-local'),
+      {
+        docsDir: '../spec',
+        docsRouteBasePath: '/',
+        indexBlog: false,
+        hashed: true,
+        highlightSearchTermsOnTargetPage: true,
+      },
+    ],
+  ],
+  themeConfig:
+    /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
+    ({
+      navbar: {
+        title: 'PCSS Trust Framework',
+        logo: {
+          alt: 'Poznańskie Centrum Superkomputerowo-Sieciowe (PCSS)',
+          src: 'img/pcss-logo.png',
+        },
+        items: [{type: 'docsVersionDropdown', position: 'right'}],
+      },
+      tableOfContents: {minHeadingLevel: 2, maxHeadingLevel: 3},
+      colorMode: {defaultMode: 'light', respectPrefersColorScheme: false},
+    }),
+};
+
+module.exports = config;
