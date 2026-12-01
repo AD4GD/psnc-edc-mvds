@@ -62,3 +62,7 @@ build-identity-provider-ishare: BASE_IMAGE=$(BUILDER_IMAGE)
 build-data-space-portal: BUILDER_IMAGE=$(REGISTRY_DOMAIN)/base/node:lts
 build-data-space-portal: BASE_IMAGE=$(REGISTRY_DOMAIN)/base/nginxinc/nginx-unprivileged
 build-data-space-portal: CONTEXT_PATH=../
+
+build-ptf-site: BUILDER_IMAGE=$(REGISTRY_DOMAIN)/base/node:lts
+build-ptf-site: BASE_IMAGE=$(REGISTRY_DOMAIN)/base/nginxinc/nginx-unprivileged
+build-ptf-site: CONTEXT_PATH=../

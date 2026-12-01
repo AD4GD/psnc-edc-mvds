@@ -13,6 +13,13 @@ npm start
 Then open http://localhost:3100. The page reloads when a file in `../spec` changes.
 
 `npm run build` writes a static site to `build/` and fails on a broken link between the documents.
+`PTF_SITE_URL` sets the public address written into the pages and the sitemap.
+
+## Image and deployment
+
+The pipeline builds the site as the `ptf-site` image (`docker/ptf-site`), which serves it with nginx
+on port 8080. The psnc data space on bst2 deploys it as the `ptfsite` component at
+https://trust-framework-dcp-data-space.apps.bst2.paas.psnc.pl.
 
 ## Versions
 

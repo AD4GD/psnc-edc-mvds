@@ -214,6 +214,14 @@ identityhubfederatedcatalog_resources:
     cpu: "1"
     memory: "2000Mi"
 
+ptfsite_resources:
+  requests:
+    cpu: "50m"
+    memory: "64Mi"
+  limits:
+    cpu: "500m"
+    memory: "128Mi"
+
 # ADDRESSES
 consumer_connector_address: "https://consumer-connector-dcp-data-space.apps.bst2.paas.psnc.pl"
 consumer_identity_hub_address: "https://consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl"
@@ -243,6 +251,7 @@ storage_address: "https://storage-dcp-data-space.apps.bst2.paas.psnc.pl"
 dataspaceportal_address_shorten: "data-space-portal-dcp-data-space.apps.bst2.paas.psnc.pl"
 data_space_keycloak_address: "https://data-space-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl"
 data_space_keycloak_hostname: "data-space-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl"
+ptf_site_address: "https://trust-framework-dcp-data-space.apps.bst2.paas.psnc.pl"
 
 # CONFIG OBJECTS
 consumer_dashboard_app_config_obj:
@@ -611,3 +620,9 @@ routes:
     host: "{{ mail_service_address | regex_replace('^https?://', '') }}"
     service: "{{ application }}-mailservice"
     target_port: receiver
+
+  # PCSS Trust Framework site
+  - name: ptf-site
+    host: "{{ ptf_site_address | regex_replace('^https?://', '') }}"
+    service: "{{ application }}-ptfsite"
+    target_port: www

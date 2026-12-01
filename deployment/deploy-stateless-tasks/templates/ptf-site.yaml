@@ -1,0 +1,88 @@
+
+# PCSS Trust Framework documentation site: static pages served by nginx, no configuration.
+
+- name: "deploy deployment/{{ application }}-{{ component }}"
+  tags:
+    - "{{ component }}"
+    - deployment
+  k8s:
+    definition:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: "{{ application }}-{{ component }}"
+        labels:
+          component: "{{ component }}"
+          application: "{{ application }}"
+      spec:
+        progressDeadlineSeconds: "{{ progress_deadline_seconds }}"
+        replicas: "{{ initial_replicas }}"
+        revisionHistoryLimit: "{{ initial_replicas }}"
+        strategy:
+          type: RollingUpdate
+        selector:
+          matchLabels:
+            component: "{{ component }}"
+            application: "{{ application }}"
+        template:
+          metadata:
+            labels:
+              component: "{{ component }}"
+              application: "{{ application }}"
+              image_tag: "{{ stateless_services_image_tag }}"
+          spec:
+            serviceAccountName: "run-any-uid"
+            containers:
+              - name: "{{ component }}"
+                image: "{{ registry_domain }}/{{ registry_project }}/{{ registry_application }}/ptf-site:{{ stateless_services_image_tag }}"
+                imagePullPolicy: "{{ stateless_services_image_pull_policy }}"
+                securityContext:
+                  readOnlyRootFilesystem: true
+                  runAsNonRoot: true
+                  runAsUser: 1000
+                resources: "{{ vars[component + '_resources'] }}"
+                ports:
+                  - name: "www"
+                    containerPort: 8080
+                    protocol: "TCP"
+                readinessProbe:
+                  httpGet:
+                    path: /
+                    port: www
+                  initialDelaySeconds: "{{ readiness_probe_initial_delay }}"
+                  periodSeconds: "{{ readiness_probe_period }}"
+                livenessProbe:
+                  httpGet:
+                    path: /
+                    port: www
+                  initialDelaySeconds: "{{ liveness_probe_initial_delay }}"
+                  periodSeconds: "{{ liveness_probe_period }}"
+                volumeMounts:
+                  - name: "{{ component }}-tmp"
+                    mountPath: "/tmp"
+            volumes:
+              - name: "{{ component }}-tmp"
+                emptyDir:
+                  medium: "Memory"
+
+- name: "deploy service/{{ application }}-{{ component }}"
+  tags:
+    - "{{ component }}"
+    - service
+  k8s:
+    definition:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: "{{ application }}-{{ component }}"
+        labels:
+          application: "{{ application }}"
+          component: "{{ component }}"
+      spec:
+        ports:
+          - name: "www"
+            port: 8080
+            targetPort: "www"
+        selector:
+          application: "{{ application }}"
+          component: "{{ component }}"

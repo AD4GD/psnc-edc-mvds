@@ -6,7 +6,7 @@ const specAnnotations = require('./src/remark/spec-annotations');
 const config = {
   title: 'PCSS Trust Framework',
   tagline: 'A lightweight trust framework for data spaces',
-  url: 'http://localhost',
+  url: process.env.PTF_SITE_URL || 'http://localhost',
   baseUrl: '/',
   onBrokenLinks: 'throw',
   onBrokenMarkdownLinks: 'throw',

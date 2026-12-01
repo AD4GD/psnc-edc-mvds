@@ -20,6 +20,7 @@
 # module with BOM build scripts, not a build artifact.)
 **/node_modules
 **/.angular
+**/.docusaurus
 src/data-dashboard/dist
 src/data-space-portal/dist
 **/out-tsc

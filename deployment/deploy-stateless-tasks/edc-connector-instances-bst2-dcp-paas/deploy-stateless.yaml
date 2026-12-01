@@ -253,3 +253,9 @@
   vars:
     component: identityproviderdataspace
     kc_tmp_volume: "data-space-keycloak-tmp"
+
+# PCSS Trust Framework site
+- name: "Deploy PTF site"
+  include_tasks: deploy-stateless-tasks/templates/ptf-site.yaml
+  vars:
+    component: ptfsite
