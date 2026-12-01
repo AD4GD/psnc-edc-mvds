@@ -65,6 +65,26 @@
   tags:
     - "{{ component }}"
     - deployment
+  vars:
+    base_volume_mounts:
+      - name: "{{ component }}-tmp"
+        mountPath: "/tmp"
+      - name: "{{ component }}-nginx-config"
+        mountPath: "/etc/nginx/nginx.conf"
+        subPath: "nginx.conf"
+      - name: "{{ component }}-app-config"
+        mountPath: "/usr/share/nginx/html/app.config.json"
+        subPath: "app.config.json"
+    # A branding file is mounted only if the target provides it: a key missing from the ConfigMap
+    # mounts an empty directory over the image's own file, and the container cannot be created.
+    branding_volume_mounts: >-
+      {{
+        ([{'name': component + '-branding', 'mountPath': '/usr/share/nginx/html/logo.png', 'subPath': 'logo.png', 'readOnly': true}]
+         if lookup('vars', component + '_logo_resource', default='') is exists else [])
+        +
+        ([{'name': component + '-branding', 'mountPath': '/usr/share/nginx/html/favicon.png', 'subPath': 'favicon.png', 'readOnly': true}]
+         if lookup('vars', component + '_favicon_resource', default='') is exists else [])
+      }}
   k8s:
     definition:
       apiVersion: apps/v1
@@ -113,23 +133,7 @@
                   - name: "www"
                     containerPort: 8080
                     protocol: "TCP"
-                volumeMounts:
-                  - name: "{{ component }}-tmp"
-                    mountPath: "/tmp"
-                  - name: "{{ component }}-nginx-config"
-                    mountPath: "/etc/nginx/nginx.conf"
-                    subPath: "nginx.conf"
-                  - name: "{{ component }}-app-config"
-                    mountPath: "/usr/share/nginx/html/app.config.json"
-                    subPath: "app.config.json"
-                  - name: "{{ component }}-branding"
-                    mountPath: "/usr/share/nginx/html/logo.png"
-                    subPath: "logo.png"
-                    readOnly: true
-                  - name: "{{ component }}-branding"
-                    mountPath: "/usr/share/nginx/html/favicon.png"
-                    subPath: "favicon.png"
-                    readOnly: true
+                volumeMounts: "{{ base_volume_mounts + branding_volume_mounts }}"
             volumes:
               - name: "{{ component }}-tmp"
                 emptyDir:
