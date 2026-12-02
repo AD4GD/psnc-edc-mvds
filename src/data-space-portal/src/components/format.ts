@@ -1,0 +1,221 @@
+import type {
+  AdmissionCheckId,
+  AppointedRole,
+  AssuranceLevel,
+  ConformanceCheckId,
+  Credential,
+  EntityType,
+  EvidenceKind,
+  GovernanceFunction,
+  IncidentCategory,
+  LegalIdentifier,
+  LegalIdentifierType,
+  MeasureState,
+  MeasureType,
+  OnboardingStage,
+  ParticipantStatus,
+  RequestedRole,
+  TimingValue,
+} from "../api/types";
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** A credential this close to its end shows as expiring; the portal's choice, not a PTF value. */
+export const EXPIRY_WARNING_DAYS = 60;
+
+export function formatDate(iso?: string): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+export function formatDateTime(iso?: string): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+export function daysUntil(iso: string): number {
+  return Math.ceil((new Date(iso).getTime() - Date.now()) / DAY);
+}
+
+export function isOverdue(iso?: string): boolean {
+  return Boolean(iso) && new Date(iso!).getTime() < Date.now();
+}
+
+export function relativeDays(iso: string): string {
+  const d = daysUntil(iso);
+  if (d === 0) return "today";
+  if (d === 1) return "tomorrow";
+  if (d === -1) return "yesterday";
+  return d > 0 ? `in ${d} days` : `${-d} days ago`;
+}
+
+export function todayPlusDays(days: number): string {
+  return new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+}
+
+export function dateInputToIso(value: string): string {
+  return new Date(`${value}T12:00:00Z`).toISOString();
+}
+
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+export function countryName(code: string): string {
+  try {
+    return regionNames.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+export const EU_COUNTRIES = [
+  "AT", "BE", "BG", "CH", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IS", "IT",
+  "LI", "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PT", "RO", "SE", "SI", "SK", "UA", "GB",
+];
+
+export const STAGE_LABELS: Record<OnboardingStage, string> = {
+  application: "Application",
+  verification: "Verification",
+  decision: "Decision",
+  setup: "Set-up",
+  issuance: "Issuance",
+  testing: "Testing",
+  active: "Active",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+};
+
+export const ONBOARDING_STEPS: { stage: OnboardingStage; title: string; detail: string }[] = [
+  { stage: "application", title: "Application", detail: "Submit the application, confirm the email address and accept the accession agreement." },
+  { stage: "verification", title: "Verification", detail: "The issuer verifies the register entry, the authority of the person applying and the signed agreement." },
+  { stage: "decision", title: "Decision", detail: "The admission function approves or rejects the application and states the reason for a rejection." },
+  { stage: "setup", title: "Set-up", detail: "Set up a connector and a wallet, or engage a hosting provider, and prove control of the DID." },
+  { stage: "issuance", title: "Issuance", detail: "The issuer issues the MembershipCredential into the wallet." },
+  { stage: "testing", title: "Testing", detail: "Pass the onboarding conformance test." },
+  { stage: "active", title: "Activation", detail: "The participant is listed in the participant directory." },
+];
+
+export function stageIndex(stage: OnboardingStage): number {
+  return ONBOARDING_STEPS.findIndex((s) => s.stage === stage);
+}
+
+export const ROLE_LABELS: Record<RequestedRole, string> = {
+  participant: "Participant",
+  issuer: "Issuer",
+  hostingProvider: "Hosting provider",
+  sharedServiceOperator: "Shared-service operator",
+  communityRegistration: "Community registering its members",
+};
+
+export function roleLabel(role: RequestedRole | AppointedRole): string {
+  return ROLE_LABELS[role];
+}
+
+export const FUNCTION_LABELS: Record<GovernanceFunction, string> = {
+  steering: "Steering function",
+  admission: "Admission function",
+  technical: "Technical function",
+};
+
+export const CHECK_LABELS: Record<AdmissionCheckId, { title: string; evidence: string }> = {
+  existence: { title: "The applicant exists", evidence: "Its legal identifier, found in an official register" },
+  authorisation: {
+    title: "The person applying is authorised to act for the applicant",
+    evidence: "A declaration by an authorised representative and control of an email address in the applicant's domain",
+  },
+  agreement: { title: "The applicant accepts the rules", evidence: "The signed accession agreement" },
+  didControl: { title: "The applicant controls its identifier", evidence: "Proof of control of its DID (set-up step)" },
+};
+
+export const ASSURANCE_EVIDENCE: Record<AssuranceLevel, string> = {
+  basic: "The issuer verifies the register entry and the email domain.",
+  substantial:
+    "In addition, the accession agreement carries a qualified electronic signature, or the representative's authority is confirmed in the register.",
+};
+
+export const EVIDENCE_LABELS: Record<EvidenceKind, string> = {
+  registerEntry: "Register entry",
+  emailDomain: "Email domain",
+  representativeDeclaration: "Declaration of authority",
+  signedAgreement: "Accession agreement",
+  qualifiedSignature: "Qualified electronic signature",
+  registerAuthority: "Authority in the register",
+  didProof: "DID control",
+  communityConfirmation: "Community confirmation",
+};
+
+export const CONFORMANCE_LABELS: Record<ConformanceCheckId, string> = {
+  didResolves: "The DID resolves",
+  walletPresents: "The wallet presents a valid MembershipCredential",
+  catalogueAnswers: "The connector answers a catalogue request",
+  unauthenticatedRejected: "The connector rejects an unauthenticated request",
+};
+
+export const IDENTIFIER_LABELS: Record<LegalIdentifierType, string> = {
+  vat: "VAT number",
+  eori: "EORI number",
+  lei: "LEI",
+  nationalRegister: "National register number",
+};
+
+export function identifierText(id: LegalIdentifier): string {
+  return `${IDENTIFIER_LABELS[id.type]} ${id.value}`;
+}
+
+export const ENTITY_LABELS: Record<EntityType, string> = {
+  legalEntity: "Legal entity",
+  naturalPerson: "Natural person",
+};
+
+export const PARTICIPANT_STATUS_LABELS: Record<ParticipantStatus, string> = {
+  onboarding: "Onboarding",
+  active: "Active",
+  suspended: "Suspended",
+  withdrawing: "Withdrawal pending",
+  withdrawn: "Withdrawn",
+  excluded: "Excluded",
+};
+
+export const MEASURE_LABELS: Record<MeasureType, string> = {
+  warning: "Warning",
+  suspension: "Suspension",
+  exclusion: "Exclusion",
+};
+
+export const MEASURE_STATE_LABELS: Record<MeasureState, string> = {
+  open: "In effect",
+  remedied: "Remedied",
+  escalated: "Escalated",
+  lifted: "Lifted",
+  hearing: "Hearing",
+  excluded: "Excluded",
+  notExcluded: "Not excluded",
+};
+
+export const INCIDENT_LABELS: Record<IncidentCategory, string> = {
+  keyCompromise: "Compromised key",
+  connectorBreach: "Breached connector",
+  walletBreach: "Breached wallet",
+  other: "Other",
+};
+
+export type CredentialDisplayStatus = Credential["status"] | "expiring";
+
+export function credentialDisplayStatus(c: Credential): CredentialDisplayStatus {
+  if (c.status === "valid" && daysUntil(c.validUntil) <= EXPIRY_WARNING_DAYS) return "expiring";
+  return c.status;
+}
+
+const UNIT_LABELS: Record<TimingValue["unit"], string> = {
+  days: "days",
+  workingDays: "working days",
+  hours: "hours",
+  months: "months",
+};
+
+export function timingText(t: TimingValue): string {
+  return `${t.value} ${UNIT_LABELS[t.unit]}`;
+}
+
+export function shortDid(did: string): string {
+  return did.length > 48 ? `${did.slice(0, 30)}…${did.slice(-14)}` : did;
+}

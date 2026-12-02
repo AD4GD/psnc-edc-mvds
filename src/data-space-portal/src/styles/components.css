@@ -1,0 +1,818 @@
+/* Flat and content-first: sections are separated by rules, boxes are kept for discrete items. */
+
+/* ── Buttons ─────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn:hover {
+  text-decoration: none;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.btn-primary,
+.btn-approve {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.btn-primary:hover:not(:disabled),
+.btn-approve:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  color: var(--color-on-primary);
+}
+.btn-secondary {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-control);
+}
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+.btn-danger,
+.btn-reject {
+  background: var(--color-surface);
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+.btn-danger:hover:not(:disabled),
+.btn-reject:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+}
+/* A destructive action is filled only where it is confirmed. */
+.modal .btn-danger,
+.modal .btn-reject {
+  background: var(--color-danger);
+  color: #fff;
+}
+.modal .btn-danger:hover:not(:disabled),
+.modal .btn-reject:hover:not(:disabled) {
+  background: #8f1d17;
+}
+/* The public call to action keeps the pill of pcss.pl. */
+.btn-cta {
+  height: 40px;
+  padding: 0 24px;
+  border-radius: 999px;
+}
+
+/* ── Page header ─────────────────────────────────────── */
+/* The title of every page sits on the light band of pcss.pl. */
+.ptf-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 22px 0 18px;
+  margin-bottom: 22px;
+}
+.page > .ptf-notice:first-child,
+.page > .ptf-loading:first-child,
+.page > .ptf-card:first-child {
+  margin-top: 24px;
+}
+.ptf-page-header-main {
+  min-width: 0;
+}
+.ptf-back {
+  display: inline-block;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.ptf-title-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.ptf-title-row h1 {
+  margin: 0;
+}
+.ptf-page-header .subtitle {
+  margin-top: 6px;
+  max-width: 760px;
+}
+.ptf-page-header-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.ptf-basis {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.ptf-basis a {
+  color: var(--color-muted);
+}
+.ptf-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* ── Panels: white on the canvas, a header bar, no shadow ─ */
+.ptf-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  margin-bottom: 16px;
+}
+.ptf-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 18px;
+  background: var(--color-panel-head);
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 4px 4px 0 0;
+}
+.ptf-card-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.ptf-card-body {
+  padding: 14px 18px 16px;
+}
+.ptf-card-body > :last-child {
+  margin-bottom: 0;
+}
+.ptf-card p {
+  color: var(--color-text);
+  max-width: 78ch;
+}
+.ptf-card-warning { border-top: 3px solid var(--color-warning); }
+.ptf-card-danger { border-top: 3px solid var(--color-danger); }
+.ptf-card-success { border-top: 3px solid var(--color-success); }
+.ptf-card-info { border-top: 3px solid var(--color-primary); }
+.ptf-card-warning > .ptf-card-head,
+.ptf-card-danger > .ptf-card-head,
+.ptf-card-success > .ptf-card-head,
+.ptf-card-info > .ptf-card-head {
+  border-radius: 0;
+}
+
+/* A discrete item inside a list, such as a credential. */
+.ptf-card.ptf-box {
+  margin-bottom: 12px;
+}
+
+.ptf-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.ptf-grid-2 > .ptf-card,
+.ptf-stack > .ptf-card {
+  margin-bottom: 0;
+}
+.ptf-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ptf-spaced {
+  margin-top: 16px;
+}
+.ptf-section-title {
+  margin: 28px 0 12px;
+}
+
+/* ── Figures, as "PCSS w liczbach" on pcss.pl ────────── */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin-bottom: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+}
+.figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  padding: 18px 12px 16px;
+  color: var(--color-primary);
+  border-left: 1px solid var(--color-border);
+}
+.figure:first-child {
+  border-left: none;
+}
+a.figure:hover {
+  text-decoration: none;
+  background: var(--color-background);
+}
+.figure .material-icons-outlined {
+  font-size: 30px;
+  margin-bottom: 4px;
+}
+.figure-value {
+  font-size: 40px;
+  font-weight: 300;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.figure-label {
+  font-size: 14px;
+}
+.figure-danger {
+  color: var(--color-danger);
+}
+
+/* ── Process steps in a row ──────────────────────────── */
+.ptf-track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 18px 16px;
+}
+.ptf-track li {
+  border-top: 3px solid var(--color-band);
+  padding-top: 10px;
+}
+.ptf-track-number {
+  display: block;
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1.1;
+  color: var(--color-primary);
+}
+.ptf-track-title {
+  display: block;
+  font-weight: 600;
+  margin: 4px 0 2px;
+}
+.ptf-track-detail {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+/* ── Status labels: a dot and text ───────────────────── */
+.ptf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--color-text);
+}
+.ptf-badge::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot, var(--color-neutral));
+  flex: none;
+}
+.ptf-badge-info { --dot: var(--color-primary); }
+.ptf-badge-success { --dot: var(--color-success); }
+.ptf-badge-warning { --dot: var(--color-warning); }
+.ptf-badge-danger { --dot: var(--color-danger); }
+.ptf-badges {
+  display: flex;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* ── Key-value lists ─────────────────────────────────── */
+.ptf-kv {
+  margin: 0;
+}
+.ptf-kv-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 210px) 1fr;
+  gap: 12px;
+  align-items: baseline;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--color-row);
+}
+.ptf-kv-row:last-child {
+  border-bottom: none;
+}
+.ptf-kv dt {
+  color: var(--color-muted);
+}
+.ptf-kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── Notices ─────────────────────────────────────────── */
+.ptf-notice {
+  border: 1px solid;
+  border-radius: 2px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+.ptf-notice strong {
+  display: block;
+  margin-bottom: 2px;
+}
+.ptf-notice p:last-child {
+  margin-bottom: 0;
+}
+.ptf-notice-info,
+.ptf-notice-neutral {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.ptf-notice-success { border-color: var(--color-success); background: var(--color-success-soft); }
+.ptf-notice-warning { border-color: var(--color-warning); background: var(--color-warning-soft); }
+.ptf-notice-danger { border-color: var(--color-danger); background: var(--color-danger-soft); }
+
+.ptf-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-muted);
+  padding: 20px 0;
+}
+.ptf-loading .spinner {
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
+}
+.ptf-empty {
+  color: var(--color-muted);
+  margin: 4px 0 8px;
+}
+.ptf-muted {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.ptf-mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+pre.ptf-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: #f7f8fa;
+  border: 1px solid var(--color-box);
+  border-radius: 2px;
+  padding: 12px 14px;
+  overflow: auto;
+  max-height: 360px;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ── Forms ───────────────────────────────────────────── */
+.ptf-form {
+  display: flex;
+  flex-direction: column;
+}
+.ptf-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px 20px;
+}
+.ptf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ptf-field-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ptf-field-hint {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.ptf-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.ptf-field select,
+.ptf-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--color-control);
+  border-radius: 2px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+}
+.ptf-field select[multiple] {
+  height: auto;
+  padding: 4px;
+}
+.ptf-field textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-control);
+  border-radius: 2px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--color-text);
+  resize: vertical;
+}
+.ptf-field input:focus,
+.ptf-field select:focus,
+.ptf-field textarea:focus,
+.ptf-input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+.ptf-field input:disabled,
+.ptf-field select:disabled,
+.ptf-field textarea:disabled {
+  background: #f4f6f8;
+  color: var(--color-muted);
+}
+.ptf-check,
+.ptf-radio {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.ptf-check input,
+.ptf-radio input {
+  margin: 3px 0 0;
+  accent-color: var(--color-primary);
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.ptf-radio strong {
+  font-weight: 600;
+}
+.ptf-radio-hint {
+  display: block;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.ptf-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 16px;
+}
+
+/* ── Modal ───────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.4);
+}
+.modal {
+  width: 100%;
+  max-width: 540px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border-radius: 4px;
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.2);
+  padding: 22px 24px;
+}
+.modal h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-heading);
+}
+.ptf-modal-wide {
+  max-width: 780px;
+}
+.ptf-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.ptf-modal-body .ptf-card {
+  margin-bottom: 0;
+}
+.ptf-modal-description {
+  color: var(--color-muted);
+}
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* ── Timing ──────────────────────────────────────────── */
+.ptf-timing {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.ptf-provisional {
+  font-size: 12px;
+  color: var(--color-warning);
+}
+
+/* ── Tabs ────────────────────────────────────────────── */
+.ptf-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.ptf-tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--color-muted);
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ptf-tab:hover {
+  color: var(--color-text);
+}
+.ptf-tab.active {
+  color: var(--color-primary);
+  font-weight: 600;
+  border-bottom-color: var(--color-primary);
+}
+
+/* ── Onboarding timeline ─────────────────────────────── */
+.ptf-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ptf-timeline li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 12px;
+  position: relative;
+  padding-bottom: 14px;
+}
+.ptf-timeline li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 20px;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-border);
+}
+.ptf-timeline-dot {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1px solid var(--color-control);
+  background: var(--color-surface);
+}
+.ptf-timeline li.done .ptf-timeline-dot {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+.ptf-timeline li.current .ptf-timeline-dot {
+  border: 2px solid var(--color-primary);
+  background: var(--color-surface);
+}
+.ptf-timeline li.failed .ptf-timeline-dot {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+}
+.ptf-timeline-title {
+  font-weight: 600;
+}
+.ptf-timeline li.todo .ptf-timeline-title {
+  font-weight: 400;
+  color: var(--color-muted);
+}
+.ptf-timeline-state {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.ptf-timeline li.current .ptf-timeline-state {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.ptf-timeline li.failed .ptf-timeline-state {
+  color: var(--color-danger);
+}
+.ptf-timeline-detail {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+/* ── Admission checks ────────────────────────────────── */
+.ptf-checks {
+  display: flex;
+  flex-direction: column;
+}
+.ptf-check-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-row);
+}
+.ptf-check-item:first-child {
+  padding-top: 0;
+}
+.ptf-check-item:last-child {
+  border-bottom: none;
+}
+a.ptf-check-item:hover {
+  text-decoration: none;
+  background: #f7f9fb;
+}
+.ptf-check-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.ptf-check-title {
+  font-weight: 600;
+  color: var(--color-text);
+}
+.ptf-check-required {
+  font-size: 13px;
+  color: var(--color-muted);
+  margin-top: 2px;
+}
+.ptf-evidence {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+.ptf-evidence li span {
+  color: var(--color-muted);
+}
+
+/* ── Tables ──────────────────────────────────────────── */
+.ptf-table-wrap {
+  overflow-x: auto;
+}
+.ptf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.ptf-table th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--color-panel-head);
+  border-bottom: 1px solid var(--color-rule-strong);
+  white-space: nowrap;
+}
+.ptf-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-row);
+  vertical-align: top;
+}
+.ptf-table th.num,
+.ptf-table td.num {
+  text-align: right;
+}
+.ptf-table tr.clickable {
+  cursor: pointer;
+}
+.ptf-table tr.clickable:hover td {
+  background: #f5f8fb;
+}
+.ptf-table .ptf-mono {
+  display: inline-block;
+  max-width: 34ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  overflow-wrap: normal;
+}
+.ptf-cell-sub {
+  display: block;
+  font-size: 13px;
+  color: var(--color-muted);
+  margin-top: 2px;
+}
+.ptf-filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  align-items: center;
+}
+.ptf-filters .ptf-input {
+  width: auto;
+  min-width: 200px;
+}
+
+/* ── Miscellaneous ───────────────────────────────────── */
+.ptf-agreement {
+  max-height: 280px;
+  overflow-y: auto;
+  border: 1px solid var(--color-box);
+  border-radius: 2px;
+  padding: 12px 16px;
+  background: #fafbfc;
+}
+
+.ptf-steps {
+  margin: 0;
+  padding-left: 22px;
+  max-width: 82ch;
+}
+.ptf-steps li {
+  padding: 4px 0;
+}
+.ptf-steps li strong {
+  font-weight: 600;
+}
+
+.ptf-user-list {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  border-top: 1px solid var(--color-row);
+}
+.ptf-user-list li {
+  border-bottom: 1px solid var(--color-row);
+}
+.ptf-user-list button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 4px;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--color-text);
+}
+.ptf-user-list button:hover {
+  color: var(--color-primary);
+}
+.ptf-user-list button span:last-child {
+  color: var(--color-muted);
+}
+.ptf-user-list .current {
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+@media (max-width: 860px) {
+  .ptf-kv-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .ptf-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .ptf-page-header-side {
+    align-items: flex-start;
+  }
+}

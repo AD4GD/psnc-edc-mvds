@@ -6,6 +6,8 @@ export interface AppConfig {
   keycloakUrl: string;
   keycloakRealm: string;
   keycloakClientId: string;
-  // Resolved by loadConfig: /brand/<id>/brand.json merged with the block in app.config.json.
-  brand?: BrandConfig;
+  /** Serve the mocked Data Space Hub and replace sign-in with a user switcher; absent means false. */
+  useMocks?: boolean;
+  // Resolved by loadConfig: /brand/<id>/brand.json (default pcss) merged with the block in app.config.json.
+  brand: BrandConfig;
 }

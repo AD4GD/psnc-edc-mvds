@@ -1,136 +1,108 @@
-import { NavLink, Outlet } from "react-router-dom";
-import { useAuth } from "../auth/AuthContext";
+import { useState } from "react";
+import { Link, NavLink, Outlet } from "react-router-dom";
+import { useAuth } from "../auth/authContext";
 import { useConfig } from "../config/ConfigContext";
+import { useProfile } from "../profile/profileContext";
+import { FUNCTION_LABELS } from "./format";
+import { MockToolbar } from "./MockToolbar";
+import { navFor } from "./navigation";
+import { Icon } from "./ui";
 
 const navClass = ({ isActive }: { isActive: boolean }) => (isActive ? "nav-link active" : "nav-link");
 
-// Menu icons come with a brand; the stock portal shows text only.
-function NavIcon({ name }: { name: string }) {
-  return useConfig().brand ? <span className="material-icons">{name}</span> : null;
-}
+const ROLE_TEXT = {
+  applicant: "Applicant",
+  participant: "Participant",
+  community: "Community",
+  issuer: "Issuer",
+  governingAuthority: "Governing authority",
+} as const;
 
 export function Layout() {
-  const { authenticated, user, login, logout } = useAuth();
+  const { session, signIn, signOut } = useAuth();
   const { brand } = useConfig();
+  const profile = useProfile();
+  const [navOpen, setNavOpen] = useState(false);
+  const shape = brand.logoShape ?? "wordmark";
+
+  const roleText = session
+    ? [...session.roles.map((r) => ROLE_TEXT[r]), ...session.functions.map((f) => FUNCTION_LABELS[f])].join(" · ")
+    : "";
 
   return (
-    <div className="app-layout">
-      <aside className="sidebar">
-        <div className="sidebar-header">
-          {brand ? (
-            <NavLink to="/" className={`brand${brand.logoShape === "wordmark" ? " brand-wordmark" : ""}`}>
-              <img
-                className="brand-mark"
-                src={brand.logo}
-                alt={brand.name}
-                onError={(e) => {
-                  (e.target as HTMLImageElement).style.display = "none";
-                }}
-              />
-              {brand.logoShape !== "wordmark" && (
-                <span className="brand-text">
-                  <span className="brand-name">{brand.name}</span>
-                  {brand.subtitle && <span className="brand-sub">{brand.subtitle}</span>}
-                </span>
-              )}
-            </NavLink>
-          ) : (
+    <div className={`shell${navOpen ? " nav-open" : ""}`}>
+      <header className="topbar">
+        <button className="topbar-menu" aria-label="Menu" aria-expanded={navOpen} onClick={() => setNavOpen((v) => !v)}>
+          <Icon name={navOpen ? "close" : "menu"} />
+        </button>
+        <NavLink to="/" className={`topbar-brand topbar-brand-${shape}`} onClick={() => setNavOpen(false)}>
+          <img
+            className="topbar-logo"
+            src={brand.logo}
+            alt={brand.name}
+            onError={(e) => {
+              (e.target as HTMLImageElement).style.display = "none";
+            }}
+          />
+          {shape === "mark" && <span className="topbar-brand-name">{brand.name}</span>}
+        </NavLink>
+        <div className="topbar-title">
+          <span className="topbar-portal">{brand.subtitle ?? "Data Space Portal"}</span>
+          <span className="topbar-space">{profile.dataSpace.name}</span>
+        </div>
+        <div className="topbar-user">
+          {session ? (
             <>
-              <img
-                src="/logo.png"
-                alt="Logo"
-                style={{ height: 32, marginBottom: 8, display: "block" }}
-                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-              />
-              <h2>Data Space</h2>
-              <span className="sidebar-subtitle">Portal</span>
+              <div className="topbar-user-text">
+                <span className="topbar-user-name">{session.user.name}</span>
+                <span className="topbar-user-roles">{roleText}</span>
+              </div>
+              <button className="btn btn-secondary btn-sm" onClick={signOut}>
+                Sign out
+              </button>
             </>
+          ) : (
+            <button className="btn btn-primary btn-sm" onClick={signIn}>
+              Sign in
+            </button>
           )}
         </div>
+      </header>
 
-        <nav className="sidebar-nav">
-          <NavLink to="/" className={navClass} end>
-            <NavIcon name="home" />
-            Home
-          </NavLink>
+      <MockToolbar />
 
-          {!authenticated && (
-            <>
-              <NavLink to="/register" className={navClass}>
-                <NavIcon name="how_to_reg" />
-                Register
-              </NavLink>
-              <button className="nav-link nav-btn" onClick={login}>
-                <NavIcon name="login" />
-                Login
-              </button>
-            </>
-          )}
-
-          {authenticated && (
-            <>
-              {!user?.is_admin && (
-                <>
-                  <div className="nav-section">Participant</div>
-                  <NavLink to="/dashboard" className={navClass}>
-                    <NavIcon name="dashboard" />
-                    Overview
-                  </NavLink>
-                  <NavLink to="/connectors" className={navClass}>
-                    <NavIcon name="hub" />
-                    Connectors
-                  </NavLink>
-                  <NavLink to="/request-vc" className={navClass}>
-                    <NavIcon name="badge" />
-                    Verifiable Credentials
-                  </NavLink>
-                </>
-              )}
-
-              {user?.is_admin && (
-                <>
-                  <NavLink to="/dashboard" className={navClass}>
-                    <NavIcon name="dashboard" />
-                    Dashboard
-                  </NavLink>
-                  <div className="nav-section">Admin</div>
-                  <NavLink to="/admin/registrations" className={navClass}>
-                    <NavIcon name="assignment_turned_in" />
-                    Registrations
-                  </NavLink>
-                  <NavLink to="/admin/participants" className={navClass}>
-                    <NavIcon name="groups" />
-                    Participants
-                  </NavLink>
-                  <NavLink to="/admin/federated-catalog" className={navClass}>
-                    <NavIcon name="travel_explore" />
-                    Federated Catalog
-                  </NavLink>
-                </>
-              )}
-            </>
-          )}
+      <div className="shell-body">
+        <nav className="sidenav" aria-label="Main">
+          {navFor(session, profile).map((section, i) => (
+            <div key={section.title ?? i}>
+              {section.title && <div className="nav-section">{section.title}</div>}
+              {section.items.map((item) => (
+                <NavLink key={item.to} to={item.to} end={item.end} className={navClass} onClick={() => setNavOpen(false)}>
+                  {item.label}
+                </NavLink>
+              ))}
+            </div>
+          ))}
         </nav>
 
-        {authenticated && (
-          <div className="sidebar-footer">
-            <div className="user-info">
-              <span className="user-email">{user?.email}</span>
-              {user?.is_external && (
-                <span className="badge badge-external">Participants Registry User</span>
-              )}
-              <button className="nav-link nav-btn logout-btn" onClick={logout}>
-                <NavIcon name="exit_to_app" />
-                Logout
-              </button>
-            </div>
+        <main className="content">
+          <div className="content-inner">
+            <Outlet />
           </div>
-        )}
-      </aside>
-
-      <main className="main-content">
-        <Outlet />
-      </main>
+          <footer className="site-footer">
+            <div>
+              <strong>{profile.dataSpace.name}</strong>
+              <br />
+              PCSS Trust Framework core {profile.coreVersion}, profile {profile.profileVersion}
+            </div>
+            <div className="site-footer-links">
+              <Link to="/rules">Data space rules</Link>
+              <Link to="/directory">Participant directory</Link>
+              <Link to="/trusted-issuers">Trusted issuers</Link>
+            </div>
+          </footer>
+        </main>
+      </div>
     </div>
   );
 }

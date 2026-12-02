@@ -1,96 +1,122 @@
-# React + TypeScript + Vite
+# Data Space Portal
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The Data Space Portal is the onboarding portal of a data space that applies the PCSS Trust
+Framework (PTF, `ptf/spec`). Organisations apply to join and follow their admission, participants
+keep their membership up to date, and the governing authority, the issuers and the communities
+appointed to register their members do their part of the participation lifecycle (PTF core 3). The
+portal holds no data of its own and is the front end of the Data Space Hub.
 
-Currently, two official plugins are available:
+## Running it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm ci
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+With `"useMocks": true` in `public/app.config.json`, which is the setting in the repository, the
+portal runs on mocked data and needs neither the hub nor Keycloak. Without the key, as in the
+deployed configuration, it calls the hub and signs people in through Keycloak.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Mock data
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+The mock (`src/mock`) serves a CEADS-like data space under the CEADS profile 0.1: PCSS as the
+central issuer, hosting provider and operator of the shared services, a data sharing initiative
+appointed to register its members, among them farmers as natural persons, a suspended participant
+with a pending appeal and applications at several stages. All other organisations, people and
+domains are fictional. The mock enforces the same rules as the hub (see [API.md](API.md)), so the
+pages can be tried end to end.
 
+A bar at the top of every page replaces sign-in:
+
+- **Acting as** switches between the users the data defines: the admission and steering functions
+  of the governing authority, the operator of the issuer service, and the contact person of every
+  participant and applicant. An application submitted in the portal adds its applicant once the
+  email address is confirmed.
+- **Profile options** turns delegation (P23), community registration (P26) and the admission of
+  natural persons (P25) on and off, to show how the pages follow the profile.
+- **Simulate a community registration** sends what a community platform would submit (PTF core
+  3.4).
+- **Reset data** restores the seed.
+
+The mock keeps its state in the browser's local storage. The mock code is loaded only when
+`useMocks` is set, so a deployment against the hub does not ship it.
+
+## Structure
+
+| Path | Content |
+| --- | --- |
+| `src/api` | the API contract (`types.ts`, `HubApi.ts`), the HTTP client and the data hooks |
+| `src/mock` | the mocked hub: seed data, profile and rules |
+| `src/auth` | sign-in through Keycloak or the mock user switcher, and the role guards |
+| `src/profile` | the profile of the data space, loaded once for all pages |
+| `src/pages` | pages per actor: `public`, `applicant`, `participant`, `community`, `issuer`, `authority` |
+| `src/components` | shared components and formatting |
+
+The endpoints and the PTF section each one serves are listed in [API.md](API.md).
+
+## Deployment
+
+The image serves the built files with nginx. A deployment mounts `app.config.json`, `logo.png` and
+`favicon.png` over the files in the image (see
+`deployment/deploy-stateless-tasks/templates/data-space-portal.yaml`). A portal built from this
+version needs a hub that serves API v2, so it is deployed with `useMocks` off only once the hub
+implements it.
 
 ## Branding
 
-One image serves every data space; the look comes from configuration. `public/app.config.json`
-selects a brand:
+One image serves every data space, and the look comes from configuration. The default is the
+PCSS brand, which follows the visual style of pcss.pl: the PCSS logo, Open Sans, #0067A4 for
+headings and buttons, pill-shaped buttons and a light grey footer. The `brand` block of
+`public/app.config.json` selects another brand and overrides any of its fields:
 
 ```json
-{ "apiBaseUrl": "...", "brand": { "id": "sage" } }
+{
+  "apiBaseUrl": "...",
+  "brand": {
+    "id": "ceads",
+    "scheme": "ceads",
+    "logo": "/logo.png",
+    "colors": { "primary": "#2b7a3b" },
+    "landingHtml": "/brand/ceads/landing.html"
+  }
+}
 ```
 
-The brand's defaults live in the image, in `public/brand/<id>/brand.json` next to its logo, favicon
-and hero image (`sage`, `ceads`). Any field set in the `brand` block of `app.config.json` overrides
-the default. Without a `brand` the portal is the stock one.
+| Field | Meaning |
+| --- | --- |
+| `id` | the brand preset in `public/brand/<id>/brand.json`: `pcss` (default), `ceads`, `sage` |
+| `scheme` | the colour scheme, defined in `src/config/brand.ts`: `pcss`, `ceads`, `sage` |
+| `colors` | single colour tokens over the scheme: `primary`, `primaryHover`, `primarySoft`, `onPrimary`, `link`, `heading`, `text`, `muted`, `background`, `surface`, `surfaceAlt`, `border` |
+| `logo`, `logoShape` | the logo in the top bar; `wordmark` is a wide logo that carries the name, `mark` a square emblem shown next to `name` |
+| `name`, `subtitle`, `documentTitle`, `favicon` | the texts of the top bar and the browser tab, and the tab icon |
+| `landingHtml` | the HTML shown at the top of the home page (see below) |
 
-With a brand, `main.tsx` puts `branded` and `brand-<id>` on the body: `src/brand.css` is the dark
-skin, and the `.brand-<id>` palette is in `src/index.css`. A brand with a `landing` block replaces
-the stock home page. `logoShape` is `mark` (square emblem plus the name) or `wordmark` (a wide
-logo that carries the name).
+The deployment mounts `logo.png` and `favicon.png` at the root; a brand uses them when
+`"logo": "/logo.png"` and `"favicon": "/favicon.png"` are set. `applyBrand` writes the colours
+into the CSS variables of `src/styles/base.css`, which every page uses. With mock data, the
+**Brand** list in the mock bar switches between the presets.
 
-To add a data space: create `public/brand/<id>/` with `brand.json` and the images, add a
-`.brand-<id>` palette to `index.css`, and set `"brand": { "id": "<id>" }` in its config. The
-connector dashboard (`src/data-dashboard`) uses the same ids, so one `<id>` brands both.
+The PCSS logo (`public/brand/pcss/logo.svg`) is the official file from pcss.pl, which exists in
+Polish only; `mark.svg` is the same drawing cropped to the emblem and serves as the favicon.
+
+To add a data space, create `public/brand/<id>/` with `brand.json`, the logo, the favicon and
+`landing.html`, add a scheme to `SCHEMES` in `src/config/brand.ts` if none fits, and set
+`"brand": { "id": "<id>" }` in its configuration. The connector dashboard (`src/data-dashboard`)
+uses the same ids for its own branding.
+
+### Landing page
+
+The home page shows the HTML at `landingHtml`. The part before a `<!-- more -->` line fills the
+masthead, on the light band next to the figures of the data space; the part after it follows below,
+above the admission procedure. Each preset ships one (`public/brand/<id>/landing.html`), and a
+deployment can point `landingHtml` at its own file. `{{dataSpaceName}}`, `{{dataSpaceId}}` and `{{profileVersion}}` are replaced with
+the values of the profile. The HTML is reduced to markup before it is shown: scripts, `<style>`
+elements, forms, frames and event handlers are removed. Links that start with `/` stay inside the
+portal.
+
+The masthead holds a heading, a lead paragraph and one call to action; the part below is a panel
+of columns with a line icon over each heading, as the pillars on pcss.pl. The classes are in
+`src/styles/landing.css`: `lp-title`, `lp-lead` and `lp-actions` for the masthead; `lp-pillars`
+with an `h2`, `lp-columns` and an `h3` holding a Material Icons Outlined `span` for the panel;
+`lp-links` for a list of links; and the portal's buttons (`btn btn-primary btn-cta` for the call to
+action).

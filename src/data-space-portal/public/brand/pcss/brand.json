@@ -1,0 +1,11 @@
+{
+  "id": "pcss",
+  "name": "PCSS",
+  "subtitle": "Data Space Portal",
+  "documentTitle": "Data Space Portal",
+  "logo": "/brand/pcss/logo.svg",
+  "logoShape": "wordmark",
+  "favicon": "/brand/pcss/mark.svg",
+  "scheme": "pcss",
+  "landingHtml": "/brand/pcss/landing.html"
+}

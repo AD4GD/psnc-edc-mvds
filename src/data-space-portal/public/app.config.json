@@ -3,5 +3,6 @@
   "isProduction": false,
   "keycloakUrl": "http://localhost:48081",
   "keycloakRealm": "dataspace",
-  "keycloakClientId": "data-space-users"
+  "keycloakClientId": "data-space-users",
+  "useMocks": true
 }

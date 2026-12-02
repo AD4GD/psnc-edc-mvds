@@ -1,0 +1,97 @@
+/* The home page: a masthead on the light band with the brand's landing HTML and the figures of the
+   data space, then the rest of the landing HTML (after <!-- more -->) and the admission procedure. */
+.masthead {
+  padding: 32px 0 34px;
+  margin-bottom: 24px;
+}
+.masthead-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+  gap: 40px;
+  align-items: center;
+}
+.masthead .figures {
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+}
+.masthead .figure:nth-child(odd) {
+  border-left: none;
+}
+.masthead .figure:nth-child(n + 3) {
+  border-top: 1px solid var(--color-border);
+}
+
+.landing-html h1,
+.lp-title {
+  margin: 0 0 12px;
+  font-size: 32px;
+}
+.lp-lead {
+  font-size: 17px;
+  max-width: 64ch;
+}
+.landing-html p {
+  max-width: 76ch;
+}
+.lp-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin: 20px 0 0;
+}
+.lp-links {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.lp-links li {
+  padding: 2px 0;
+}
+
+/* Columns with a line icon over a heading, as the pillars on pcss.pl. */
+.lp-pillars {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  margin-bottom: 16px;
+}
+.lp-pillars > h2 {
+  margin: 0;
+  padding: 11px 18px;
+  font-size: 16px;
+  background: var(--color-panel-head);
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 4px 4px 0 0;
+}
+.lp-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 32px;
+  padding: 16px 18px 6px;
+}
+.lp-columns h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-heading);
+}
+.lp-columns h3 .material-icons-outlined {
+  font-size: 28px;
+  color: var(--color-primary);
+}
+.lp-columns p {
+  font-size: 14px;
+}
+
+@media (max-width: 960px) {
+  .masthead-grid {
+    grid-template-columns: 1fr;
+  }
+  .landing-html h1,
+  .lp-title {
+    font-size: 26px;
+  }
+}

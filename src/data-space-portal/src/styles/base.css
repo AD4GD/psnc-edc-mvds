@@ -1,0 +1,158 @@
+/* Colour tokens: the defaults are the PCSS scheme; applyBrand overrides them from the selected
+   brand and scheme (src/config/brand.ts). Status colours are the same in every scheme. */
+:root {
+  --color-primary: #0067a4;
+  --color-primary-hover: #00548a;
+  --color-primary-soft: #e6f0f7;
+  --color-on-primary: #ffffff;
+  --color-link: #0067a4;
+  --color-heading: #0067a4;
+  --color-text: #1d1f22;
+  --color-muted: #5b6573;
+  --color-background: #f3f6f9;
+  --color-surface: #ffffff;
+  --color-surface-alt: #eaeaec;
+  --color-border: #dde2e8;
+  --color-band: #e2f1fd;
+  --color-panel-head: #f7f9fb;
+
+  --color-rule-strong: #9aa5b1;
+  --color-row: #e3e7ec;
+  --color-control: #b8c2cc;
+  --color-box: #d5dbe2;
+
+  --color-success: #1d7a3e;
+  --color-success-soft: #e9f5ec;
+  --color-warning: #b26a00;
+  --color-warning-soft: #fff6e0;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fdeceb;
+  --color-neutral: #8a94a3;
+
+  --font: "Open Sans", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 25%, transparent);
+  --topbar-height: 72px;
+  --content-pad: 32px;
+
+  color-scheme: light;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-background);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--color-background);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+a {
+  color: var(--color-link);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+h1,
+h2 {
+  color: var(--color-heading);
+  font-weight: 600;
+  line-height: 1.25;
+}
+h1 {
+  font-size: 26px;
+}
+h2 {
+  font-size: 18px;
+}
+h3 {
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+p {
+  margin: 0 0 10px;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.material-icons-outlined {
+  font-size: 20px;
+  line-height: 1;
+  overflow: hidden;
+  user-select: none;
+  flex: none;
+}
+
+.page {
+  max-width: 980px;
+}
+.page.ptf-wide {
+  max-width: 1200px;
+}
+.subtitle {
+  color: var(--color-text);
+  font-size: 16px;
+  margin: 0;
+}
+
+/* A band of colour across the whole content column, past the page's maximum width. */
+.band {
+  background: var(--color-band);
+  box-shadow: 0 0 0 100vmax var(--color-band);
+  clip-path: inset(0 -100vmax 0 calc(-1 * var(--content-pad)));
+}
+
+.page-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  gap: 16px;
+  color: var(--color-muted);
+}
+
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.error-banner {
+  border: 1px solid var(--color-danger);
+  background: var(--color-danger-soft);
+  border-radius: 2px;
+  padding: 10px 14px;
+}
+.text-error {
+  color: var(--color-danger);
+  font-size: 13px;
+}
