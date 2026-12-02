@@ -5,6 +5,7 @@ import { hasFunction, useSession } from "../auth/authContext";
 import { useProfile } from "../profile/profileContext";
 import { DeadlineBadge, MeasureBadge } from "./badges";
 import { FUNCTION_LABELS, MEASURE_LABELS, formatDate, formatDateTime, isOverdue } from "./format";
+import { Table } from "./Table";
 import { Card, ErrorText, Field, KeyValues, Notice, ReasonDialog, Timing } from "./ui";
 
 type Dialog = null | "lift" | "remedied" | "escalated" | "exclude" | "notExclude" | "upheld" | "dismissed";
@@ -49,10 +50,18 @@ export function MeasureDetail({ measure: m, viewer }: { measure: Measure; viewer
           rows={[
             ["Breach", m.breach],
             ["Effect", EFFECTS[m.type] + (m.emergency ? " Emergency suspension with immediate effect." : "")],
-            ["Decided by", `${FUNCTION_LABELS[m.decidedBy]} (${m.createdBy}), ${formatDateTime(m.createdAt)}`],
-            ...(m.remedyUntil ? [["Remedy by", <span key="r">{formatDate(m.remedyUntil)} {m.state === "open" && <DeadlineBadge due={m.remedyUntil} label="Remedy" />}</span>] as [string, ReactNode]] : []),
+            ["Decided by", FUNCTION_LABELS[m.decidedBy]],
+            ["Recorded by", m.createdBy],
+            ["Decided on", formatDateTime(m.createdAt)],
+            ...(m.remedyUntil ? [["Remedy by", formatDate(m.remedyUntil)] as [string, string]] : []),
+            ...(m.remedyUntil && m.state === "open" ? [["Time left", <DeadlineBadge key="r" due={m.remedyUntil} label="Remedy" />] as [string, ReactNode]] : []),
             ...(m.appealDueBy ? [["Appeal possible until", formatDate(m.appealDueBy)] as [string, string]] : []),
-            ...(m.closedAt ? [["Closed", `${formatDateTime(m.closedAt)}: ${m.outcome ?? ""}`] as [string, string]] : []),
+            ...(m.closedAt
+              ? [
+                  ["Closed", formatDateTime(m.closedAt)] as [string, string],
+                  ["Outcome", m.outcome ?? "—"] as [string, string],
+                ]
+              : []),
           ]}
         />
       </Card>
@@ -64,17 +73,17 @@ export function MeasureDetail({ measure: m, viewer }: { measure: Measure; viewer
             statement, or once <Timing value={profile.timing.remedyPeriod} /> have passed without one.
           </Notice>
         )}
-        {m.statements.length === 0 && <p>No statement yet.</p>}
-        <div className="ptf-stack">
-          {m.statements.map((s, i) => (
-            <div key={i} className="ptf-check-item">
-              <div className="ptf-check-required">
-                {s.by === "participant" ? "Participant" : "Governing authority"} · {s.author} · {formatDateTime(s.at)}
-              </div>
-              <div style={{ marginTop: 4, fontSize: 14 }}>{s.text}</div>
-            </div>
-          ))}
-        </div>
+        <Table
+          rows={m.statements.map((s, i) => ({ ...s, key: String(i) }))}
+          rowKey={(s) => s.key}
+          empty="No statement yet."
+          columns={[
+            { header: "Date", cell: (s) => formatDateTime(s.at) },
+            { header: "From", cell: (s) => (s.by === "participant" ? "Participant" : "Governing authority") },
+            { header: "Author", cell: (s) => s.author },
+            { header: "Statement", cell: (s) => s.text },
+          ]}
+        />
         {open && (
           <div className="ptf-stack" style={{ marginTop: 12 }}>
             <Field label={viewer === "participant" ? (m.type === "warning" ? "How the breach is being remedied" : "Your statement") : "Statement of the governing authority"}>
@@ -102,7 +111,13 @@ export function MeasureDetail({ measure: m, viewer }: { measure: Measure; viewer
               rows={[
                 ["Grounds", m.appeal.grounds],
                 ["Filed", formatDateTime(m.appeal.filedAt)],
-                ["Outcome", m.appeal.outcome ? `${m.appeal.outcome === "upheld" ? "Upheld" : "Dismissed"}: ${m.appeal.reason} (${formatDateTime(m.appeal.decidedAt)})` : "Pending with the steering function"],
+                ["Outcome", m.appeal.outcome ? (m.appeal.outcome === "upheld" ? "Upheld" : "Dismissed") : "Pending with the steering function"],
+                ...(m.appeal.outcome
+                  ? [
+                      ["Reason", m.appeal.reason ?? "—"] as [string, string],
+                      ["Decided on", formatDateTime(m.appeal.decidedAt)] as [string, string],
+                    ]
+                  : []),
               ]}
             />
           ) : (

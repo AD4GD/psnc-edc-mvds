@@ -30,7 +30,6 @@ export function CommunityMemberPage() {
             <PageHeader
               title={a.applicant.legalName}
               back={{ to: "/community/members", label: "Members" }}
-              section="3.4"
               actions={
                 canDepart && (
                   <button className="btn btn-secondary" onClick={() => setDeparting(true)}>

@@ -18,21 +18,13 @@ export function IssuerTable({ issuers, actions }: { issuers: TrustedIssuerEntry[
       rowKey={(e) => e.id}
       empty="The list names no issuer."
       columns={[
-        {
-          header: "Issuer",
-          cell: (e) => (
-            <>
-              {e.name}
-              <span className="ptf-cell-sub">
-                <Mono>{e.did}</Mono>
-              </span>
-            </>
-          ),
-        },
+        { header: "Issuer", cell: (e) => e.name },
+        { header: "DID", cell: (e) => <Mono>{e.did}</Mono> },
         { header: "Credential types", cell: (e) => <span className="ptf-badges">{e.credentialTypes.map((t) => <Badge key={t}>{t}</Badge>)}</span> },
         { header: "Population", cell: (e) => e.population },
         { header: "Basis", cell: (e) => BASIS_LABELS[e.basis] },
-        { header: "Valid", cell: (e) => `${formatDate(e.validFrom)} – ${formatDate(e.validUntil)}` },
+        { header: "Valid from", cell: (e) => formatDate(e.validFrom) },
+        { header: "Valid until", cell: (e) => formatDate(e.validUntil) },
         ...(actions ? [{ header: "Actions", cell: actions }] : []),
       ]}
     />

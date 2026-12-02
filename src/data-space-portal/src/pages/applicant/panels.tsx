@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useAction, useHub, useQuery } from "../../api/apiContext";
 import type { Application, DidChallenge } from "../../api/types";
 import { useMock } from "../../auth/authContext";
-import { CONFORMANCE_LABELS, formatDateTime } from "../../components/format";
-import { Card, ErrorText, Field, KeyValues, Mono, Notice, QueryView, Radio } from "../../components/ui";
+import { ConformanceChecks } from "../../components/Conformance";
+import { formatDateTime } from "../../components/format";
+import { Card, ErrorText, Field, Mono, Notice, QueryView, Radio } from "../../components/ui";
 import { useProfile } from "../../profile/profileContext";
 
 export function AgreementPanel({ app }: { app: Application }) {
@@ -232,17 +233,7 @@ export function ConformancePanel({ app }: { app: Application }) {
         Your MembershipCredential has been issued into your wallet. The conformance test verifies that your DID resolves, that your wallet presents the
         credential and that your connector answers an authenticated catalogue request and rejects an unauthenticated one.
       </p>
-      {result && (
-        <KeyValues
-          rows={result.checks.map((c) => [
-            CONFORMANCE_LABELS[c.id],
-            <span key={c.id}>
-              {c.passed ? "✓ Passed" : "✕ Failed"}
-              <span className="ptf-cell-sub">{c.detail}</span>
-            </span>,
-          ])}
-        />
-      )}
+      {result && <ConformanceChecks result={result} />}
       <ErrorText error={action.error} />
       <div style={{ marginTop: 12 }}>
         <button className="btn btn-primary" disabled={action.busy} onClick={() => action.run(() => hub.runApplicationConformanceTest(app.id))}>

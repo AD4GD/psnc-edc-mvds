@@ -1,44 +1,90 @@
-/* The home page: a masthead on the light band with the brand's landing HTML and the figures of the
-   data space, then the rest of the landing HTML (after <!-- more -->) and the admission procedure. */
+/* The home page: the brand's landing HTML and the figures of the data space on a dark panel with
+   rounded corners, as the banner of pcss.pl; then the rest of the landing HTML (after
+   <!-- more -->) and the admission procedure in ordinary panels. */
 .masthead {
-  padding: 32px 0 34px;
-  margin-bottom: 24px;
+  margin: 28px 0 24px;
+  padding: 44px 48px;
+  border-radius: var(--radius-hero);
+  background: var(--color-hero);
+  color: #fff;
 }
 .masthead-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
-  gap: 40px;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
+  gap: 48px;
   align-items: center;
 }
+.masthead .landing-html h1,
+.masthead .lp-title {
+  margin: 0 0 14px;
+  font-size: 34px;
+  line-height: 1.2;
+  color: #fff;
+}
+.masthead p {
+  color: rgba(255, 255, 255, 0.85);
+  max-width: 62ch;
+}
+.masthead .lp-lead {
+  font-size: 17px;
+  color: #fff;
+}
+.masthead .landing-html a:not(.btn) {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.masthead .btn-primary {
+  background: #fff;
+  color: var(--color-hero);
+}
+.masthead .btn-primary:hover {
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--color-hero);
+}
+.masthead .btn-secondary {
+  background: transparent;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.6);
+}
+.masthead .btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: #fff;
+}
+
 .masthead .figures {
   grid-template-columns: 1fr 1fr;
   margin: 0;
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: none;
+}
+.masthead .figure {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.18);
 }
 .masthead .figure:nth-child(odd) {
   border-left: none;
 }
 .masthead .figure:nth-child(n + 3) {
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+.masthead .figure-label {
+  color: rgba(255, 255, 255, 0.8);
+}
+.masthead a.figure:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
-.landing-html h1,
-.lp-title {
-  margin: 0 0 12px;
-  font-size: 32px;
-}
-.lp-lead {
-  font-size: 17px;
-  max-width: 64ch;
-}
 .landing-html p {
   max-width: 76ch;
 }
 .lp-actions {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
   flex-wrap: wrap;
-  margin: 20px 0 0;
+  margin: 26px 0 0;
 }
 .lp-links {
   margin: 8px 0 0;
@@ -48,26 +94,22 @@
   padding: 2px 0;
 }
 
-/* Columns with a line icon over a heading, as the pillars on pcss.pl. */
+/* A panel of columns, each with a line icon before its heading. */
 .lp-pillars {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 4px;
-  margin-bottom: 16px;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+  margin-bottom: 20px;
+  padding: 18px 24px 8px;
 }
 .lp-pillars > h2 {
-  margin: 0;
-  padding: 11px 18px;
-  font-size: 16px;
-  background: var(--color-panel-head);
-  border-bottom: 1px solid var(--color-border);
-  border-radius: 4px 4px 0 0;
+  margin: 0 0 14px;
 }
 .lp-columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 8px 32px;
-  padding: 16px 18px 6px;
+  gap: 8px 36px;
 }
 .lp-columns h3 {
   display: flex;
@@ -75,23 +117,27 @@
   gap: 10px;
   margin: 0 0 6px;
   font-size: 16px;
-  font-weight: 600;
-  color: var(--color-heading);
 }
 .lp-columns h3 .material-icons-outlined {
-  font-size: 28px;
+  font-size: 24px;
   color: var(--color-primary);
 }
 .lp-columns p {
-  font-size: 14px;
+  font-size: 14.5px;
+  color: var(--color-muted);
 }
 
 @media (max-width: 960px) {
+  .masthead {
+    margin-top: 16px;
+    padding: 28px 22px;
+  }
   .masthead-grid {
     grid-template-columns: 1fr;
+    gap: 28px;
   }
-  .landing-html h1,
-  .lp-title {
-    font-size: 26px;
+  .masthead .landing-html h1,
+  .masthead .lp-title {
+    font-size: 27px;
   }
 }

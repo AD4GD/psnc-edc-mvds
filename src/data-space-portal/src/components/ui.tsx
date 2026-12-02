@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import type { QueryResult } from "../api/apiContext";
 import type { TimingValue } from "../api/types";
 import { timingText } from "./format";
@@ -14,44 +14,59 @@ export function Icon({ name }: { name: string }) {
   );
 }
 
+const AREAS: Record<string, { label: string; to: string }> = {
+  authority: { label: "Governing authority", to: "/authority" },
+  issuer: { label: "Issuer", to: "/issuer/verification" },
+  participant: { label: "Participant", to: "/participant" },
+  community: { label: "Community", to: "/community/members" },
+};
+
+/** Home › area › parent page › this page, from the route and the page's `back` link. */
+function Breadcrumbs({ title, back }: { title: ReactNode; back?: { to: string; label: string } }) {
+  const { pathname } = useLocation();
+  const area = AREAS[pathname.split("/")[1]];
+  const crumbs: { label: string; to: string }[] = [{ label: "Home", to: "/" }];
+  if (area && area.to !== pathname) crumbs.push(area);
+  if (back && back.to !== area?.to) crumbs.push(back);
+  if (pathname === "/") return null;
+  return (
+    <ol className="ptf-breadcrumbs">
+      {crumbs.map((c) => (
+        <li key={c.to}>
+          <Link to={c.to}>{c.label}</Link>
+        </li>
+      ))}
+      <li aria-current="page">{title}</li>
+    </ol>
+  );
+}
+
 export function PageHeader({
   title,
   subtitle,
   status,
   actions,
   back,
-  section,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   status?: ReactNode;
   actions?: ReactNode;
   back?: { to: string; label: string };
-  /** The PTF core section the page implements, shown as a link to the rules. */
-  section?: string;
 }) {
   return (
-    <header className="ptf-page-header band">
+    <header className="ptf-page-header">
       <div className="ptf-page-header-main">
-        {back && (
-          <Link className="ptf-back" to={back.to}>
-            ← {back.label}
-          </Link>
-        )}
+        <Breadcrumbs title={title} back={back} />
         <div className="ptf-title-row">
           <h1>{title}</h1>
           {status}
         </div>
         {subtitle && <p className="subtitle">{subtitle}</p>}
       </div>
-      {(section || actions) && (
+      {actions && (
         <div className="ptf-page-header-side">
-          {section && (
-            <span className="ptf-basis">
-              Basis: <Link to="/rules">PTF core {section}</Link>
-            </span>
-          )}
-          {actions && <div className="ptf-actions">{actions}</div>}
+          <div className="ptf-actions">{actions}</div>
         </div>
       )}
     </header>
@@ -90,7 +105,6 @@ export function Card({
 export interface FigureItem {
   label: string;
   value: ReactNode;
-  icon?: string;
   to?: string;
   danger?: boolean;
 }
@@ -102,7 +116,6 @@ export function Figures({ items }: { items: FigureItem[] }) {
       {items.map((f) => {
         const body = (
           <>
-            {f.icon && <Icon name={f.icon} />}
             <span className="figure-value">{f.value}</span>
             <span className="figure-label">{f.label}</span>
           </>

@@ -3,6 +3,7 @@ import { useAction, useHub, useQuery } from "../../api/apiContext";
 import type { RecognisedDataSpace, RecognitionPrerequisites } from "../../api/types";
 import { hasFunction, useSession } from "../../auth/authContext";
 import { dateInputToIso, formatDate, todayPlusDays } from "../../components/format";
+import { Table } from "../../components/Table";
 import { Badge, Card, Empty, ErrorText, Field, KeyValues, Modal, Mono, Notice, PageHeader, QueryView, ReasonDialog } from "../../components/ui";
 
 const STATUS: Record<RecognisedDataSpace["status"], { label: string; tone: "warning" | "success" | "neutral" }> = {
@@ -110,12 +111,26 @@ function RecognitionCard({ r, steering }: { r: RecognisedDataSpace; steering: bo
       <KeyValues
         rows={[
           ["Governing authority", r.governingAuthority],
-          ["Issuers", <span key="i" className="ptf-stack" style={{ gap: 4 }}>{r.issuers.map((i) => <span key={i.did}>{i.name} · <Mono>{i.did}</Mono> · {i.population}</span>)}</span>],
           ["Direction", r.mutual ? "Mutual" : "One-directional"],
           ["Notification time", `${r.noticeHours} hours`],
           ["Valid until", formatDate(r.validUntil)],
           ...(r.activatedAt ? [["In effect since", formatDate(r.activatedAt)] as [string, string]] : []),
-          ...(r.endedAt ? [["Ended", `${formatDate(r.endedAt)}: ${r.endedReason}`] as [string, string]] : []),
+          ...(r.endedAt
+            ? [
+                ["Ended", formatDate(r.endedAt)] as [string, string],
+                ["Reason", r.endedReason ?? "—"] as [string, string],
+              ]
+            : []),
+        ]}
+      />
+      <h3 className="ptf-subhead">Issuers</h3>
+      <Table
+        rows={r.issuers}
+        rowKey={(i) => i.did}
+        columns={[
+          { header: "Issuer", cell: (i) => i.name },
+          { header: "DID", cell: (i) => <Mono>{i.did}</Mono> },
+          { header: "Population", cell: (i) => i.population },
         ]}
       />
       {preparing && (
@@ -200,7 +215,6 @@ export function RecognisedDataSpacesPage() {
       <PageHeader
         title="Recognised data spaces"
         subtitle="Data spaces connect through their trust anchors. Members of a recognised data space exchange data with our participants using their own credentials, where a policy names their data space."
-        section="7.1, 7.2, 7.4"
         actions={
           <button className="btn btn-primary" disabled={!steering} onClick={() => setCreating(true)}>
             Prepare a recognition

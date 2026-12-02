@@ -1,26 +1,39 @@
-/* The shell: a white top bar with the logo, a text navigation column and the page, as on pcss.pl. */
+/* The shell, after pcss.pl: a white header with the logo and a row of site links under it, then
+   the page. Signed-in users also get a side menu with the pages of their roles, laid out like the
+   menu of the PCSS Trust Framework site. Without it, header, page and footer share one centred width. */
 .shell {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
 
-.topbar {
+.site-container {
+  padding: 0 var(--content-pad);
+}
+.shell.no-sidenav .site-container {
+  max-width: calc(var(--site-width) + 2 * var(--content-pad));
+  margin: 0 auto;
+  width: 100%;
+}
+
+.site-header {
   position: sticky;
   top: 0;
   z-index: 100;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+.topbar .site-container {
   height: var(--topbar-height);
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: 0 32px;
-  background: var(--color-surface);
-  box-shadow: 0 1px 6px rgba(16, 24, 40, 0.08);
 }
 .topbar-menu {
   display: none;
   background: none;
   border: none;
+  border-radius: var(--radius-control);
   color: var(--color-text);
   cursor: pointer;
   padding: 6px;
@@ -30,36 +43,38 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
+  flex: none;
 }
 .topbar-brand:hover {
   text-decoration: none;
 }
 .topbar-logo {
   display: block;
-  height: 44px;
+  height: 42px;
   width: auto;
-  max-width: 440px;
+  max-width: 420px;
   object-fit: contain;
 }
-.topbar-brand-mark .topbar-logo {
-  height: 40px;
-}
 .topbar-brand-name {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   color: var(--color-heading);
 }
 .topbar-title {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   padding-left: 20px;
   border-left: 1px solid var(--color-border);
-  min-width: 0;
-  line-height: 1.35;
+  line-height: 1.3;
+}
+.topbar-title:hover {
+  text-decoration: none;
 }
 .topbar-portal {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--color-heading);
   white-space: nowrap;
 }
 .topbar-space {
@@ -80,13 +95,49 @@
   flex-direction: column;
   align-items: flex-end;
   line-height: 1.35;
+  text-align: right;
 }
 .topbar-user-name {
-  font-weight: 600;
+  font-weight: 650;
+  font-size: 14px;
 }
 .topbar-user-roles {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--color-muted);
+}
+
+.mainnav {
+  border-top: 1px solid var(--color-border);
+}
+.mainnav .site-container {
+  height: var(--mainnav-height);
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mainnav-link {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-bottom: 3px solid transparent;
+  border-top: 3px solid transparent;
+  color: var(--color-text);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.mainnav-link:first-child {
+  margin-left: -14px;
+}
+.mainnav-link:hover {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+.mainnav-link.active {
+  color: var(--color-primary);
+  font-weight: 650;
+  border-bottom-color: var(--color-primary);
 }
 
 .shell-body {
@@ -97,41 +148,44 @@
 
 .sidenav {
   position: sticky;
-  top: var(--topbar-height);
+  top: var(--header-height);
   align-self: flex-start;
-  width: 232px;
+  width: 256px;
   flex: none;
-  height: calc(100vh - var(--topbar-height));
+  height: calc(100vh - var(--header-height));
   overflow-y: auto;
-  padding: 16px 0 24px;
+  padding: 20px 12px 32px;
   background: var(--color-surface);
   border-right: 1px solid var(--color-border);
 }
+.shell.no-sidenav .sidenav,
+.sidenav-public {
+  display: none;
+}
 .nav-section {
-  margin: 16px 16px 4px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-muted);
+  margin: 22px 12px 6px;
+}
+.sidenav > div:first-child .nav-section,
+.sidenav-public + div .nav-section {
+  margin-top: 4px;
 }
 .nav-link {
   display: block;
-  padding: 8px 16px 8px 13px;
-  border-left: 3px solid transparent;
+  padding: 7px 12px;
+  margin-bottom: 1px;
+  border-radius: var(--radius-control);
   color: var(--color-text);
-  font-size: 14px;
+  font-size: 14.5px;
 }
 .nav-link:hover {
-  background: var(--color-background);
+  background: var(--color-surface-alt);
   color: var(--color-primary);
   text-decoration: none;
 }
 .nav-link.active {
-  background: var(--color-band);
-  border-left-color: var(--color-primary);
+  background: var(--color-primary-soft);
   color: var(--color-primary);
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .content {
@@ -143,27 +197,51 @@
 }
 .content-inner {
   flex: 1;
-  padding: 0 var(--content-pad) 48px;
+  padding-bottom: 56px;
 }
 
+/* ── Footer, the light grey of pcss.pl ───────────────── */
 .site-footer {
-  background: var(--color-surface-alt);
-  padding: 20px 32px;
+  background: #eaeaec;
+  font-size: 14px;
+  color: var(--color-text);
+}
+.site-footer-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 24px 48px;
+  padding-top: 36px;
+  padding-bottom: 28px;
+}
+.site-footer h2 {
+  margin: 0 0 10px;
+}
+.site-footer p {
+  margin: 0;
+  color: var(--color-muted);
+}
+.site-footer ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.site-footer li {
+  padding: 3px 0;
+}
+.site-footer li a {
+  color: var(--color-text);
+}
+.site-footer li a:hover {
+  color: var(--color-primary);
+}
+.site-footer-bottom {
+  border-top: 1px solid #d6d8dc;
+}
+.site-footer-bottom .site-container {
+  padding-top: 14px;
+  padding-bottom: 14px;
   font-size: 13px;
   color: var(--color-muted);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 32px;
-  justify-content: space-between;
-}
-.site-footer strong {
-  color: var(--color-text);
-  font-weight: 600;
-}
-.site-footer-links {
-  display: flex;
-  gap: 20px;
-  flex-wrap: wrap;
 }
 
 /* ── Mock toolbar (development only) ─────────────────── */
@@ -172,10 +250,10 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 6px 32px;
+  padding: 7px var(--content-pad);
   font-size: 13px;
-  background: #fff6dc;
-  border-bottom: 1px solid #ecd28c;
+  background: var(--color-warning-soft);
+  border-bottom: 1px solid #f0d9a8;
 }
 .mock-bar-label {
   font-weight: 700;
@@ -184,62 +262,64 @@
 .mock-bar .ptf-input {
   width: auto;
   max-width: 340px;
-  height: 28px;
+  height: 30px;
   padding: 0 8px;
   font-size: 13px;
 }
 .mock-bar .btn {
-  height: 28px;
-  padding: 0 10px;
+  height: 30px;
+  padding: 0 14px;
   font-size: 13px;
 }
 .mock-notice {
-  padding: 0 32px;
+  padding: 0 var(--content-pad);
   margin-top: 12px;
+}
+
+@media (max-width: 1180px) {
+  .topbar-space {
+    display: none;
+  }
 }
 
 @media (max-width: 960px) {
   :root {
     --content-pad: 16px;
+    --topbar-height: 60px;
+    --mainnav-height: 0px;
   }
-  .topbar {
-    padding: 0 16px;
-    gap: 12px;
+  .topbar .site-container {
+    gap: 10px;
   }
   .topbar-menu {
     display: inline-flex;
   }
   .topbar-logo {
-    height: 34px;
-    max-width: 52vw;
+    height: 32px;
+    max-width: 58vw;
   }
   .topbar-title,
-  .topbar-user-text {
+  .topbar-user-text,
+  .mainnav {
     display: none;
   }
-  .sidenav {
+  .shell .sidenav {
     display: none;
     position: fixed;
-    top: var(--topbar-height);
+    /* a fixed box still obeys align-self: the desktop flex-start would shrink it to its links */
+    align-self: stretch;
+    top: var(--header-height);
     left: 0;
     bottom: 0;
     height: auto;
     z-index: 90;
     box-shadow: 0 8px 24px rgba(16, 24, 40, 0.18);
   }
-  .shell.nav-open .sidenav {
+  .shell.nav-open .sidenav,
+  .shell.nav-open .sidenav-public {
     display: block;
   }
-  .content-inner {
-    padding: 0 var(--content-pad) 36px;
-  }
-  .site-footer {
-    padding: 18px 16px;
-  }
-  .mock-bar {
-    padding: 6px 16px;
-  }
-  .mock-notice {
-    padding: 0 16px;
+  .sidenav-public + div .nav-section {
+    margin-top: 22px;
   }
 }

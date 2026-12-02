@@ -2,43 +2,48 @@
    brand and scheme (src/config/brand.ts). Status colours are the same in every scheme. */
 :root {
   --color-primary: #0067a4;
-  --color-primary-hover: #00548a;
-  --color-primary-soft: #e6f0f7;
+  --color-primary-hover: #00558a;
+  --color-primary-soft: #e7f1f8;
   --color-on-primary: #ffffff;
   --color-link: #0067a4;
   --color-heading: #0067a4;
-  --color-text: #1d1f22;
-  --color-muted: #5b6573;
-  --color-background: #f3f6f9;
+  --color-text: #1b2430;
+  --color-muted: #4d5b6e;
+  --color-background: #f4f7fb;
   --color-surface: #ffffff;
-  --color-surface-alt: #eaeaec;
-  --color-border: #dde2e8;
-  --color-band: #e2f1fd;
-  --color-panel-head: #f7f9fb;
-
-  --color-rule-strong: #9aa5b1;
-  --color-row: #e3e7ec;
-  --color-control: #b8c2cc;
-  --color-box: #d5dbe2;
+  --color-surface-alt: #f4f7fb;
+  --color-border: #dfe5ee;
+  --color-hero: #01387d;
+  --color-control: #c5d0dd;
 
   --color-success: #1d7a3e;
-  --color-success-soft: #e9f5ec;
-  --color-warning: #b26a00;
-  --color-warning-soft: #fff6e0;
+  --color-success-soft: #eaf6ee;
+  --color-warning: #a35f00;
+  --color-warning-soft: #fff7e6;
   --color-danger: #b3261e;
-  --color-danger-soft: #fdeceb;
-  --color-neutral: #8a94a3;
+  --color-danger-soft: #fdeeed;
+
+  /* One radius per kind of element: chips, controls, panels, the masthead; buttons are pills. */
+  --radius-chip: 4px;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --radius-hero: 16px;
+  --shadow-panel: 0 1px 2px rgba(16, 42, 80, 0.04), 0 2px 8px rgba(16, 42, 80, 0.04);
+  --shadow-raised: 0 2px 5px rgba(0, 0, 0, 0.1);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent);
 
   --font: "Open Sans", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 25%, transparent);
   --topbar-height: 72px;
+  --mainnav-height: 48px;
+  --header-height: calc(var(--topbar-height) + var(--mainnav-height));
   --content-pad: 32px;
+  --site-width: 1200px;
 
   color-scheme: light;
   font-family: var(--font);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.6;
   color: var(--color-text);
   background: var(--color-background);
   -webkit-font-smoothing: antialiased;
@@ -69,25 +74,30 @@ a:hover {
 }
 
 h1,
-h2 {
-  color: var(--color-heading);
-  font-weight: 600;
-  line-height: 1.25;
+h2,
+h3 {
+  line-height: 1.3;
 }
 h1 {
-  font-size: 26px;
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-heading);
 }
 h2 {
   font-size: 18px;
+  font-weight: 650;
+  color: var(--color-heading);
 }
 h3 {
+  font-size: 15px;
+  font-weight: 650;
   color: var(--color-text);
-  font-size: 14px;
-  font-weight: 700;
 }
 
 p {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
 }
 
 :focus-visible {
@@ -104,22 +114,24 @@ p {
 }
 
 .page {
-  max-width: 980px;
+  max-width: 1040px;
 }
 .page.ptf-wide {
-  max-width: 1200px;
+  max-width: var(--site-width);
 }
 .subtitle {
-  color: var(--color-text);
+  color: var(--color-muted);
   font-size: 16px;
   margin: 0;
 }
 
-/* A band of colour across the whole content column, past the page's maximum width. */
-.band {
-  background: var(--color-band);
-  box-shadow: 0 0 0 100vmax var(--color-band);
-  clip-path: inset(0 -100vmax 0 calc(-1 * var(--content-pad)));
+/* A small label over a group: navigation sections, table headers, footer columns. */
+.label-caps {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
 }
 
 .page-loading {
@@ -147,10 +159,10 @@ p {
 }
 
 .error-banner {
-  border: 1px solid var(--color-danger);
+  border-left: 4px solid var(--color-danger);
   background: var(--color-danger-soft);
-  border-radius: 2px;
-  padding: 10px 14px;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  padding: 12px 16px;
 }
 .text-error {
   color: var(--color-danger);

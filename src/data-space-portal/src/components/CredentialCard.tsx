@@ -29,10 +29,18 @@ export function CredentialCard({ credential: c, actions, footer }: { credential:
     <Card boxed title={c.type} actions={<span className="ptf-badges"><CredentialStatusBadge credential={c} />{actions}</span>} tone={c.status === "valid" ? undefined : c.status === "expired" ? undefined : "danger"}>
       <KeyValues
         rows={[
-          ["Holder", <span key="h">{c.holderName}<span className="ptf-cell-sub"><Mono>{c.holderDid}</Mono></span></span>],
-          ["Issuer", <span key="i">{c.issuerName}<span className="ptf-cell-sub"><Mono>{c.issuerDid}</Mono></span></span>],
-          ["Valid", `${formatDate(c.validFrom)} – ${formatDate(c.validUntil)}`],
-          ...(c.statusReason ? [["Status", `${c.statusReason} (${formatDateTime(c.statusChangedAt)})`] as [string, string]] : []),
+          ["Holder", c.holderName],
+          ["Holder DID", <Mono key="h">{c.holderDid}</Mono>],
+          ["Issuer", c.issuerName],
+          ["Issuer DID", <Mono key="i">{c.issuerDid}</Mono>],
+          ["Valid from", formatDate(c.validFrom)],
+          ["Valid until", formatDate(c.validUntil)],
+          ...(c.statusReason
+            ? [
+                ["Status reason", c.statusReason] as [string, string],
+                ["Status changed", formatDateTime(c.statusChangedAt)] as [string, string],
+              ]
+            : []),
           ...(c.replaces ? [["Replaces", <Mono key="rep">{c.replaces}</Mono>] as [string, ReactNode]] : []),
           ...(c.replacedBy ? [["Replaced by", <Mono key="repby">{c.replacedBy}</Mono>] as [string, ReactNode]] : []),
           ["Wallet", c.delivery === "delivered" ? "Delivered" : "Waiting for the wallet"],

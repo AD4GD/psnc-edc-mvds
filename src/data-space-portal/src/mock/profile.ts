@@ -20,6 +20,7 @@ const CEADS_PROFILE: DataSpaceProfile = {
   dataSpace: { id: "ceads", name: "Common European Agricultural Data Space" },
   profileVersion: "0.1",
   coreVersion: "0.1",
+  frameworkUrl: "https://trust-framework-dcp-data-space.apps.bst2.paas.psnc.pl",
   governingAuthority: "The CEADS consortium for the duration of the project, acting through its coordinator.",
   functions: {
     steering: "General Assembly of the CEADS consortium",

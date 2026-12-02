@@ -13,7 +13,7 @@ export function MeasurePage() {
       <QueryView query={measure}>
         {(m) => (
           <>
-            <PageHeader title={MEASURE_LABELS[m.type]} back={{ to: "/participant", label: "Overview" }} section="3.7" />
+            <PageHeader title={MEASURE_LABELS[m.type]} back={{ to: "/participant", label: "Overview" }} />
             <MeasureDetail measure={m} viewer="participant" />
           </>
         )}

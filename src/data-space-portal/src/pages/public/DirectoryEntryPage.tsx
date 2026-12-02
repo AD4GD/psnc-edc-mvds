@@ -12,7 +12,7 @@ export function DirectoryEntryPage() {
       <QueryView query={entry}>
         {(e) => (
           <>
-            <PageHeader title={e.name} back={{ to: "/directory", label: "Participant directory" }} section="11.1" />
+            <PageHeader title={e.name} back={{ to: "/directory", label: "Participant directory" }} />
             <Card title="Directory entry">
               <KeyValues
                 rows={[

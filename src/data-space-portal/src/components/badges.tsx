@@ -1,7 +1,6 @@
 import type { Application, AppointmentStatus, CheckStatus, Credential, Measure, OnboardingStage, ParticipantStatus, RequestStatus } from "../api/types";
 import { Badge, type Tone } from "./ui";
 import {
-  MEASURE_LABELS,
   MEASURE_STATE_LABELS,
   PARTICIPANT_STATUS_LABELS,
   STAGE_LABELS,
@@ -70,9 +69,7 @@ export function MeasureBadge({ measure }: { measure: Measure }) {
   const open = measure.state === "open" || measure.state === "hearing";
   const tone: Tone = !open ? "neutral" : measure.type === "warning" ? "warning" : "danger";
   return (
-    <Badge tone={tone}>
-      {MEASURE_LABELS[measure.type]} · {MEASURE_STATE_LABELS[measure.state]}
-    </Badge>
+    <Badge tone={tone}>{MEASURE_STATE_LABELS[measure.state]}</Badge>
   );
 }
 

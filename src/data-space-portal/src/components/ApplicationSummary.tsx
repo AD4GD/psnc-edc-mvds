@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import type { Application } from "../api/types";
 import { DeadlineBadge, StageBadge } from "./badges";
-import { CONFORMANCE_LABELS, ENTITY_LABELS, countryName, formatDate, formatDateTime, identifierText, roleLabel } from "./format";
+import { ConformanceChecks, ConformanceStatus } from "./Conformance";
+import { ENTITY_LABELS, countryName, formatDate, formatDateTime, identifierText, roleLabel } from "./format";
 import { Badge, Card, KeyValues, Mono } from "./ui";
 
 export function ApplicantCard({ app }: { app: Application }) {
@@ -11,24 +13,27 @@ export function ApplicantCard({ app }: { app: Application }) {
         rows={[
           ["Reference", <Mono key="r">{app.reference}</Mono>],
           ["Name", a.legalName],
-          ["Type", ENTITY_LABELS[a.entityType] + (a.publicAdministration ? ", public administration" : "")],
-          ["Legal identifier", identifierText(a.legalIdentifier) + (a.legalIdentifier.register ? ` (${a.legalIdentifier.register})` : "")],
+          ["Type", ENTITY_LABELS[a.entityType]],
+          ["Public administration", a.publicAdministration ? "Yes" : "No"],
+          ["Legal identifier", identifierText(a.legalIdentifier)],
+          ["Register", a.legalIdentifier.register ?? "—"],
           ["Country", countryName(a.country)],
-          ["Contact person", `${a.contact.name}${a.contact.position ? `, ${a.contact.position}` : ""} · ${a.contact.email}`],
+          ["Contact person", a.contact.name],
+          ["Position", a.contact.position ?? "—"],
+          ["Contact email", a.contact.email],
           ["Requested roles", <span key="roles" className="ptf-badges">{a.requestedRoles.map((r) => <Badge key={r}>{roleLabel(r)}</Badge>)}</span>],
           ["Required assurance", app.requiredAssurance],
-          [
-            "Source",
-            app.source.kind === "community" ? `Registered through ${app.source.communityName}` : "Onboarding portal",
-          ],
+          ["Source", app.source.kind === "community" ? app.source.communityName : "Onboarding portal"],
           ["Submitted", formatDateTime(app.submittedAt)],
           ["Email confirmed", app.source.kind === "community" ? "Not applicable" : formatDateTime(app.emailConfirmedAt)],
-          [
-            "Accession agreement",
-            app.agreement
-              ? `Version ${app.agreement.version}, accepted by ${app.agreement.signedBy} on ${formatDate(app.agreement.acceptedAt)}${app.agreement.qualifiedSignatureFile ? `, signed copy ${app.agreement.qualifiedSignatureFile}` : ""}`
-              : "Not accepted yet",
-          ],
+          ...(app.agreement
+            ? ([
+                ["Accession agreement", `Version ${app.agreement.version}`],
+                ["Agreement accepted by", app.agreement.signedBy],
+                ["Agreement accepted on", formatDate(app.agreement.acceptedAt)],
+                ["Signed copy", app.agreement.qualifiedSignatureFile ?? "—"],
+              ] as [string, string][])
+            : [["Accession agreement", "Not accepted yet"] as [string, string]]),
         ]}
       />
     </Card>
@@ -43,14 +48,16 @@ export function DecisionCard({ app }: { app: Application }) {
           rows={[
             ["Outcome", app.decision.outcome === "approved" ? "Approved" : "Rejected"],
             ["Reason", app.decision.reason ?? "—"],
-            ["Decided by", `${app.decision.decidedBy}, ${formatDateTime(app.decision.decidedAt)}`],
+            ["Decided by", app.decision.decidedBy],
+            ["Decided on", formatDateTime(app.decision.decidedAt)],
           ]}
         />
       ) : (
         <KeyValues
           rows={[
             ["Outcome", "Pending"],
-            ["Decision due", app.decisionDueAt ? <span key="d">{formatDate(app.decisionDueAt)} <DeadlineBadge due={app.decisionDueAt} /></span> : "When the application is complete"],
+            ["Decision due", app.decisionDueAt ? formatDate(app.decisionDueAt) : "When the application is complete"],
+            ...(app.decisionDueAt ? [["Time left", <DeadlineBadge key="d" due={app.decisionDueAt} />] as [string, ReactNode]] : []),
           ]}
         />
       )}
@@ -65,28 +72,20 @@ export function SetupCard({ app }: { app: Application }) {
     <Card title="Set-up and testing">
       <KeyValues
         rows={[
-          ["Infrastructure", s ? (s.mode === "own" ? "Own connector and wallet" : `Hosted by ${s.hostingProviderName}`) : "Not chosen"],
+          ["Infrastructure", s ? (s.mode === "own" ? "Own connector and wallet" : "Hosting provider") : "Not chosen"],
+          ...(s?.mode === "hosted" ? [["Hosting provider", s.hostingProviderName] as [string, string]] : []),
           ["DID", s?.mode === "own" ? <Mono key="did">{s.did}</Mono> : s?.did ? <Mono key="did">{s.did}</Mono> : "—"],
           ["DSP endpoint", s?.mode === "own" ? <Mono key="dsp">{s.dspEndpoint}</Mono> : "—"],
           ["DID control proven", formatDateTime(app.didVerifiedAt)],
-          [
-            "Conformance test",
-            app.conformance ? (
-              <span key="c">
-                {app.conformance.passed ? "Passed" : "Failed"} on {formatDateTime(app.conformance.ranAt)}
-                <br />
-                {app.conformance.checks.map((c) => (
-                  <span key={c.id} className="ptf-cell-sub">
-                    {c.passed ? "✓" : "✕"} {CONFORMANCE_LABELS[c.id]}: {c.detail}
-                  </span>
-                ))}
-              </span>
-            ) : (
-              "Not run"
-            ),
-          ],
+          ...(app.conformance ? [] : [["Conformance test", <ConformanceStatus key="c" />] as [string, ReactNode]]),
         ]}
       />
+      {app.conformance && (
+        <>
+          <h3 className="ptf-subhead">Conformance test</h3>
+          <ConformanceChecks result={app.conformance} />
+        </>
+      )}
     </Card>
   );
 }

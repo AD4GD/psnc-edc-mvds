@@ -48,7 +48,7 @@ export function ConfirmEmailPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Email confirmation" section="3.2" />
+      <PageHeader title="Email confirmation" />
       {current.ok ? (
         <Card tone="success" title="Email address confirmed">
           <p>

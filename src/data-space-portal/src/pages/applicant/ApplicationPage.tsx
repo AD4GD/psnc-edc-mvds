@@ -90,11 +90,10 @@ export function ApplicationPage() {
               title="Your application"
               subtitle={`${a.applicant.legalName} · reference ${a.reference}`}
               status={<StageBadge stage={a.stage} />}
-              section="3.3"
             />
             <div className="ptf-grid-2">
               <Card title="Onboarding">
-                <OnboardingTimeline app={a} />
+                <OnboardingTimeline app={a} perspective="applicant" />
               </Card>
               <div className="ptf-stack">
                 <CurrentStep app={a} />

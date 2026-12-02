@@ -1,25 +1,15 @@
 import { useState } from "react";
 import { useAction, useHub, useQuery } from "../../api/apiContext";
-import type { ChangeRequest, Delegation, RegisteredDataChange, RenewalRequest } from "../../api/types";
+import type { ChangeRequest, Delegation, RenewalRequest } from "../../api/types";
 import { RequestBadge } from "../../components/badges";
-import { countryName, formatDate, identifierText } from "../../components/format";
+import { delegationScopeColumns } from "../../components/delegationColumns";
+import { changeRows, formatDate, type ChangeRow } from "../../components/format";
 import { Table } from "../../components/Table";
 import { Badge, Card, ErrorText, Mono, Notice, PageHeader, QueryView, ReasonDialog, Tabs } from "../../components/ui";
 import { useProfile } from "../../profile/profileContext";
 
 type Tab = "renewals" | "changes" | "delegations";
 type Rejecting = { kind: Tab; id: string } | null;
-
-function describe(change: RegisteredDataChange): string {
-  return [
-    change.legalName && `name "${change.legalName}"`,
-    change.legalIdentifier && identifierText(change.legalIdentifier),
-    change.country && countryName(change.country),
-    change.did && `DID ${change.did}`,
-  ]
-    .filter(Boolean)
-    .join("; ");
-}
 
 export function IssuerRequestsPage() {
   const profile = useProfile();
@@ -38,7 +28,7 @@ export function IssuerRequestsPage() {
 
   return (
     <div className="page ptf-wide">
-      <PageHeader title="Requests" subtitle="Renewals, changes of registered data and delegation requests waiting for the issuer." section="10.4, delegation module" />
+      <PageHeader title="Requests" subtitle="Renewals, changes of registered data and delegation requests waiting for the issuer." />
       <Tabs<Tab>
         tabs={[
           { key: "renewals", label: `Renewals${count(renewals.data?.filter((r) => r.status === "pending").length)}` },
@@ -65,13 +55,16 @@ export function IssuerRequestsPage() {
                 empty="No renewal is waiting."
                 columns={[
                   { header: "Participant", cell: (r) => r.participantName },
-                  { header: "Credential", cell: (r) => <>{r.credentialType}<span className="ptf-cell-sub"><Mono>{r.credentialId}</Mono></span></> },
+                  { header: "Credential", cell: (r) => r.credentialType },
+                  { header: "Credential ID", cell: (r) => <Mono>{r.credentialId}</Mono> },
                   { header: "Requested", cell: (r) => formatDate(r.requestedAt) },
                   { header: "Status", cell: (r) => <RequestBadge status={r.status} /> },
+                  { header: "Reason", cell: (r) => r.reason ?? "—" },
+                  { header: "New credential", cell: (r) => (r.newCredentialId ? <Mono>{r.newCredentialId}</Mono> : "—") },
                   {
                     header: "Actions",
                     cell: (r) =>
-                      r.status === "pending" ? (
+                      r.status === "pending" && (
                         <span className="ptf-actions">
                           <button className="btn btn-approve btn-sm" disabled={action.busy} onClick={() => approve(() => hub.decideRenewal(r.id, { outcome: "approved" }))}>
                             Renew
@@ -80,8 +73,6 @@ export function IssuerRequestsPage() {
                             Refuse
                           </button>
                         </span>
-                      ) : (
-                        r.reason ?? (r.newCredentialId ? <Mono>{r.newCredentialId}</Mono> : "—")
                       ),
                   },
                 ]}
@@ -96,30 +87,31 @@ export function IssuerRequestsPage() {
           <p>Verify the change against the register. Approving it issues a new MembershipCredential with the updated claims and revokes the previous one.</p>
           <QueryView query={changes}>
             {(list) => (
-              <Table<ChangeRequest>
-                rows={list}
-                rowKey={(c) => c.id}
+              <Table<ChangeRow<ChangeRequest>>
+                rows={changeRows(list)}
+                rowKey={(row) => row.key}
                 empty="No change is waiting."
                 columns={[
-                  { header: "Participant", cell: (c) => c.participantName },
-                  { header: "New value", cell: (c) => describe(c.changes) },
-                  { header: "Registered value", cell: (c) => describe(c.previous) },
-                  { header: "Requested", cell: (c) => formatDate(c.requestedAt) },
-                  { header: "Status", cell: (c) => <RequestBadge status={c.status} /> },
+                  { header: "Participant", cell: ({ request }) => request.participantName },
+                  { header: "Field", cell: (row) => row.field },
+                  { header: "New value", cell: (row) => row.value },
+                  { header: "Registered value", cell: (row) => row.previous },
+                  { header: "Requested", cell: ({ request }) => formatDate(request.requestedAt) },
+                  { header: "Status", cell: ({ request }) => <RequestBadge status={request.status} /> },
+                  { header: "Reason", cell: ({ request }) => request.reason ?? "—" },
                   {
                     header: "Actions",
-                    cell: (c) =>
-                      c.status === "pending" ? (
+                    cell: ({ request, first }) =>
+                      first &&
+                      request.status === "pending" && (
                         <span className="ptf-actions">
-                          <button className="btn btn-approve btn-sm" disabled={action.busy} onClick={() => approve(() => hub.decideChange(c.id, { outcome: "approved" }))}>
+                          <button className="btn btn-approve btn-sm" disabled={action.busy} onClick={() => approve(() => hub.decideChange(request.id, { outcome: "approved" }))}>
                             Verify and reissue
                           </button>
-                          <button className="btn btn-secondary btn-sm" onClick={() => setRejecting({ kind: "changes", id: c.id })}>
+                          <button className="btn btn-secondary btn-sm" onClick={() => setRejecting({ kind: "changes", id: request.id })}>
                             Reject
                           </button>
                         </span>
-                      ) : (
-                        c.reason ?? "—"
                       ),
                   },
                 ]}
@@ -144,17 +136,14 @@ export function IssuerRequestsPage() {
                 columns={[
                   { header: "Delegator", cell: (d) => d.delegatorName },
                   { header: "Delegate", cell: (d) => d.delegateName },
-                  {
-                    header: "Scope",
-                    cell: (d) =>
-                      `${d.scope.actions.join(", ")} · ${d.scope.data.category ?? ""}${d.scope.data.offerings ? ` ${d.scope.data.offerings.join(", ")}` : ""} · ${d.scope.providers === "any" ? "any provider" : `${d.scope.providers.length} provider(s)`}`,
-                  },
+                  ...delegationScopeColumns,
                   { header: "Until", cell: (d) => formatDate(d.validUntil) },
                   { header: "Status", cell: (d) => <Badge tone={d.status === "requested" ? "warning" : d.status === "active" ? "success" : "neutral"}>{d.status}</Badge> },
+                  { header: "Reason", cell: (d) => d.reason ?? "—" },
                   {
                     header: "Actions",
                     cell: (d) =>
-                      d.status === "requested" ? (
+                      d.status === "requested" && (
                         <span className="ptf-actions">
                           <button className="btn btn-approve btn-sm" disabled={action.busy} onClick={() => approve(() => hub.decideDelegation(d.id, { outcome: "approved" }))}>
                             Issue
@@ -163,8 +152,6 @@ export function IssuerRequestsPage() {
                             Reject
                           </button>
                         </span>
-                      ) : (
-                        d.reason ?? "—"
                       ),
                   },
                 ]}

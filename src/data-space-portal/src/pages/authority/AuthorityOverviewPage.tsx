@@ -50,16 +50,16 @@ export function AuthorityOverviewPage() {
 
   return (
     <div className="page ptf-wide">
-      <PageHeader title="Governing authority" subtitle={`You act for the ${functions}.`} section="2.2, 3.7, 5.3" />
+      <PageHeader title="Governing authority" subtitle={`You act for the ${functions}.`} />
       <QueryView query={report}>
         {(r) => (
           <Figures
             items={[
-              { label: "participants", value: r.participants, icon: "groups", to: "/authority/participants" },
-              { label: "applications pending", value: r.pendingApplications, icon: "assignment", to: "/authority/applications" },
-              { label: "decisions overdue", value: r.overdueApplications, icon: "schedule", danger: r.overdueApplications > 0, to: "/authority/applications" },
-              { label: "suspended credentials", value: r.credentialsSuspended, icon: "block", danger: r.credentialsSuspended > 0 },
-              { label: "incidents reported", value: r.incidents, icon: "report", to: "/authority/incidents" },
+              { label: "participants", value: r.participants, to: "/authority/participants" },
+              { label: "applications pending", value: r.pendingApplications, to: "/authority/applications" },
+              { label: "decisions overdue", value: r.overdueApplications, danger: r.overdueApplications > 0, to: "/authority/applications" },
+              { label: "suspended credentials", value: r.credentialsSuspended, danger: r.credentialsSuspended > 0 },
+              { label: "incidents reported", value: r.incidents, to: "/authority/incidents" },
             ]}
           />
         )}

@@ -59,7 +59,6 @@ export function IssuancePage() {
       <PageHeader
         title="Issuance"
         subtitle="Issue the MembershipCredential into the wallet of each admitted applicant that has proven control of its DID. The issuer service cannot issue without a recorded admission decision."
-        section="3.3 step 5, 10.4, 11.2"
       />
       <QueryView query={ready}>
         {(page) => (page.items.length === 0 ? <Card><Empty>No applicant is ready for issuance.</Empty></Card> : page.items.map((a) => <ReadyCard key={a.id} app={a} />))}

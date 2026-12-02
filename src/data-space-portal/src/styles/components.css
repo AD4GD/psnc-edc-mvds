@@ -1,4 +1,6 @@
-/* Flat and content-first: sections are separated by rules, boxes are kept for discrete items. */
+/* One set of rules for every page: white panels with a 10px radius on the tinted canvas, pill
+   buttons as on pcss.pl, tables, chips and callouts as on the PCSS Trust Framework site, and a
+   4px bar on the left wherever something needs attention. */
 
 /* ── Buttons ─────────────────────────────────────────── */
 .btn {
@@ -6,16 +8,17 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 16px;
+  height: 38px;
+  padding: 0 20px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 999px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 .btn:hover {
   text-decoration: none;
@@ -25,9 +28,14 @@
   cursor: not-allowed;
 }
 .btn-sm {
-  height: 28px;
-  padding: 0 10px;
-  font-size: 13px;
+  height: 32px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+.btn-cta {
+  height: 44px;
+  padding: 0 26px;
+  font-size: 15.5px;
 }
 .btn-primary,
 .btn-approve {
@@ -41,72 +49,81 @@
 }
 .btn-secondary {
   background: var(--color-surface);
-  color: var(--color-text);
+  color: var(--color-primary);
   border-color: var(--color-control);
 }
 .btn-secondary:hover:not(:disabled) {
   border-color: var(--color-primary);
-  color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 .btn-danger,
 .btn-reject {
   background: var(--color-surface);
   color: var(--color-danger);
-  border-color: var(--color-danger);
+  border-color: color-mix(in srgb, var(--color-danger) 55%, white);
 }
 .btn-danger:hover:not(:disabled),
 .btn-reject:hover:not(:disabled) {
+  border-color: var(--color-danger);
   background: var(--color-danger-soft);
 }
 /* A destructive action is filled only where it is confirmed. */
 .modal .btn-danger,
 .modal .btn-reject {
   background: var(--color-danger);
+  border-color: var(--color-danger);
   color: #fff;
 }
 .modal .btn-danger:hover:not(:disabled),
 .modal .btn-reject:hover:not(:disabled) {
   background: #8f1d17;
 }
-/* The public call to action keeps the pill of pcss.pl. */
-.btn-cta {
-  height: 40px;
-  padding: 0 24px;
-  border-radius: 999px;
+
+.btn-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--color-link);
+  cursor: pointer;
+}
+.btn-link:hover {
+  text-decoration: underline;
+}
+
+/* ── Breadcrumbs ─────────────────────────────────────── */
+.ptf-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--color-muted);
+}
+.ptf-breadcrumbs li + li::before {
+  content: "›";
+  margin-right: 6px;
 }
 
 /* ── Page header ─────────────────────────────────────── */
-/* The title of every page sits on the light band of pcss.pl. */
 .ptf-page-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 8px 24px;
-  padding: 22px 0 18px;
-  margin-bottom: 22px;
-}
-.page > .ptf-notice:first-child,
-.page > .ptf-loading:first-child,
-.page > .ptf-card:first-child {
-  margin-top: 24px;
+  gap: 12px 24px;
+  padding: 28px 0 24px;
 }
 .ptf-page-header-main {
   min-width: 0;
 }
-.ptf-back {
-  display: inline-block;
-  font-size: 13px;
-  margin-bottom: 6px;
-}
 .ptf-title-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 4px 16px;
-}
-.ptf-title-row h1 {
-  margin: 0;
+  gap: 6px 14px;
 }
 .ptf-page-header .subtitle {
   margin-top: 6px;
@@ -118,26 +135,26 @@
   align-items: flex-end;
   gap: 8px;
 }
-.ptf-basis {
-  font-size: 12px;
-  color: var(--color-muted);
-}
-.ptf-basis a {
-  color: var(--color-muted);
-}
 .ptf-actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   align-items: center;
 }
+.page > .ptf-notice:first-child,
+.page > .ptf-loading:first-child,
+.page > .ptf-card:first-child {
+  margin-top: 28px;
+}
 
-/* ── Panels: white on the canvas, a header bar, no shadow ─ */
+/* ── Panels ──────────────────────────────────────────── */
 .ptf-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 4px;
-  margin-bottom: 16px;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+  margin-bottom: 20px;
+  overflow: hidden;
 }
 .ptf-card-head {
   display: flex;
@@ -145,45 +162,37 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 11px 18px;
-  background: var(--color-panel-head);
-  border-bottom: 1px solid var(--color-border);
-  border-radius: 4px 4px 0 0;
+  padding: 18px 24px 0;
 }
 .ptf-card-head h2 {
   margin: 0;
-  font-size: 16px;
 }
 .ptf-card-body {
-  padding: 14px 18px 16px;
+  padding: 20px 24px 24px;
+}
+.ptf-card-head + .ptf-card-body {
+  padding-top: 14px;
 }
 .ptf-card-body > :last-child {
   margin-bottom: 0;
 }
 .ptf-card p {
-  color: var(--color-text);
   max-width: 78ch;
 }
-.ptf-card-warning { border-top: 3px solid var(--color-warning); }
-.ptf-card-danger { border-top: 3px solid var(--color-danger); }
-.ptf-card-success { border-top: 3px solid var(--color-success); }
-.ptf-card-info { border-top: 3px solid var(--color-primary); }
-.ptf-card-warning > .ptf-card-head,
-.ptf-card-danger > .ptf-card-head,
-.ptf-card-success > .ptf-card-head,
-.ptf-card-info > .ptf-card-head {
-  border-radius: 0;
-}
+.ptf-card-warning { box-shadow: inset 4px 0 0 var(--color-warning), var(--shadow-panel); }
+.ptf-card-danger { box-shadow: inset 4px 0 0 var(--color-danger), var(--shadow-panel); }
+.ptf-card-success { box-shadow: inset 4px 0 0 var(--color-success), var(--shadow-panel); }
+.ptf-card-info { box-shadow: inset 4px 0 0 var(--color-primary), var(--shadow-panel); }
 
 /* A discrete item inside a list, such as a credential. */
 .ptf-card.ptf-box {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .ptf-grid-2 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-  gap: 16px;
+  gap: 20px;
   align-items: start;
 }
 .ptf-grid-2 > .ptf-card,
@@ -193,23 +202,25 @@
 .ptf-stack {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
 }
 .ptf-spaced {
-  margin-top: 16px;
+  margin-top: 20px;
 }
 .ptf-section-title {
-  margin: 28px 0 12px;
+  margin: 32px 0 14px;
 }
 
 /* ── Figures, as "PCSS w liczbach" on pcss.pl ────────── */
 .figures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  margin-bottom: 16px;
+  margin-bottom: 20px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
 }
 .figure {
   display: flex;
@@ -217,7 +228,7 @@
   align-items: center;
   text-align: center;
   gap: 2px;
-  padding: 18px 12px 16px;
+  padding: 20px 14px 18px;
   color: var(--color-primary);
   border-left: 1px solid var(--color-border);
 }
@@ -226,79 +237,91 @@
 }
 a.figure:hover {
   text-decoration: none;
-  background: var(--color-background);
-}
-.figure .material-icons-outlined {
-  font-size: 30px;
-  margin-bottom: 4px;
+  background: var(--color-surface-alt);
 }
 .figure-value {
-  font-size: 40px;
+  font-size: 38px;
   font-weight: 300;
-  line-height: 1.1;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 .figure-label {
   font-size: 14px;
+  color: var(--color-text);
 }
-.figure-danger {
+.figure-danger .figure-value {
   color: var(--color-danger);
+  font-weight: 400;
 }
 
-/* ── Process steps in a row ──────────────────────────── */
+/* ── Process steps: numbered circles on a line ───────── */
 .ptf-track {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
-  gap: 18px 16px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0 18px;
 }
 .ptf-track li {
-  border-top: 3px solid var(--color-band);
-  padding-top: 10px;
+  position: relative;
+}
+.ptf-track li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 16px;
+  left: 42px;
+  right: -10px;
+  height: 2px;
+  background: var(--color-border);
 }
 .ptf-track-number {
-  display: block;
-  font-size: 28px;
-  font-weight: 300;
-  line-height: 1.1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--color-primary);
+  border-radius: 50%;
+  background: var(--color-surface);
   color: var(--color-primary);
+  font-weight: 650;
+  font-size: 14px;
 }
 .ptf-track-title {
   display: block;
-  font-weight: 600;
-  margin: 4px 0 2px;
+  font-weight: 650;
+  margin: 10px 0 2px;
+  line-height: 1.35;
 }
 .ptf-track-detail {
+  display: block;
   font-size: 13px;
+  line-height: 1.5;
   color: var(--color-muted);
 }
 
-/* ── Status labels: a dot and text ───────────────────── */
+/* ── Status chips, as the parameter chips of the PTF site ── */
 .ptf-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  padding: 0 8px;
+  border: 1px solid #d5dce6;
+  border-radius: var(--radius-chip);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 22px;
   white-space: nowrap;
-  color: var(--color-text);
+  color: #3c4757;
+  background: #f1f4f8;
 }
-.ptf-badge::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--dot, var(--color-neutral));
-  flex: none;
-}
-.ptf-badge-info { --dot: var(--color-primary); }
-.ptf-badge-success { --dot: var(--color-success); }
-.ptf-badge-warning { --dot: var(--color-warning); }
-.ptf-badge-danger { --dot: var(--color-danger); }
+.ptf-badge-info { color: #0b5486; background: #e8f2fa; border-color: #bcd7ec; }
+.ptf-badge-success { color: #17643a; background: #eaf6ee; border-color: #b9dfc7; }
+.ptf-badge-warning { color: #7a4500; background: #fff4dd; border-color: #f0d08f; }
+.ptf-badge-danger { color: #96211b; background: #fdeeed; border-color: #f2c1bd; }
 .ptf-badges {
   display: flex;
-  gap: 4px 14px;
+  gap: 6px 14px;
   flex-wrap: wrap;
   align-items: center;
 }
@@ -309,14 +332,18 @@ a.figure:hover {
 }
 .ptf-kv-row {
   display: grid;
-  grid-template-columns: minmax(150px, 210px) 1fr;
-  gap: 12px;
+  grid-template-columns: minmax(150px, 220px) 1fr;
+  gap: 16px;
   align-items: baseline;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--color-row);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.ptf-kv-row:first-child {
+  padding-top: 0;
 }
 .ptf-kv-row:last-child {
   border-bottom: none;
+  padding-bottom: 0;
 }
 .ptf-kv dt {
   color: var(--color-muted);
@@ -326,12 +353,12 @@ a.figure:hover {
   overflow-wrap: anywhere;
 }
 
-/* ── Notices ─────────────────────────────────────────── */
+/* ── Notices, as the callouts of the PTF site ────────── */
 .ptf-notice {
-  border: 1px solid;
-  border-radius: 2px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
+  border-left: 4px solid;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  padding: 12px 16px;
+  margin-bottom: 20px;
 }
 .ptf-notice strong {
   display: block;
@@ -346,7 +373,7 @@ a.figure:hover {
   background: var(--color-primary-soft);
 }
 .ptf-notice-success { border-color: var(--color-success); background: var(--color-success-soft); }
-.ptf-notice-warning { border-color: var(--color-warning); background: var(--color-warning-soft); }
+.ptf-notice-warning { border-color: #d99a1c; background: var(--color-warning-soft); }
 .ptf-notice-danger { border-color: var(--color-danger); background: var(--color-danger-soft); }
 
 .ptf-loading {
@@ -378,9 +405,9 @@ a.figure:hover {
 pre.ptf-code {
   font-family: var(--font-mono);
   font-size: 12px;
-  background: #f7f8fa;
-  border: 1px solid var(--color-box);
-  border-radius: 2px;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   padding: 12px 14px;
   overflow: auto;
   max-height: 360px;
@@ -397,33 +424,33 @@ pre.ptf-code {
 .ptf-form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px 20px;
+  gap: 16px 20px;
 }
 .ptf-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 .ptf-field-label {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 650;
 }
 .ptf-field-hint {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--color-muted);
 }
 .ptf-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 .ptf-field select,
 .ptf-input {
   width: 100%;
-  height: 34px;
-  padding: 0 10px;
+  height: 40px;
+  padding: 0 12px;
   border: 1px solid var(--color-control);
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 14.5px;
 }
 .ptf-field select[multiple] {
   height: auto;
@@ -431,11 +458,11 @@ pre.ptf-code {
 }
 .ptf-field textarea {
   width: 100%;
-  padding: 8px 10px;
+  padding: 9px 12px;
   border: 1px solid var(--color-control);
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 14.5px;
   color: var(--color-text);
   resize: vertical;
 }
@@ -450,7 +477,7 @@ pre.ptf-code {
 .ptf-field input:disabled,
 .ptf-field select:disabled,
 .ptf-field textarea:disabled {
-  background: #f4f6f8;
+  background: var(--color-surface-alt);
   color: var(--color-muted);
 }
 .ptf-check,
@@ -462,10 +489,10 @@ pre.ptf-code {
 }
 .ptf-check input,
 .ptf-radio input {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   accent-color: var(--color-primary);
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   flex: none;
 }
 .ptf-radio strong {
@@ -479,8 +506,17 @@ pre.ptf-code {
 .ptf-radio-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin: 4px 0 16px;
+}
+.ptf-radio-group .ptf-radio {
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+.ptf-radio-group .ptf-radio:has(input:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
 /* ── Modal ───────────────────────────────────────────── */
@@ -492,32 +528,32 @@ pre.ptf-code {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(15, 23, 42, 0.4);
+  background: rgba(10, 30, 60, 0.45);
 }
 .modal {
   width: 100%;
-  max-width: 540px;
+  max-width: 560px;
   max-height: 90vh;
   display: flex;
   flex-direction: column;
   background: var(--color-surface);
-  border-radius: 4px;
-  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.2);
-  padding: 22px 24px;
+  border-radius: var(--radius-panel);
+  box-shadow: 0 16px 40px rgba(10, 30, 60, 0.25);
+  padding: 24px 26px;
 }
 .modal h3 {
-  margin: 0 0 12px;
-  font-size: 18px;
-  font-weight: 600;
+  margin: 0 0 14px;
+  font-size: 19px;
+  font-weight: 650;
   color: var(--color-heading);
 }
 .ptf-modal-wide {
-  max-width: 780px;
+  max-width: 800px;
 }
 .ptf-modal-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   overflow-y: auto;
   min-height: 0;
 }
@@ -531,8 +567,8 @@ pre.ptf-code {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
-  margin-top: 18px;
-  padding-top: 14px;
+  margin-top: 20px;
+  padding-top: 16px;
   border-top: 1px solid var(--color-border);
 }
 
@@ -552,92 +588,194 @@ pre.ptf-code {
   display: flex;
   gap: 4px;
   border-bottom: 1px solid var(--color-border);
-  margin-bottom: 16px;
+  margin-bottom: 18px;
   flex-wrap: wrap;
 }
 .ptf-tab {
   background: none;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-bottom: 3px solid transparent;
   margin-bottom: -1px;
-  color: var(--color-muted);
-  padding: 8px 12px;
+  color: var(--color-text);
+  padding: 8px 14px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 14.5px;
   cursor: pointer;
 }
 .ptf-tab:hover {
-  color: var(--color-text);
+  color: var(--color-primary);
 }
 .ptf-tab.active {
   color: var(--color-primary);
-  font-weight: 600;
+  font-weight: 650;
   border-bottom-color: var(--color-primary);
 }
 
-/* ── Onboarding timeline ─────────────────────────────── */
-.ptf-timeline {
+/* ── Task list: the steps of a procedure on a vertical line ── */
+.ptf-tasks {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.ptf-timeline li {
-  display: grid;
-  grid-template-columns: 18px 1fr;
-  gap: 12px;
+.ptf-task {
   position: relative;
-  padding-bottom: 14px;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  align-items: start;
+  padding-bottom: 18px;
 }
-.ptf-timeline li:not(:last-child)::before {
+.ptf-task:last-child {
+  padding-bottom: 0;
+}
+.ptf-task:not(:last-child)::before {
   content: "";
   position: absolute;
-  left: 8px;
-  top: 20px;
-  bottom: 0;
-  width: 1px;
+  left: 14px;
+  top: 32px;
+  bottom: 2px;
+  width: 2px;
   background: var(--color-border);
 }
-.ptf-timeline-dot {
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
-  border-radius: 50%;
-  border: 1px solid var(--color-control);
-  background: var(--color-surface);
-}
-.ptf-timeline li.done .ptf-timeline-dot {
-  border-color: var(--color-primary);
+.ptf-task.done:not(:last-child)::before {
   background: var(--color-primary);
 }
-.ptf-timeline li.current .ptf-timeline-dot {
-  border: 2px solid var(--color-primary);
+.ptf-task-marker {
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--color-control);
+  border-radius: 50%;
   background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 650;
 }
-.ptf-timeline li.failed .ptf-timeline-dot {
-  border-color: var(--color-danger);
+.ptf-task-marker .material-icons-outlined {
+  font-size: 18px;
+}
+.ptf-task.done .ptf-task-marker {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.ptf-task.current .ptf-task-marker {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  box-shadow: 0 0 0 4px var(--color-primary-soft);
+}
+.ptf-task.failed .ptf-task-marker {
   background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: #fff;
 }
-.ptf-timeline-title {
-  font-weight: 600;
+.ptf-task-name {
+  grid-column: 2;
+  padding-top: 4px;
+  font-weight: 650;
 }
-.ptf-timeline li.todo .ptf-timeline-title {
+.ptf-task.todo .ptf-task-name {
   font-weight: 400;
   color: var(--color-muted);
 }
-.ptf-timeline-state {
-  font-size: 13px;
+.ptf-task-detail {
+  grid-column: 2;
+  font-size: 14px;
   color: var(--color-muted);
 }
-.ptf-timeline li.current .ptf-timeline-state {
+.ptf-task-status {
+  grid-row: 1;
+  grid-column: 3;
+  padding-top: 4px;
+  font-size: 13.5px;
+  text-align: right;
+  white-space: nowrap;
+}
+.ptf-task-status.muted {
+  color: var(--color-muted);
+}
+
+/* ── Stepped form ────────────────────────────────────── */
+.ptf-stepped {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.ptf-steps-nav {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+.ptf-steps-nav button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-control);
+  font-family: inherit;
+  font-size: 14.5px;
+  text-align: left;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.ptf-steps-nav button:hover:not(:disabled) {
+  background: var(--color-surface-alt);
+}
+.ptf-steps-nav button:disabled {
+  color: var(--color-muted);
+  cursor: default;
+}
+.ptf-steps-nav .current button {
+  background: var(--color-primary-soft);
   color: var(--color-primary);
-  font-weight: 600;
+  font-weight: 650;
 }
-.ptf-timeline li.failed .ptf-timeline-state {
-  color: var(--color-danger);
+.ptf-step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-size: 12.5px;
+  font-weight: 650;
+  flex: none;
 }
-.ptf-timeline-detail {
-  font-size: 13px;
+.ptf-steps-nav .done .ptf-step-number {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.ptf-step-caption {
+  margin: 0 0 4px;
+  font-size: 13.5px;
   color: var(--color-muted);
+}
+.ptf-step-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+/* ── Summary list with change links ──────────────────── */
+.ptf-summary .ptf-kv-row {
+  grid-template-columns: minmax(150px, 230px) 1fr auto;
+}
+.ptf-summary-change {
+  font-size: 14px;
 }
 
 /* ── Admission checks ────────────────────────────────── */
@@ -646,28 +784,29 @@ pre.ptf-code {
   flex-direction: column;
 }
 .ptf-check-item {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--color-row);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
 }
 .ptf-check-item:first-child {
   padding-top: 0;
 }
 .ptf-check-item:last-child {
   border-bottom: none;
+  padding-bottom: 0;
 }
 a.ptf-check-item:hover {
   text-decoration: none;
-  background: #f7f9fb;
+  background: var(--color-surface-alt);
 }
 .ptf-check-head {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
 }
 .ptf-check-title {
-  font-weight: 600;
+  font-weight: 650;
   color: var(--color-text);
 }
 .ptf-check-required {
@@ -688,7 +827,78 @@ a.ptf-check-item:hover {
   color: var(--color-muted);
 }
 
-/* ── Tables ──────────────────────────────────────────── */
+/* ── Test results ────────────────────────────────────── */
+.ptf-subhead {
+  margin: 22px 0 10px;
+}
+.ptf-conformance-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ptf-conformance-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+.ptf-conformance-summary .ptf-muted {
+  font-size: 13.5px;
+}
+.ptf-results {
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-top: none;
+  border-radius: 0 0 var(--radius-control) var(--radius-control);
+}
+.ptf-results li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 1px 14px;
+  padding: 12px 16px;
+}
+.ptf-results li + li {
+  border-top: 1px solid var(--color-border);
+}
+.ptf-result-marker {
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--color-success);
+  color: #fff;
+}
+.ptf-result-marker .material-icons-outlined {
+  font-size: 16px;
+}
+.ptf-results .failed .ptf-result-marker {
+  background: var(--color-danger);
+}
+.ptf-result-name {
+  font-weight: 650;
+}
+.ptf-result-detail {
+  grid-column: 2;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+.ptf-results .failed .ptf-result-detail {
+  color: var(--color-danger);
+}
+
+/* ── Tables, as on the PTF site ──────────────────────── */
 .ptf-table-wrap {
   overflow-x: auto;
 }
@@ -696,20 +906,28 @@ a.ptf-check-item:hover {
   width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
+  font-size: 14.5px;
 }
 .ptf-table th {
   text-align: left;
-  padding: 8px 10px;
-  font-size: 13px;
-  font-weight: 600;
-  background: var(--color-panel-head);
-  border-bottom: 1px solid var(--color-rule-strong);
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  background: var(--color-surface-alt);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
 }
 .ptf-table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--color-row);
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--color-border);
   vertical-align: top;
+}
+.ptf-table tbody tr:last-child td {
+  border-bottom: none;
 }
 .ptf-table th.num,
 .ptf-table td.num {
@@ -718,8 +936,8 @@ a.ptf-check-item:hover {
 .ptf-table tr.clickable {
   cursor: pointer;
 }
-.ptf-table tr.clickable:hover td {
-  background: #f5f8fb;
+.ptf-table tbody tr:hover td {
+  background: var(--color-surface-alt);
 }
 .ptf-table .ptf-mono {
   display: inline-block;
@@ -730,17 +948,50 @@ a.ptf-check-item:hover {
   vertical-align: bottom;
   overflow-wrap: normal;
 }
-.ptf-cell-sub {
-  display: block;
-  font-size: 13px;
-  color: var(--color-muted);
-  margin-top: 2px;
+/* A table in a panel runs to the panel's edges. */
+.ptf-card-body > .ptf-table-wrap,
+.ptf-card-body > .ptf-table {
+  width: calc(100% + 48px);
+  max-width: none !important;
+  margin: 0 -24px;
+}
+.ptf-card-body > .ptf-table-wrap:last-child,
+.ptf-card-body > .ptf-table:last-child {
+  margin-bottom: -24px;
+}
+.ptf-card-body > .ptf-table-wrap:first-child .ptf-table th,
+.ptf-card-body > .ptf-table:first-child th {
+  border-top: none;
+}
+.ptf-card-head + .ptf-card-body > .ptf-table-wrap:first-child .ptf-table th,
+.ptf-card-head + .ptf-card-body > .ptf-table:first-child th {
+  border-top: 1px solid var(--color-border);
+}
+.ptf-card-body > .ptf-table-wrap:first-child,
+.ptf-card-body > .ptf-table:first-child {
+  margin-top: -20px;
+}
+.ptf-card-head + .ptf-card-body > .ptf-table-wrap:first-child,
+.ptf-card-head + .ptf-card-body > .ptf-table:first-child {
+  margin-top: 0;
+}
+.ptf-card-body > .ptf-table-wrap th:first-child,
+.ptf-card-body > .ptf-table-wrap td:first-child,
+.ptf-card-body > .ptf-table th:first-child,
+.ptf-card-body > .ptf-table td:first-child {
+  padding-left: 24px;
+}
+.ptf-card-body > .ptf-table-wrap th:last-child,
+.ptf-card-body > .ptf-table-wrap td:last-child,
+.ptf-card-body > .ptf-table th:last-child,
+.ptf-card-body > .ptf-table td:last-child {
+  padding-right: 24px;
 }
 .ptf-filters {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
   align-items: center;
 }
 .ptf-filters .ptf-input {
@@ -752,10 +1003,10 @@ a.ptf-check-item:hover {
 .ptf-agreement {
   max-height: 280px;
   overflow-y: auto;
-  border: 1px solid var(--color-box);
-  border-radius: 2px;
-  padding: 12px 16px;
-  background: #fafbfc;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 14px 18px;
+  background: var(--color-surface-alt);
 }
 
 .ptf-steps {
@@ -767,45 +1018,83 @@ a.ptf-check-item:hover {
   padding: 4px 0;
 }
 .ptf-steps li strong {
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .ptf-user-list {
   list-style: none;
   margin: 0 0 18px;
   padding: 0;
-  border-top: 1px solid var(--color-row);
 }
 .ptf-user-list li {
-  border-bottom: 1px solid var(--color-row);
+  border-bottom: 1px solid var(--color-border);
+}
+.ptf-user-list li:last-child {
+  border-bottom: none;
 }
 .ptf-user-list button {
   width: 100%;
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  padding: 9px 4px;
+  padding: 10px 8px;
   background: none;
   border: none;
+  border-radius: var(--radius-control);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 14.5px;
   text-align: left;
   cursor: pointer;
   color: var(--color-text);
 }
 .ptf-user-list button:hover {
+  background: var(--color-surface-alt);
   color: var(--color-primary);
 }
 .ptf-user-list button span:last-child {
   color: var(--color-muted);
 }
 .ptf-user-list .current {
-  font-weight: 600;
+  font-weight: 650;
   color: var(--color-primary);
 }
 
+@media (max-width: 1000px) {
+  .ptf-track {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .ptf-track li {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    column-gap: 14px;
+    padding-bottom: 16px;
+  }
+  .ptf-track li:last-child {
+    padding-bottom: 0;
+  }
+  .ptf-track li:not(:last-child)::after {
+    top: 38px;
+    left: 16px;
+    right: auto;
+    bottom: 2px;
+    width: 2px;
+    height: auto;
+  }
+  .ptf-track-number {
+    grid-row: 1 / span 2;
+  }
+  .ptf-track-title {
+    margin-top: 6px;
+  }
+}
+
 @media (max-width: 860px) {
-  .ptf-kv-row {
+  .ptf-stepped {
+    grid-template-columns: 1fr;
+  }
+  .ptf-kv-row,
+  .ptf-summary .ptf-kv-row {
     grid-template-columns: 1fr;
     gap: 2px;
   }
@@ -814,5 +1103,34 @@ a.ptf-check-item:hover {
   }
   .ptf-page-header-side {
     align-items: flex-start;
+  }
+  .ptf-card-head {
+    padding: 16px 18px 0;
+  }
+  .ptf-card-body {
+    padding: 16px 18px 20px;
+  }
+  .ptf-card-body > .ptf-table-wrap,
+  .ptf-card-body > .ptf-table {
+    width: calc(100% + 36px);
+    margin: 0 -18px;
+  }
+  .ptf-card-body > .ptf-table-wrap:last-child,
+  .ptf-card-body > .ptf-table:last-child {
+    margin-bottom: -20px;
+  }
+  .ptf-card-body > .ptf-table-wrap:first-child,
+  .ptf-card-body > .ptf-table:first-child {
+    margin-top: -16px;
+  }
+  .ptf-card-head + .ptf-card-body > .ptf-table-wrap:first-child,
+  .ptf-card-head + .ptf-card-body > .ptf-table:first-child {
+    margin-top: 0;
+  }
+  .ptf-card-body > .ptf-table-wrap th:first-child,
+  .ptf-card-body > .ptf-table-wrap td:first-child,
+  .ptf-card-body > .ptf-table th:first-child,
+  .ptf-card-body > .ptf-table td:first-child {
+    padding-left: 18px;
   }
 }

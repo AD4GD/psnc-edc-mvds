@@ -66,7 +66,8 @@ implements it.
 
 One image serves every data space, and the look comes from configuration. The default is the
 PCSS brand, which follows the visual style of pcss.pl: the PCSS logo, Open Sans, #0067A4 for
-headings and buttons, pill-shaped buttons and a light grey footer. The `brand` block of
+headings and buttons, pill-shaped buttons, a dark rounded banner on the home page and a light grey
+footer. Tables, status chips and callouts follow the PCSS Trust Framework site. The `brand` block of
 `public/app.config.json` selects another brand and overrides any of its fields:
 
 ```json
@@ -86,7 +87,7 @@ headings and buttons, pill-shaped buttons and a light grey footer. The `brand` b
 | --- | --- |
 | `id` | the brand preset in `public/brand/<id>/brand.json`: `pcss` (default), `ceads`, `sage` |
 | `scheme` | the colour scheme, defined in `src/config/brand.ts`: `pcss`, `ceads`, `sage` |
-| `colors` | single colour tokens over the scheme: `primary`, `primaryHover`, `primarySoft`, `onPrimary`, `link`, `heading`, `text`, `muted`, `background`, `surface`, `surfaceAlt`, `border` |
+| `colors` | single colour tokens over the scheme: `primary`, `primaryHover`, `primarySoft`, `onPrimary`, `link`, `heading`, `text`, `muted`, `background`, `surface`, `surfaceAlt`, `border`, `hero` (the dark banner of the home page) |
 | `logo`, `logoShape` | the logo in the top bar; `wordmark` is a wide logo that carries the name, `mark` a square emblem shown next to `name` |
 | `name`, `subtitle`, `documentTitle`, `favicon` | the texts of the top bar and the browser tab, and the tab icon |
 | `landingHtml` | the HTML shown at the top of the home page (see below) |
@@ -107,16 +108,16 @@ uses the same ids for its own branding.
 ### Landing page
 
 The home page shows the HTML at `landingHtml`. The part before a `<!-- more -->` line fills the
-masthead, on the light band next to the figures of the data space; the part after it follows below,
+masthead, the dark banner of the brand colour next to the figures of the data space; the part after it follows below,
 above the admission procedure. Each preset ships one (`public/brand/<id>/landing.html`), and a
 deployment can point `landingHtml` at its own file. `{{dataSpaceName}}`, `{{dataSpaceId}}` and `{{profileVersion}}` are replaced with
 the values of the profile. The HTML is reduced to markup before it is shown: scripts, `<style>`
 elements, forms, frames and event handlers are removed. Links that start with `/` stay inside the
 portal.
 
-The masthead holds a heading, a lead paragraph and one call to action; the part below is a panel
-of columns with a line icon over each heading, as the pillars on pcss.pl. The classes are in
+The masthead holds a heading, a lead paragraph and the calls to action; the part below is a panel
+of columns with a line icon before each heading. The classes are in
 `src/styles/landing.css`: `lp-title`, `lp-lead` and `lp-actions` for the masthead; `lp-pillars`
 with an `h2`, `lp-columns` and an `h3` holding a Material Icons Outlined `span` for the panel;
-`lp-links` for a list of links; and the portal's buttons (`btn btn-primary btn-cta` for the call to
-action).
+`lp-links` for a list of links; and the portal's buttons (`btn btn-primary btn-cta` and
+`btn btn-secondary btn-cta` for the calls to action).

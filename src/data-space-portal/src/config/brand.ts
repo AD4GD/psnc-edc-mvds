@@ -10,31 +10,33 @@ export interface ThemeColors {
   muted: string;
   background: string;
   surface: string;
+  /** Table headers, hovered rows and quiet panels. */
   surfaceAlt: string;
   border: string;
-  /** The light band behind page titles and the home masthead. */
-  band: string;
+  /** The dark panel of the home page masthead, under white text. */
+  hero: string;
 }
 
 export type SchemeId = "pcss" | "ceads" | "sage";
 
-// PCSS follows pcss.pl: #0067A4 for headings and buttons, light blue bands, a light grey footer. The other schemes
-// darken their brand greens until white text on them stays readable.
+// PCSS takes #0067A4 (headings and buttons) from pcss.pl and the deep logo blue, the tint and the
+// rules from the PCSS Trust Framework site. The other schemes darken their brand greens until white
+// text on them stays readable.
 export const SCHEMES: Record<SchemeId, ThemeColors> = {
   pcss: {
     primary: "#0067a4",
-    primaryHover: "#00548a",
-    primarySoft: "#e6f0f7",
+    primaryHover: "#00558a",
+    primarySoft: "#e7f1f8",
     onPrimary: "#ffffff",
     link: "#0067a4",
     heading: "#0067a4",
-    text: "#1d1f22",
-    muted: "#5b6573",
-    background: "#f3f6f9",
+    text: "#1b2430",
+    muted: "#4d5b6e",
+    background: "#f4f7fb",
     surface: "#ffffff",
-    surfaceAlt: "#eaeaec",
-    band: "#e2f1fd",
-    border: "#dde2e8",
+    surfaceAlt: "#f4f7fb",
+    border: "#dfe5ee",
+    hero: "#01387d",
   },
   ceads: {
     primary: "#2b7a3b",
@@ -44,12 +46,12 @@ export const SCHEMES: Record<SchemeId, ThemeColors> = {
     link: "#1f6e33",
     heading: "#1f6e33",
     text: "#1c2420",
-    muted: "#59695f",
-    background: "#f3f6f3",
+    muted: "#4f5f55",
+    background: "#f4f7f4",
     surface: "#ffffff",
-    surfaceAlt: "#e5ece6",
-    band: "#e4f1e6",
-    border: "#d8e2da",
+    surfaceAlt: "#f4f7f4",
+    border: "#dbe5dd",
+    hero: "#1d4f28",
   },
   sage: {
     primary: "#0f7b5f",
@@ -59,12 +61,12 @@ export const SCHEMES: Record<SchemeId, ThemeColors> = {
     link: "#0c6650",
     heading: "#0c6650",
     text: "#1b2622",
-    muted: "#56685f",
-    background: "#f2f6f4",
+    muted: "#4e6159",
+    background: "#f3f7f5",
     surface: "#ffffff",
-    surfaceAlt: "#e2ebe7",
-    band: "#ddf0e7",
-    border: "#d6e2dc",
+    surfaceAlt: "#f3f7f5",
+    border: "#d8e4de",
+    hero: "#0b4a3b",
   },
 };
 

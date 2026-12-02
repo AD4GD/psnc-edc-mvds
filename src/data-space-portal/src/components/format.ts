@@ -14,6 +14,7 @@ import type {
   MeasureType,
   OnboardingStage,
   ParticipantStatus,
+  RegisteredDataChange,
   RequestedRole,
   TimingValue,
 } from "../api/types";
@@ -218,4 +219,35 @@ export function timingText(t: TimingValue): string {
 
 export function shortDid(did: string): string {
   return did.length > 48 ? `${did.slice(0, 30)}…${did.slice(-14)}` : did;
+}
+
+export interface ChangeRow<T> {
+  key: string;
+  request: T;
+  field: string;
+  value: string;
+  previous: string;
+  /** The first row of its request, which carries the request's actions. */
+  first: boolean;
+}
+
+const CHANGE_FIELDS: { key: keyof RegisteredDataChange; label: string; text: (c: RegisteredDataChange) => string }[] = [
+  { key: "legalName", label: "Legal name", text: (c) => c.legalName ?? "—" },
+  { key: "legalIdentifier", label: "Legal identifier", text: (c) => (c.legalIdentifier ? identifierText(c.legalIdentifier) : "—") },
+  { key: "country", label: "Country", text: (c) => (c.country ? countryName(c.country) : "—") },
+  { key: "did", label: "DID", text: (c) => c.did ?? "—" },
+];
+
+/** One row per field a change request touches, so a table shows one value per column. */
+export function changeRows<T extends { id: string; changes: RegisteredDataChange; previous: RegisteredDataChange }>(requests: T[]): ChangeRow<T>[] {
+  return requests.flatMap((request) =>
+    CHANGE_FIELDS.filter((f) => request.changes[f.key] !== undefined).map((f, i) => ({
+      key: `${request.id}-${f.key}`,
+      request,
+      field: f.label,
+      value: f.text(request.changes),
+      previous: f.text(request.previous),
+      first: i === 0,
+    })),
+  );
 }

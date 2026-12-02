@@ -17,7 +17,7 @@ export function AuthorityParticipantsPage() {
 
   return (
     <div className="page ptf-wide">
-      <PageHeader title="Participants" subtitle="Admitted participants, their status and the measures applied to them." section="3.5, 3.7" />
+      <PageHeader title="Participants" subtitle="Admitted participants, their status and the measures applied to them." />
       <div className="ptf-filters">
         <input className="ptf-input" placeholder="Search by name, DID or identifier" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="ptf-input" value={status} onChange={(e) => setStatus(e.target.value as "" | ParticipantStatus)}>
@@ -38,27 +38,13 @@ export function AuthorityParticipantsPage() {
               onRowClick={(p) => navigate(`/authority/participants/${p.id}`)}
               empty="No participant matches the filter."
               columns={[
-                {
-                  header: "Participant",
-                  cell: (p) => (
-                    <>
-                      {p.legalName}
-                      <span className="ptf-cell-sub">{p.did ? <Mono>{p.did}</Mono> : "No DID yet"}</span>
-                    </>
-                  ),
-                },
+                { header: "Participant", cell: (p) => p.legalName },
+                { header: "DID", cell: (p) => (p.did ? <Mono>{p.did}</Mono> : "—") },
                 { header: "Country", cell: (p) => countryName(p.country) },
+                { header: "Type", cell: (p) => ENTITY_LABELS[p.entityType] },
                 {
-                  header: "Type",
-                  cell: (p) => {
-                    const roles = p.appointments.filter((a) => a.status === "active").map((a) => roleLabel(a.role));
-                    return (
-                      <>
-                        {ENTITY_LABELS[p.entityType]}
-                        {roles.length > 0 && <span className="ptf-cell-sub">{roles.join(", ")}</span>}
-                      </>
-                    );
-                  },
+                  header: "Appointed roles",
+                  cell: (p) => p.appointments.filter((a) => a.status === "active").map((a) => roleLabel(a.role)).join(", ") || "—",
                 },
                 { header: "Community", cell: (p) => p.memberOf?.name ?? "—" },
                 { header: "Assurance", cell: (p) => p.assuranceLevel },

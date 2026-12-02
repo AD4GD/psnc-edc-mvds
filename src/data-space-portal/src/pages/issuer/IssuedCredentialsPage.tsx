@@ -37,7 +37,6 @@ export function IssuedCredentialsPage() {
       <PageHeader
         title="Issued credentials"
         subtitle="Credentials issued by your issuer service, with their entries in the status lists. Revocation is permanent; a suspension can be lifted."
-        section="10.6"
       />
       <p className="ptf-muted">
         Update the status list within <Timing value={profile.timing.statusUpdate} /> of a decision, and within <Timing value={profile.timing.emergencySuspension} /> of an
@@ -74,20 +73,13 @@ export function IssuedCredentialsPage() {
               onRowClick={setViewing}
               empty="No credential matches the filter."
               columns={[
-                {
-                  header: "Holder",
-                  cell: (c) => (
-                    <>
-                      {c.holderName}
-                      <span className="ptf-cell-sub">
-                        <Mono>{c.holderDid}</Mono>
-                      </span>
-                    </>
-                  ),
-                },
+                { header: "Holder", cell: (c) => c.holderName },
+                { header: "Holder DID", cell: (c) => <Mono>{c.holderDid}</Mono> },
                 { header: "Type", cell: (c) => c.type },
-                { header: "Valid", cell: (c) => `${formatDate(c.validFrom)} – ${formatDate(c.validUntil)}` },
-                { header: "Status", cell: (c) => <><CredentialStatusBadge credential={c} />{c.statusReason && <span className="ptf-cell-sub">{c.statusReason}</span>}</> },
+                { header: "Valid from", cell: (c) => formatDate(c.validFrom) },
+                { header: "Valid until", cell: (c) => formatDate(c.validUntil) },
+                { header: "Status", cell: (c) => <CredentialStatusBadge credential={c} /> },
+                { header: "Reason", cell: (c) => c.statusReason ?? "—" },
                 { header: "Index", cell: (c) => c.statusEntries[0]?.index ?? "—" },
                 {
                   header: "Actions",

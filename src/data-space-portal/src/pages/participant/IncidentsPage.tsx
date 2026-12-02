@@ -34,7 +34,6 @@ export function IncidentsPage() {
       <PageHeader
         title="Security incidents"
         subtitle="Report any security incident that can affect others, such as a compromised key or a breached connector or wallet."
-        section="5.1"
       />
       <Card title="Report an incident">
         <p>

@@ -22,8 +22,12 @@ export function AuthorityIncidentsPage() {
     <div className="page ptf-wide">
       <PageHeader
         title="Security incidents"
-        subtitle="The governing authority informs the affected participants, decides on any suspension and closes each incident with a brief written report."
-        section="5.1"
+        subtitle={
+          <>
+            Participants report an incident within <Timing value={profile.timing.incidentReporting} /> of becoming aware of it. The governing authority informs
+            the affected participants, decides on any suspension and closes each incident with a brief written report.
+          </>
+        }
       />
       <Card>
         <QueryView query={incidents}>
@@ -35,29 +39,19 @@ export function AuthorityIncidentsPage() {
               columns={[
                 { header: "Participant", cell: (i) => <Link to={`/authority/participants/${i.participantId}`}>{i.participantName}</Link> },
                 { header: "Category", cell: (i) => INCIDENT_LABELS[i.category] },
-                { header: "Description", cell: (i) => <>{i.description}{i.affectsOthers && <span className="ptf-cell-sub">Can affect other participants</span>}</> },
+                { header: "Description", cell: (i) => i.description },
+                { header: "Affects others", cell: (i) => (i.affectsOthers ? "Yes" : "No") },
+                { header: "Reported", cell: (i) => formatDateTime(i.reportedAt) },
                 {
-                  header: "Reported",
-                  cell: (i) => (
-                    <>
-                      {formatDateTime(i.reportedAt)}
-                      {late(i, profile.timing.incidentReporting.value) && (
-                        <span className="ptf-cell-sub">
-                          <Badge tone="danger">Later than <Timing value={profile.timing.incidentReporting} /></Badge>
-                        </span>
-                      )}
-                    </>
-                  ),
+                  header: "Reported in time",
+                  cell: (i) => (late(i, profile.timing.incidentReporting.value) ? <Badge tone="danger">No</Badge> : "Yes"),
                 },
+                { header: "Status", cell: (i) => (i.status === "closed" ? <Badge>Closed</Badge> : <Badge tone="warning">Reported</Badge>) },
+                { header: "Report", cell: (i) => i.report ?? "—" },
                 {
-                  header: "Status",
+                  header: "Actions",
                   cell: (i) =>
-                    i.status === "closed" ? (
-                      <>
-                        <Badge>Closed</Badge>
-                        <span className="ptf-cell-sub">{i.report}</span>
-                      </>
-                    ) : (
+                    i.status !== "closed" && (
                       <button className="btn btn-secondary btn-sm" onClick={() => setClosing(i)}>
                         Close with a report
                       </button>

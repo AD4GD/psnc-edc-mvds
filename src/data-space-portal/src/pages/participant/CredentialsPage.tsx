@@ -24,7 +24,6 @@ export function CredentialsPage() {
       <PageHeader
         title="Credentials"
         subtitle="The credentials issued to your wallet and their status as published in the issuers' status lists. A credential is never modified: a change of registered data or a renewal produces a new one."
-        section="10.1, 10.4, 10.6"
       />
       <p className="ptf-muted">
         A MembershipCredential is valid for at most <Timing value={profile.timing.membershipValidity} />. On renewal, the issuer verifies again that the

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAction, useHub, useQuery } from "../../api/apiContext";
 import type { Delegation, DelegationAction } from "../../api/types";
 import { useMock } from "../../auth/authContext";
+import { delegationScopeColumns } from "../../components/delegationColumns";
 import { dateInputToIso, formatDate, todayPlusDays } from "../../components/format";
 import { Table } from "../../components/Table";
 import { Badge, Card, ErrorText, Field, Mono, Notice, PageHeader, QueryView, Tabs, Timing, type Tone } from "../../components/ui";
@@ -15,14 +16,6 @@ const STATUS_TONES: Record<Delegation["status"], Tone> = {
   revoked: "neutral",
   expired: "neutral",
 };
-
-function scopeText(d: Delegation): string {
-  const providers = d.scope.providers === "any" ? "any provider" : `${d.scope.providers.length} provider(s)`;
-  const data = [d.scope.data.category && `category ${d.scope.data.category}`, d.scope.data.offerings?.length && `${d.scope.data.offerings.length} offering(s)`]
-    .filter(Boolean)
-    .join(", ");
-  return `${d.scope.actions.join(" and ")} · ${data} · ${providers}`;
-}
 
 function RequestForm({ ownId }: { ownId: string }) {
   const hub = useHub();
@@ -165,7 +158,6 @@ export function DelegationsPage() {
       <PageHeader
         title="Delegations"
         subtitle="A delegation allows another participant to obtain data on your behalf. A provider accepts delegates only through the delegatedBy constraint in its policy."
-        section="12.5, delegation module"
       />
       <Tabs
         tabs={[
@@ -186,20 +178,12 @@ export function DelegationsPage() {
                 rowKey={(d) => d.id}
                 empty={tab === "granted" ? "You have not granted a delegation." : "You have not received a delegation."}
                 columns={[
-                  {
-                    header: tab === "granted" ? "Delegate" : "Delegator",
-                    cell: (d) => (
-                      <>
-                        {tab === "granted" ? d.delegateName : d.delegatorName}
-                        <span className="ptf-cell-sub">
-                          <Mono>{tab === "granted" ? d.delegateDid : d.delegatorDid}</Mono>
-                        </span>
-                      </>
-                    ),
-                  },
-                  { header: "Scope", cell: (d) => <>{scopeText(d)}{d.onBehalfOf && <span className="ptf-cell-sub">On behalf of {d.onBehalfOf}</span>}</> },
+                  { header: tab === "granted" ? "Delegate" : "Delegator", cell: (d) => (tab === "granted" ? d.delegateName : d.delegatorName) },
+                  { header: "DID", cell: (d) => <Mono>{tab === "granted" ? d.delegateDid : d.delegatorDid}</Mono> },
+                  ...delegationScopeColumns,
                   { header: "Valid until", cell: (d) => formatDate(d.validUntil) },
-                  { header: "Status", cell: (d) => <><Badge tone={STATUS_TONES[d.status]}>{d.status}</Badge>{d.reason && <span className="ptf-cell-sub">{d.reason}</span>}</> },
+                  { header: "Status", cell: (d) => <Badge tone={STATUS_TONES[d.status]}>{d.status}</Badge> },
+                  { header: "Reason", cell: (d) => d.reason ?? "—" },
                   {
                     header: "",
                     cell: (d) =>

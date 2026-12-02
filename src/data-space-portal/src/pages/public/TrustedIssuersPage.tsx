@@ -13,7 +13,6 @@ export function TrustedIssuersPage() {
       <PageHeader
         title="Trusted issuer list"
         subtitle="A verifier accepts a credential only if its issuer is on this list for that credential type at the time of verification. The governing authority signs the list and publishes it at a stable public URL."
-        section="9.3, 7.3"
       />
       <QueryView query={list}>
         {(til) => (
@@ -24,7 +23,8 @@ export function TrustedIssuersPage() {
                   ["Version", til.version],
                   ["Published", formatDateTime(til.publishedAt)],
                   ["Signed by", <Mono key="s">{til.signedBy}</Mono>],
-                  ["Data space", `${profile.dataSpace.name} (${profile.dataSpace.id})`],
+                  ["Data space", profile.dataSpace.name],
+                  ["Data space ID", profile.dataSpace.id],
                 ]}
               />
             </Card>

@@ -26,7 +26,6 @@ export function CommunityMembersPage() {
       <PageHeader
         title="Members registered through your platform"
         subtitle="Members apply and sign the accession agreement in your platform, which submits them to the issuer through the hub interface. Each member makes offerings and agreements in its own name."
-        section="3.4"
       />
       {!profile.communityRegistration.enabled && <Notice tone="warning">The profile no longer provides for community registration; no new members can be submitted.</Notice>}
       <QueryView query={members}>
@@ -47,15 +46,8 @@ export function CommunityMembersPage() {
                   onRowClick={(m) => navigate(`/community/members/${m.applicationId}`)}
                   empty="No member has been registered through your platform."
                   columns={[
-                    {
-                      header: "Member",
-                      cell: (m) => (
-                        <>
-                          {m.name}
-                          <span className="ptf-cell-sub">{identifierText(m.legalIdentifier)}</span>
-                        </>
-                      ),
-                    },
+                    { header: "Member", cell: (m) => m.name },
+                    { header: "Legal identifier", cell: (m) => identifierText(m.legalIdentifier) },
                     { header: "Type", cell: (m) => ENTITY_LABELS[m.entityType] },
                     { header: "Country", cell: (m) => countryName(m.country) },
                     { header: "Onboarding", cell: (m) => <StageBadge stage={m.stage} /> },

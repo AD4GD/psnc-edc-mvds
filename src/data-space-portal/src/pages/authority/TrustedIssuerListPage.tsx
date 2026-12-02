@@ -79,7 +79,6 @@ export function TrustedIssuerListPage() {
       <PageHeader
         title="Trusted issuer list"
         subtitle="The list follows from the issuer appointments, the recognised external issuers and the recognised data spaces. The governing authority signs and publishes each version."
-        section="9.2, 9.3"
         actions={
           <button className="btn btn-secondary" disabled={!steering} onClick={() => setAdding(true)}>
             Recognise an external issuer

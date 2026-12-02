@@ -159,7 +159,6 @@ export function AppointmentsPage() {
       <PageHeader
         title="Appointments"
         subtitle="Holders of appointed roles and the scope of each appointment. Appointed roles are reviewed at regular intervals."
-        section="1.3, 4.2, 9.2, 11.2"
         actions={
           <button className="btn btn-primary" disabled={!steering} onClick={() => setAppointing(true)}>
             Appoint
@@ -182,27 +181,18 @@ export function AppointmentsPage() {
               columns={[
                 { header: "Role", cell: (a) => <Badge tone="info">{roleLabel(a.role)}</Badge> },
                 { header: "Holder", cell: (a) => <Link to={`/authority/participants/${a.participantId}`}>{a.organisationName}</Link> },
-                {
-                  header: "Scope",
-                  cell: (a) => (
-                    <>
-                      {a.scope.service ?? a.scope.population}
-                      {a.scope.credentialTypes && <span className="ptf-cell-sub">{a.scope.credentialTypes.join(", ")}</span>}
-                      {a.scope.repeatedChecks && <span className="ptf-cell-sub">Issuer repeats: {a.scope.repeatedChecks.map((c) => CHECK_LABELS[c].title.toLowerCase()).join(", ")}</span>}
-                    </>
-                  ),
-                },
-                { header: "Appointed", cell: (a) => `${formatDate(a.appointedAt)} – ${formatDate(a.validUntil)}` },
+                { header: "Scope", cell: (a) => a.scope.service ?? a.scope.population ?? "—" },
+                { header: "Credential types", cell: (a) => a.scope.credentialTypes?.join(", ") ?? "—" },
+                { header: "Checks the issuer repeats", cell: (a) => a.scope.repeatedChecks?.map((c) => CHECK_LABELS[c].title).join(", ") ?? "—" },
+                { header: "Appointed", cell: (a) => formatDate(a.appointedAt) },
+                { header: "Valid until", cell: (a) => formatDate(a.validUntil) },
                 {
                   header: "Next review",
-                  cell: (a) => (
-                    <>
-                      {formatDate(a.nextReviewAt)}
-                      {a.status === "active" && daysUntil(a.nextReviewAt) <= 60 && <span className="ptf-cell-sub"><Badge tone="warning">Due soon</Badge></span>}
-                    </>
-                  ),
+                  cell: (a) =>
+                    a.status === "active" && daysUntil(a.nextReviewAt) <= 60 ? <Badge tone="warning">{formatDate(a.nextReviewAt)}</Badge> : formatDate(a.nextReviewAt),
                 },
-                { header: "Status", cell: (a) => <><AppointmentBadge status={a.status} />{a.statusReason && <span className="ptf-cell-sub">{a.statusReason}</span>}</> },
+                { header: "Status", cell: (a) => <AppointmentBadge status={a.status} /> },
+                { header: "Reason", cell: (a) => a.statusReason ?? "—" },
                 {
                   header: "Actions",
                   cell: (a) =>

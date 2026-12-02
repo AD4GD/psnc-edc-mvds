@@ -79,24 +79,36 @@ function RecordDialog({ app, check, onClose }: { app: Application; check: Admiss
           </div>
           <ErrorText error={lookup.error} />
           {registry && (
-            <Notice tone={registry.found ? "success" : "danger"} title={registry.found ? "Entry found" : "No entry found"}>
-              {registry.register} · {formatDateTime(registry.checkedAt)}
-              {registry.found && (
-                <>
-                  <br />
-                  Registered name: {registry.registeredName} · status {registry.status}
-                  {registry.representatives && <> · representatives: {registry.representatives.join(", ")}</>}
-                </>
-              )}
-            </Notice>
+            <>
+              <Notice tone={registry.found ? "success" : "danger"} title={registry.found ? "Entry found" : "No entry found"} />
+              <KeyValues
+                rows={[
+                  ["Register", registry.register],
+                  ["Checked", formatDateTime(registry.checkedAt)],
+                  ...(registry.found
+                    ? ([
+                        ["Registered name", registry.registeredName ?? "—"],
+                        ["Status", registry.status ?? "—"],
+                        ["Representatives", registry.representatives?.join(", ") ?? "—"],
+                      ] as [string, string][])
+                    : []),
+                ]}
+              />
+            </>
           )}
         </Card>
       )}
       {check.id === "authorisation" && (
-        <p className="ptf-muted">
-          Contact: {app.applicant.contact.name} · {app.applicant.contact.email}
-          {app.applicant.website && <> · website {app.applicant.website}</>}. Compare the email domain with the applicant's domain.
-        </p>
+        <>
+          <KeyValues
+            rows={[
+              ["Contact person", app.applicant.contact.name],
+              ["Contact email", app.applicant.contact.email],
+              ["Website", app.applicant.website ?? "—"],
+            ]}
+          />
+          <p className="ptf-muted">Compare the email domain with the applicant's domain.</p>
+        </>
       )}
       {check.id === "agreement" && app.requiredAssurance === "substantial" && (
         <p className="ptf-muted">Substantial assurance: verify the qualified electronic signature on the uploaded agreement, or the representative's authority in the register.</p>
@@ -126,7 +138,7 @@ export function VerificationPage() {
       <QueryView query={app}>
         {(a) => (
           <>
-            <PageHeader title={a.applicant.legalName} subtitle={`Application ${a.reference}`} back={{ to: "/issuer/verification", label: "Verification" }} section="3.2" />
+            <PageHeader title={a.applicant.legalName} subtitle={`Application ${a.reference}`} back={{ to: "/issuer/verification", label: "Verification" }} />
             {a.source.kind === "community" && (
               <Notice>
                 Submitted by {a.source.communityName}, which confirmed the admission checks. The issuer relies on the confirmation and repeats only the checks the

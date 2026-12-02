@@ -33,7 +33,6 @@ export function CommunityInterfacePage() {
       <PageHeader
         title="Platform interface"
         subtitle="Your platform submits the applications of its members and the signed agreements to the issuer through this interface, and receives the result to show to the member."
-        section="3.4"
       />
       <QueryView query={info}>
         {(i) => (

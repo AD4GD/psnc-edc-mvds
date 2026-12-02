@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useAction, useHub } from "../../api/apiContext";
 import type { Participant } from "../../api/types";
-import { CONFORMANCE_LABELS, formatDateTime } from "../../components/format";
-import { Card, ErrorText, Field, KeyValues, Mono, Notice, PageHeader, QueryView } from "../../components/ui";
+import { ConformanceChecks } from "../../components/Conformance";
+import { Card, Empty, ErrorText, Field, KeyValues, Mono, Notice, PageHeader, QueryView } from "../../components/ui";
 import { useOwnParticipant } from "./useOwnParticipant";
 
 function EndpointsForm({ p }: { p: Participant }) {
@@ -39,7 +39,7 @@ export function ConnectorPage() {
 
   return (
     <div className="page ptf-wide">
-      <PageHeader title="Connector" subtitle="Your DID, connector and wallet, operated by you or by a hosting provider." section="9.1, 9.5, 11.1" />
+      <PageHeader title="Connector" subtitle="Your DID, connector and wallet, operated by you or by a hosting provider." />
       <QueryView query={participant}>
         {(p) => (
           <>
@@ -68,26 +68,21 @@ export function ConnectorPage() {
                 <EndpointsForm p={p} />
               )}
             </div>
-            <Card title="Conformance test" className="ptf-spaced" tone={p.lastConformance && !p.lastConformance.passed ? "danger" : undefined}>
-              <p>The test is repeated at each credential renewal and after each major change; the governing authority may test you at any time.</p>
-              {p.lastConformance ? (
-                <KeyValues
-                  rows={[
-                    ["Last run", `${formatDateTime(p.lastConformance.ranAt)} · ${p.lastConformance.passed ? "passed" : "failed"}`],
-                    ...p.lastConformance.checks.map(
-                      (c) => [CONFORMANCE_LABELS[c.id], `${c.passed ? "✓" : "✕"} ${c.detail}`] as [string, string],
-                    ),
-                  ]}
-                />
-              ) : (
-                <p>The test has not been run.</p>
-              )}
-              <ErrorText error={test.error} />
-              <div style={{ marginTop: 12 }}>
-                <button className="btn btn-secondary" disabled={test.busy} onClick={() => test.run(() => hub.runConformanceTest(p.id))}>
-                  {test.busy ? "Testing…" : "Run the test"}
+            <Card
+              title="Conformance test"
+              className="ptf-spaced"
+              tone={p.lastConformance && !p.lastConformance.passed ? "danger" : undefined}
+              actions={
+                <button className="btn btn-secondary btn-sm" disabled={test.busy} onClick={() => test.run(() => hub.runConformanceTest(p.id))}>
+                  {test.busy ? "Testing…" : p.lastConformance ? "Run again" : "Run the test"}
                 </button>
-              </div>
+              }
+            >
+              <p className="ptf-muted">
+                The test is repeated at each credential renewal and after each major change; the governing authority may test you at any time.
+              </p>
+              {p.lastConformance ? <ConformanceChecks result={p.lastConformance} /> : <Empty>The test has not been run.</Empty>}
+              <ErrorText error={test.error} />
             </Card>
           </>
         )}

@@ -5,7 +5,7 @@ import type { Application, OnboardingStage } from "../../api/types";
 import { DeadlineBadge, SourceBadge, StageBadge } from "../../components/badges";
 import { formatDate } from "../../components/format";
 import { Table } from "../../components/Table";
-import { Badge, Card, PageHeader, QueryView, Tabs } from "../../components/ui";
+import { Badge, Card, Mono, PageHeader, QueryView, Tabs } from "../../components/ui";
 
 type Tab = "decision" | "verification" | "incomplete" | "onboarding" | "decided" | "all";
 
@@ -30,7 +30,6 @@ export function AuthorityApplicationsPage() {
       <PageHeader
         title="Applications"
         subtitle="The admission function approves or rejects each application after the issuer's verification, and states the reason for any rejection."
-        section="3.2, 3.3"
       />
       <Tabs<Tab>
         tabs={[
@@ -61,15 +60,8 @@ export function AuthorityApplicationsPage() {
               onRowClick={(a) => navigate(`/authority/applications/${a.id}`)}
               empty="No application in this view."
               columns={[
-                {
-                  header: "Applicant",
-                  cell: (a) => (
-                    <>
-                      {a.applicant.legalName}
-                      <span className="ptf-cell-sub">{a.reference}</span>
-                    </>
-                  ),
-                },
+                { header: "Reference", cell: (a) => <Mono>{a.reference}</Mono> },
+                { header: "Applicant", cell: (a) => a.applicant.legalName },
                 { header: "Source", cell: (a) => <SourceBadge app={a} /> },
                 { header: "Assurance", cell: (a) => <Badge tone={a.requiredAssurance === "substantial" ? "warning" : "neutral"}>{a.requiredAssurance}</Badge> },
                 {
@@ -82,10 +74,9 @@ export function AuthorityApplicationsPage() {
                 },
                 { header: "Stage", cell: (a) => <StageBadge stage={a.stage} /> },
                 { header: "Submitted", cell: (a) => formatDate(a.submittedAt) },
-                {
-                  header: "Decision due",
-                  cell: (a) => (a.decisionDueAt && !a.decision ? <DeadlineBadge due={a.decisionDueAt} /> : a.decision ? formatDate(a.decision.decidedAt) : "—"),
-                },
+                { header: "Decision due", cell: (a) => (a.decisionDueAt && !a.decision ? formatDate(a.decisionDueAt) : "—") },
+                { header: "Time left", cell: (a) => (a.decisionDueAt && !a.decision ? <DeadlineBadge due={a.decisionDueAt} /> : "—") },
+                { header: "Decided", cell: (a) => (a.decision ? formatDate(a.decision.decidedAt) : "—") },
               ]}
             />
           )}

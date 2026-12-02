@@ -10,11 +10,11 @@ import {
   countryName,
   dateInputToIso,
   formatDate,
-  formatDateTime,
   identifierText,
   roleLabel,
   todayPlusDays,
 } from "../../components/format";
+import { ConformanceStatus } from "../../components/Conformance";
 import { MeasureDetail } from "../../components/MeasureDetail";
 import { Table } from "../../components/Table";
 import { Card, Empty, ErrorText, Field, KeyValues, Modal, Mono, PageHeader, QueryView, Timing } from "../../components/ui";
@@ -103,7 +103,6 @@ export function AuthorityParticipantPage() {
               <PageHeader
                 title={p.legalName}
                 back={{ to: "/authority/participants", label: "Participants" }}
-                section="3.7"
                 status={<ParticipantStatusBadge status={p.status} />}
                 actions={
                   <>
@@ -140,15 +139,17 @@ export function AuthorityParticipantPage() {
                   <KeyValues
                     rows={[
                       ["DID", p.did ? <Mono key="d">{p.did}</Mono> : "—"],
-                      ["Type", ENTITY_LABELS[p.entityType] + (p.publicAdministration ? ", public administration" : "")],
+                      ["Type", ENTITY_LABELS[p.entityType]],
+                      ["Public administration", p.publicAdministration ? "Yes" : "No"],
                       ["Legal identifier", identifierText(p.legalIdentifier)],
                       ["Country", countryName(p.country)],
                       ["Assurance level", p.assuranceLevel],
-                      ["Contact", `${p.contact.name} · ${p.contact.email}`],
+                      ["Contact person", p.contact.name],
+                      ["Contact email", p.contact.email],
                       ["Community", p.memberOf?.name ?? "—"],
                       ["Admitted", formatDate(p.admittedAt)],
                       ["Application", <Link key="a" to={`/authority/applications/${p.applicationId}`}>Open</Link>],
-                      ...(p.withdrawal ? [["Withdrawal", `Takes effect ${formatDate(p.withdrawal.effectiveAt)}`] as [string, string]] : []),
+                      ...(p.withdrawal ? [["Withdrawal takes effect", formatDate(p.withdrawal.effectiveAt)] as [string, string]] : []),
                     ]}
                   />
                 </Card>
@@ -158,11 +159,8 @@ export function AuthorityParticipantPage() {
                       ["Operated by", p.hosting ? p.hosting.providerName : "The participant"],
                       ["DSP endpoint", p.connector ? <Mono key="e">{p.connector.dspEndpoint}</Mono> : "—"],
                       ["Credential service", p.connector ? <Mono key="c">{p.connector.credentialService}</Mono> : "—"],
-                      ["Listed in directory", p.listedSince ? `Since ${formatDate(p.listedSince)}` : "No"],
-                      [
-                        "Conformance test",
-                        p.lastConformance ? `${p.lastConformance.passed ? "Passed" : "Failed"}, ${formatDateTime(p.lastConformance.ranAt)}` : "Not run",
-                      ],
+                      ["Listed in directory since", p.listedSince ? formatDate(p.listedSince) : "Not listed"],
+                      ["Conformance test", <ConformanceStatus key="c" result={p.lastConformance} />],
                     ]}
                   />
                 </Card>
@@ -177,9 +175,11 @@ export function AuthorityParticipantPage() {
                       onRowClick={(m) => setParams({ measure: m.id })}
                       empty="No measure has been applied."
                       columns={[
-                        { header: "Measure", cell: (m) => <MeasureBadge measure={m} /> },
+                        { header: "Measure", cell: (m) => MEASURE_LABELS[m.type] },
+                        { header: "State", cell: (m) => <MeasureBadge measure={m} /> },
                         { header: "Breach", cell: (m) => m.breach },
-                        { header: "Created", cell: (m) => `${formatDate(m.createdAt)} · ${m.createdBy}` },
+                        { header: "Created", cell: (m) => formatDate(m.createdAt) },
+                        { header: "Created by", cell: (m) => m.createdBy },
                         { header: "Appeal", cell: (m) => (m.appeal ? (m.appeal.outcome ?? "pending") : "—") },
                       ]}
                     />
@@ -197,8 +197,10 @@ export function AuthorityParticipantPage() {
                       columns={[
                         { header: "Type", cell: (c) => c.type },
                         { header: "Issuer", cell: (c) => c.issuerName },
-                        { header: "Valid", cell: (c) => `${formatDate(c.validFrom)} – ${formatDate(c.validUntil)}` },
-                        { header: "Status", cell: (c) => <><CredentialStatusBadge credential={c} />{c.statusReason && <span className="ptf-cell-sub">{c.statusReason}</span>}</> },
+                        { header: "Valid from", cell: (c) => formatDate(c.validFrom) },
+                        { header: "Valid until", cell: (c) => formatDate(c.validUntil) },
+                        { header: "Status", cell: (c) => <CredentialStatusBadge credential={c} /> },
+                        { header: "Reason", cell: (c) => c.statusReason ?? "—" },
                       ]}
                     />
                   )}

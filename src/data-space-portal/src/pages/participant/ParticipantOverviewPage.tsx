@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAction, useHub, useQuery } from "../../api/apiContext";
 import type { Appointment, Credential } from "../../api/types";
 import { AppointmentBadge, CredentialStatusBadge, DeadlineBadge, MeasureBadge, ParticipantStatusBadge } from "../../components/badges";
@@ -9,15 +9,17 @@ import {
   countryName,
   credentialDisplayStatus,
   formatDate,
-  formatDateTime,
   identifierText,
   roleLabel,
 } from "../../components/format";
+import { ConformanceStatus } from "../../components/Conformance";
+import { Table } from "../../components/Table";
 import { Card, Empty, KeyValues, Mono, Notice, PageHeader, QueryView, ReasonDialog } from "../../components/ui";
 import { useOwnParticipant } from "./useOwnParticipant";
 
 export function ParticipantOverviewPage() {
   const { id, participant } = useOwnParticipant();
+  const navigate = useNavigate();
   const measures = useQuery((hub) => hub.listMeasures({ participantId: id }), [id]);
   const credentials = useQuery((hub) => hub.listCredentials({ holderId: id }), [id]);
   const changes = useQuery((hub) => hub.listChangeRequests({ participantId: id, status: "pending" }), [id]);
@@ -35,7 +37,7 @@ export function ParticipantOverviewPage() {
       <QueryView query={participant}>
         {(p) => (
           <>
-            <PageHeader title={p.legalName} status={<ParticipantStatusBadge status={p.status} />} section="3.5" />
+            <PageHeader title={p.legalName} status={<ParticipantStatusBadge status={p.status} />} />
 
             {openMeasures.map((m) => (
               <Notice key={m.id} tone={m.type === "warning" ? "warning" : "danger"} title={`${MEASURE_LABELS[m.type]}: ${m.breach}`}>
@@ -63,13 +65,14 @@ export function ParticipantOverviewPage() {
                 <KeyValues
                   rows={[
                     ["DID", p.did ? <Mono key="d">{p.did}</Mono> : "—"],
-                    ["Type", ENTITY_LABELS[p.entityType] + (p.publicAdministration ? ", public administration" : "")],
+                    ["Type", ENTITY_LABELS[p.entityType]],
+                    ["Public administration", p.publicAdministration ? "Yes" : "No"],
                     ["Legal identifier", identifierText(p.legalIdentifier)],
                     ["Country", countryName(p.country)],
                     ["Assurance level", p.assuranceLevel],
                     ["Community", p.memberOf?.name ?? "—"],
                     ["Admitted", formatDate(p.admittedAt)],
-                    ["Listed in the directory", p.listedSince ? `Since ${formatDate(p.listedSince)}` : "No"],
+                    ["Listed in the directory since", p.listedSince ? formatDate(p.listedSince) : "Not listed"],
                   ]}
                 />
               </Card>
@@ -93,10 +96,7 @@ export function ParticipantOverviewPage() {
                     rows={[
                       ["Operated by", p.hosting ? p.hosting.providerName : "The participant"],
                       ["DSP endpoint", p.connector ? <Mono key="e">{p.connector.dspEndpoint}</Mono> : "—"],
-                      [
-                        "Conformance test",
-                        p.lastConformance ? `${p.lastConformance.passed ? "Passed" : "Failed"}, ${formatDateTime(p.lastConformance.ranAt)}` : "Not run",
-                      ],
+                      ["Conformance test", <ConformanceStatus key="c" result={p.lastConformance} />],
                     ]}
                   />
                 </Card>
@@ -107,59 +107,49 @@ export function ParticipantOverviewPage() {
               {p.appointments.length === 0 ? (
                 <Empty>The participant holds no appointed role.</Empty>
               ) : (
-                <div className="ptf-stack">
-                  {p.appointments.map((a) => (
-                    <div key={a.id} className="ptf-check-item">
-                      <div className="ptf-check-head">
-                        <div>
-                          <div className="ptf-check-title">{roleLabel(a.role)}</div>
-                          <div className="ptf-check-required">
-                            {a.scope.service ?? a.scope.population}
-                            {a.scope.credentialTypes && ` · ${a.scope.credentialTypes.join(", ")}`} · until {formatDate(a.validUntil)}
-                            {a.statusReason && ` · ${a.statusReason}`}
-                          </div>
-                        </div>
-                        <div className="ptf-badges">
-                          <AppointmentBadge status={a.status} />
-                          {a.status !== "ended" && (
-                            <button className="btn btn-secondary btn-sm" onClick={() => setRelinquishing(a)}>
-                              Relinquish
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <Table
+                  rows={p.appointments}
+                  rowKey={(a) => a.id}
+                  columns={[
+                    { header: "Role", cell: (a) => roleLabel(a.role) },
+                    { header: "Scope", cell: (a) => a.scope.service ?? a.scope.population ?? "—" },
+                    { header: "Credential types", cell: (a) => a.scope.credentialTypes?.join(", ") ?? "—" },
+                    { header: "Valid until", cell: (a) => formatDate(a.validUntil) },
+                    { header: "Status", cell: (a) => <AppointmentBadge status={a.status} /> },
+                    { header: "Reason", cell: (a) => a.statusReason ?? "—" },
+                    {
+                      header: "Actions",
+                      cell: (a) =>
+                        a.status !== "ended" && (
+                          <button className="btn btn-secondary btn-sm" onClick={() => setRelinquishing(a)}>
+                            Relinquish
+                          </button>
+                        ),
+                    },
+                  ]}
+                />
               )}
             </Card>
 
             <Card title="Measures">
               <QueryView query={measures}>
-                {(list) =>
-                  list.length === 0 ? (
-                    <Empty>No warning, suspension or exclusion has been applied.</Empty>
-                  ) : (
-                    <div className="ptf-stack">
-                      {list.map((m) => (
-                        <Link key={m.id} to={`/participant/measures/${m.id}`} className="ptf-check-item" style={{ display: "block", color: "inherit" }}>
-                          <div className="ptf-check-head">
-                            <div>
-                              <div className="ptf-check-title">{m.breach}</div>
-                              <div className="ptf-check-required">
-                                {formatDate(m.createdAt)} · {m.createdBy}
-                              </div>
-                            </div>
-                            <span className="ptf-badges">
-                              {m.state === "open" && m.remedyUntil && <DeadlineBadge due={m.remedyUntil} label="Remedy" />}
-                              <MeasureBadge measure={m} />
-                            </span>
-                          </div>
-                        </Link>
-                      ))}
-                    </div>
-                  )
-                }
+                {(list) => (
+                  <Table
+                    rows={list}
+                    rowKey={(m) => m.id}
+                    onRowClick={(m) => navigate(`/participant/measures/${m.id}`)}
+                    empty="No warning, suspension or exclusion has been applied."
+                    columns={[
+                      { header: "Measure", cell: (m) => MEASURE_LABELS[m.type] },
+                      { header: "State", cell: (m) => <MeasureBadge measure={m} /> },
+                      { header: "Breach", cell: (m) => m.breach },
+                      { header: "Created", cell: (m) => formatDate(m.createdAt) },
+                      { header: "Created by", cell: (m) => m.createdBy },
+                      { header: "Remedy by", cell: (m) => formatDate(m.remedyUntil) },
+                      { header: "Time left", cell: (m) => (m.state === "open" && m.remedyUntil ? <DeadlineBadge due={m.remedyUntil} label="Remedy" /> : "—") },
+                    ]}
+                  />
+                )}
               </QueryView>
             </Card>
 

@@ -91,6 +91,8 @@ export interface DataSpaceProfile {
   dataSpace: { id: string; name: string };
   profileVersion: string;
   coreVersion: string;
+  /** Public address of the PCSS Trust Framework documents. */
+  frameworkUrl?: string;
   governingAuthority: string;
   functions: Record<GovernanceFunction, string>;
   representation: string;

@@ -18,7 +18,7 @@ export function WithdrawalPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Withdrawal" subtitle="A participant may withdraw from the data space at any time, with notice." section="3.6" />
+      <PageHeader title="Withdrawal" subtitle="A participant may withdraw from the data space at any time, with notice." />
       <QueryView query={participant}>
         {(p) =>
           p.status === "withdrawing" && p.withdrawal ? (

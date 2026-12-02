@@ -62,12 +62,12 @@ function DataSpaceFigures() {
   return (
     <Figures
       items={[
-        { label: "participants", value: directory.data ? directory.data.total : loading, icon: "groups", to: "/directory" },
-        { label: "countries", value: directory.data ? new Set(entries.map((e) => e.country)).size : loading, icon: "public" },
+        { label: "participants", value: directory.data ? directory.data.total : loading, to: "/directory" },
+        { label: "countries", value: directory.data ? new Set(entries.map((e) => e.country)).size : loading },
         profile.naturalPersons.admitted
-          ? { label: "farmers and other natural persons", value: directory.data ? entries.filter((e) => e.entityType === "naturalPerson").length : loading, icon: "agriculture" }
-          : { label: "communities", value: directory.data ? entries.filter((e) => e.roles.includes("communityRegistration")).length : loading, icon: "diversity_3" },
-        { label: "trusted issuers", value: issuers.data ? issuers.data.issuers.length : loading, icon: "verified", to: "/trusted-issuers" },
+          ? { label: "farmers and other natural persons", value: directory.data ? entries.filter((e) => e.entityType === "naturalPerson").length : loading }
+          : { label: "communities", value: directory.data ? entries.filter((e) => e.roles.includes("communityRegistration")).length : loading },
+        { label: "trusted issuers", value: issuers.data ? issuers.data.issuers.length : loading, to: "/trusted-issuers" },
       ]}
     />
   );
@@ -112,7 +112,7 @@ export function HomePage() {
 
   return (
     <div className="page ptf-wide">
-      <section className="masthead band">
+      <section className="masthead">
         <div className="masthead-grid">
           <div>{landing ? <Html html={landing[0]} /> : <h1 className="lp-title">{profile.dataSpace.name}</h1>}</div>
           <DataSpaceFigures />
@@ -131,7 +131,7 @@ export function HomePage() {
         <ol className="ptf-track">
           {ONBOARDING_STEPS.map((s, i) => (
             <li key={s.stage}>
-              <span className="ptf-track-number">{String(i + 1).padStart(2, "0")}</span>
+              <span className="ptf-track-number">{i + 1}</span>
               <span className="ptf-track-title">{s.title}</span>
               <span className="ptf-track-detail">{s.detail}</span>
             </li>

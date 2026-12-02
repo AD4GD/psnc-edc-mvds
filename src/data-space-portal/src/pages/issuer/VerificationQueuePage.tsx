@@ -5,12 +5,14 @@ import type { Application } from "../../api/types";
 import { DeadlineBadge, SourceBadge, StageBadge } from "../../components/badges";
 import { formatDate } from "../../components/format";
 import { Table } from "../../components/Table";
-import { Badge, Card, PageHeader, QueryView, Tabs } from "../../components/ui";
+import { Badge, Card, Mono, PageHeader, QueryView, Tabs } from "../../components/ui";
 
 function progress(a: Application): string {
   const relevant = a.checks.filter((c) => c.id !== "didControl");
   return `${relevant.filter((c) => c.status === "passed").length} of ${relevant.length} passed`;
 }
+
+const decisionPending = (a: Application) => Boolean(a.decisionDueAt) && ["verification", "decision"].includes(a.stage);
 
 export function VerificationQueuePage() {
   const navigate = useNavigate();
@@ -23,7 +25,6 @@ export function VerificationQueuePage() {
       <PageHeader
         title="Verification"
         subtitle="Verify that the applicant exists, that the person applying may act for it and that it accepted the rules. The fourth check, control of the DID, follows in the set-up step."
-        section="3.2, 3.3 step 2"
       />
       <Tabs
         tabs={[
@@ -43,30 +44,14 @@ export function VerificationQueuePage() {
               onRowClick={(a) => navigate(`/issuer/verification/${a.id}`)}
               empty="No application is waiting."
               columns={[
-                {
-                  header: "Applicant",
-                  cell: (a) => (
-                    <>
-                      {a.applicant.legalName}
-                      <span className="ptf-cell-sub">{a.reference}</span>
-                    </>
-                  ),
-                },
+                { header: "Reference", cell: (a) => <Mono>{a.reference}</Mono> },
+                { header: "Applicant", cell: (a) => a.applicant.legalName },
                 { header: "Source", cell: (a) => <SourceBadge app={a} /> },
                 { header: "Assurance", cell: (a) => <Badge tone={a.requiredAssurance === "substantial" ? "warning" : "neutral"}>{a.requiredAssurance}</Badge> },
                 { header: "Checks", cell: progress },
                 { header: "Stage", cell: (a) => <StageBadge stage={a.stage} /> },
-                {
-                  header: "Decision due",
-                  cell: (a) =>
-                    a.decisionDueAt && ["verification", "decision"].includes(a.stage) ? (
-                      <>
-                        {formatDate(a.decisionDueAt)} <DeadlineBadge due={a.decisionDueAt} />
-                      </>
-                    ) : (
-                      "—"
-                    ),
-                },
+                { header: "Decision due", cell: (a) => (decisionPending(a) ? formatDate(a.decisionDueAt) : "—") },
+                { header: "Time left", cell: (a) => (decisionPending(a) ? <DeadlineBadge due={a.decisionDueAt} /> : "—") },
               ]}
             />
           )}

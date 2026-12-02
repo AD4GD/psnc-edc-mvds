@@ -14,7 +14,6 @@ export function StatusListsPage() {
       <PageHeader
         title="Status lists"
         subtitle="Each credential references a status list published by its issuer, using the Bitstring Status List mechanism. Verifiers may cache a list only for a limited time."
-        section="10.6"
       />
       <Card>
         <QueryView query={lists}>

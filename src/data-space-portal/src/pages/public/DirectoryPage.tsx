@@ -19,8 +19,7 @@ export function DirectoryPage() {
     <div className="page ptf-wide">
       <PageHeader
         title="Participant directory"
-        subtitle="The participants of the data space with their DID, name, country and connector endpoint. The directory supports discovery; membership is proven by the MembershipCredential, not by this list."
-        section="11.1, 7.4"
+        subtitle="The participants of the data space with their DID, name and country. Select a participant to see its connector endpoint."
       />
       <div className="ptf-filters">
         <input className="ptf-input" placeholder="Search by name or DID" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -48,27 +47,11 @@ export function DirectoryPage() {
                 onRowClick={(e) => navigate(`/directory/${e.participantId}`)}
                 empty="No participant matches the filter."
                 columns={[
-                  {
-                    header: "Participant",
-                    cell: (e) => (
-                      <>
-                        {e.name}
-                        <span className="ptf-cell-sub">
-                          <Mono>{e.did}</Mono>
-                        </span>
-                      </>
-                    ),
-                  },
+                  { header: "Participant", cell: (e) => e.name },
+                  { header: "DID", cell: (e) => <Mono>{e.did}</Mono> },
                   { header: "Country", cell: (e) => countryName(e.country) },
-                  {
-                    header: "Type",
-                    cell: (e) => (
-                      <>
-                        {ENTITY_LABELS[e.entityType]}
-                        {e.roles.length > 0 && <span className="ptf-cell-sub">{e.roles.map(roleLabel).join(", ")}</span>}
-                      </>
-                    ),
-                  },
+                  { header: "Type", cell: (e) => ENTITY_LABELS[e.entityType] },
+                  { header: "Roles", cell: (e) => e.roles.map(roleLabel).join(", ") || "—" },
                   { header: "Community", cell: (e) => e.memberOf?.name ?? "—" },
                 ]}
               />

@@ -82,7 +82,7 @@ export function AuthorityApplicationPage() {
       <QueryView query={app}>
         {(a) => (
           <>
-            <PageHeader title={a.applicant.legalName} subtitle={`Application ${a.reference}`} back={{ to: "/authority/applications", label: "Applications" }} section="3.3" />
+            <PageHeader title={a.applicant.legalName} subtitle={`Application ${a.reference}`} back={{ to: "/authority/applications", label: "Applications" }} />
             {a.participantId && a.stage !== "rejected" && (
               <Notice>
                 {a.stage === "active" ? "The applicant is an active participant." : "Approved; the onboarding continues with set-up, issuance and testing."}{" "}

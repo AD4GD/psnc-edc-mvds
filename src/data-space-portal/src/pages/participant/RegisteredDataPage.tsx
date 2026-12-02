@@ -2,20 +2,11 @@ import { useState } from "react";
 import { useAction, useHub, useQuery } from "../../api/apiContext";
 import type { ChangeRequest, LegalIdentifierType, Participant, RegisteredDataChange } from "../../api/types";
 import { RequestBadge } from "../../components/badges";
-import { EU_COUNTRIES, IDENTIFIER_LABELS, countryName, formatDate, identifierText } from "../../components/format";
+import { EU_COUNTRIES, IDENTIFIER_LABELS, changeRows, countryName, formatDate, type ChangeRow } from "../../components/format";
 import { Table } from "../../components/Table";
 import { Card, ErrorText, Field, Notice, PageHeader, QueryView, Timing } from "../../components/ui";
 import { useProfile } from "../../profile/profileContext";
 import { useOwnParticipant } from "./useOwnParticipant";
-
-function describe(change: RegisteredDataChange): string {
-  const parts: string[] = [];
-  if (change.legalName) parts.push(`name: ${change.legalName}`);
-  if (change.legalIdentifier) parts.push(`identifier: ${identifierText(change.legalIdentifier)}`);
-  if (change.country) parts.push(`country: ${countryName(change.country)}`);
-  if (change.did) parts.push(`DID: ${change.did}`);
-  return parts.join("; ");
-}
 
 function ContactForm({ p }: { p: Participant }) {
   const hub = useHub();
@@ -134,7 +125,7 @@ export function RegisteredDataPage() {
 
   return (
     <div className="page ptf-wide">
-      <PageHeader title="Registered data" subtitle="Keep the data the data space holds about you up to date." section="3.5, 10.4" />
+      <PageHeader title="Registered data" subtitle="Keep the data the data space holds about you up to date." />
       <QueryView query={participant}>
         {(p) => (
           <div className="ptf-grid-2">
@@ -146,15 +137,17 @@ export function RegisteredDataPage() {
       <Card title="Changes" className="ptf-spaced">
         <QueryView query={changes}>
           {(list) => (
-            <Table<ChangeRequest>
-              rows={list}
-              rowKey={(c) => c.id}
+            <Table<ChangeRow<ChangeRequest>>
+              rows={changeRows(list)}
+              rowKey={(row) => row.key}
               empty="No change has been reported."
               columns={[
-                { header: "Requested", cell: (c) => formatDate(c.requestedAt) },
-                { header: "Change", cell: (c) => <>{describe(c.changes)}<span className="ptf-cell-sub">Before: {describe(c.previous)}</span></> },
-                { header: "Status", cell: (c) => <RequestBadge status={c.status} /> },
-                { header: "Outcome", cell: (c) => c.reason ?? (c.newCredentialId ? "New MembershipCredential issued" : "—") },
+                { header: "Requested", cell: ({ request }) => formatDate(request.requestedAt) },
+                { header: "Field", cell: (row) => row.field },
+                { header: "New value", cell: (row) => row.value },
+                { header: "Previous value", cell: (row) => row.previous },
+                { header: "Status", cell: ({ request }) => <RequestBadge status={request.status} /> },
+                { header: "Outcome", cell: ({ request }) => request.reason ?? (request.newCredentialId ? "New MembershipCredential issued" : "—") },
               ]}
             />
           )}

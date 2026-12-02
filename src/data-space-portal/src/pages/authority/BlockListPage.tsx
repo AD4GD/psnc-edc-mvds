@@ -28,7 +28,6 @@ export function BlockListPage() {
       <PageHeader
         title="Block list"
         subtitle="The governing authority cannot revoke the credentials of a member of a recognised data space. If such a member breaches the rules, it informs the other governing authority and may block the member's DID."
-        section="7.3"
       />
       <ErrorText error={action.error} />
       <QueryView query={draft}>
