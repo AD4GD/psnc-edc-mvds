@@ -10,8 +10,9 @@ image tags". Read it before touching a release or an MR description. The short f
 
 A release is requested in the MR description and made by the pipeline after the merge: on `develop`,
 or for an older version on its `release/X.Y.x` line. Nobody creates tags by hand; the pipeline
-publishes `vX.Y.Z` (Harbor, DockerHub), moves `latest` (DockerHub, `develop` releases only), then
-creates the annotated tag and the GitLab release with the MR description as notes.
+creates the annotated tag and the GitLab release with the MR description as notes, then publishes
+`vX.Y.Z` (Harbor, DockerHub) and moves `latest` (DockerHub, `develop` releases only). The EGI
+publish for SAGE (`vX.Y.Z-YYYYMMDD`) is a manual job of that pipeline: only the user starts it.
 
 ## Hard rules
 
@@ -64,7 +65,8 @@ Follow the push pipeline of the target branch (`develop` or the line): `Plan rel
 and its child pipeline.
 
 - `Plan release` failed on a malformed section: fix the MR description, retry `Plan release`.
-- A failed publish leaves no tag (the tag is created last); retry the job.
+- The tag and the GitLab release are created first. A failed publish leaves the release without
+  images; retry the job: it copies only what is missing and never replaces a published image.
 - `.gitlab/ci/release.sh status vX.Y.Z` shows the tag, its pipeline and release;
   `release.sh check vX.Y.Z` validates a version. Both are read-only (set `GITLAB_TOKEN` with
   `read_api` for the pipeline checks).
@@ -113,5 +115,5 @@ the pipeline: never run, retry or play a job of it, deploys included.
    "Also released on `develop` as vA.B.C."
 
 After the user merges MR 2, the line's pipeline releases the next `vX.Y.*` patch; `latest` stays with
-`develop`. The user deploys from that pipeline (staging first, then production; the EGI push follows
-SAGE production) and afterwards deploys `develop` to staging again. Never merge a line into `develop`.
+`develop`. The user deploys from that pipeline (staging first, then production) and afterwards
+deploys `develop` to staging again. Never merge a line into `develop`.

@@ -57,8 +57,19 @@ all of them.
 | --- | --- | --- | --- |
 | `commit-<full-sha>` | Harbor | when a build is uploaded or deployed | internal deploys |
 | `vX.Y.Z` | Harbor, DockerHub | release pipeline (`develop` or a `release/X.Y.x` line) | production, release notes |
-| `latest` | DockerHub | release pipeline, `develop` releases only | convenience; never pin production to it |
+| `vX.Y.Z-YYYYMMDD` | EGI | manual job in the release pipeline, UTC date of the publish | SAGE (IM) |
+| `latest` | DockerHub, EGI | release pipeline, `develop` releases only (EGI: when published there) | convenience; never pin production to it |
 | `sha-<short-sha>` | DockerHub | "Manual publish" job only | pin a one-off build |
+
+EGI is the registry SAGE (IM) deploys from, `registry.egi.eu/sage.greendealdata.eu/psnc-<image>`.
+Not every release goes there: the release pipeline has a manual job, "Publish release images to
+EGI", next to the DockerHub publish and with the same checks, that can be started once the tag and
+the GitLab release exist, also later. It adds the publish date (UTC) to the version:
+`v0.14.0-20261203`, and moves `latest` for the newest `develop` release. IM should pin that tag and
+move SAGE to a release by changing it. The copy goes registry to registry (skopeo) from Harbor's
+`commit-<sha>`, so the digest on EGI is the one on DockerHub. A retry, also on a later day, reuses
+the `vX.Y.Z-*` tag already on EGI and changes nothing; if that tag holds another digest, the job
+stops.
 
 A release is requested in the merge request and made by the pipeline that runs after the merge, on
 `develop` or, for an older version, on its release line (see "Fixing an older version"). Nobody
@@ -78,11 +89,16 @@ creates release tags by hand.
 5. The pipeline on `develop` runs `Plan release`, which finds the merged MR, validates the section
    and computes the next version from the newest `vX.Y.Z` tag. Then the `Release` job starts a child
    pipeline that
-   - checks the version is free and newer than every existing release,
-   - publishes `vX.Y.Z` and `latest` to DockerHub and `vX.Y.Z` to Harbor, without rebuilding,
    - creates the annotated tag on the merged commit and the GitLab release (`Deployments > Releases`)
-     with the MR's description as notes.
-   The tag is created last, so a failed publish leaves no tag and the job can be retried.
+     with the MR's description as notes; the tag reserves the version, so no other pipeline can
+     take it,
+   - publishes `vX.Y.Z` and `latest` to DockerHub and `vX.Y.Z` to Harbor, without rebuilding, only
+     for the commit the tag is on; `latest` moves only when no newer release exists,
+   - next to that publish, offers the manual EGI publish (see above).
+   A failed publish leaves the release without (some) images: retry the job. A retry copies only
+   what is missing, and a version already published with another image stops it, because a
+   version never changes its image. If `commit-<sha>` is gone from Harbor, upload it again from a
+   pipeline of that commit (`Build images`, `Upload images`), then retry.
 6. Deploy production with the version tag (`image_tag: v0.11.0` in Kubernetes, `IMAGE_TAG=v0.11.0`
    in Docker). Do not deploy `latest`. The internal CI deploy buttons pin `commit-<sha>`
    automatically; the version tag is for deployments that pull the public images from DockerHub.
@@ -160,10 +176,10 @@ release/0.11.x   v0.11.1 ────────── A' ─── v0.11.2    
 5. Open the MR into `release/0.11.x` with its own `## Release` section: `v: PATCH`, and notes that
    name the `develop` release with the same fix. `MINOR` and `MAJOR` fail on a line.
 6. Merge. The line's pipeline releases `v0.11.2`, numbered from the newest `v0.11.*` tag: published
-   to DockerHub and Harbor, tagged, released. `latest` stays with `develop`. GitLab's Releases page
-   sorts by date, so a line release appears on top.
+   to DockerHub and Harbor (EGI by hand), tagged, released. `latest` stays with `develop`. GitLab's Releases
+   page sorts by date, so a line release appears on top.
 7. Deploy from the same pipeline: staging, then production (the production job needs the staging
-   deploy), and for SAGE the EGI push follows. Then deploy `develop` to staging again.
+   deploy). Then deploy `develop` to staging again.
 
 Never merge a line into `develop`: it holds copies of commits `develop` already has. Once no data
 space runs a line, delete its branch; the tags stay.

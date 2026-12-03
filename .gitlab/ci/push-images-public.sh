@@ -10,12 +10,17 @@ set -euo pipefail
 #   RELEASE_VERSION unset    manual publish: sha-<short-sha> only, then retention
 #
 # The image built and tested on the branch is promoted as is; a missing image
-# fails the job instead of publishing a different build.
+# fails the job instead of publishing a different build. Copies go registry to
+# registry (skopeo), so every registry holds Harbor's digest.
+#
+# A release runs after the Release job has created the tag, and only for that
+# tag's commit. vX.Y.Z is never overwritten with another image; a retry with the
+# same one changes nothing and completes what a failed run left out.
 #
 # Inputs:
 #   RELEASE_VERSION          set by the release pipeline, see .gitlab/ci/plan-release.py
 #   RELEASE_LATEST           set with RELEASE_VERSION: true on develop, false on a
-#                            release/X.Y.x line
+#                            release/X.Y.x line; ignored when a newer release exists
 #   PUBLIC_IMAGES            optional, space separated override of the image list
 #   PUBLIC_IMAGE_KEEP        optional, default 5 - how many sha-<hex> tags to
 #                            keep per image; 0 disables pruning
@@ -56,36 +61,12 @@ block() {
   exit 1
 }
 
-# Release versions are immutable and `latest` only moves forward. A develop release
-# must be newer than every release; a line release only newer than the rest of its
-# line. The pipeline computes the version from the tags, so these fail only when two
-# release pipelines raced. Fail closed on a shallow clone: the checks need every tag.
-check_release_version() {
-  printf '%s' "${VERSION}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' ||
-    block "RELEASE_VERSION '${VERSION}' is not vMAJOR.MINOR.PATCH."
-  case "${LATEST}" in
-    true|false) ;;
-    *) block "RELEASE_LATEST must be true or false with RELEASE_VERSION, got '${LATEST}'." ;;
-  esac
-  [ ! -f "$(git rev-parse --git-dir)/shallow" ] || block "shallow clone; the job needs GIT_DEPTH=0."
-  git fetch --tags origin >/dev/null 2>&1 || block "cannot fetch tags from origin."
-  git rev-parse -q --verify "refs/tags/${VERSION}" >/dev/null && block "tag ${VERSION} already exists."
-  local pattern='^v[0-9]+\.[0-9]+\.[0-9]+$' newest
-  if [ "${LATEST}" = "false" ]; then
-    local line="${VERSION%.*}"
-    pattern="^${line//./\\.}\.[0-9]+$"
-  fi
-  newest="$(git tag --list 'v*' --sort=-v:refname | grep -E "${pattern}" | head -1)" || newest=""
-  if [ -n "${newest}" ] && [ "$(printf '%s\n%s\n' "${newest}" "${VERSION}" | sort -V | tail -1)" != "${VERSION}" ]; then
-    block "${VERSION} is older than ${newest}, the newest release it must follow."
-  fi
-}
-
-[ -z "${VERSION}" ] || check_release_version
+# shellcheck source=release-common.sh
+. "$(dirname "$0")/release-common.sh"
+[ -z "${VERSION}" ] || check_release_tag
 
 # Images to push
 read -r -a IMAGES <<<"${PUBLIC_IMAGES:-connector identity-hub consumer-backend data-dashboard federated-catalog identity-provider}"
-# Runs only on the SAGE shared node, which pulls from Harbor; never published to DockerHub.
 read -r -a HARBOR_ONLY_IMAGES <<<"${HARBOR_ONLY_IMAGES:-identity-provider-ishare}"
 
 if [ -n "${VERSION}" ]; then
@@ -103,14 +84,12 @@ echo " Images  : ${IMAGES[*]}"
 [ -n "${VERSION}" ] || echo " Keep    : ${KEEP} sha tag(s) per image"
 echo "=================================================================="
 
-# The runner's DOCKER_AUTH_CONFIG takes precedence over `docker login` and its
-# credentials cannot pull from the demeter project.
-unset DOCKER_AUTH_CONFIG
-echo "${HARBOR_PASSWORD}" | docker login "${HARBOR_URL}" -u "${HARBOR_USERNAME}" --password-stdin
-echo "${DOCKERHUB_PASS}" | docker login -u "${DOCKERHUB_USER}" --password-stdin
+skopeo_auth_file
+echo "${HARBOR_PASSWORD}" | skopeo login --password-stdin -u "${HARBOR_USERNAME}" "${HARBOR_URL#*://}"
+echo "${DOCKERHUB_PASS}" | skopeo login --password-stdin -u "${DOCKERHUB_USER}" docker.io
 
 # ---------------------------------------------------------------------------
-# Retention. The docker CLI cannot delete remote tags, so this goes through the
+# Retention. DockerHub does not delete tags through the registry API, so this goes through the
 # DockerHub HTTP API and needs its own JWT. DOCKERHUB_PASS must be an access
 # token with delete permission, otherwise the DELETE calls return 401/403 and
 # are reported as warnings (a failed cleanup never fails a successful push).
@@ -141,8 +120,7 @@ prune_image() {
   local img="$1" line tag deleted=0
   local -a stale=()
 
-  # ISO-8601 sorts lexicographically, so "sort -r" above already ordered the
-  # tags newest first; keep the first ${KEEP}, drop whatever comes after.
+  # ISO-8601 sorts lexicographically. Keep the first ${KEEP}, drop whatever comes after.
   while IFS= read -r line; do
     tag="${line#*$'\t'}"
     [[ "${PROTECT}" == *" ${tag} "* ]] && continue
@@ -175,29 +153,36 @@ if [ "${KEEP}" -gt 0 ]; then
   fi
 fi
 
-# Private registry prefix
 SRC_PREFIX="${CI_REGISTRY_DOMAIN}/demeter/edc-connector"
+HUB="docker.io/${DOCKER_REPO}"
+
+# Every source and every release destination is checked before the first copy, so a refusal
+# leaves DockerHub and Harbor unchanged.
+SOURCES=("${IMAGES[@]}")
+[ -z "${VERSION}" ] || SOURCES+=(${HARBOR_ONLY_IMAGES[@]+"${HARBOR_ONLY_IMAGES[@]}"})
+declare -A SRC_DIGEST
+for IMG in "${SOURCES[@]}"; do
+  src="${SRC_PREFIX}/${IMG}:${SRC_TAG}"
+  SRC_DIGEST[$IMG]="$(digest "${src}")"
+  [ "${SRC_DIGEST[$IMG]}" != "${EMPTY_DIGEST}" ] ||
+    block "${src} is not in Harbor. Build and upload this commit first (Upload images)."
+  [ -z "${VERSION}" ] || check_free_or_same "${SRC_PREFIX}/${IMG}:${VERSION}" "${SRC_DIGEST[$IMG]}"
+done
+if [ -n "${VERSION}" ]; then
+  for IMG in "${IMAGES[@]}"; do
+    check_free_or_same "${HUB}/${IMG}:${VERSION}" "${SRC_DIGEST[$IMG]}"
+  done
+fi
 
 for IMG in "${IMAGES[@]}"; do
-  SRC_IMAGE="${SRC_PREFIX}/${IMG}:${SRC_TAG}"
-  docker pull "${SRC_IMAGE}" || block "${SRC_IMAGE} is not in Harbor. Build and upload this commit first (Upload images)."
-
-  # Every destination is tagged before the first push. The runner's Docker daemon is shared, so
-  # another job can remove ${SRC_IMAGE} while a slow push is running; these names are ours alone.
-  DESTINATIONS=()
-  for TAG in "${TAGS[@]}"; do
-    DESTINATIONS+=("${DOCKER_REPO}/${IMG}:${TAG}")
-  done
-  [ -z "${VERSION}" ] || DESTINATIONS+=("${SRC_PREFIX}/${IMG}:${VERSION}")
-
-  for DST_IMAGE in "${DESTINATIONS[@]}"; do
-    echo "==> Tagging ${SRC_IMAGE} as ${DST_IMAGE}"
-    docker tag "${SRC_IMAGE}" "${DST_IMAGE}"
-  done
-  for DST_IMAGE in "${DESTINATIONS[@]}"; do
-    echo "==> Pushing ${DST_IMAGE}..."
-    docker push "${DST_IMAGE}"
-  done
+  src="${SRC_PREFIX}/${IMG}:${SRC_TAG}"
+  if [ -n "${VERSION}" ]; then
+    copy_once "${src}" "${HUB}/${IMG}:${VERSION}" "${SRC_DIGEST[$IMG]}"
+    copy_once "${src}" "${SRC_PREFIX}/${IMG}:${VERSION}" "${SRC_DIGEST[$IMG]}"
+  else
+    echo "==> Copying ${HUB}/${IMG}:sha-${SHORT_SHA}..."
+    copy "${src}" "${HUB}/${IMG}:sha-${SHORT_SHA}"
+  fi
 
   # Prune only after this image published successfully, so a failed push never
   # deletes the older builds it was supposed to replace.
@@ -206,13 +191,18 @@ for IMG in "${IMAGES[@]}"; do
   fi
 done
 
+# Runs only on the SAGE shared node, which pulls from Harbor; never published to DockerHub.
 if [ -n "${VERSION}" ]; then
   for IMG in ${HARBOR_ONLY_IMAGES[@]+"${HARBOR_ONLY_IMAGES[@]}"}; do
-    SRC_IMAGE="${SRC_PREFIX}/${IMG}:${SRC_TAG}"
-    docker pull "${SRC_IMAGE}" || block "${SRC_IMAGE} is not in Harbor. Build and upload this commit first (Upload images)."
-    echo "==> Pushing ${SRC_PREFIX}/${IMG}:${VERSION} to Harbor (not published to DockerHub)..."
-    docker tag "${SRC_IMAGE}" "${SRC_PREFIX}/${IMG}:${VERSION}"
-    docker push "${SRC_PREFIX}/${IMG}:${VERSION}"
+    copy_once "${SRC_PREFIX}/${IMG}:${SRC_TAG}" "${SRC_PREFIX}/${IMG}:${VERSION}" "${SRC_DIGEST[$IMG]}"
+  done
+fi
+
+# latest moves only after every version tag is up, so a failed copy leaves it on the
+# previous complete set.
+if [ "${LATEST}" = true ]; then
+  for IMG in "${IMAGES[@]}"; do
+    copy_once "${HUB}/${IMG}:${VERSION}" "${HUB}/${IMG}:latest" "${SRC_DIGEST[$IMG]}"
   done
 fi
 

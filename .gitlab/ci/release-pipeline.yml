@@ -2,30 +2,14 @@ default:
   image: registry.paas.psnc.pl/devlab/gitlab-runner:v1
 
 stages:
-  - publish
   - release
+  - publish
 
-Publish release images:
-  stage: publish
-  variables:
-    RELEASE_VERSION: "@VERSION@"
-    RELEASE_LATEST: "@LATEST@"
-    REGISTRY_PROJECT: "demeter"
-    ULIMIT_NOFILE: "16384:16384"
-    # The tag checks need the full history.
-    GIT_DEPTH: "0"
-  script:
-    - .gitlab/ci/ensure-images-pushed.sh
-    - apt update
-    - apt install -y curl jq
-    - .gitlab/ci/push-images-public.sh
-
-# The tag is created last, so a failed publish leaves no tag behind and can simply be retried.
+# The tag and the GitLab release come first and every publish checks that it is on this commit.
 Release:
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
   needs:
-    - Publish release images
     - pipeline: $PARENT_PIPELINE_ID
       job: Plan release
       artifacts: true
@@ -37,3 +21,39 @@ Release:
     ref: $CI_COMMIT_SHA
     name: "Release @VERSION@"
     description: release/release_notes.md
+
+Publish release images:
+  stage: publish
+  needs:
+    - Release
+  variables:
+    RELEASE_VERSION: "@VERSION@"
+    RELEASE_LATEST: "@LATEST@"
+    REGISTRY_PROJECT: "demeter"
+    ULIMIT_NOFILE: "16384:16384"
+    # The tag checks need the full history.
+    GIT_DEPTH: "0"
+  script:
+    - .gitlab/ci/ensure-images-pushed.sh
+    - apt update
+    - apt install -y curl jq skopeo
+    - .gitlab/ci/push-images-public.sh
+
+# Needs two PROTECTED, masked CI/CD variables: EGI_REGISTRY_USER, EGI_REGISTRY_PASSWORD.
+# Same requirements as the DockerHub publish, but manual: we decide which releases go to SAGE.
+Publish release images to EGI:
+  stage: publish
+  needs:
+    - Release
+  when: manual
+  variables:
+    RELEASE_VERSION: "@VERSION@"
+    RELEASE_LATEST: "@LATEST@"
+    REGISTRY_PROJECT: "demeter"
+    ULIMIT_NOFILE: "16384:16384"
+    GIT_DEPTH: "0"
+  script:
+    - .gitlab/ci/ensure-images-pushed.sh
+    - apt update
+    - apt install -y skopeo
+    - .gitlab/ci/push-images-egi.sh
