@@ -75,6 +75,7 @@ export function createHttpHub(baseUrl: string, getToken: () => string | null): H
     updateConnector: (pid, body) => put(`/participants/${id(pid)}/connector`, body),
     listChangeRequests: (q) => get("/change-requests", q),
     requestChange: (pid, body) => post(`/participants/${id(pid)}/change-requests`, body),
+    withdrawChange: (cid) => del(`/change-requests/${id(cid)}`),
     decideChange: (cid, body) => post(`/change-requests/${id(cid)}/decision`, body),
     requestWithdrawal: (pid, body) => post(`/participants/${id(pid)}/withdrawal`, body),
     cancelWithdrawal: (pid) => del(`/participants/${id(pid)}/withdrawal`),

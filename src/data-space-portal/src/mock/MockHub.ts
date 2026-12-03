@@ -677,6 +677,15 @@ export class MockHub implements HubApi {
     });
   }
 
+  withdrawChange(id: string) {
+    return this.write((ctx) => {
+      const request = ctx.state.changes.find((c) => c.id === id) ?? fail(404, "notFound", "Change request not found.");
+      requireParticipantAccess(ctx, request.participantId, true);
+      if (request.status !== "pending") fail(409, "decided", "The issuer has already decided on this request.");
+      ctx.state.changes = ctx.state.changes.filter((c) => c.id !== id);
+    });
+  }
+
   decideChange(id: string, body: Parameters<HubApi["decideChange"]>[1]) {
     return this.write((ctx) => {
       requireRole(ctx, "issuer");

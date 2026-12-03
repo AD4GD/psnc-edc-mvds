@@ -101,6 +101,7 @@ export interface HubApi {
   updateConnector(id: string, body: ConnectorEndpoints): Promise<Participant>;
   listChangeRequests(query?: { participantId?: string; status?: RequestStatus }): Promise<ChangeRequest[]>;
   requestChange(participantId: string, body: RegisteredDataChange): Promise<ChangeRequest>;
+  withdrawChange(id: string): Promise<void>;
   decideChange(id: string, body: RequestDecision): Promise<ChangeRequest>;
   requestWithdrawal(participantId: string, body: { effectiveAt: string; reason?: string }): Promise<Participant>;
   cancelWithdrawal(participantId: string): Promise<Participant>;

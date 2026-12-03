@@ -4,6 +4,8 @@ import { useAction, useHub, useQuery } from "../../api/apiContext";
 import { useSession } from "../../auth/authContext";
 import { ApplicantCard, DecisionCard, SetupCard } from "../../components/ApplicationSummary";
 import { ChecksList } from "../../components/ChecksList";
+import type { ConformanceResult } from "../../api/types";
+import { ConformanceOutcome } from "../../components/Conformance";
 import { CredentialCard } from "../../components/CredentialCard";
 import { formatDateTime } from "../../components/format";
 import { OnboardingTimeline } from "../../components/OnboardingTimeline";
@@ -15,6 +17,11 @@ export function CommunityMemberPage() {
   const hub = useHub();
   const action = useAction();
   const [departing, setDeparting] = useState(false);
+  const [outcome, setOutcome] = useState<ConformanceResult | undefined>();
+  const runTest = (id: string) => {
+    setOutcome(undefined);
+    action.run(async () => setOutcome((await hub.runApplicationConformanceTest(id)).conformance));
+  };
   const app = useQuery((h) => h.getApplication(applicationId), [applicationId]);
   const participantId = app.data?.participantId ?? "";
   const participant = useQuery((h) => (participantId ? h.getParticipant(participantId) : Promise.resolve(null)), [participantId]);
@@ -44,21 +51,20 @@ export function CommunityMemberPage() {
                   The MembershipCredential has been issued. Run the onboarding conformance test against the member's connector and wallet to activate it.
                 </p>
                 {a.conformance && !a.conformance.passed && <p>The last test failed on {formatDateTime(a.conformance.ranAt)}.</p>}
-                <button className="btn btn-primary" disabled={action.busy} onClick={() => action.run(() => hub.runApplicationConformanceTest(a.id))}>
-                  Run the test
-                </button>
+                <div className="ptf-actions">
+                  <button className="btn btn-primary" disabled={action.busy} onClick={() => runTest(a.id)}>
+                    {action.busy ? "Testing…" : "Run the test"}
+                  </button>
+                  {outcome && <ConformanceOutcome result={outcome} />}
+                </div>
               </Card>
             )}
-            <div className="ptf-grid-2">
+            <div className="ptf-stack">
               <Card title="Onboarding">
                 <OnboardingTimeline app={a} />
               </Card>
-              <div className="ptf-stack">
-                <DecisionCard app={a} />
-                <SetupCard app={a} />
-              </div>
-            </div>
-            <div style={{ marginTop: 16 }}>
+              <DecisionCard app={a} />
+              <SetupCard app={a} />
               <ApplicantCard app={a} />
               <Card title="Admission checks">
                 <p>Your community is accountable for the checks it confirms. The issuer repeats the checks the profile specifies.</p>

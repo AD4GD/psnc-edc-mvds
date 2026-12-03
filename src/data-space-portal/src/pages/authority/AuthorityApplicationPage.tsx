@@ -89,21 +89,15 @@ export function AuthorityApplicationPage() {
                 <Link to={`/authority/participants/${a.participantId}`}>Open the participant</Link>
               </Notice>
             )}
-            <div className="ptf-grid-2">
-              <div className="ptf-stack">
-                <DecisionPanel app={a} />
-                <Card title="Admission checks (recorded by the issuer)">
-                  <ChecksList app={a} />
-                </Card>
-              </div>
-              <div className="ptf-stack">
-                <Card title="Onboarding">
-                  <OnboardingTimeline app={a} />
-                </Card>
-                <DecisionCard app={a} />
-              </div>
-            </div>
-            <div style={{ marginTop: 16 }}>
+            <div className="ptf-stack">
+              <DecisionPanel app={a} />
+              <Card title="Admission checks (recorded by the issuer)">
+                <ChecksList app={a} />
+              </Card>
+              <Card title="Onboarding">
+                <OnboardingTimeline app={a} />
+              </Card>
+              <DecisionCard app={a} />
               <ApplicantCard app={a} />
               <SetupCard app={a} />
             </div>

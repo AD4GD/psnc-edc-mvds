@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useAction, useHub, useQuery } from "../../api/apiContext";
-import type { Application, DidChallenge } from "../../api/types";
+import type { Application, ConformanceResult, DidChallenge } from "../../api/types";
 import { useMock } from "../../auth/authContext";
-import { ConformanceChecks } from "../../components/Conformance";
+import { ConformanceChecks, ConformanceOutcome } from "../../components/Conformance";
 import { formatDateTime } from "../../components/format";
 import { Card, ErrorText, Field, Mono, Notice, QueryView, Radio } from "../../components/ui";
 import { useProfile } from "../../profile/profileContext";
@@ -226,6 +226,11 @@ export function ConformancePanel({ app }: { app: Application }) {
   const hub = useHub();
   const action = useAction();
   const result = app.conformance;
+  const [outcome, setOutcome] = useState<ConformanceResult | undefined>();
+  const runTest = () => {
+    setOutcome(undefined);
+    action.run(async () => setOutcome((await hub.runApplicationConformanceTest(app.id)).conformance));
+  };
 
   return (
     <Card title="Run the onboarding conformance test" tone={result && !result.passed ? "danger" : "info"}>
@@ -235,10 +240,11 @@ export function ConformancePanel({ app }: { app: Application }) {
       </p>
       {result && <ConformanceChecks result={result} />}
       <ErrorText error={action.error} />
-      <div style={{ marginTop: 12 }}>
-        <button className="btn btn-primary" disabled={action.busy} onClick={() => action.run(() => hub.runApplicationConformanceTest(app.id))}>
+      <div className="ptf-actions" style={{ marginTop: 12 }}>
+        <button className="btn btn-primary" disabled={action.busy} onClick={runTest}>
           {action.busy ? "Testing…" : result ? "Run the test again" : "Run the test"}
         </button>
+        {outcome && <ConformanceOutcome result={outcome} />}
       </div>
     </Card>
   );

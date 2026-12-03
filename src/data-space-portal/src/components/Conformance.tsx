@@ -1,6 +1,6 @@
 import type { ConformanceResult } from "../api/types";
 import { CONFORMANCE_LABELS, formatDateTime } from "./format";
-import { Badge, Icon } from "./ui";
+import { Badge, FailureMark, Icon, SuccessMark } from "./ui";
 
 export function ConformanceStatus({ result }: { result?: ConformanceResult }) {
   if (!result) return <span className="ptf-muted">Not run</span>;
@@ -9,6 +9,18 @@ export function ConformanceStatus({ result }: { result?: ConformanceResult }) {
       <Badge tone={result.passed ? "success" : "danger"}>{result.passed ? "Passed" : "Failed"}</Badge>
       <span>{formatDateTime(result.ranAt)}</span>
     </span>
+  );
+}
+
+/** The outcome of the test just run, shown next to the button that ran it. */
+export function ConformanceOutcome({ result }: { result: ConformanceResult }) {
+  const failed = result.checks.filter((c) => !c.passed).length;
+  return result.passed ? (
+    <SuccessMark>Test completed: all {result.checks.length} checks passed</SuccessMark>
+  ) : (
+    <FailureMark>
+      Test completed: {failed} of {result.checks.length} checks failed
+    </FailureMark>
   );
 }
 

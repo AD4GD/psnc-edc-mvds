@@ -55,11 +55,11 @@ export function AuthorityOverviewPage() {
         {(r) => (
           <Figures
             items={[
-              { label: "participants", value: r.participants, to: "/authority/participants" },
-              { label: "applications pending", value: r.pendingApplications, to: "/authority/applications" },
-              { label: "decisions overdue", value: r.overdueApplications, danger: r.overdueApplications > 0, to: "/authority/applications" },
-              { label: "suspended credentials", value: r.credentialsSuspended, danger: r.credentialsSuspended > 0 },
-              { label: "incidents reported", value: r.incidents, to: "/authority/incidents" },
+              { label: "participants", icon: "domain", value: r.participants, to: "/authority/participants" },
+              { label: "applications pending", icon: "pending_actions", value: r.pendingApplications, to: "/authority/applications" },
+              { label: "decisions overdue", icon: "event_busy", value: r.overdueApplications, danger: r.overdueApplications > 0, to: "/authority/applications" },
+              { label: "suspended credentials", icon: "pause_circle_outline", value: r.credentialsSuspended, danger: r.credentialsSuspended > 0 },
+              { label: "incidents reported", icon: "report", value: r.incidents, to: "/authority/incidents" },
             ]}
           />
         )}

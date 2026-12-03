@@ -141,6 +141,18 @@
   flex-wrap: wrap;
   align-items: center;
 }
+.ptf-success-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  color: var(--color-success);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ptf-failure-mark {
+  color: var(--color-danger);
+}
 .page > .ptf-notice:first-child,
 .page > .ptf-loading:first-child,
 .page > .ptf-card:first-child {
@@ -179,23 +191,32 @@
 .ptf-card p {
   max-width: 78ch;
 }
-.ptf-card-warning { box-shadow: inset 4px 0 0 var(--color-warning), var(--shadow-panel); }
-.ptf-card-danger { box-shadow: inset 4px 0 0 var(--color-danger), var(--shadow-panel); }
-.ptf-card-success { box-shadow: inset 4px 0 0 var(--color-success), var(--shadow-panel); }
-.ptf-card-info { box-shadow: inset 4px 0 0 var(--color-primary), var(--shadow-panel); }
+/* A card that reports a state: a tinted outline and an icon before its title. */
+.ptf-card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ptf-card-title .material-icons-outlined {
+  font-size: 22px;
+  color: var(--tone);
+}
+.ptf-card-info { --tone: var(--color-primary); }
+.ptf-card-success { --tone: var(--color-success); }
+.ptf-card-warning { --tone: var(--color-warning); }
+.ptf-card-danger { --tone: var(--color-danger); }
+.ptf-card-info,
+.ptf-card-success,
+.ptf-card-warning,
+.ptf-card-danger {
+  border-color: color-mix(in srgb, var(--tone) 35%, white);
+}
 
 /* A discrete item inside a list, such as a credential. */
 .ptf-card.ptf-box {
   margin-bottom: 14px;
 }
 
-.ptf-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-  gap: 20px;
-  align-items: start;
-}
-.ptf-grid-2 > .ptf-card,
 .ptf-stack > .ptf-card {
   margin-bottom: 0;
 }
@@ -238,6 +259,14 @@
 a.figure:hover {
   text-decoration: none;
   background: var(--color-surface-alt);
+}
+.figure .material-icons-outlined {
+  font-size: 28px;
+  margin-bottom: 4px;
+  opacity: 0.85;
+}
+.figure-danger .material-icons-outlined {
+  color: var(--color-danger);
 }
 .figure-value {
   font-size: 38px;
@@ -353,12 +382,27 @@ a.figure:hover {
   overflow-wrap: anywhere;
 }
 
-/* ── Notices, as the callouts of the PTF site ────────── */
+/* ── Notices ─────────────────────────────────────────── */
 .ptf-notice {
-  border-left: 4px solid;
-  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  --tone: var(--color-primary);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, white);
+  border-radius: var(--radius-control);
+  background: var(--color-primary-soft);
   padding: 12px 16px;
   margin-bottom: 20px;
+}
+.ptf-notice > .material-icons-outlined {
+  flex: none;
+  font-size: 20px;
+  line-height: 22px;
+  color: var(--tone);
+}
+.ptf-notice-content {
+  flex: 1;
+  min-width: 0;
 }
 .ptf-notice strong {
   display: block;
@@ -367,14 +411,9 @@ a.figure:hover {
 .ptf-notice p:last-child {
   margin-bottom: 0;
 }
-.ptf-notice-info,
-.ptf-notice-neutral {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-}
-.ptf-notice-success { border-color: var(--color-success); background: var(--color-success-soft); }
-.ptf-notice-warning { border-color: #d99a1c; background: var(--color-warning-soft); }
-.ptf-notice-danger { border-color: var(--color-danger); background: var(--color-danger-soft); }
+.ptf-notice-success { --tone: var(--color-success); background: var(--color-success-soft); }
+.ptf-notice-warning { --tone: var(--color-warning); background: var(--color-warning-soft); }
+.ptf-notice-danger { --tone: var(--color-danger); background: var(--color-danger-soft); }
 
 .ptf-loading {
   display: flex;
@@ -474,7 +513,7 @@ pre.ptf-code {
   border-color: var(--color-primary);
   box-shadow: var(--focus-ring);
 }
-.ptf-field input:disabled,
+.ptf-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):disabled,
 .ptf-field select:disabled,
 .ptf-field textarea:disabled {
   background: var(--color-surface-alt);
@@ -1097,9 +1136,6 @@ a.ptf-check-item:hover {
   .ptf-summary .ptf-kv-row {
     grid-template-columns: 1fr;
     gap: 2px;
-  }
-  .ptf-grid-2 {
-    grid-template-columns: 1fr;
   }
   .ptf-page-header-side {
     align-items: flex-start;

@@ -5,6 +5,7 @@
   "documentTitle": "SAGE Data Space Portal",
   "logo": "/brand/sage/logo.png",
   "logoShape": "mark",
+  "dataSpaceLogo": "/brand/sage/logo.png",
   "favicon": "/brand/sage/favicon.png",
   "scheme": "sage",
   "landingHtml": "/brand/sage/landing.html"

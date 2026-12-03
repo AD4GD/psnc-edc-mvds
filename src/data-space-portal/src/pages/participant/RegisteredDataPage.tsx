@@ -1,22 +1,25 @@
 import { useState } from "react";
 import { useAction, useHub, useQuery } from "../../api/apiContext";
-import type { ChangeRequest, LegalIdentifierType, Participant, RegisteredDataChange } from "../../api/types";
+import type { ChangeRequest, Contact, CountryCode, LegalIdentifierType, Participant, RegisteredDataChange } from "../../api/types";
 import { RequestBadge } from "../../components/badges";
 import { EU_COUNTRIES, IDENTIFIER_LABELS, changeRows, countryName, formatDate, type ChangeRow } from "../../components/format";
 import { Table } from "../../components/Table";
-import { Card, ErrorText, Field, Notice, PageHeader, QueryView, Timing } from "../../components/ui";
+import { Card, ErrorText, Field, Modal, Notice, PageHeader, QueryView, SuccessMark, Timing } from "../../components/ui";
 import { useProfile } from "../../profile/profileContext";
 import { useOwnParticipant } from "./useOwnParticipant";
+
+const CONTACT_FIELDS: (keyof Contact)[] = ["name", "position", "email", "phone"];
 
 function ContactForm({ p }: { p: Participant }) {
   const hub = useHub();
   const action = useAction();
   const [contact, setContact] = useState(p.contact);
   const [saved, setSaved] = useState(false);
-  const set = (key: keyof typeof contact) => (e: { target: { value: string } }) => {
+  const set = (key: keyof Contact) => (e: { target: { value: string } }) => {
     setSaved(false);
     setContact((c) => ({ ...c, [key]: e.target.value }));
   };
+  const changed = CONTACT_FIELDS.some((key) => (contact[key] ?? "").trim() !== (p.contact[key] ?? "").trim());
 
   return (
     <Card title="Contact person">
@@ -39,37 +42,98 @@ function ContactForm({ p }: { p: Participant }) {
       <div className="ptf-actions" style={{ marginTop: 12 }}>
         <button
           className="btn btn-primary"
-          disabled={action.busy}
+          disabled={!changed || action.busy}
           onClick={async () => setSaved(await action.run(() => hub.updateContact(p.id, contact)))}
         >
           Save the contact
         </button>
-        {saved && <span className="ptf-muted">Saved.</span>}
+        {saved && <SuccessMark>Contact saved</SuccessMark>}
       </div>
     </Card>
   );
 }
 
-function ChangeForm({ p, pending }: { p: Participant; pending: boolean }) {
+interface RegisteredValues {
+  legalName: string;
+  idType: LegalIdentifierType;
+  idValue: string;
+  country: CountryCode;
+  did: string;
+}
+
+/** The registered data, with the values of a pending request applied over it. */
+function valuesOf(p: Participant, request?: ChangeRequest): RegisteredValues {
+  const data = { ...p, ...request?.changes };
+  return { legalName: data.legalName, idType: data.legalIdentifier.type, idValue: data.legalIdentifier.value, country: data.country, did: data.did };
+}
+
+function sameValues(a: RegisteredValues, b: RegisteredValues): boolean {
+  return a.legalName.trim() === b.legalName.trim() && a.idType === b.idType && a.idValue.trim() === b.idValue.trim() && a.country === b.country && a.did.trim() === b.did.trim();
+}
+
+function registeredHint(differs: boolean, registered: string, otherwise?: string) {
+  return differs ? `Currently registered: ${registered}` : otherwise;
+}
+
+function ChangeForm({ p, request, onWithdrawn }: { p: Participant; request?: ChangeRequest; onWithdrawn: () => void }) {
   const hub = useHub();
   const profile = useProfile();
   const action = useAction();
   const options = p.entityType === "naturalPerson" ? profile.acceptedIdentifiers.naturalPerson : profile.acceptedIdentifiers.legalEntity;
-  const [legalName, setLegalName] = useState(p.legalName);
-  const [idType, setIdType] = useState<LegalIdentifierType>(p.legalIdentifier.type);
-  const [idValue, setIdValue] = useState(p.legalIdentifier.value);
-  const [country, setCountry] = useState(p.country);
-  const [did, setDid] = useState(p.did);
+  const [values, setValues] = useState(() => valuesOf(p, request));
+  const [done, setDone] = useState<string | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const set = (key: keyof RegisteredValues) => (e: { target: { value: string } }) => {
+    setDone(null);
+    setValues((v) => ({ ...v, [key]: e.target.value }));
+  };
 
-  const submit = () => {
-    const change: RegisteredDataChange = {};
-    if (legalName.trim() !== p.legalName) change.legalName = legalName.trim();
-    if (idType !== p.legalIdentifier.type || idValue.trim() !== p.legalIdentifier.value) {
-      change.legalIdentifier = { type: idType, value: idValue.trim(), register: options.find((o) => o.type === idType)?.register };
+  const change: RegisteredDataChange = {};
+  if (values.legalName.trim() !== p.legalName) change.legalName = values.legalName.trim();
+  if (values.idType !== p.legalIdentifier.type || values.idValue.trim() !== p.legalIdentifier.value) {
+    change.legalIdentifier = { type: values.idType, value: values.idValue.trim(), register: options.find((o) => o.type === values.idType)?.register };
+  }
+  if (values.country !== p.country) change.country = values.country;
+  if (values.did.trim() !== p.did) change.did = values.did.trim();
+  const [scheme, method, ...rest] = values.did.trim().split(":");
+  const didError =
+    change.did !== undefined && !(scheme === "did" && profile.didMethods.includes(method) && rest.length > 0)
+      ? `Use a permitted DID method: ${profile.didMethods.map((m) => `did:${m}`).join(", ")}.`
+      : undefined;
+  const differsFromRegistered = Object.keys(change).length > 0;
+  const corrected = request !== undefined && !sameValues(values, valuesOf(p, request));
+  const canSubmit = differsFromRegistered && !didError && (request ? corrected : true);
+
+  // A pending request is never edited: a correction withdraws it and submits a new one.
+  const submit = async () => {
+    let withdrawn = false;
+    const ok = await action.run(async () => {
+      if (request) {
+        await hub.withdrawChange(request.id);
+        withdrawn = true;
+      }
+      await hub.requestChange(p.id, change);
+    });
+    if (ok) {
+      setDone(request ? "Corrected request submitted for verification" : "Change submitted for verification");
+    } else if (withdrawn) {
+      setDone("Previous request withdrawn");
+      onWithdrawn();
     }
-    if (country !== p.country) change.country = country;
-    if (did.trim() !== p.did) change.did = did.trim();
-    void action.run(() => hub.requestChange(p.id, change));
+  };
+
+  const withdraw = async () => {
+    if (!request) return;
+    if (await action.run(() => hub.withdrawChange(request.id))) {
+      setWithdrawing(false);
+      setValues(valuesOf(p));
+      setDone("Request withdrawn");
+    }
+  };
+
+  const closeWithdrawal = () => {
+    action.clearError();
+    setWithdrawing(false);
   };
 
   return (
@@ -78,13 +142,18 @@ function ChangeForm({ p, pending }: { p: Participant; pending: boolean }) {
         These values are claims of your MembershipCredential. Report a change within <Timing value={profile.timing.changeReporting} />. The
         issuer verifies it, issues a new credential and revokes the previous one.
       </p>
-      {pending && <Notice>A change is being verified. You can submit another one after the issuer has decided.</Notice>}
+      {request && (
+        <Notice title="A change request is waiting for verification">
+          Submitted on {formatDate(request.requestedAt)}. The fields show the values you requested. Until the issuer decides, you can withdraw the
+          request or replace it with a corrected one.
+        </Notice>
+      )}
       <div className="ptf-form-grid">
-        <Field label="Registered name">
-          <input value={legalName} onChange={(e) => setLegalName(e.target.value)} disabled={pending} />
+        <Field label="Registered name" hint={registeredHint(values.legalName.trim() !== p.legalName, p.legalName)}>
+          <input value={values.legalName} onChange={set("legalName")} />
         </Field>
-        <Field label="Country">
-          <select value={country} onChange={(e) => setCountry(e.target.value)} disabled={pending}>
+        <Field label="Country" hint={registeredHint(values.country !== p.country, countryName(p.country))}>
+          <select value={values.country} onChange={set("country")}>
             {EU_COUNTRIES.map((c) => (
               <option key={c} value={c}>
                 {countryName(c)}
@@ -92,8 +161,8 @@ function ChangeForm({ p, pending }: { p: Participant; pending: boolean }) {
             ))}
           </select>
         </Field>
-        <Field label="Identifier type">
-          <select value={idType} onChange={(e) => setIdType(e.target.value as LegalIdentifierType)} disabled={pending}>
+        <Field label="Identifier type" hint={registeredHint(values.idType !== p.legalIdentifier.type, IDENTIFIER_LABELS[p.legalIdentifier.type])}>
+          <select value={values.idType} onChange={set("idType")}>
             {options.map((o) => (
               <option key={o.type} value={o.type}>
                 {IDENTIFIER_LABELS[o.type]}
@@ -101,19 +170,57 @@ function ChangeForm({ p, pending }: { p: Participant; pending: boolean }) {
             ))}
           </select>
         </Field>
-        <Field label="Identifier value">
-          <input value={idValue} onChange={(e) => setIdValue(e.target.value)} disabled={pending} />
+        <Field label="Identifier value" hint={registeredHint(values.idValue.trim() !== p.legalIdentifier.value, p.legalIdentifier.value)}>
+          <input value={values.idValue} onChange={set("idValue")} />
         </Field>
-        <Field label="DID" hint={p.hosting ? "Managed by your hosting provider; a new DID comes with a change of provider." : "A change of DID requires a new credential."}>
-          <input value={did} onChange={(e) => setDid(e.target.value)} disabled={pending || Boolean(p.hosting)} />
+        <Field
+          label="DID"
+          hint={
+            p.hosting
+              ? "Managed by your hosting provider; a new DID comes with a change of provider."
+              : registeredHint(values.did.trim() !== p.did, p.did, "A change of DID requires a new credential.")
+          }
+          error={didError}
+        >
+          <input value={values.did} onChange={set("did")} disabled={Boolean(p.hosting)} />
         </Field>
       </div>
-      <ErrorText error={action.error} />
-      <div style={{ marginTop: 12 }}>
-        <button className="btn btn-primary" disabled={pending || action.busy} onClick={submit}>
-          Submit the change for verification
+      {request && !differsFromRegistered && (
+        <p className="ptf-muted" style={{ marginTop: 12 }}>
+          Nothing differs from the registered data. Withdraw the request to keep the registered values.
+        </p>
+      )}
+      <ErrorText error={withdrawing ? null : action.error} />
+      <div className="ptf-actions" style={{ marginTop: 12 }}>
+        <button className="btn btn-primary" disabled={!canSubmit || action.busy} onClick={submit}>
+          {request ? "Replace the request" : "Submit the change for verification"}
         </button>
+        {request && (
+          <button className="btn btn-danger" disabled={action.busy} onClick={() => setWithdrawing(true)}>
+            Withdraw the request
+          </button>
+        )}
+        {done && <SuccessMark>{done}</SuccessMark>}
       </div>
+      {withdrawing && (
+        <Modal
+          title="Withdraw the change request"
+          onClose={closeWithdrawal}
+          actions={
+            <>
+              <button className="btn btn-secondary" disabled={action.busy} onClick={closeWithdrawal}>
+                Cancel
+              </button>
+              <button className="btn btn-danger" disabled={action.busy} onClick={withdraw}>
+                {action.busy ? "Working…" : "Withdraw"}
+              </button>
+            </>
+          }
+        >
+          <p className="ptf-modal-description">The issuer will not verify the request, and your registered data stays as it is.</p>
+          <ErrorText error={action.error} />
+        </Modal>
+      )}
     </Card>
   );
 }
@@ -121,15 +228,23 @@ function ChangeForm({ p, pending }: { p: Participant; pending: boolean }) {
 export function RegisteredDataPage() {
   const { id, participant } = useOwnParticipant();
   const changes = useQuery((hub) => hub.listChangeRequests({ participantId: id }), [id]);
-  const pending = (changes.data ?? []).some((c) => c.status === "pending");
 
   return (
     <div className="page ptf-wide">
       <PageHeader title="Registered data" subtitle="Keep the data the data space holds about you up to date." />
       <QueryView query={participant}>
         {(p) => (
-          <div className="ptf-grid-2">
-            <ChangeForm key={`${p.legalName}|${p.did}|${p.country}`} p={p} pending={pending} />
+          <div className="ptf-stack">
+            <QueryView query={changes}>
+              {(list) => (
+                <ChangeForm
+                  key={`${p.legalName}|${p.did}|${p.country}`}
+                  p={p}
+                  request={list.find((c) => c.status === "pending")}
+                  onWithdrawn={changes.reload}
+                />
+              )}
+            </QueryView>
             <ContactForm p={p} />
           </div>
         )}

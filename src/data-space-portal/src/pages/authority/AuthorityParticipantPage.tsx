@@ -134,7 +134,7 @@ export function AuthorityParticipantPage() {
                 </div>
               )}
 
-              <div className="ptf-grid-2">
+              <div className="ptf-stack">
                 <Card title="Registered data">
                   <KeyValues
                     rows={[

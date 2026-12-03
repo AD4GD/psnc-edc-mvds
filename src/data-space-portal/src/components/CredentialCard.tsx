@@ -2,7 +2,16 @@ import { useState, type ReactNode } from "react";
 import type { Credential } from "../api/types";
 import { CredentialStatusBadge } from "./badges";
 import { formatDate, formatDateTime } from "./format";
-import { Card, KeyValues, Mono } from "./ui";
+import { Card, Icon, KeyValues, Mono } from "./ui";
+
+function downloadJson(fileName: string, json: string) {
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url));
+}
 
 /** The credential as the wallet holds it (W3C VC Data Model 2.0, core 10.3). */
 function credentialDocument(c: Credential): object {
@@ -25,6 +34,7 @@ function credentialDocument(c: Credential): object {
 
 export function CredentialCard({ credential: c, actions, footer }: { credential: Credential; actions?: ReactNode; footer?: ReactNode }) {
   const [showDocument, setShowDocument] = useState(false);
+  const json = JSON.stringify(credentialDocument(c), null, 2);
   return (
     <Card boxed title={c.type} actions={<span className="ptf-badges"><CredentialStatusBadge credential={c} />{actions}</span>} tone={c.status === "valid" ? undefined : c.status === "expired" ? undefined : "danger"}>
       <KeyValues
@@ -50,9 +60,15 @@ export function CredentialCard({ credential: c, actions, footer }: { credential:
         <button className="btn btn-secondary btn-sm" onClick={() => setShowDocument((v) => !v)}>
           {showDocument ? "Hide credential" : "Show credential"}
         </button>
+        {showDocument && (
+          <button className="btn btn-primary btn-sm" onClick={() => downloadJson(`${c.type}-${c.id}.json`, json)}>
+            <Icon name="download" />
+            Download JSON
+          </button>
+        )}
         {footer}
       </div>
-      {showDocument && <pre className="ptf-code" style={{ marginTop: 12 }}>{JSON.stringify(credentialDocument(c), null, 2)}</pre>}
+      {showDocument && <pre className="ptf-code" style={{ marginTop: 12 }}>{json}</pre>}
     </Card>
   );
 }

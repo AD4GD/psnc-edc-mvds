@@ -34,9 +34,7 @@
 
   --font: "Open Sans", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --topbar-height: 72px;
-  --mainnav-height: 48px;
-  --header-height: calc(var(--topbar-height) + var(--mainnav-height));
+  --header-height: 92px;
   --content-pad: 32px;
   --site-width: 1200px;
 
@@ -159,9 +157,9 @@ p {
 }
 
 .error-banner {
-  border-left: 4px solid var(--color-danger);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 28%, white);
   background: var(--color-danger-soft);
-  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  border-radius: var(--radius-control);
   padding: 12px 16px;
 }
 .text-error {

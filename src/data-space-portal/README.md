@@ -89,6 +89,7 @@ footer. Tables, status chips and callouts follow the PCSS Trust Framework site. 
 | `scheme` | the colour scheme, defined in `src/config/brand.ts`: `pcss`, `ceads`, `sage` |
 | `colors` | single colour tokens over the scheme: `primary`, `primaryHover`, `primarySoft`, `onPrimary`, `link`, `heading`, `text`, `muted`, `background`, `surface`, `surfaceAlt`, `border`, `hero` (the dark banner of the home page) |
 | `logo`, `logoShape` | the logo in the top bar; `wordmark` is a wide logo that carries the name, `mark` a square emblem shown next to `name` |
+| `dataSpaceLogo` | the logo of the data space, shown in white in the home page masthead, in one row with the first element of the landing HTML (its title); the `pcss` preset uses the PCSS emblem |
 | `name`, `subtitle`, `documentTitle`, `favicon` | the texts of the top bar and the browser tab, and the tab icon |
 | `landingHtml` | the HTML shown at the top of the home page (see below) |
 
@@ -113,7 +114,8 @@ above the admission procedure. Each preset ships one (`public/brand/<id>/landing
 deployment can point `landingHtml` at its own file. `{{dataSpaceName}}`, `{{dataSpaceId}}` and `{{profileVersion}}` are replaced with
 the values of the profile. The HTML is reduced to markup before it is shown: scripts, `<style>`
 elements, forms, frames and event handlers are removed. Links that start with `/` stay inside the
-portal.
+portal. Signed-in users do not see what is meant for outsiders: elements with the class
+`lp-visitors` and links to `/apply` are removed for them, and the admission procedure is hidden.
 
 The masthead holds a heading, a lead paragraph and the calls to action; the part below is a panel
 of columns with a line icon before each heading. The classes are in

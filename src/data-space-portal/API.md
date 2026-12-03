@@ -48,6 +48,7 @@ mock data as on the hub. Section numbers refer to `ptf/spec/core.md`.
 | `PATCH /participants/{id}/contact` | participant | 3.5, 5.4 |
 | `PUT /participants/{id}/connector` | participant (not hosted) | 11.1 |
 | `POST /participants/{id}/change-requests` · `GET /change-requests` | participant; issuer | 3.5, 10.4 |
+| `DELETE /change-requests/{id}` | participant (while pending) | 3.5 |
 | `POST /change-requests/{id}/decision` | issuer | 10.4 |
 | `POST /participants/{id}/withdrawal` · `DELETE /participants/{id}/withdrawal` | participant | 3.6 |
 | `POST /appointments/{id}/relinquishment` | participant | 3.6 |
@@ -109,6 +110,9 @@ refuses the same requests with the same codes.
   replaces the old one. An issuer manages only the credentials it issued, within the credential types
   of its appointment. An issuer never issues its own MembershipCredential (1.2), which then comes from
   the governing authority.
+- **Changes of registered data (3.5).** A participant has at most one change request pending. Until
+  the issuer decides, the participant may withdraw it, which deletes it. A pending request is never
+  edited: the portal corrects it by withdrawing it and submitting a new one.
 - **Measures (3.7).** A warning gives at least the remedy period. A suspension suspends all
   credentials of the participant and revokes the delegations granted by or to it. An exclusion opens
   a hearing, and the steering function decides only after the participant's statement or once the

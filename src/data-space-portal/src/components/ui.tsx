@@ -6,6 +6,14 @@ import { timingText } from "./format";
 
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 
+const TONE_ICONS: Record<Tone, string> = {
+  neutral: "info",
+  info: "info",
+  success: "check_circle",
+  warning: "warning",
+  danger: "error",
+};
+
 export function Icon({ name }: { name: string }) {
   return (
     <span className="material-icons-outlined" aria-hidden="true">
@@ -93,7 +101,12 @@ export function Card({
     <section className={`ptf-card${boxed ? " ptf-box" : ""}${tone ? ` ptf-card-${tone}` : ""}${className ? ` ${className}` : ""}`}>
       {(title || actions) && (
         <div className="ptf-card-head">
-          {title && <h2>{title}</h2>}
+          {title && (
+            <h2 className="ptf-card-title">
+              {tone && <Icon name={TONE_ICONS[tone]} />}
+              {title}
+            </h2>
+          )}
           {actions && <div className="ptf-actions">{actions}</div>}
         </div>
       )}
@@ -105,6 +118,7 @@ export function Card({
 export interface FigureItem {
   label: string;
   value: ReactNode;
+  icon: string;
   to?: string;
   danger?: boolean;
 }
@@ -116,6 +130,7 @@ export function Figures({ items }: { items: FigureItem[] }) {
       {items.map((f) => {
         const body = (
           <>
+            <Icon name={f.icon} />
             <span className="figure-value">{f.value}</span>
             <span className="figure-label">{f.label}</span>
           </>
@@ -159,14 +174,37 @@ export function KeyValues({ rows }: { rows: [ReactNode, ReactNode][] }) {
 export function Notice({ tone = "info", title, children }: { tone?: Tone; title?: ReactNode; children?: ReactNode }) {
   return (
     <div className={`ptf-notice ptf-notice-${tone}`} role={tone === "danger" ? "alert" : undefined}>
-      {title && <strong>{title}</strong>}
-      {children && <div>{children}</div>}
+      <Icon name={TONE_ICONS[tone]} />
+      <div className="ptf-notice-content">
+        {title && <strong>{title}</strong>}
+        {children && <div>{children}</div>}
+      </div>
     </div>
   );
 }
 
 export function ErrorText({ error }: { error?: string | null }) {
   return error ? <Notice tone="danger">{error}</Notice> : null;
+}
+
+/** Confirms, next to its button, that an action succeeded. */
+export function SuccessMark({ children }: { children: ReactNode }) {
+  return (
+    <span className="ptf-success-mark" role="status">
+      <Icon name="check_circle" />
+      {children}
+    </span>
+  );
+}
+
+/** Reports, next to its button, that an action ran but its outcome is negative. */
+export function FailureMark({ children }: { children: ReactNode }) {
+  return (
+    <span className="ptf-success-mark ptf-failure-mark" role="status">
+      <Icon name="error" />
+      {children}
+    </span>
+  );
 }
 
 export function Loading({ label = "Loading…" }: { label?: string }) {

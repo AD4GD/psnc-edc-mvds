@@ -1,6 +1,5 @@
-/* The shell, after pcss.pl: a white header with the logo and a row of site links under it, then
-   the page. Signed-in users also get a side menu with the pages of their roles, laid out like the
-   menu of the PCSS Trust Framework site. Without it, header, page and footer share one centred width. */
+/* The shell: a white header with the logo, as on pcss.pl, then a side menu with every page,
+   laid out like the menu of the PCSS Trust Framework site, next to the page. */
 .shell {
   min-height: 100vh;
   display: flex;
@@ -9,11 +8,6 @@
 
 .site-container {
   padding: 0 var(--content-pad);
-}
-.shell.no-sidenav .site-container {
-  max-width: calc(var(--site-width) + 2 * var(--content-pad));
-  margin: 0 auto;
-  width: 100%;
 }
 
 .site-header {
@@ -24,7 +18,7 @@
   box-shadow: var(--shadow-raised);
 }
 .topbar .site-container {
-  height: var(--topbar-height);
+  height: var(--header-height);
   display: flex;
   align-items: center;
   gap: 20px;
@@ -50,7 +44,7 @@
 }
 .topbar-logo {
   display: block;
-  height: 42px;
+  height: 50px;
   width: auto;
   max-width: 420px;
   object-fit: contain;
@@ -72,7 +66,7 @@
   text-decoration: none;
 }
 .topbar-portal {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 650;
   color: var(--color-heading);
   white-space: nowrap;
@@ -106,40 +100,6 @@
   color: var(--color-muted);
 }
 
-.mainnav {
-  border-top: 1px solid var(--color-border);
-}
-.mainnav .site-container {
-  height: var(--mainnav-height);
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.mainnav-link {
-  display: flex;
-  align-items: center;
-  padding: 0 14px;
-  border-bottom: 3px solid transparent;
-  border-top: 3px solid transparent;
-  color: var(--color-text);
-  font-size: 15px;
-  white-space: nowrap;
-}
-.mainnav-link:first-child {
-  margin-left: -14px;
-}
-.mainnav-link:hover {
-  color: var(--color-primary);
-  text-decoration: none;
-}
-.mainnav-link.active {
-  color: var(--color-primary);
-  font-weight: 650;
-  border-bottom-color: var(--color-primary);
-}
-
 .shell-body {
   flex: 1;
   display: flex;
@@ -158,24 +118,24 @@
   background: var(--color-surface);
   border-right: 1px solid var(--color-border);
 }
-.shell.no-sidenav .sidenav,
-.sidenav-public {
-  display: none;
-}
 .nav-section {
   margin: 22px 12px 6px;
 }
-.sidenav > div:first-child .nav-section,
-.sidenav-public + div .nav-section {
+.sidenav > div:first-child .nav-section {
   margin-top: 4px;
 }
 .nav-link {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 7px 12px;
   margin-bottom: 1px;
   border-radius: var(--radius-control);
   color: var(--color-text);
   font-size: 14.5px;
+}
+.nav-link .material-icons-outlined {
+  color: var(--color-muted);
 }
 .nav-link:hover {
   background: var(--color-surface-alt);
@@ -186,6 +146,10 @@
   background: var(--color-primary-soft);
   color: var(--color-primary);
   font-weight: 650;
+}
+.nav-link:hover .material-icons-outlined,
+.nav-link.active .material-icons-outlined {
+  color: var(--color-primary);
 }
 
 .content {
@@ -285,8 +249,7 @@
 @media (max-width: 960px) {
   :root {
     --content-pad: 16px;
-    --topbar-height: 60px;
-    --mainnav-height: 0px;
+    --header-height: 64px;
   }
   .topbar .site-container {
     gap: 10px;
@@ -299,8 +262,7 @@
     max-width: 58vw;
   }
   .topbar-title,
-  .topbar-user-text,
-  .mainnav {
+  .topbar-user-text {
     display: none;
   }
   .shell .sidenav {
@@ -315,11 +277,7 @@
     z-index: 90;
     box-shadow: 0 8px 24px rgba(16, 24, 40, 0.18);
   }
-  .shell.nav-open .sidenav,
-  .shell.nav-open .sidenav-public {
+  .shell.nav-open .sidenav {
     display: block;
-  }
-  .sidenav-public + div .nav-section {
-    margin-top: 22px;
   }
 }

@@ -5,6 +5,7 @@
   "documentTitle": "CEADS Data Space Portal",
   "logo": "/brand/ceads/logo.png",
   "logoShape": "wordmark",
+  "dataSpaceLogo": "/brand/ceads/logo.png",
   "favicon": "/brand/ceads/favicon.png",
   "scheme": "ceads",
   "landingHtml": "/brand/ceads/landing.html"

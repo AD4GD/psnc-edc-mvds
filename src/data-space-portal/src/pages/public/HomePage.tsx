@@ -12,7 +12,7 @@ import { useProfile } from "../../profile/profileContext";
 const MORE = "<!-- more -->";
 
 /** The brand's landing HTML, split at `<!-- more -->` into the masthead and the part below it. */
-function useLandingHtml(url: string | undefined): [string, string] | null {
+function useLandingHtml(url: string | undefined, signedIn: boolean): [string, string] | null {
   const profile = useProfile();
   const [loaded, setLoaded] = useState<{ url: string; html: string | null } | null>(null);
 
@@ -37,7 +37,7 @@ function useLandingHtml(url: string | undefined): [string, string] | null {
     profileVersion: profile.profileVersion,
   });
   const [top, ...rest] = filled.split(MORE);
-  return [sanitizeLandingHtml(top), sanitizeLandingHtml(rest.join(""))];
+  return [sanitizeLandingHtml(top, { signedIn }), sanitizeLandingHtml(rest.join(""), { signedIn })];
 }
 
 function Html({ html }: { html: string }) {
@@ -62,12 +62,16 @@ function DataSpaceFigures() {
   return (
     <Figures
       items={[
-        { label: "participants", value: directory.data ? directory.data.total : loading, to: "/directory" },
-        { label: "countries", value: directory.data ? new Set(entries.map((e) => e.country)).size : loading },
+        { label: "participants", icon: "apartment", value: directory.data ? directory.data.total : loading, to: "/directory" },
+        { label: "countries", icon: "language", value: directory.data ? new Set(entries.map((e) => e.country)).size : loading },
         profile.naturalPersons.admitted
-          ? { label: "farmers and other natural persons", value: directory.data ? entries.filter((e) => e.entityType === "naturalPerson").length : loading }
-          : { label: "communities", value: directory.data ? entries.filter((e) => e.roles.includes("communityRegistration")).length : loading },
-        { label: "trusted issuers", value: issuers.data ? issuers.data.issuers.length : loading, to: "/trusted-issuers" },
+          ? {
+              label: "farmers and other natural persons",
+              icon: "person",
+              value: directory.data ? entries.filter((e) => e.entityType === "naturalPerson").length : loading,
+            }
+          : { label: "communities", icon: "groups", value: directory.data ? entries.filter((e) => e.roles.includes("communityRegistration")).length : loading },
+        { label: "trusted issuers", icon: "verified_user", value: issuers.data ? issuers.data.issuers.length : loading, to: "/trusted-issuers" },
       ]}
     />
   );
@@ -104,17 +108,52 @@ function Operators() {
   );
 }
 
+function AdmissionProcedure() {
+  const profile = useProfile();
+  return (
+    <Card title="Admission procedure">
+      <ol className="ptf-track">
+        {ONBOARDING_STEPS.map((s, i) => (
+          <li key={s.stage}>
+            <span className="ptf-track-number">{i + 1}</span>
+            <span className="ptf-track-title">{s.title}</span>
+            <span className="ptf-track-detail">{s.detail}</span>
+          </li>
+        ))}
+      </ol>
+      {profile.communityRegistration.enabled && (
+        <p style={{ marginTop: 16 }}>
+          Members of a community appointed to register them, such as a data sharing initiative, join through the platform of their community and do not
+          apply here.
+          {profile.naturalPersons.admitted && profile.naturalPersons.onlyThroughCommunity && ` ${profile.naturalPersons.description} They are admitted only in this way.`}
+        </p>
+      )}
+    </Card>
+  );
+}
+
 export function HomePage() {
   const { brand } = useConfig();
   const { session } = useAuth();
   const profile = useProfile();
-  const landing = useLandingHtml(brand.landingHtml);
+  const landing = useLandingHtml(brand.landingHtml, Boolean(session));
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+  const logo = brand.dataSpaceLogo !== failedLogo ? brand.dataSpaceLogo : undefined;
 
   return (
     <div className="page ptf-wide">
       <section className="masthead">
         <div className="masthead-grid">
-          <div>{landing ? <Html html={landing[0]} /> : <h1 className="lp-title">{profile.dataSpace.name}</h1>}</div>
+          <div className={logo ? "masthead-intro has-logo" : "masthead-intro"}>
+            {logo && <img className="masthead-logo" src={logo} alt="" onError={() => setFailedLogo(logo)} />}
+            {landing ? (
+              <Html html={landing[0]} />
+            ) : (
+              <div className="landing-html">
+                <h1 className="lp-title">{profile.dataSpace.name}</h1>
+              </div>
+            )}
+          </div>
           <DataSpaceFigures />
         </div>
       </section>
@@ -127,24 +166,7 @@ export function HomePage() {
 
       {landing?.[1] && <Html html={landing[1]} />}
 
-      <Card title="Admission procedure">
-        <ol className="ptf-track">
-          {ONBOARDING_STEPS.map((s, i) => (
-            <li key={s.stage}>
-              <span className="ptf-track-number">{i + 1}</span>
-              <span className="ptf-track-title">{s.title}</span>
-              <span className="ptf-track-detail">{s.detail}</span>
-            </li>
-          ))}
-        </ol>
-        {profile.communityRegistration.enabled && (
-          <p style={{ marginTop: 16 }}>
-            Members of a community appointed to register them, such as a data sharing initiative, join through the platform of their community and do not
-            apply here.
-            {profile.naturalPersons.admitted && profile.naturalPersons.onlyThroughCommunity && ` ${profile.naturalPersons.description} They are admitted only in this way.`}
-          </p>
-        )}
-      </Card>
+      {!session && <AdmissionProcedure />}
 
       <Operators />
     </div>

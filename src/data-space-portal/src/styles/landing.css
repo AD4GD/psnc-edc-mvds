@@ -14,6 +14,35 @@
   gap: 48px;
   align-items: center;
 }
+/* The logo shares a row with the first element of the landing HTML, its title. */
+.masthead-intro.has-logo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 22px;
+}
+.masthead-intro.has-logo .landing-html {
+  display: contents;
+}
+.masthead-intro.has-logo .landing-html > * {
+  grid-column: 1 / -1;
+}
+.masthead-intro.has-logo .landing-html > :first-child {
+  grid-column: 2;
+  margin: 0;
+}
+.masthead-intro.has-logo .landing-html > :nth-child(2) {
+  margin-top: 18px;
+}
+/* Knocked out to white: data space logos are drawn for light backgrounds. */
+.masthead-logo {
+  display: block;
+  height: 76px;
+  width: auto;
+  max-width: 170px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
 .masthead .landing-html h1,
 .masthead .lp-title {
   margin: 0 0 14px;
@@ -71,6 +100,9 @@
 }
 .masthead .figure-label {
   color: rgba(255, 255, 255, 0.8);
+}
+.masthead .figure .material-icons-outlined {
+  opacity: 0.75;
 }
 .masthead a.figure:hover {
   background: rgba(255, 255, 255, 0.08);
@@ -139,5 +171,17 @@
   .masthead .landing-html h1,
   .masthead .lp-title {
     font-size: 27px;
+  }
+  .masthead-logo {
+    height: 64px;
+  }
+}
+
+@media (max-width: 600px) {
+  .masthead-intro.has-logo {
+    column-gap: 14px;
+  }
+  .masthead-logo {
+    height: 48px;
   }
 }

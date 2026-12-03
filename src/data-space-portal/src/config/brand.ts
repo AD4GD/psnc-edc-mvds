@@ -82,6 +82,8 @@ export interface BrandConfig {
   logo: string;
   // "wordmark" is a wide logo that carries the name, "mark" a square emblem shown next to the name
   logoShape?: "wordmark" | "mark";
+  /** Shown in the home page masthead; the top bar `logo` may be the operator's instead. */
+  dataSpaceLogo?: string;
   favicon?: string;
   scheme?: SchemeId;
   colors?: Partial<ThemeColors>;

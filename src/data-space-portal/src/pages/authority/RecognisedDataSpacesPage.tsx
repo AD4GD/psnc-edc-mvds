@@ -4,7 +4,7 @@ import type { RecognisedDataSpace, RecognitionPrerequisites } from "../../api/ty
 import { hasFunction, useSession } from "../../auth/authContext";
 import { dateInputToIso, formatDate, todayPlusDays } from "../../components/format";
 import { Table } from "../../components/Table";
-import { Badge, Card, Empty, ErrorText, Field, KeyValues, Modal, Mono, Notice, PageHeader, QueryView, ReasonDialog } from "../../components/ui";
+import { Badge, Card, Empty, ErrorText, Field, KeyValues, Modal, Mono, Notice, PageHeader, QueryView, ReasonDialog, SuccessMark } from "../../components/ui";
 
 const STATUS: Record<RecognisedDataSpace["status"], { label: string; tone: "warning" | "success" | "neutral" }> = {
   inPreparation: { label: "In preparation", tone: "warning" },
@@ -102,9 +102,19 @@ function RecognitionCard({ r, steering }: { r: RecognisedDataSpace; steering: bo
   const action = useAction();
   const [pre, setPre] = useState<RecognitionPrerequisites>(r.prerequisites);
   const [ending, setEnding] = useState(false);
+  const [saved, setSaved] = useState(false);
   const preparing = r.status === "inPreparation";
   const ready = pre.checksEquivalent && pre.standardVersions && pre.didMethods && Boolean(pre.conformanceTestedWith);
-  const toggle = (key: "checksEquivalent" | "standardVersions" | "didMethods") => setPre((p) => ({ ...p, [key]: !p[key] }));
+  const edit = (change: (p: RecognitionPrerequisites) => RecognitionPrerequisites) => {
+    setSaved(false);
+    setPre(change);
+  };
+  const toggle = (key: "checksEquivalent" | "standardVersions" | "didMethods") => edit((p) => ({ ...p, [key]: !p[key] }));
+  const changed =
+    pre.checksEquivalent !== r.prerequisites.checksEquivalent ||
+    pre.standardVersions !== r.prerequisites.standardVersions ||
+    pre.didMethods !== r.prerequisites.didMethods ||
+    (pre.conformanceTestedWith ?? "") !== (r.prerequisites.conformanceTestedWith ?? "");
 
   return (
     <Card title={r.name} actions={<Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>}>
@@ -153,11 +163,15 @@ function RecognitionCard({ r, steering }: { r: RecognisedDataSpace; steering: bo
               value={pre.conformanceTestedWith ?? ""}
               disabled={!steering}
               placeholder="DID of the member tested"
-              onChange={(e) => setPre((p) => ({ ...p, conformanceTestedWith: e.target.value || undefined }))}
+              onChange={(e) => edit((p) => ({ ...p, conformanceTestedWith: e.target.value || undefined }))}
             />
           </Field>
           <div className="ptf-actions">
-            <button className="btn btn-secondary" disabled={!steering || action.busy} onClick={() => action.run(() => hub.updateRecognitionPrerequisites(r.id, pre))}>
+            <button
+              className="btn btn-secondary"
+              disabled={!steering || !changed || action.busy}
+              onClick={async () => setSaved(await action.run(() => hub.updateRecognitionPrerequisites(r.id, pre)))}
+            >
               Save the prerequisites
             </button>
             <button
@@ -172,6 +186,7 @@ function RecognitionCard({ r, steering }: { r: RecognisedDataSpace; steering: bo
             >
               Put the recognition into effect
             </button>
+            {saved && <SuccessMark>Prerequisites saved</SuccessMark>}
           </div>
         </div>
       )}

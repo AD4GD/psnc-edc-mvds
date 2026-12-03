@@ -5,6 +5,7 @@
   "documentTitle": "Data Space Portal",
   "logo": "/brand/pcss/logo.svg",
   "logoShape": "wordmark",
+  "dataSpaceLogo": "/brand/pcss/mark.svg",
   "favicon": "/brand/pcss/mark.svg",
   "scheme": "pcss",
   "landingHtml": "/brand/pcss/landing.html"

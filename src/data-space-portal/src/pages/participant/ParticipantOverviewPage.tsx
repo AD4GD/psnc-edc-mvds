@@ -37,7 +37,17 @@ export function ParticipantOverviewPage() {
       <QueryView query={participant}>
         {(p) => (
           <>
-            <PageHeader title={p.legalName} status={<ParticipantStatusBadge status={p.status} />} />
+            <PageHeader
+              title={p.legalName}
+              status={<ParticipantStatusBadge status={p.status} />}
+              actions={
+                (p.status === "active" || p.status === "suspended") && (
+                  <Link to="/participant/withdrawal" className="btn btn-secondary">
+                    Withdraw from the data space
+                  </Link>
+                )
+              }
+            />
 
             {openMeasures.map((m) => (
               <Notice key={m.id} tone={m.type === "warning" ? "warning" : "danger"} title={`${MEASURE_LABELS[m.type]}: ${m.breach}`}>
@@ -60,7 +70,7 @@ export function ParticipantOverviewPage() {
             ))}
             {(changes.data ?? []).length > 0 && <Notice>A change of your registered data is being verified by the issuer.</Notice>}
 
-            <div className="ptf-grid-2">
+            <div className="ptf-stack">
               <Card title="Registered data" actions={<Link to="/participant/data">Change</Link>}>
                 <KeyValues
                   rows={[
@@ -76,31 +86,28 @@ export function ParticipantOverviewPage() {
                   ]}
                 />
               </Card>
-
-              <div className="ptf-stack">
-                <Card title="Membership" actions={<Link to="/participant/credentials">Credentials</Link>}>
-                  {membership ? (
-                    <KeyValues
-                      rows={[
-                        ["MembershipCredential", <CredentialStatusBadge key="s" credential={membership} />],
-                        ["Issuer", membership.issuerName],
-                        ["Valid until", formatDate(membership.validUntil)],
-                      ]}
-                    />
-                  ) : (
-                    <Empty>No valid MembershipCredential.</Empty>
-                  )}
-                </Card>
-                <Card title="Connector" actions={<Link to="/participant/connector">Details</Link>}>
+              <Card title="Membership" actions={<Link to="/participant/credentials">Credentials</Link>}>
+                {membership ? (
                   <KeyValues
                     rows={[
-                      ["Operated by", p.hosting ? p.hosting.providerName : "The participant"],
-                      ["DSP endpoint", p.connector ? <Mono key="e">{p.connector.dspEndpoint}</Mono> : "—"],
-                      ["Conformance test", <ConformanceStatus key="c" result={p.lastConformance} />],
+                      ["MembershipCredential", <CredentialStatusBadge key="s" credential={membership} />],
+                      ["Issuer", membership.issuerName],
+                      ["Valid until", formatDate(membership.validUntil)],
                     ]}
                   />
-                </Card>
-              </div>
+                ) : (
+                  <Empty>No valid MembershipCredential.</Empty>
+                )}
+              </Card>
+              <Card title="Connector" actions={<Link to="/participant/connector">Details</Link>}>
+                <KeyValues
+                  rows={[
+                    ["Operated by", p.hosting ? p.hosting.providerName : "The participant"],
+                    ["DSP endpoint", p.connector ? <Mono key="e">{p.connector.dspEndpoint}</Mono> : "—"],
+                    ["Conformance test", <ConformanceStatus key="c" result={p.lastConformance} />],
+                  ]}
+                />
+              </Card>
             </div>
 
             <Card title="Appointed roles" className="ptf-spaced">

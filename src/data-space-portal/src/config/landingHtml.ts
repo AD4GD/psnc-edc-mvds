@@ -3,10 +3,13 @@
 const REMOVED_ELEMENTS = new Set(["script", "style", "link", "meta", "base", "iframe", "frame", "object", "embed", "form", "input", "button", "select", "textarea"]);
 const URL_ATTRIBUTES = new Set(["href", "src", "xlink:href", "action", "formaction", "poster"]);
 
-export function sanitizeLandingHtml(html: string): string {
+const forVisitorsOnly = (el: Element) => el.classList.contains("lp-visitors") || (el.tagName === "A" && el.getAttribute("href") === "/apply");
+
+/** For signed-in users it also drops what is meant for outsiders: `.lp-visitors` and links to the application form. */
+export function sanitizeLandingHtml(html: string, { signedIn = false } = {}): string {
   const doc = new DOMParser().parseFromString(html, "text/html");
   for (const el of [...doc.body.querySelectorAll("*")]) {
-    if (REMOVED_ELEMENTS.has(el.tagName.toLowerCase())) {
+    if (REMOVED_ELEMENTS.has(el.tagName.toLowerCase()) || (signedIn && forVisitorsOnly(el))) {
       el.remove();
       continue;
     }

@@ -150,7 +150,7 @@ export function VerificationPage() {
                 Ready for issuance. <Link to="/issuer/issuance">Open the issuance queue</Link>
               </Notice>
             )}
-            <div className="ptf-grid-2">
+            <div className="ptf-stack">
               <Card title="Admission checks">
                 <ChecksList
                   app={a}
@@ -165,14 +165,10 @@ export function VerificationPage() {
                   }
                 />
               </Card>
-              <div className="ptf-stack">
-                <Card title="Onboarding">
-                  <OnboardingTimeline app={a} />
-                </Card>
-                <DecisionCard app={a} />
-              </div>
-            </div>
-            <div style={{ marginTop: 16 }}>
+              <Card title="Onboarding">
+                <OnboardingTimeline app={a} />
+              </Card>
+              <DecisionCard app={a} />
               <ApplicantCard app={a} />
               <SetupCard app={a} />
             </div>

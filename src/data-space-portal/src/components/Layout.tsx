@@ -18,6 +18,7 @@ const ROLE_TEXT = {
 } as const;
 
 function Footer() {
+  const { session } = useAuth();
   const profile = useProfile();
   const operators = useQuery((hub) => hub.listOperators(), []);
   const portal = operators.data?.find((o) => o.service.toLowerCase().includes("portal"));
@@ -44,9 +45,11 @@ function Footer() {
             <li>
               <Link to="/trusted-issuers">Trusted issuers</Link>
             </li>
-            <li>
-              <Link to="/apply">Apply to join</Link>
-            </li>
+            {!session && (
+              <li>
+                <Link to="/apply">Apply to join</Link>
+              </li>
+            )}
           </ul>
         </div>
         <div>
@@ -66,10 +69,11 @@ function Footer() {
   );
 }
 
-function NavLinks({ items, className, onNavigate }: { items: NavItem[]; className: string; onNavigate: () => void }) {
+function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate: () => void }) {
   return items.map((item) => (
-    <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? `${className} active` : className)} onClick={onNavigate}>
-      {item.label}
+    <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")} onClick={onNavigate}>
+      <Icon name={item.icon} />
+      <span>{item.label}</span>
     </NavLink>
   ));
 }
@@ -81,14 +85,14 @@ export function Layout() {
   const [navOpen, setNavOpen] = useState(false);
   const closeNav = () => setNavOpen(false);
   const shape = brand.logoShape ?? "wordmark";
-  const [site, ...roleSections] = navFor(session, profile);
+  const sections = navFor(session, profile);
 
   const roleText = session
     ? [...session.roles.map((r) => ROLE_TEXT[r]), ...session.functions.map((f) => FUNCTION_LABELS[f])].join(" · ")
     : "";
 
   return (
-    <div className={`shell${navOpen ? " nav-open" : ""}${roleSections.length ? "" : " no-sidenav"}`}>
+    <div className={navOpen ? "shell nav-open" : "shell"}>
       <header className="site-header">
         <div className="topbar">
           <div className="site-container">
@@ -129,24 +133,16 @@ export function Layout() {
             </div>
           </div>
         </div>
-        <nav className="mainnav" aria-label="Site">
-          <div className="site-container">
-            <NavLinks items={site.items} className="mainnav-link" onNavigate={closeNav} />
-          </div>
-        </nav>
       </header>
 
       <MockToolbar />
 
       <div className="shell-body">
         <nav className="sidenav" aria-label="Main">
-          <div className="sidenav-public">
-            <NavLinks items={site.items} className="nav-link" onNavigate={closeNav} />
-          </div>
-          {roleSections.map((section) => (
+          {sections.map((section) => (
             <div key={section.title}>
               <div className="nav-section label-caps">{section.title}</div>
-              <NavLinks items={section.items} className="nav-link" onNavigate={closeNav} />
+              <NavLinks items={section.items} onNavigate={closeNav} />
             </div>
           ))}
         </nav>
