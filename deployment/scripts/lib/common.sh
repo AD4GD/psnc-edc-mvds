@@ -47,6 +47,18 @@ vault_write_secret() {
     fi
 }
 
+# Inline identity_hub.vault_token, or the environment variable named by
+# identity_hub.vault_token_env, which keeps the token out of the config file.
+vault_token_of() {
+    local config_file="$1" token_env
+    token_env=$(jq -r '.identity_hub.vault_token_env // empty' "$config_file")
+    if [ -n "$token_env" ]; then
+        printf '%s' "${!token_env:-}"
+    else
+        jq -r '.identity_hub.vault_token // empty' "$config_file"
+    fi
+}
+
 generate_private_key() {
     openssl ecparam -name prime256v1 -genkey -noout
 }

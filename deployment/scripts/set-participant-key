@@ -89,10 +89,10 @@ PCID=$(participant_context_id_of "$CONFIG_FILE")
 IH_IDENTITY_URL=$(jq -r '.identity_hub.identity_api_url' "$CONFIG_FILE")
 IH_API_KEY=$(jq -r '.identity_hub.api_key' "$CONFIG_FILE")
 VAULT_ADDR=$(jq -r '.identity_hub.vault_address // empty' "$CONFIG_FILE")
-VAULT_TOKEN=$(jq -r '.identity_hub.vault_token // empty' "$CONFIG_FILE")
+VAULT_TOKEN=$(vault_token_of "$CONFIG_FILE")
 
 [ -n "$VAULT_ADDR" ] && [ -n "$VAULT_TOKEN" ] \
-    || fail "${NAME}: identity_hub.vault_address and identity_hub.vault_token are required"
+    || fail "${NAME}: identity_hub.vault_address and identity_hub.vault_token (or vault_token_env) are required"
 
 STAMP=$(date +%Y%m%d%H%M%S)
 NEW_ALIAS="${ALIAS_OVERRIDE:-${PCID}-key-${STAMP}}"

@@ -20,7 +20,9 @@
 #   participants/*.json - one file per participant
 #
 # Every URL is used verbatim and every endpoint is called, so run this where the
-# dataspace is addressed as its participants address it. Nothing to set per env.
+# dataspace is addressed as its participants address it. Vault tokens named by
+# identity_hub.vault_token_env must be exported (the local stack writes them to
+# bin/secrets/*.env).
 #
 
 set -euo pipefail
@@ -447,7 +449,7 @@ verify_signing_key() {
     fi
 
     vault_addr=$(jq -r '.identity_hub.vault_address // empty' "$config_file")
-    vault_token=$(jq -r '.identity_hub.vault_token // empty' "$config_file")
+    vault_token=$(vault_token_of "$config_file")
     if [ -z "$vault_addr" ] || [ -z "$vault_token" ]; then
         warn "${name}: no vault credentials in the config, cannot compare ${key_id} with the vault"
         return
@@ -487,7 +489,7 @@ verify_dataplane_key() {
     verifier=$(jq -r '.connector.token_verifier_alias // empty' "$config_file")
     [ -n "$signer" ] && [ -n "$verifier" ] || return 0
     vault_addr=$(jq -r '.identity_hub.vault_address // empty' "$config_file")
-    vault_token=$(jq -r '.identity_hub.vault_token // empty' "$config_file")
+    vault_token=$(vault_token_of "$config_file")
     if [ -z "$vault_addr" ] || [ -z "$vault_token" ]; then
         warn "${name}: no vault credentials in the config, cannot check the data plane token key pair"
         return

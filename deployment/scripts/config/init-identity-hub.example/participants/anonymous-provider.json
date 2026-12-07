@@ -8,7 +8,7 @@
     "credentials_api_url": "http://provider.ih.localhost/api/credentials",
     "api_key": "c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=",
     "vault_address": "http://provider.vault.localhost",
-    "vault_token": "hvs.X2fIoWjNPSYQIBtSBWotHcVn",
+    "vault_token_env": "PROVIDER_VAULT_TOKEN",
     "aes_key_alias": "ih-aes-key"
   },
   "connector": {
