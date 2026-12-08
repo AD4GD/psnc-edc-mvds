@@ -13,4 +13,13 @@ dependencies {
     implementation(libs.edc.spi.jsonld)
     implementation(libs.edc.spi.transform)
     implementation(libs.jakarta.rsApi)
+    implementation(libs.psnc.policy.functions)  // ACCESS_POLICIES_PROPERTY
+    // the catalog's DSP endpoint: CatalogProtocolService, token validation, access policy evaluation
+    implementation(libs.edc.fc.spi)
+    implementation(libs.edc.spi.catalog)
+    implementation(libs.edc.spi.control.plane)
+    implementation(libs.edc.spi.request.policy.context)
+    implementation(libs.edc.spi.policy.engine)
+    implementation(libs.edc.spi.participant)
+    implementation(libs.edc.spi.participant.context)
 }

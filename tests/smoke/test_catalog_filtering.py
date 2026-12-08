@@ -1,5 +1,5 @@
 """Dataset filters of the Federated Catalog (catalog-geo-spatial-filtering): free text, location and metadata
-values, queried directly and through the consumer's catalog-proxy as the data dashboard does.
+values, queried with the API key and over DSP through the consumer's connector, as the data dashboard does.
 
 Every query also searches for this run's asset prefix, so datasets that other runs or people left on the stack
 stay out of the comparisons.
@@ -141,14 +141,11 @@ def test_paging_applies_after_the_filters(federated_catalog, located_assets, pre
     assert federated_catalog.dataset_ids(query, limit=3, offset=3) == located[3:]
 
 
-def test_filters_and_paging_pass_through_the_catalog_proxy(settings, participants, located_assets, prefix):
-    proxy_url = settings["participants"]["consumer"].get("catalog_proxy_url")
-    if not proxy_url:
-        pytest.skip("no catalog_proxy_url for the consumer in the smoke config")
+def test_filters_paging_and_count_pass_through_a_dsp_catalog_request(participants, located_assets, prefix):
     consumer = participants["consumer"]
     in_europe = [text(prefix), location("geo:intersects", CENTRAL_EUROPE)]
 
-    assert set(consumer.proxied_dataset_ids(proxy_url, in_europe)) == {located_assets["poland"], located_assets["poznan"]}
+    assert set(consumer.federated_dataset_ids(in_europe)) == {located_assets["poland"], located_assets["poznan"]}
     second = sorted([located_assets["poland"], located_assets["poznan"]])[1]
-    assert consumer.proxied_dataset_ids(proxy_url, [PAGE_DATASETS, *in_europe], limit=1, offset=1) == [second]
-    assert consumer.proxied_count(proxy_url, [PAGE_DATASETS, *in_europe]) == 2
+    assert consumer.federated_dataset_ids([PAGE_DATASETS, *in_europe], limit=1, offset=1) == [second]
+    assert consumer.federated_count([PAGE_DATASETS, *in_europe]) == 2

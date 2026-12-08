@@ -226,6 +226,7 @@ edwin_keycloak_hostname: "edwin-keycloak-ceads-data-space.apps.bst2.paas.psnc.pl
 edwindashboard_address_shorten: "edwin-dashboard-ceads-data-space.apps.bst2.paas.psnc.pl"
 
 federated_catalog_address: "https://federated-catalog-ceads-data-space.apps.bst2.paas.psnc.pl"
+federated_catalog_id: "did:web:federated-catalog-identity-hub-ceads-data-space.apps.bst2.paas.psnc.pl:authority"
 federated_catalog_identity_hub_address: "https://federated-catalog-identity-hub-ceads-data-space.apps.bst2.paas.psnc.pl"
 federated_catalog_keyvault_address: "https://federated-catalog-keyvault-ceads-data-space.apps.bst2.paas.psnc.pl"
 data_space_portal_address: "https://data-space-portal-ceads-data-space.apps.bst2.paas.psnc.pl"
@@ -242,7 +243,6 @@ data_space_keycloak_hostname: "data-space-keycloak-ceads-data-space.apps.bst2.pa
 # CONFIG OBJECTS
 ceadspublicdashboard_app_config_obj:
   managementApiUrl: "/api/management"
-  catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-4"
   brand:
     id: ceads
@@ -253,7 +253,6 @@ ceadspublicdashboard_app_config_obj:
 
 edwindashboard_app_config_obj:
   managementApiUrl: "/api/management"
-  catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-3"
   brand:
     id: ceads
@@ -298,23 +297,11 @@ routes:
     service: "{{ application }}-ceadspublicconnector"
     target_port: control
 
-  - name: ceads-public-connector-catalog
-    host: "{{ ceads_public_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/catalog"
-    service: "{{ application }}-ceadspublicconnector"
-    target_port: catalog
-
   - name: ceads-public-connector-version
     host: "{{ ceads_public_connector_address | regex_replace('^https?://', '') }}"
     path: "/api/version"
     service: "{{ application }}-ceadspublicconnector"
     target_port: version
-
-  - name: ceads-public-connector-catalogproxy
-    host: "{{ ceads_public_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/catalog-proxy"
-    service: "{{ application }}-ceadspublicconnector"
-    target_port: catalogproxy
 
   - name: ceads-public-connector-public
     host: "{{ ceads_public_connector_address | regex_replace('^https?://', '') }}"
@@ -414,23 +401,11 @@ routes:
     service: "{{ application }}-edwinconnector"
     target_port: control
 
-  - name: edwin-connector-catalog
-    host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/catalog"
-    service: "{{ application }}-edwinconnector"
-    target_port: catalog
-
   - name: edwin-connector-version
     host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
     path: "/api/version"
     service: "{{ application }}-edwinconnector"
     target_port: version
-
-  - name: edwin-connector-catalogproxy
-    host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/catalog-proxy"
-    service: "{{ application }}-edwinconnector"
-    target_port: catalogproxy
 
   - name: edwin-connector-public
     host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"

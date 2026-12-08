@@ -1,0 +1,34 @@
+info:
+  name: Get Catalogs
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{FEDERATED_CATALOG_URL}}/api/catalog/v4/catalogs/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 20,
+        "offset": 0,
+        "filterExpression": []
+      }
+  auth: inherit
+
+docs: |-
+  Public offers grouped by provider: the query API pages provider catalogs by default (page:catalogs), so limit
+  and offset count providers, each with all its public offers. Providers without one are listed empty.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

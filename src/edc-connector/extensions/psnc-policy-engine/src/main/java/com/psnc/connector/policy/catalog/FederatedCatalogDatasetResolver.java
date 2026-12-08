@@ -7,28 +7,34 @@ import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
 import org.eclipse.edc.spi.query.QuerySpec;
 
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 /**
- * Lists every offer to the Federated Catalog's crawler, whatever its access policy. Everyone else, and every dataset
- * request, gets EDC's resolver unchanged.
+ * Lists every offer to the Federated Catalog's crawler, whatever its access policy, with the access policies attached
+ * so the catalog can filter per requester. Everyone else, and every dataset request, gets EDC's resolver unchanged.
  */
 public class FederatedCatalogDatasetResolver implements DatasetResolver {
 
     private final DatasetResolver delegate;
     private final DatasetResolver crawlerResolver;
     private final Predicate<ParticipantAgent> isCrawler;
+    private final UnaryOperator<Dataset> exportAccessPolicies;
 
-    public FederatedCatalogDatasetResolver(DatasetResolver delegate, DatasetResolver crawlerResolver, Predicate<ParticipantAgent> isCrawler) {
+    public FederatedCatalogDatasetResolver(DatasetResolver delegate, DatasetResolver crawlerResolver, Predicate<ParticipantAgent> isCrawler,
+                                           UnaryOperator<Dataset> exportAccessPolicies) {
         this.delegate = delegate;
         this.crawlerResolver = crawlerResolver;
         this.isCrawler = isCrawler;
+        this.exportAccessPolicies = exportAccessPolicies;
     }
 
     @Override
     public Stream<Dataset> query(ParticipantContext participantContext, ParticipantAgent agent, QuerySpec querySpec, String protocol) {
-        var resolver = isCrawler.test(agent) ? crawlerResolver : delegate;
-        return resolver.query(participantContext, agent, querySpec, protocol);
+        if (isCrawler.test(agent)) {
+            return crawlerResolver.query(participantContext, agent, querySpec, protocol).map(exportAccessPolicies);
+        }
+        return delegate.query(participantContext, agent, querySpec, protocol);
     }
 
     @Override

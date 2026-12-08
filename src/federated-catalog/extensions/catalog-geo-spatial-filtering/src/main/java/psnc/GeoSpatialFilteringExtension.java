@@ -88,6 +88,7 @@ public class GeoSpatialFilteringExtension implements ServiceExtension {
 
     @Override
     public void initialize(ServiceExtensionContext context) {
+        sqlSchemaBootstrapper.addStatementFromResource(dataSourceName, "catalog-cache-jsonb.sql");
         sqlSchemaBootstrapper.addStatementFromResource(dataSourceName, "geo-filtering-functions.sql");
         // the query API rejects criteria whose operator is not registered; only the SQL cache evaluates these
         PostGisDialectStatements.OPERATORS.forEach(operator -> criterionOperatorRegistry.registerOperator(operator, String.class,
@@ -95,7 +96,7 @@ public class GeoSpatialFilteringExtension implements ServiceExtension {
                     throw new IllegalArgumentException(format("Operator '%s' is only supported by the SQL catalog cache", operator));
                 }));
 
-        var counter = new CatalogCounter(statements(), dataSourceRegistry, dataSourceName, transactionContext, queryExecutor);
+        var counter = new CatalogCounter(statements(), dataSourceRegistry, dataSourceName, transactionContext, queryExecutor, typeManager.getMapper());
         webService.registerResource(ApiContext.MANAGEMENT, new CatalogCountApiController(counter, transformerRegistry.forContext("management-api")));
         // the same JSON-LD expansion as the v4 catalog query, whose body the count takes
         webService.registerDynamicResource(ApiContext.MANAGEMENT, CatalogCountApiController.class,

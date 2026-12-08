@@ -43,9 +43,7 @@ Each API is its own web context on its own port:
 | management | `/api/management` | 8081 | managing entities: assets, policies, contract definitions, EDRs; `/v5beta/participants/<participant-context-id>` in both modes, no `/v3` (it ignored the tenant) |
 | protocol | `/api/dsp` | 8082 | Dataspace Protocol, `/api/dsp/<participant-context-id>/2025-1` |
 | control | `/api/control` | 8083 | control plane <-> data plane signaling |
-| catalog | `/api/catalog` | 8084 | catalog API |
 | version | `/api/version` | 8085 | runtime and API versions |
-| catalog proxy | `/api/catalog-proxy` | 8086 | `catalog-proxy` extension |
 | capabilities | `/capabilities` | 8087 | iSHARE capabilities, `/capabilities/<participant-context-id>` per tenant; public |
 | public | `/api/public` | 11001 | accessing an asset's data during a transfer |
 
@@ -72,11 +70,13 @@ Single policy can be linked to multiple assets. To link a policy with assets nee
 Built from this project:
 
 - `psnc-policy-engine` - the policy vocabulary: credential-aware constraint functions registered with the policy engine, see its [README](extensions/psnc-policy-engine/README.md)
-- `catalog-proxy` - `POST /api/catalog-proxy/catalog/request` on its own web context
+- `federated-catalog-criteria` - registers the Federated Catalog's query operators (`geo:`, `json:`, `text:`, `page:datasets`), so a management `catalog/request` to the catalog can carry them
+- `federated-catalogs` - the participant's list of Federated Catalogs (a participant setting, default from `edc.federatedcatalog.*`) and `POST .../federated-catalogs/<name>/request`, the catalog the data dashboard shows, see its [README](extensions/federated-catalogs/README.md)
 - `asset-write` - default JSON-LD `@context` (`dcat`, `dct`, ...) and validation of the DCAT distribution model for asset writes on the management API, see its [README](extensions/asset-write/README.md)
 - `dcat-distributions` - the DSP catalog advertises each source distribution of an asset per transfer type, see its [README](extensions/dcat-distributions/README.md)
 - `management-edr-api` - the EDR cache of a participant context on the management API v5beta, see its [README](extensions/management-edr-api/README.md)
-- `participant-context-config-seed` - writes the runtime's participant context configuration into the SQL store at boot, see [Launchers](#launchers)
+- `participant-context-config-seed` - writes the runtime's participant context configuration into the SQL store at boot, keeping the participant's runtime settings, see [Launchers](#launchers)
+- `participant-settings` - `GET`/`PATCH .../settings`: settings a participant changes at runtime, without a restart, see its [README](extensions/participant-settings/README.md)
 - `data-plane-public-api-v2` - public data plane endpoint that executes requests against the data source
 - `data-plane-oauth2-access-token` - `data-plane-http-oauth2` variant with password-grant support
 - `did-example-resolver` - despite the name, a `SecretsExtension` from the EDC samples: seeds a hard-coded demo STS key pair into the vault when the configured alias is empty

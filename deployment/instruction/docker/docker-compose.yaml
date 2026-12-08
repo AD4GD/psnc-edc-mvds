@@ -114,13 +114,6 @@ services:
       - "traefik.http.routers.connector-control.priority=100"
       - "traefik.http.services.connector-control.loadbalancer.server.port=8083"
 
-      - "traefik.http.routers.connector-catalog.rule=Host(`${CONNECTOR_HOST}`) && (Path(`/api/catalog`) || PathPrefix(`/api/catalog/`))"
-      - "traefik.http.routers.connector-catalog.entrypoints=websecure"
-      - "traefik.http.routers.connector-catalog.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.connector-catalog.service=connector-catalog"
-      - "traefik.http.routers.connector-catalog.middlewares=cors"
-      - "traefik.http.routers.connector-catalog.priority=100"
-      - "traefik.http.services.connector-catalog.loadbalancer.server.port=8084"
 
       - "traefik.http.routers.connector-version.rule=Host(`${CONNECTOR_HOST}`) && PathPrefix(`/api/version`)"
       - "traefik.http.routers.connector-version.entrypoints=websecure"
@@ -130,13 +123,6 @@ services:
       - "traefik.http.routers.connector-version.priority=100"
       - "traefik.http.services.connector-version.loadbalancer.server.port=8085"
 
-      - "traefik.http.routers.connector-catalogproxy.rule=Host(`${CONNECTOR_HOST}`) && PathPrefix(`/api/catalog-proxy`)"
-      - "traefik.http.routers.connector-catalogproxy.entrypoints=websecure"
-      - "traefik.http.routers.connector-catalogproxy.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.connector-catalogproxy.service=connector-catalogproxy"
-      - "traefik.http.routers.connector-catalogproxy.middlewares=cors"
-      - "traefik.http.routers.connector-catalogproxy.priority=110"
-      - "traefik.http.services.connector-catalogproxy.loadbalancer.server.port=8086"
 
       - "traefik.http.routers.connector-public.rule=Host(`${CONNECTOR_HOST}`) && PathPrefix(`/api/public`)"
       - "traefik.http.routers.connector-public.entrypoints=websecure"

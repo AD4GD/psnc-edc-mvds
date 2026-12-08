@@ -21,8 +21,6 @@ mkdir -p "$OUT_DIR"
 PUBLIC_SCHEME="${PUBLIC_SCHEME:-http}"
 KEYCLOAK_HOST="${KEYCLOAK_HOST:-keycloak.test}"
 CONNECTOR_MANAGEMENT_PATH="${CONNECTOR_MANAGEMENT_PATH:-/api/management}"
-CONNECTOR_CATALOG_PROXY_PATH="${CONNECTOR_CATALOG_PROXY_PATH:-/api/catalog-proxy/}"
-CONNECTOR_CATALOG_PATH="${CONNECTOR_CATALOG_PATH:-/api/catalog-proxy/catalog/request}"
 CONSUMER_BACKEND_URL="http://consumer-backend:4000/edr-endpoint"
 OAUTH_CLIENT_ID="${OAUTH_CLIENT_ID:-data-space-users}"
 CONNECTOR_ID="${CONNECTOR_ID:-connector}"
@@ -44,7 +42,6 @@ echo "Rendering dashboard config..." >&2
 cat > "$CONFIG_FILE" << EOF
 {
   "managementApiUrl": "${CONNECTOR_MANAGEMENT_PATH}",
-  "catalogUrl": "${CONNECTOR_CATALOG_PATH}",
   "theme": "theme-3",
   "backendUrl": "${CONSUMER_BACKEND_URL}",
   "oauthIssuer": "${PUBLIC_SCHEME}://${KEYCLOAK_HOST}/realms/Organizations",
@@ -73,14 +70,6 @@ http {
 
     location ${CONNECTOR_MANAGEMENT_PATH} {
     proxy_pass http://connector:8081${CONNECTOR_MANAGEMENT_PATH};
-    }
-
-    location ${CONNECTOR_CATALOG_PROXY_PATH} {
-    proxy_pass http://connector:8086${CONNECTOR_CATALOG_PROXY_PATH};
-    }
-
-    location /api/catalog {
-    proxy_pass http://connector:8086${CONNECTOR_CATALOG_PATH};
     }
   }
 }

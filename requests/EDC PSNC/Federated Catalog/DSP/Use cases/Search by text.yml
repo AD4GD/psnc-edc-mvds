@@ -1,0 +1,36 @@
+info:
+  name: Search by text
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/federated-catalogs/{{FEDERATED_CATALOG_NAME}}/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 20,
+        "offset": 0,
+        "filterExpression": [
+          { "@type": "Criterion", "operandLeft": "*", "operator": "text:contains", "operandRight": "temperature" }
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  Free-text search, as the dashboard's Search box: case-insensitive substring of the offer's id, name, title,
+  description, keywords and labels, and of the provider's DID and address. IRIs, types and keys are not searched.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

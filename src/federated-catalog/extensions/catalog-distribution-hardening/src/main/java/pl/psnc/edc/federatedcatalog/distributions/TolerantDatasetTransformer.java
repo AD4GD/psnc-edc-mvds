@@ -15,10 +15,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import static com.psnc.connector.policy.PolicyVocabulary.ACCESS_POLICIES_PROPERTY;
 import static jakarta.json.JsonValue.ValueType.ARRAY;
 import static jakarta.json.JsonValue.ValueType.OBJECT;
 import static org.eclipse.edc.jsonld.spi.PropertyAndTypeNames.DCAT_ACCESS_SERVICE_ATTRIBUTE;
@@ -62,8 +65,25 @@ class TolerantDatasetTransformer extends AbstractJsonLdTransformer<JsonObject, D
         switch (key) {
             case ODRL_POLICY_ATTRIBUTE -> policies(value, builder, context);
             case DCAT_DISTRIBUTION_ATTRIBUTE -> distributions(value, builder, context);
+            case ACCESS_POLICIES_PROPERTY -> builder.property(key, accessPolicies(value, context));
             default -> builder.property(key, transformGenericProperty(value, context));
         }
+    }
+
+    // {offer id: policy}, the form the cache's access filter reads; an entry that does not parse hides its offer
+    private Map<String, Policy> accessPolicies(JsonValue value, TransformerContext context) {
+        var policies = new HashMap<String, Policy>();
+        for (var entry : value instanceof JsonArray array ? array : Json.createArrayBuilder().add(value).build()) {
+            if (entry instanceof JsonObject object) {
+                var policy = attempt(context, () -> context.transform(object, Policy.class));
+                if (policy.failed()) {
+                    monitor.warning("Skipped access policy of offer %s: %s".formatted(nodeId(object), policy.problems()));
+                } else {
+                    policies.put(nodeId(object), policy.value());
+                }
+            }
+        }
+        return policies;
     }
 
     private void distributions(JsonValue value, Dataset.Builder<?, ?> builder, TransformerContext context) {

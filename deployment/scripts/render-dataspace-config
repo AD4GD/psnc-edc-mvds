@@ -161,7 +161,6 @@ VAULT_SERVICE_TOKEN="$(normalize_string_value "${VAULT_SERVICE_TOKEN:-}")"
 # A virtual connector's seed context is a placeholder; only its tenants receive credentials.
 IS_VIRTUAL_CONNECTOR="$(normalize_string_value "${IS_VIRTUAL_CONNECTOR:-false}")"
 FEDERATED_CATALOG_ADDRESS="$(normalize_string_value "${FEDERATED_CATALOG_ADDRESS:-}")"
-CATALOG_API_KEY="$(normalize_string_value "${CATALOG_API_KEY:-}")"
 
 mkdir -p "$OUT_DIR/participants"
 
@@ -169,12 +168,11 @@ jq -n \
   --arg url "$DATASPACE_HUB_URL" \
   --arg api_key "$DSH_API_KEY" \
   --arg fc_url "$FEDERATED_CATALOG_ADDRESS" \
-  --arg fc_api_key "$CATALOG_API_KEY" \
   --argjson max_wait "$DATASPACE_MAX_WAIT_SECONDS" \
   --argjson poll_interval "$DATASPACE_POLL_INTERVAL_SECONDS" \
   '{
     data_space_hub: ({ url: $url } + (if $api_key == "" then {} else { api_key: $api_key } end)),
-    federated_catalog: { url: $fc_url, api_key: $fc_api_key },
+    federated_catalog: { url: $fc_url },
     timeouts: {
       max_wait_seconds: $max_wait,
       poll_interval_seconds: $poll_interval

@@ -57,6 +57,17 @@ class DockerUpgrade(unittest.TestCase):
         self.assertNotIn("COMMON_DB_PASSWORD", plan.report.only_in_old)
         self.assertEqual(ud.parse_env(plan.files["secrets/vault.env"])["VAULT_ROOT_TOKEN"], old["VAULT_ROOT_TOKEN"])
 
+    def test_catalog_proxy_settings_are_dropped(self):
+        for variant, profile in (("sage-related", "sage"), ("develop", "ceads"), ("ceads-related", "ceads")):
+            with self.subTest(variant):
+                plan = docker_plan(variant, profile)
+                new = {}
+                for name in (".env", "secrets/values.env", "secrets/vault.env"):
+                    new.update(ud.parse_env(plan.files[name]))
+                self.assertFalse([key for key in new if "CATALOG_API_KEY" in key or "CATALOGPROXY" in key or "CATALOG_PROXY" in key])
+                self.assertFalse([key for key in plan.report.only_in_old if "CATALOG" in key and "CLIENT_SECRET" not in key])
+                self.assertNotIn("FEDERATED_CATALOG_ID", new)
+
     def test_profile_values_replace_angle_bracket_placeholders(self):
         env = ud.parse_env(docker_plan("develop", "ceads").files[".env"])
         self.assertIn("ceads", env["ISSUER_DID"])
@@ -148,10 +159,14 @@ class KubernetesUpgrade(unittest.TestCase):
         self.assertIn(f"storage_secret_key: {old_values['secrets.storage.rustfs_secret_key'].head}", secrets)
         self.assertNotIn("connector_db_password: \"change-me", secrets)
 
-    def test_values_move_between_files(self):
-        plan = k8s_plan("ceads-related", "ceads")
-        self.assertIn("catalog_api_key:", plan.files["vars/secrets.yaml"])
-        self.assertNotIn("catalog_api_key:", plan.files["vars/shared_vars.yaml"])
+    def test_catalog_proxy_settings_are_dropped(self):
+        for variant, profile in (("ceads-related", "ceads"), ("sage-related", "sage"), ("develop", "default")):
+            plan = k8s_plan(variant, profile)
+            files = plan.files["vars/shared_vars.yaml"] + plan.files["vars/secrets.yaml"]
+            self.assertNotIn("catalog_api_key", files)
+            self.assertNotIn("catalogproxy", files)
+            self.assertFalse([key for key in plan.report.only_in_old if "catalog" in key and "federated" not in key], variant)
+        self.assertNotIn("federated_catalog_id", k8s_plan("ceads-related", "ceads").files["vars/shared_vars.yaml"])
 
     def test_vault_secrets_are_copied(self):
         plan = k8s_plan("sage-related", "sage")

@@ -16,7 +16,7 @@ import {EdcDemoModule} from '../edc-demo/edc-demo.module';
 import {MAT_FORM_FIELD_DEFAULT_OPTIONS} from '@angular/material/form-field';
 import {AppConfigService} from "./app-config.service";
 import {MatSnackBarModule} from "@angular/material/snack-bar";
-import {CONNECTOR_CATALOG_API, CONNECTOR_MANAGEMENT_API, LOCAL_STORAGE_TYPE, STORAGE_TYPE} from "./variables";
+import {CONNECTOR_MANAGEMENT_API, LOCAL_STORAGE_TYPE, STORAGE_TYPE} from "./variables";
 import { EdcConnectorClient } from "@think-it-labs/edc-connector-client";
 import { MatChipsModule } from '@angular/material/chips';
 import { CUSTOM_PRESET, LOCATION_PRESET, PURPOSE_PRESET, TIME_INTERVAL_PRESET } from './policy-presets';
@@ -75,11 +75,6 @@ import { AuthHttpInterceptor } from './auth/auth-http.interceptor';
       deps: [AppConfigService]
     },
     {
-      provide: CONNECTOR_CATALOG_API,
-      useFactory:  (s: AppConfigService) => s.getConfig()?.catalogUrl,
-      deps: [AppConfigService]
-    },
-    {
       provide: 'HOME_CONNECTOR_STORAGE_ACCOUNT',
       useFactory: (s: AppConfigService) => s.getConfig()?.storageAccount,
       deps: [AppConfigService]
@@ -101,7 +96,6 @@ import { AuthHttpInterceptor } from './auth/auth-http.interceptor';
       useFactory: (s: AppConfigService) => {
         return new EdcConnectorClient.Builder()
           .managementUrl(s.getConfig()?.managementApiUrl as string)
-          .federatedCatalogUrl(s.getConfig()?.catalogUrl as string)
           .build();
       },
       deps: [AppConfigService]

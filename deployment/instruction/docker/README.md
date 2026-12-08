@@ -228,9 +228,8 @@ leaves values you already set alone, so it is safe to run again. It needs `opens
 `htpasswd` (package `apache2-utils` on Debian/Ubuntu, `httpd-tools` on RHEL/Fedora).
 
 At the end it prints the Traefik dashboard password - only its hash is stored, so save it
-then. It also lists what is still marked `PROVIDED_BY_DATA_SPACE` (`CATALOG_API_KEY`):
-those values come from your data space operator, as does `DSH_API_KEY` if the data space
-hub requires one. Fill them in by hand.
+then. `DSH_API_KEY`, if the data space hub requires one, comes from your data space
+operator: fill it in by hand.
 
 To set a value yourself, replace its `CHANGE_ME` before running the target, or edit the
 file afterwards - the commands below generate the same kinds of values. The file is read
@@ -302,9 +301,9 @@ COMPOSE_PROFILES=keycloak,identity,storage
 #### 4.2 Provided by the dataspace
 
 The profile fills in `ISSUER_DID` (it must equal the Data Space Hub's issuer DID, or every
-credential is rejected), `FEDERATED_CATALOG_ADDRESS` and `DATASPACE_HUB_URL`. The `default`
-profile leaves placeholders to replace; for SAGE and CEADS they are set, see
-[profiles/](../profiles/). `CATALOG_API_KEY` and `DSH_API_KEY` are in `secrets/values.env`.
+credential is rejected), `FEDERATED_CATALOG_ADDRESS` (the catalog publishes its DID itself)
+and `DATASPACE_HUB_URL`. The `default` profile leaves placeholders to replace; for SAGE and CEADS
+they are set, see [profiles/](../profiles/). `DSH_API_KEY` is in `secrets/values.env`.
 
 #### 4.3 Base configuration
 At minimum, verify and set:
@@ -890,9 +889,14 @@ Useful checks:
   needs no auth and is the quickest check that the participant context resolves.
 - Capabilities: `https://<CONNECTOR_HOST>/capabilities` (and `…/capabilities/<login>` per tenant
   in virtual mode).
-- Federated catalog: since EDC 0.17.0 its REST API is served on the *management* context at
-  `<FEDERATED_CATALOG_ADDRESS>/api/catalog`, and queries go to
-  `<FEDERATED_CATALOG_ADDRESS>/api/catalog/v4/catalogs/request`.
+- Federated catalog: the connector holds the default catalog, `edc.federatedcatalog.address`
+  (`<FEDERATED_CATALOG_ADDRESS>/api/dsp/2025-1`) in `connector.properties`; the catalog's DID comes from
+  `<FEDERATED_CATALOG_ADDRESS>/api/dsp/.well-known/federated-catalog`. Without an address participants
+  start with no catalog and add one in Settings. Each participant starts with it and can change its list at runtime in the
+  dashboard's Settings page. The dashboard asks a catalog over DSP through the connector,
+  `POST /api/management/v5beta/participants/<participant-context-id>/federated-catalogs/<name>/request`
+  (`default` for the configured one). The catalog checks the connector's credentials and lists only
+  the offers whose access policy this participant satisfies.
 - The connector log should show `seeded participant context configuration for
   '<participant_context_id>'` at boot. `No configuration found for participant context`
   means `PARTICIPANT_CONTEXT_ID` is missing or wrong.

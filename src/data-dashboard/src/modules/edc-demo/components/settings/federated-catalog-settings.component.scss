@@ -1,0 +1,59 @@
+.settings-section {
+  max-width: 1100px;
+}
+
+.default-chip {
+  display: inline-flex;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.empty {
+  margin: 12px 0;
+  opacity: 0.75;
+}
+
+.catalog-row {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+  margin-bottom: 12px;
+}
+
+.catalog-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+
+.field-name {
+  width: 180px;
+}
+
+.field-type {
+  width: 130px;
+}
+
+.field-wide {
+  flex: 1 1 260px;
+}
+
+.note {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+.field-error {
+  color: #f44336;
+  font-size: 0.85rem;
+}
+
+.server-error {
+  margin-top: 12px;
+}
+
+.card-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: 0;
+}

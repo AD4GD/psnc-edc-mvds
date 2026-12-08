@@ -1,0 +1,7 @@
+<div id="wrapper">
+  <edc-demo-access-denied-banner *ngIf="isUnauthorized" resourceName="the settings" details="Please sign in with an account that has access, or ask an admin to grant permissions."></edc-demo-access-denied-banner>
+
+  <mat-progress-bar *ngIf="isLoading" color="accent" mode="indeterminate"></mat-progress-bar>
+
+  <edc-demo-federated-catalog-settings *ngIf="settings" [settings]="settings" (settingsChange)="settings = $event"></edc-demo-federated-catalog-settings>
+</div>

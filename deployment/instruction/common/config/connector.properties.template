@@ -12,12 +12,8 @@ web.http.protocol.port=8082
 web.http.protocol.path=/api/dsp
 web.http.control.port=8083
 web.http.control.path=/api/control
-web.http.catalog.port=8084
-web.http.catalog.path=/api/catalog
 web.http.version.port=8085
 web.http.version.path=/api/version
-web.http.catalogproxy.port=8086
-web.http.catalogproxy.path=/api/catalog-proxy
 web.http.public.port=11001
 web.http.public.path=/api/public
 edc.iam.did.web.use.https=__USE_HTTPS__
@@ -40,19 +36,6 @@ edc.dataspace.profiles=__DATASPACE_PROFILE__
 # Remote JSON-LD contexts (DCP presentation messages) cannot be fetched without these.
 edc.jsonld.http.enabled=true
 edc.jsonld.https.enabled=true
-
-web.http.catalogproxy.auth.type=__CONNECTOR_AUTH_TYPE__
-web.http.catalogproxy.auth.includes=["tokenbased", "delegated"]
-web.http.catalogproxy.auth.context=catalogproxy
-web.http.catalogproxy.auth.dac.key.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs
-web.http.catalogproxy.auth.audience=__CATALOGPROXY_AUTH_AUDIENCE__
-
-edc.catalog.proxy.dsp.enabled=false
-edc.catalog.proxy.dsp.counterparty.address=__FEDERATED_CATALOG_ADDRESS__/api/catalog
-edc.catalog.proxy.dsp.counterparty.id=__CATALOG_DSP_ID__
-edc.catalog.proxy.dsp.protocol=dataspace-protocol-http
-edc.catalog.proxy.http.target.url=__FEDERATED_CATALOG_ADDRESS__/api/catalog/v4/catalogs/request
-edc.catalog.proxy.http.apikey.header=x-api-key
 
 web.http.auth.type=__CONNECTOR_AUTH_TYPE__
 web.http.auth.includes=["tokenbased", "delegated"]
@@ -85,6 +68,9 @@ edc.vault.hashicorp.token.renew-buffer=86400
 edc.vault.hashicorp.token.scheduled-renew-enabled=true
 
 edc.trusted.issuers=["__ISSUER_DID__"]
+
+# Default Federated Catalog of each participant; they change their list in the dashboard's Settings.
+edc.federatedcatalog.address=__FEDERATED_CATALOG_DSP_ADDRESS__
 
 # DCP presentation scopes. Required: the verifier requests DataProcessorCredential
 # alongside MembershipCredential, and a token that does not authorize it is refused

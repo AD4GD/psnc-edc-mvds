@@ -4,6 +4,9 @@ import { distinctUntilChanged, map } from 'rxjs/operators';
 
 export type UnauthorizedScope = 'management' | 'catalog';
 
+/** Catalog and dataset requests of the management API, which reach a Federated Catalog or a provider. */
+export const isCatalogRequest = (url: string): boolean => url.includes('/catalog/') || url.includes('/federated-catalogs/');
+
 type UnauthorizedState = Record<UnauthorizedScope, boolean>;
 
 @Injectable({

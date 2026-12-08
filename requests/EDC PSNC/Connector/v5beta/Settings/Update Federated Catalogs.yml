@@ -1,0 +1,33 @@
+info:
+  name: Update Federated Catalogs
+  type: http
+  seq: 2
+
+http:
+  method: PATCH
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/settings"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "federatedCatalogs": [
+          { "name": "default", "label": "Data space catalog", "type": "dsp", "address": "{{FEDERATED_CATALOG_URL}}", "id": "{{FEDERATED_CATALOG_DID}}" },
+          { "name": "public", "label": "Public offers", "type": "api-key", "address": "{{FEDERATED_CATALOG_URL}}" }
+        ],
+        "federatedCatalogs.public.apiKey": "{{FEDERATED_CATALOG_API_KEY}}"
+      }
+  auth: inherit
+
+docs: |-
+  Replaces the whole list. name identifies a catalog (request path, API key setting): lower-case letters, digits and
+  dashes, keep it when relabelling. label is free text, unique ignoring case. address: the catalog itself, or its
+  /api/dsp(/2025-1) for dsp, /api/catalog(/v4/catalogs/request) for api-key. Settings not sent stay as they are.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

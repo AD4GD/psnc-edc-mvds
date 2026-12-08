@@ -18,6 +18,8 @@ ODRL_NS = "http://www.w3.org/ns/odrl/2/"
 DSPACE_NS = "https://w3id.org/dspace/2025/1/"
 DCT_NS = "http://purl.org/dc/terms/"
 DSP_PROTOCOL = "dataspace-protocol-http:2025-1"
+# the total the Federated Catalog adds to its DSP catalog
+FC_COUNT = "https://w3id.org/psnc/catalog/v1/count"
 DSP_VERSION_PATH = "2025-1"
 # A policy needs at least one permission and one prohibition; the dashboard fills an empty one with this.
 UNCONSTRAINED_USE = [{"action": "use"}]
@@ -298,21 +300,31 @@ class Participant:
         poll(f"{self.name}'s transfer {transfer_id}", started, timeout)
         return transfer_id
 
-    # --- catalog-proxy, as the dashboard uses it ---
+    # --- the participant's Federated Catalogs (settings) and the catalog through them, as the data dashboard asks ---
 
-    def proxied_dataset_ids(self, catalog_proxy_url: str, filter_expression: list, limit: int = 1000, offset: int = 0) -> list:
-        """Dataset ids of a Federated Catalog query sent through this connector's catalog-proxy."""
-        return dataset_ids_in(self._proxy(catalog_proxy_url, catalog_query(filter_expression, limit, offset)))
+    def settings(self) -> dict:
+        return self.call("GET", "/settings")
 
-    def proxied_count(self, catalog_proxy_url: str, filter_expression: list) -> int:
-        """Total of a Federated Catalog query, through this connector's catalog-proxy."""
-        return self._proxy(f"{catalog_proxy_url}/count", catalog_query(filter_expression))["count"]
+    def update_settings(self, changes: dict, expect=(200,)) -> dict:
+        return self.call("PATCH", "/settings", changes, expect=expect)
 
-    def _proxy(self, url: str, body: dict):
-        r = requests.post(url, headers=self._headers(), timeout=30, data=json.dumps(body))
-        if not r.ok:
-            raise DataspaceError(f"{self.name}: catalog-proxy {url} -> HTTP {r.status_code}: {r.text[:500]}")
-        return r.json()
+    def federated_catalog(self, filter_expression: list = None, limit: int = 1000, offset: int = 0,
+                          catalog: str = "default") -> dict:
+        """One of this participant's Federated Catalogs as it may see it, each provider's catalog nested in it."""
+        return self.call("POST", f"/federated-catalogs/{catalog}/request", catalog_query(filter_expression, limit, offset))
+
+    def federated_dataset_ids(self, filter_expression: list, limit: int = 1000, offset: int = 0, catalog: str = "default") -> list:
+        """Dataset ids of a Federated Catalog query, in response order."""
+        return dataset_ids_in(provider_catalogs(self.federated_catalog(filter_expression, limit, offset, catalog)))
+
+    def federated_count(self, filter_expression: list, catalog: str = "default") -> int:
+        """Total the Federated Catalog adds to its catalog: datasets with page:datasets, catalogs otherwise."""
+        return int(jsonld_value(self.federated_catalog(filter_expression, limit=1, catalog=catalog).get(FC_COUNT)))
+
+    def find_federated_offer(self, asset_id: str, timeout: float) -> dict:
+        """Wait until a crawl has picked the asset up and this participant may see it; return what negotiating it needs."""
+        return poll(f"'{asset_id}' in {self.name}'s Federated Catalog",
+                    lambda: offer_in(provider_catalogs(self.federated_catalog()), asset_id), timeout, interval=5)
 
 
 class ConsumerBackend:
@@ -404,6 +416,10 @@ def catalog_query(filter_expression: list = None, limit: int = 1000, offset: int
     criteria = [{"@type": "Criterion", **criterion} for criterion in filter_expression or []]
     return {"@context": MANAGEMENT_CONTEXT, "@type": "QuerySpec", "offset": offset, "limit": limit,
             "filterExpression": criteria}
+
+
+def provider_catalogs(federated_catalog: dict) -> list:
+    return as_list(jsonld_get(federated_catalog, "catalog", DCAT_NS))
 
 
 def dataset_ids_in(catalogs) -> list:

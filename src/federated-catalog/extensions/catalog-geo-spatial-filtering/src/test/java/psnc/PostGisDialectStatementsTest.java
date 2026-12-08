@@ -23,13 +23,37 @@ class PostGisDialectStatementsTest {
             new Monitor() { }, new JsonLdPathResolver(Map.of()), "dct:spatial");
 
     @Test
-    void createQuery_withoutDatasetFilters_delegatesToStockStatements() {
+    void createQuery_withoutDatasetFilters_showsPublicOffersOnlyAndNoAccessPolicies() {
         var statement = statements.createQuery(query(new Criterion("id", "=", "some-connector")));
 
         assertThat(statement.getQueryAsString())
-                .startsWith("SELECT * FROM edc_federated_catalog")
-                .doesNotContain("LATERAL");
+                .contains("(raw #- '{properties,\"https://w3id.org/psnc/policy/v1/accessPolicies\"}')")
+                .contains("jsonb_array_length(COALESCE((raw #> '{properties,\"https://w3id.org/psnc/policy/v1/accessPolicies\"}' -> o.key) -> 'permissions', '[]')) > 0")
+                .contains("NOT jsonb_path_exists((raw #> '{properties,\"https://w3id.org/psnc/policy/v1/accessPolicies\"}' -> o.key), 'lax $.**.constraints[*]')")
+                .contains("WHERE elem -> 'offers' <> '{}'::jsonb)")
+                .contains("COALESCE(filtered.datasets, '[]'::jsonb)")
+                .contains("WHERE TRUE");
         assertThat(statement.getParameters()).containsExactly("some-connector", 50, 0);
+    }
+
+    @Test
+    void createQuery_allowedPolicies_replaceThePublicOnesAndBindFirst() {
+        var allowed = new AllowedAccessPolicies("[{\"permissions\":[]}]");
+
+        var statement = statements.createQuery(query(new Criterion("*", "text:contains", "baltic"), allowed.criterion()));
+
+        assertThat(statement.getQueryAsString())
+                .contains("WHERE (raw #> '{properties,\"https://w3id.org/psnc/policy/v1/accessPolicies\"}' IS NULL" +
+                        " OR (raw #> '{properties,\"https://w3id.org/psnc/policy/v1/accessPolicies\"}' -> o.key) IN (SELECT jsonb_array_elements(?::jsonb)))")
+                .doesNotContain("jsonb_path_exists");
+        assertThat(statement.getParameters()).containsExactly(
+                allowed.policiesJson(), "%baltic%", "%baltic%", "%baltic%", "%baltic%", 50, 0);
+    }
+
+    @Test
+    void createQuery_rejectsAccessCriteriaFromAQueryBody() {
+        assertThatThrownBy(() -> statements.createQuery(query(new Criterion("*", AllowedAccessPolicies.OPERATOR, "[]"))))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -37,8 +61,8 @@ class PostGisDialectStatementsTest {
         var statement = statements.createQuery(query(new Criterion("dct:spatial", "geo:within", AREA)));
 
         assertThat(statement.getQueryAsString())
-                .contains("jsonb_set(cat.head, '{datasets}', filtered.datasets)::json AS catalog")
-                .contains("FROM jsonb_array_elements(cat.datasets) elem")
+                .contains("jsonb_set(cat.head, '{datasets}', COALESCE(filtered.datasets, '[]'::jsonb))::json AS catalog")
+                .contains("FROM jsonb_array_elements(cat.datasets) raw CROSS JOIN LATERAL")
                 .contains("edc_fc_geo_match(?, jsonb_path_query_array(elem, ?::jsonpath), ?)")
                 .contains("WHERE filtered.datasets IS NOT NULL");
         assertThat(statement.getParameters()).containsExactly("within", SPATIAL_PATH, AREA, 50, 0);
@@ -100,6 +124,22 @@ class PostGisDialectStatementsTest {
     }
 
     @Test
+    void createQuery_catalogCriteriaAndSortReadTheHeadNotTheRawRow() {
+        var probe = QuerySpec.Builder.newInstance()
+                .filter(List.of(new Criterion("*", "page:catalogs", "true"),
+                        new Criterion("participantId.datasets", "like", "%secret%"),
+                        new Criterion("participantId", "=", "did:web:p")))
+                .sortField("participantId.datasets")
+                .build();
+
+        var sql = statements.createQuery(probe).getQueryAsString();
+
+        assertThat(sql).contains("cat.head ->> 'datasets' like ?")
+                .contains("ORDER BY cat.head ->> 'datasets'")
+                .doesNotContainPattern("[^.]catalog ->>");
+    }
+
+    @Test
     void createQuery_sortsByCatalogFieldsOnly() {
         var sorted = QuerySpec.Builder.newInstance()
                 .filter(new Criterion("", "geo:intersects", AREA))
@@ -125,7 +165,8 @@ class PostGisDialectStatementsTest {
 
         assertThat(statement.getQueryAsString())
                 .contains("jsonb_set(cat.head, '{datasets}', jsonb_build_array(elem))::json AS catalog")
-                .contains("CROSS JOIN LATERAL jsonb_array_elements(cat.datasets) elem WHERE (elem ->> 'id' ILIKE")
+                .contains("CROSS JOIN LATERAL jsonb_array_elements(cat.datasets) raw CROSS JOIN LATERAL")
+                .contains("WHERE elem -> 'offers' <> '{}'::jsonb AND (elem ->> 'id' ILIKE")
                 .contains("TRUE ORDER BY elem ->> 'id', cat.head ->> 'participantId', efc.id LIMIT ? OFFSET ?")
                 .doesNotContain("jsonb_agg");
         assertThat(statement.getParameters()).containsExactly(
@@ -140,16 +181,36 @@ class PostGisDialectStatementsTest {
 
         // a cast per dataset row made a page take time quadratic in the provider's dataset count
         assertThat(List.of(perDataset, perCatalog)).allSatisfy(sql -> assertThat(sql)
-                .containsOnlyOnce("::jsonb")
+                .containsOnlyOnce("efc.catalog::jsonb")
                 .contains("FROM edc_federated_catalog efc CROSS JOIN LATERAL (SELECT doc - 'datasets' AS head," +
                         " doc -> 'datasets' AS datasets FROM (SELECT efc.catalog::jsonb AS doc OFFSET 0) parsed OFFSET 0) cat"));
+    }
+
+    @Test
+    void createQuery_pageCatalogs_pagesCatalogsAsWithoutAPageCriterion() {
+        var grouped = statements.createQuery(QuerySpec.Builder.newInstance().filter(new Criterion("*", "page:catalogs", "true")).limit(20).build());
+        var plain = statements.createQuery(QuerySpec.Builder.newInstance().limit(20).build());
+
+        assertThat(grouped.getQueryAsString()).isEqualTo(plain.getQueryAsString());
+        assertThatThrownBy(() -> statements.createQuery(QuerySpec.Builder.newInstance()
+                .filter(List.of(PAGE, new Criterion("*", "page:catalogs", "true"))).build()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("exclude each other");
+    }
+
+    @Test
+    void pagedByDatasetUnlessStated_addsPageDatasetsOnlyWhenNoPagingIsChosen() {
+        var catalogs = new Criterion("*", "page:catalogs", "true");
+
+        assertThat(PostGisDialectStatements.pagedByDatasetUnlessStated(QuerySpec.none()).getFilterExpression()).containsExactly(PAGE);
+        assertThat(PostGisDialectStatements.pagedByDatasetUnlessStated(QuerySpec.Builder.newInstance().filter(catalogs).build())
+                .getFilterExpression()).containsExactly(catalogs);
     }
 
     @Test
     void createQuery_pageDatasetsAlone_pagesAllDatasets() {
         var statement = statements.createQuery(QuerySpec.Builder.newInstance().filter(PAGE).limit(20).build());
 
-        assertThat(statement.getQueryAsString()).contains("elem WHERE TRUE AND TRUE ORDER BY elem ->> 'id'");
+        assertThat(statement.getQueryAsString()).contains("WHERE elem -> 'offers' <> '{}'::jsonb AND TRUE ORDER BY elem ->> 'id'");
         assertThat(statement.getParameters()).containsExactly(20, 0);
     }
 
@@ -184,7 +245,7 @@ class PostGisDialectStatementsTest {
         assertThatThrownBy(() -> statements.createQuery(sorted)).isInstanceOf(IllegalArgumentException.class);
         var unknownPrefix = QuerySpec.Builder.newInstance().filter(PAGE).sortField("nope:name").build();
         assertThatThrownBy(() -> statements.createQuery(unknownPrefix)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> statements.createQuery(query(new Criterion("*", "page:catalogs", "true"))))
+        assertThatThrownBy(() -> statements.createQuery(query(new Criterion("*", "page:providers", "true"))))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

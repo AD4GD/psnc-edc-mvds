@@ -10,12 +10,11 @@ The steps and values that only the `sage` profile needs. The rest is in the
 | Variable | SAGE value |
 | --- | --- |
 | `ISSUER_DID` | `did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl` - must equal the Data Space Hub's issuer DID, or every credential is rejected |
-| `FEDERATED_CATALOG_ADDRESS` | `https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl` |
+| `FEDERATED_CATALOG_ADDRESS` | `https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl` - the connector reads the catalog's DID (`did:web:federated-catalog-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:authority`) from `<address>/api/dsp/.well-known/federated-catalog` |
 | `DATASPACE_HUB_URL` | `https://data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl` |
 | `ISHARE_PR_URL` | `https://pr-middleware.gdds.eu` |
 | `ISHARE_PR_AUD` | `did:ishare:EU.NL.NTRPL-12345678` |
 | `ISHARE_GUARD_DATASPACE_ID` | `EU.DS.GND.SAGE` |
-| `CATALOG_API_KEY` | in `secrets/values.env` |
 | `DSH_API_KEY` | in `secrets/values.env` |
 
 ## iSHARE integration

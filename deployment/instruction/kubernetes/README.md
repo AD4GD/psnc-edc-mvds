@@ -266,7 +266,7 @@ kubectl -n "$NS" get secret dockerhub-creds
    iSHARE party (`ishare_client_id`, `ishare_pr_iss`).
 3. Decide which optional sections are needed for the participant.
 4. `make generate-secrets` - fills every `change-me-...` in [vars/secrets.yaml](vars/secrets.yaml);
-   then set the `PROVIDED_BY_DATA_SPACE` values by hand. See [Secrets](#secrets).
+   then set `dsh_api_key` by hand if your data space hub requires one. See [Secrets](#secrets).
 5. `make deploy-env` - renderes `.env` files from `vars/` catalog to allow automatic scripts run later
 6. `make deploy-vault` - step to create vault for the first time. You can skip 6 and 7 if vault is already up & running 
 7. `make init-vault` - initializes vault, creates tokens and saves it to local secret file.
@@ -529,9 +529,9 @@ Do not enable only one service from an optional section. The sections are groupe
 ### Provided by the dataspace
 
 The profile fills in `issuer_did` (it must equal the Data Space Hub's issuer DID, or every credential
-is rejected), `federated_catalog_address` and `data_space_hub_address`. The `default` profile leaves
-placeholders to replace; for SAGE and CEADS they are set, see [profiles/](../profiles/).
-`catalog_api_key` comes from the data space operator: the dashboard's catalog browser needs it.
+is rejected), `federated_catalog_address` (the catalog publishes its DID itself) and
+`data_space_hub_address`. The `default` profile leaves placeholders to replace; for SAGE and CEADS
+they are set, see [profiles/](../profiles/).
 
 Most important fields in `vars/shared_vars.yaml`:
 
@@ -671,9 +671,8 @@ secret); if they diverge, the section deploys but does not work.
 
 `make generate-secrets` fills every `change-me-...` value in `vars/secrets.yaml` with the
 commands below and keeps values that are already set, so it is safe to re-run. It needs
-`openssl`. Values marked `PROVIDED_BY_DATA_SPACE` (`catalog_api_key`) and `dsh_api_key`,
-if your data space hub requires one, come from your data space operator - fill them in by
-hand.
+`openssl`. `dsh_api_key`, if your data space hub requires one, comes from your data space
+operator - fill it in by hand.
 
 ### Normal secrets (by hand)
 `make generate-secrets` uses this for all password-like values (S3 access keys get
@@ -735,9 +734,14 @@ register in the Participant Registry.
   needs no auth and is the quickest check that the participant context resolves.
 - Capabilities: `<public_scheme>://<connector_host>/capabilities` (and
   `…/capabilities/<login>` per tenant in virtual mode).
-- Federated catalog: since EDC 0.17.0 its REST API is served on the *management* context at
-  `<federated_catalog_address>/api/catalog`, and queries go to
-  `<federated_catalog_address>/api/catalog/v4/catalogs/request`.
+- Federated catalog: the connector holds the default catalog, `edc.federatedcatalog.address`
+  (`<federated_catalog_address>/api/dsp/2025-1`) in `connector.properties`; the catalog's DID comes from
+  `<federated_catalog_address>/api/dsp/.well-known/federated-catalog`. Without an address participants
+  start with no catalog and add one in Settings. Each participant starts with it and can change its list at runtime in the
+  dashboard's Settings page. The dashboard asks a catalog over DSP through the connector,
+  `POST /api/management/v5beta/participants/<participant-context-id>/federated-catalogs/<name>/request`
+  (`default` for the configured one). The catalog checks the connector's credentials and lists only
+  the offers whose access policy this participant satisfies.
 - The connector log should show `seeded participant context configuration for
   '<participant_context_id>'` at boot. `No configuration found for participant context`
   means `participant_context_id` is missing or wrong.

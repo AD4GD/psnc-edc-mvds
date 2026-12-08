@@ -1,0 +1,39 @@
+info:
+  name: Combined
+  type: http
+  seq: 13
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/federated-catalogs/{{FEDERATED_CATALOG_NAME}}/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 20,
+        "offset": 0,
+        "sortField": "dct:title",
+        "sortOrder": "ASC",
+        "filterExpression": [
+          { "@type": "Criterion", "operandLeft": "*", "operator": "text:contains", "operandRight": "demo" },
+          { "@type": "Criterion", "operandLeft": "dct:spatial", "operator": "geo:intersects", "operandRight": "POLYGON((-10 35, 30 35, 30 70, -10 70, -10 35))" },
+          { "@type": "Criterion", "operandLeft": "participantId", "operator": "=", "operandRight": "{{COUNTERPARTY_DID}}" }
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  All criteria must match: demo offers in Europe of one provider, sorted by title.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

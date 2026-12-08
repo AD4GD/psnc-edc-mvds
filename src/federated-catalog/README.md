@@ -27,6 +27,8 @@ There are two launchers:
 `./gradlew <launcher> (e.g. launchers:daps:build)`
 
 ## APIs
+How to list, filter, sort and page offers, publicly or as a participant: [QUERYING.md](QUERYING.md).
+
 - `/catalog` - used to query federated catalog; responses are compacted JSON-LD (`dcat:dataset`, `odrl:hasPolicy`, ...)
   with the prefixes in `@context`, see [catalog-response-context](extensions/catalog-response-context/README.md)
 

@@ -85,6 +85,14 @@ derive_participant_context_id() {
     printf '%b' "${seg//%/$bs}"
 }
 
+# A did:web's document URL: the segments after the host become its path, none means /.well-known.
+did_web_url() {
+    local rest="${1#did:web:}" bs='\x' host doc_path=""
+    host="${rest%%:*}"
+    [[ "$rest" == *:* ]] && doc_path="/$(printf '%s' "${rest#*:}" | tr ':' '/')"
+    echo "https://$(printf '%b' "${host//%/$bs}")${doc_path:-/.well-known}/did.json"
+}
+
 participant_context_id_of() {
     local config_file="$1" pcid
     pcid=$(jq -r '.participant_context_id // empty' "$config_file")

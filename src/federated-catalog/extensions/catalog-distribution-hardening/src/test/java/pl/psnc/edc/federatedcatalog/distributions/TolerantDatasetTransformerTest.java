@@ -6,6 +6,12 @@ import org.eclipse.edc.catalog.transform.JsonObjectToDistributionTransformer;
 import org.eclipse.edc.connector.controlplane.catalog.spi.Catalog;
 import org.eclipse.edc.connector.controlplane.catalog.spi.Dataset;
 import org.eclipse.edc.json.JacksonTypeManager;
+import org.assertj.core.api.InstanceOfAssertFactories;
+import org.eclipse.edc.policy.model.Action;
+import org.eclipse.edc.policy.model.AtomicConstraint;
+import org.eclipse.edc.policy.model.LiteralExpression;
+import org.eclipse.edc.policy.model.Operator;
+import org.eclipse.edc.policy.model.Permission;
 import org.eclipse.edc.policy.model.Policy;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.transform.TypeTransformerRegistryImpl;
@@ -17,6 +23,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static com.psnc.connector.policy.PolicyVocabulary.ACCESS_POLICIES_PROPERTY;
 import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.edc.jsonld.spi.PropertyAndTypeNames.DCAT_ACCESS_SERVICE_ATTRIBUTE;
@@ -118,6 +125,33 @@ class TolerantDatasetTransformerTest {
 
         assertThat(result.succeeded()).isTrue();
         assertThat(result.getContent().getDatasets()).extracting(Dataset::getId).containsExactly("good");
+    }
+
+    @Test
+    void accessPolicies_areKeptAsPoliciesByOfferId() {
+        var policies = Json.createArrayBuilder().add(id("offer-1")).add(id("offer-2"));
+        var dataset = Json.createObjectBuilder(dataset("d1", stock("pull"))).add(ACCESS_POLICIES_PROPERTY, policies).build();
+
+        assertThat(transform(dataset).getProperty(ACCESS_POLICIES_PROPERTY)).asInstanceOf(InstanceOfAssertFactories.MAP)
+                .containsOnlyKeys("offer-1", "offer-2")
+                .allSatisfy((offerId, policy) -> assertThat(policy).isInstanceOf(Policy.class));
+    }
+
+    // the cache stores policies in this (Jackson) form, and its public-policy SQL reads these field names
+    @Test
+    void cachedPolicyForm_hasTheFieldsThePublicPolicySqlReads() throws Exception {
+        var constraint = AtomicConstraint.Builder.newInstance().leftExpression(new LiteralExpression("purpose"))
+                .operator(Operator.EQ).rightExpression(new LiteralExpression("research")).build();
+        var policy = Policy.Builder.newInstance()
+                .permission(Permission.Builder.newInstance().action(Action.Builder.newInstance().type("use").build()).constraint(constraint).build())
+                .build();
+
+        var json = new JacksonTypeManager().getMapper().readTree(new JacksonTypeManager().getMapper().writeValueAsString(policy));
+
+        assertThat(json.path("permissions").get(0).path("constraints").size()).isEqualTo(1);
+        assertThat(json.path("permissions").get(0).has("duties")).isTrue();
+        assertThat(json.has("prohibitions")).isTrue();
+        assertThat(json.has("obligations")).isTrue();
     }
 
     private Dataset transform(JsonObject dataset) {

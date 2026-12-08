@@ -71,7 +71,7 @@ connector_auth_key: "password"
 sts_client_secret: "sts-client-secret"
 
 # Auth toggles (Connector APIs)
-# If true, enable token-based auth for management/control/default and composite for catalogproxy.
+# If true, enable token-based auth for management/control/default.
 is_auth: true
 
 # Connector mode
@@ -80,12 +80,9 @@ is_auth: true
 # "Connector mode (single-tenant or virtual)" in README.md for the full value set.
 is_virtual_connector: false
 
-# Optional overrides. Empty keeps the defaults: the management audience is
-# connector_id, the catalog proxy accepts ["federated-catalog", connector_id].
+# Optional overrides. Empty keeps the default: the management audience is connector_id.
 web_http_management_auth_audience: ""
 web_http_management_auth_roles: []
-web_http_catalogproxy_auth_audience: []
-web_http_catalogproxy_auth_roles: []
 
 # Empty uses the cluster's default ingress class.
 ingress_class_name: ""

@@ -1,0 +1,28 @@
+info:
+  name: Reset Federated Catalogs
+  type: http
+  seq: 5
+
+http:
+  method: PATCH
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/settings"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "federatedCatalogs": null,
+        "federatedCatalogs.public.apiKey": null
+      }
+  auth: inherit
+
+docs: |-
+  Back to the connector's default list: one DSP catalog "default" from edc.federatedcatalog.address / .id.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,37 @@
+info:
+  name: Get Offers with filters
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{FEDERATED_CATALOG_URL}}/api/catalog/v4/catalogs/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 20,
+        "offset": 0,
+        "filterExpression": [
+          { "@type": "Criterion", "operandLeft": "*", "operator": "page:datasets", "operandRight": "true" },
+          { "@type": "Criterion", "operandLeft": "*", "operator": "text:contains", "operandRight": "demo" },
+          { "@type": "Criterion", "operandLeft": "dcat:keyword", "operator": "json:eq", "operandRight": "climate" }
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  All criteria must match: free text anywhere in the offer and an exact keyword. More criteria: Federated Catalog/DSP/Use cases.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

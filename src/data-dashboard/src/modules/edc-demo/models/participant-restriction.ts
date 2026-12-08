@@ -75,6 +75,54 @@ export function audienceSummary(policy: any): { heading?: string, participants: 
   return { heading: except.length ? 'All participants except' : 'All participants', participants: except };
 }
 
+export type Accessibility =
+  | { verdict: 'yes' | 'no' | 'unknown' }
+  | { verdict: 'conditional', conditions: string[] };
+
+/**
+ * Whether the participant with this DID can access an offer under its contract policy: its participant constraints
+ * decide yes or no, and its other constraints (purpose, region, time, …) become the conditions of a yes.
+ * An undefined DID gives 'unknown' only when the policy restricts participants.
+ */
+export function accessibilityFor(policy: any, did: string | undefined): Accessibility {
+  const { only, except } = audienceOf(policy);
+  if (only || except.length) {
+    if (!did) {
+      return { verdict: 'unknown' };
+    }
+    if ((only && !only.includes(did)) || except.includes(did)) {
+      return { verdict: 'no' };
+    }
+  }
+  const conditions = [
+    ...asArray(policy?.permissions ?? term(policy, 'permission')).flatMap(rule => otherConstraints(rule).map(describe)),
+    ...asArray(policy?.prohibitions ?? term(policy, 'prohibition')).flatMap(rule => otherConstraints(rule).map(c => `not when ${describe(c)}`)),
+  ];
+  return conditions.length ? { verdict: 'conditional', conditions: unique(conditions) } : { verdict: 'yes' };
+}
+
+const CONDITION_LABELS: Record<string, string> = { purpose: 'purpose', location: 'region', regionLocation: 'region', membership: 'membership' };
+const CONDITION_OPERATORS: Record<string, string> = {
+  eq: 'is', neq: 'is not', isAnyOf: 'is one of', in: 'is one of', isPartOf: 'is one of', isNoneOf: 'is none of',
+  lt: 'before', lteq: 'until', gt: 'after', gteq: 'from',
+};
+
+function otherConstraints(rule: any): any[] {
+  return asArray(term(rule, 'constraint')).filter(constraint => !isParticipantConstraint(constraint));
+}
+
+function describe(constraint: any): string {
+  const leftOperand = idOf(term(constraint, 'leftOperand'));
+  if (!leftOperand) {
+    return 'other conditions apply';
+  }
+  const name = leftOperand.replace(/^.*[/#:]/, '');
+  const operator = CONDITION_OPERATORS[operatorOf(constraint)] ?? operatorOf(constraint);
+  const value = asArray(term(constraint, 'rightOperand')).map(idOf).filter(Boolean).join(', ');
+  // a time window reads as "until 2027-01-31", the rest as "purpose is research"
+  return name === 'timeInterval' ? `${operator} ${value}` : `${CONDITION_LABELS[name] ?? name} ${operator} ${value}`;
+}
+
 function isParticipantConstraint(constraint: any): boolean {
   return idOf(term(constraint, 'leftOperand')) === PARTICIPANT_LEFT_OPERAND;
 }

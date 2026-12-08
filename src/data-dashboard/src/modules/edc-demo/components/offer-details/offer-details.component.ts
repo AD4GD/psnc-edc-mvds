@@ -40,12 +40,14 @@ interface NegotiationFailure {
     detail: string;
 }
 
+import { ACCESSIBILITY_HINT } from '../accessibility/accessibility.component';
 @Component({
     selector: 'edc-demo-offer-details',
     templateUrl: './offer-details.component.html',
     styleUrls: ['./offer-details.component.scss']
 })
 export class OfferDetailsComponent implements OnInit, OnDestroy {
+  readonly accessibilityHint = ACCESSIBILITY_HINT;
     offerId = '';
     participantId = '';
     originator = '';

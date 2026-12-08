@@ -8,8 +8,6 @@
   WEB_HTTP_PROTOCOL_PATH: /api/dsp
   WEB_HTTP_CONTROL_PORT: 8083
   WEB_HTTP_CONTROL_PATH: /api/control
-  WEB_HTTP_CATALOG_PORT: 8084
-  WEB_HTTP_CATALOG_PATH: /api/catalog
   WEB_HTTP_VERSION_PORT: 8085
   WEB_HTTP_VERSION_PATH: /api/version
   EDC_IAM_DID_WEB_USE_HTTPS: true
@@ -17,6 +15,8 @@
   EDC_IAM_STS_PUBLICKEY_ID: did:web:ceads-public-identity-hub-ceads-data-space.apps.bst2.paas.psnc.pl:anonymous#key-1
   EDC_DSP_CALLBACK_ADDRESS: https://ceads-public-connector-ceads-data-space.apps.bst2.paas.psnc.pl/api/dsp/%s
   EDC_PARTICIPANT_ID: did:web:ceads-public-identity-hub-ceads-data-space.apps.bst2.paas.psnc.pl:anonymous
+  EDC_FEDERATEDCATALOG_ADDRESS: "{{ federated_catalog_address }}/api/dsp/2025-1"
+  EDC_FEDERATEDCATALOG_ID: "{{ federated_catalog_id }}"
   EDC_PARTICIPANT_CONTEXT_ID: anonymous
   EDC_MANAGEMENT_CONTEXT_ENABLED: true
   EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: anonymous-sts-secret
@@ -68,25 +68,7 @@
     -Dedc.negotiation.state-machine.iteration-wait-millis=200
     -Dedc.transfer.state-machine.iteration-wait-millis=200
 
-  # catalog proxy
-  EDC_CATALOG_PROXY_DSP_ENABLED: false
-  # Catalog proxy API (separate web context)
-  WEB_HTTP_CATALOGPROXY_PORT: 8086
-  WEB_HTTP_CATALOGPROXY_PATH: /api/catalog-proxy
-  # Authentication for catalog-proxy API (same mechanism as management)
-  WEB_HTTP_CATALOGPROXY_AUTH_TYPE: composite
   # tokenbased - api-key, delegated - oauth2/daps
-  WEB_HTTP_CATALOGPROXY_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
-  WEB_HTTP_CATALOGPROXY_AUTH_CONTEXT: catalogproxy
-  WEB_HTTP_CATALOGPROXY_AUTH_DAC_KEY_URL: https://data-space-keycloak-ceads-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
-  WEB_HTTP_CATALOGPROXY_AUTH_AUDIENCE: "{{ ['federated-catalog', 'virtual-connector'] | to_json }}"
-  WEB_HTTP_CATALOGPROXY_AUTH_ROLES: "{{ ['access-catalog'] | to_json }}"
-
-  EDC_CATALOG_PROXY_DSP_COUNTERPARTY_ADDRESS: https://federated-catalog-ceads-data-space.apps.bst2.paas.psnc.pl/api/catalog
-  EDC_CATALOG_PROXY_DSP_COUNTERPARTY_ID: federated-catalog
-  EDC_CATALOG_PROXY_DSP_PROTOCOL: dataspace-protocol-http
-  EDC_CATALOG_PROXY_HTTP_TARGET_URL: https://federated-catalog-ceads-data-space.apps.bst2.paas.psnc.pl/api/catalog/v4/catalogs/request
-  EDC_CATALOG_PROXY_HTTP_APIKEY_HEADER: x-api-key
 
   #aud
   WEB_HTTP_MANAGEMENT_AUTH_AUDIENCE: federated-catalog

@@ -37,7 +37,12 @@ import org.eclipse.edc.policy.model.Operator;
 import org.eclipse.edc.policy.model.Permission;
 import org.eclipse.edc.policy.model.Policy;
 import org.eclipse.edc.policy.model.Prohibition;
+import jakarta.json.Json;
+import jakarta.json.JsonArray;
+import jakarta.json.JsonObject;
 import org.eclipse.edc.spi.query.CriterionOperatorRegistry;
+import org.eclipse.edc.spi.result.Result;
+import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.domain.DataAddress;
@@ -50,6 +55,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import static com.psnc.connector.policy.PolicyVocabulary.ACCESS_POLICIES_PROPERTY;
 import static com.psnc.connector.policy.PolicyVocabulary.FEDERATED_CATALOG_CREDENTIAL_TYPE;
 import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_CREDENTIAL_TYPE;
 import static com.psnc.connector.policy.PolicyVocabulary.ODRL_USE_ACTION;
@@ -64,6 +70,7 @@ import static org.eclipse.edc.iam.verifiablecredentials.spi.validation.TrustedIs
 import static org.eclipse.edc.policy.model.Operator.IS_ANY_OF;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -123,6 +130,12 @@ class FederatedCatalogListingTest {
         context.registerService(AssetIndex.class, assetIndex);
         context.registerService(DistributionResolver.class, distributionResolver);
         context.registerService(CriterionOperatorRegistry.class, criterionOperatorRegistry);
+        when(contractDefinitionStore.findById(definition.getId())).thenReturn(definition);
+        var transformerRegistry = mock(TypeTransformerRegistry.class);
+        when(transformerRegistry.forContext(any())).thenReturn(transformerRegistry);
+        when(transformerRegistry.transform(any(Policy.class), eq(JsonObject.class))).thenAnswer(invocation ->
+                Result.success(Json.createObjectBuilder().add("policy", invocation.getArgument(0, Policy.class).getPermissions().size()).build()));
+        context.registerService(TypeTransformerRegistry.class, transformerRegistry);
         context.registerService(TrustedIssuerRegistry.class, trustedIssuers(Map.of(
                 HUB, Set.of(WILDCARD), MEMBERSHIP_ISSUER, Set.of(MEMBERSHIP_CREDENTIAL_TYPE))));
         datasetResolver = factory.constructInstance(FederatedCatalogListingExtension.class).federatedCatalogDatasetResolver();
@@ -157,6 +170,20 @@ class FederatedCatalogListingTest {
     }
 
     @Test
+    void theCatalog_getsEachOffersAccessPolicyAndNobodyElseDoes() {
+        store("access", Policy.Builder.newInstance().permission(use(participant(IS_ANY_OF, LISTED))).build());
+
+        var crawled = datasetsFor(CATALOG_AGENT).get(0);
+        var offerId = crawled.getOffers().keySet().iterator().next();
+        assertThat(crawled.getProperty(ACCESS_POLICIES_PROPERTY)).isInstanceOfSatisfying(JsonArray.class, policies -> {
+            assertThat(policies).hasSize(1);
+            assertThat(policies.getJsonObject(0).getString("@id")).isEqualTo(offerId);
+            assertThat(policies.getJsonObject(0).getInt("policy")).isEqualTo(1);
+        });
+        assertThat(datasetsFor(LISTED_AGENT).get(0).getProperties()).doesNotContainKey(ACCESS_POLICIES_PROPERTY);
+    }
+
+    @Test
     void anOfferWithoutItsAccessPolicy_staysHiddenFromTheCatalog() {
         assertThat(listedTo(CATALOG_AGENT)).isEmpty();
     }
@@ -186,8 +213,12 @@ class FederatedCatalogListingTest {
     }
 
     private List<String> listedTo(ParticipantAgent agent) {
+        return datasetsFor(agent).stream().map(Dataset::getId).toList();
+    }
+
+    private List<Dataset> datasetsFor(ParticipantAgent agent) {
         try (var datasets = datasetResolver.query(provider, agent, QuerySpec.none(), PROTOCOL)) {
-            return datasets.map(Dataset::getId).toList();
+            return datasets.toList();
         }
     }
 

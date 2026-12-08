@@ -1,0 +1,36 @@
+info:
+  name: Get Offers
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{FEDERATED_CATALOG_URL}}/api/catalog/v4/catalogs/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 20,
+        "offset": 0,
+        "filterExpression": [
+          { "@type": "Criterion", "operandLeft": "*", "operator": "page:datasets", "operandRight": "true" }
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  Public offers one by one: page:datasets makes each row one offer in a copy of its provider's catalog; limit and
+  offset count offers across all providers. The dashboard always pages this way.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,37 @@
+info:
+  name: In an area
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/federated-catalogs/{{FEDERATED_CATALOG_NAME}}/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 20,
+        "offset": 0,
+        "filterExpression": [
+          { "@type": "Criterion", "operandLeft": "dct:spatial", "operator": "geo:intersects", "operandRight": "POLYGON((14 49, 24 49, 24 55, 14 55, 14 49))" }
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  Offers whose location (dct:spatial: dcat:bbox, dcat:centroid, locn:geometry as WKT) overlaps the area, as the
+  dashboard's location filter. WKT in lon/lat order. geo:within: the offer lies inside the area; geo:covers: the offer
+  covers the whole area.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

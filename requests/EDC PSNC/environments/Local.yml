@@ -144,8 +144,11 @@ variables:
   - name: FEDERATED_CATALOG_DID
     value: did:web:fc.ih.localhost:piotr
     description: ""
+  - name: FEDERATED_CATALOG_NAME
+    value: default
+    description: "a Federated Catalog of the connector's list (Settings)"
   - name: FEDERATED_CATALOG_DSP_URL
-    value: "{{FEDERATED_CATALOG_URL}}/api/dsp/authority/2025-1"
+    value: "{{FEDERATED_CATALOG_URL}}/api/dsp/2025-1"
     description: ""
   - name: FEDERATED_CATALOG_IH_API_KEY
     value: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=

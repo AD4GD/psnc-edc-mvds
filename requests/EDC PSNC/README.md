@@ -110,10 +110,13 @@ lokalnie w Bruno i nie commituj.
 Connector/
   v5/              – to samo na management v5 (upstream, ścieżka `/v5`)
   v5beta/          – to samo na management v5beta (EDC 0.17, per participant context)
+    Settings/      – ustawienia uczestnika: lista Federated Catalogs, ich klucze API, własny DID
 Data Transfer/
   v5/              – katalog, negocjacje, porozumienia, transfery (management v5)
   v5beta/          – to samo na management v5beta (EDC 0.17), plus EDR
 Federated Catalog/ – zapytania o katalog i lista crawlowanych uczestników (Targets)
+  DSP/             – katalog widziany przez uczestnika, przez jego konektor (tak pyta dashboard)
+  Filtering/       – API katalogu z kluczem API: tylko oferty publiczne
 Identity Hub/      – konteksty uczestników, VC, DID, token STS (Identity API v1alpha)
 Virtual Connector/ – tenanty wirtualnego konektora (management v5beta)
 Data Space Hub/    – rejestracja uczestników

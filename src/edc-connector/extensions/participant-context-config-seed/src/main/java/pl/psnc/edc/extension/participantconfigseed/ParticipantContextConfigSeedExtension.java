@@ -50,6 +50,9 @@ public class ParticipantContextConfigSeedExtension implements ServiceExtension {
 
     public static final String NAME = "Participant Context Config Seed Extension";
 
+    // ParticipantSettings.ENTRY_PREFIX
+    static final String PARTICIPANT_SETTINGS_PREFIX = "psnc.settings.";
+
     @Setting(description = "Enables seeding of the participant context configuration into the persistent ParticipantContextConfigStore at boot",
             key = "edc.participant.config.seed.enabled", defaultValue = "true")
     private boolean enabled;
@@ -91,14 +94,23 @@ public class ParticipantContextConfigSeedExtension implements ServiceExtension {
 
         var contextId = participantContextId != null ? participantContextId : participantId;
 
-        var configuration = ParticipantContextConfiguration.Builder.newInstance()
-                .participantContextId(contextId)
-                .entries(entries)
-                .build();
-
         try {
-            // upsert on every boot so the persisted config stays authoritative from the connector properties
-            var action = configStore.get(contextId) == null ? "seeded" : "refreshed";
+            // upsert on every boot so the persisted config stays authoritative from the connector properties,
+            // except the settings the participant changed at runtime (participant-settings extension)
+            var existing = configStore.get(contextId);
+            var seeded = new TreeMap<>(entries);
+            if (existing != null) {
+                existing.getEntries().forEach((key, value) -> {
+                    if (key.startsWith(PARTICIPANT_SETTINGS_PREFIX)) {
+                        seeded.put(key, value);
+                    }
+                });
+            }
+            var configuration = ParticipantContextConfiguration.Builder.newInstance()
+                    .participantContextId(contextId)
+                    .entries(seeded)
+                    .build();
+            var action = existing == null ? "seeded" : "refreshed";
             configStore.save(configuration);
             monitor.info("[%s] %s participant context configuration for '%s' (%d entries)".formatted(NAME, action, contextId, entries.size()));
         } catch (UnsupportedOperationException e) {

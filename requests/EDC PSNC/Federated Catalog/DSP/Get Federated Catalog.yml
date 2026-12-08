@@ -1,0 +1,40 @@
+info:
+  name: Get Federated Catalog
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/federated-catalogs/{{FEDERATED_CATALOG_NAME}}/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 20,
+        "offset": 0,
+        "sortField": "edc:name",
+        "sortOrder": "ASC",
+        "filterExpression": []
+      }
+  auth: inherit
+
+docs: |-
+  The catalog the participant sees, as the dashboard asks it: the connector looks up FEDERATED_CATALOG_NAME in the
+  participant's settings (default = the connector's configured catalog) and asks it over DSP with its own
+  credentials, or with the stored key for an api-key catalog. https://w3id.org/psnc/catalog/v1/count is the total.
+  The DSP catalog pages offers by default: one provider catalog per offer in "catalog", limit/offset count offers;
+  "page:catalogs" pages whole provider catalogs instead (Use cases/Grouped by provider). An api-key catalog pages
+  provider catalogs by default, so send "page:datasets" for it.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

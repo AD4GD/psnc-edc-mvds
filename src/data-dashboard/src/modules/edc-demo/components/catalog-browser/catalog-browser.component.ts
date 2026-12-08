@@ -1,16 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
-import { CatalogBrowserService, NotificationService, UtilService } from "../../services";
+import { CatalogBrowserService, NotificationService, ParticipantSettingsService, UtilService } from "../../services";
+import { FederatedCatalog } from "../../models/federated-catalogs";
 import { Router } from "@angular/router";
 import { ContractOffer } from "../../models/contract-offer";
 import { CatalogFilter, LocationRelation } from "../../models/catalog-filter";
 import { PageEvent } from '@angular/material/paginator';
-import { Subject, forkJoin, of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, switchMap, takeUntil } from 'rxjs/operators';
 import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-state.service';
 
 type LocationMode = 'area' | 'point';
 
+import { ACCESSIBILITY_HINT } from '../accessibility/accessibility.component';
 @Component({
   selector: 'edc-demo-catalog-browser',
   templateUrl: './catalog-browser.component.html',
@@ -18,6 +20,7 @@ type LocationMode = 'area' | 'point';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CatalogBrowserComponent implements OnInit, OnDestroy {
+  readonly accessibilityHint = ACCESSIBILITY_HINT;
   paginationState = {
     pagedList: [] as ContractOffer[],
     pageIndex: 0,
@@ -26,7 +29,10 @@ export class CatalogBrowserComponent implements OnInit, OnDestroy {
   totalOffers = 0;
   searchText = '';
   isUnauthorized = false;
-  isLoading = false;
+  isLoading = true;
+  // undefined until the settings are read
+  catalogs?: FederatedCatalog[];
+  selectedCatalog?: string;
 
   locationMode: LocationMode = 'area';
   locationRelation: LocationRelation = 'intersects';
@@ -49,6 +55,7 @@ export class CatalogBrowserComponent implements OnInit, OnDestroy {
     private notificationService: NotificationService,
     public readonly utilService: UtilService,
     private readonly unauthorizedState: UnauthorizedStateService,
+    private readonly settingsService: ParticipantSettingsService,
     private readonly cdr: ChangeDetectorRef
   ) { }
 
@@ -79,20 +86,19 @@ export class CatalogBrowserComponent implements OnInit, OnDestroy {
           const filter = this.currentFilter();
           // one offer more than the page holds, to learn whether a next page exists when the total is unknown
           const page = { offset: pageIndex * pageSize, limit: pageSize + 1 };
-          const offers = this.apiService.getContractOffers(filter, page).pipe(
+          return this.apiService.getContractOfferPage(filter, page).pipe(
             catchError((err: HttpErrorResponse) => {
               if (!this.unauthorizedState.isUnauthorized('catalog')) {
                 this.notificationService.showError('Failed to load catalog');
                 console.error(err);
               }
-              return of([] as ContractOffer[]);
+              return of({ offers: [] as ContractOffer[], total: undefined });
             })
           );
-          return forkJoin([offers, this.apiService.countContractOffers(filter)]);
         }),
         takeUntil(this.destroy$)
       )
-      .subscribe(([contractOffers, total]) => {
+      .subscribe(({ offers: contractOffers, total }) => {
         const { pageIndex, pageSize } = this.paginationState;
         const hasNextPage = contractOffers.length > pageSize;
         this.isLoading = false;
@@ -103,7 +109,22 @@ export class CatalogBrowserComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       });
 
-    this.reload();
+    this.settingsService.federatedCatalogs().pipe(takeUntil(this.destroy$)).subscribe({
+      next: catalogs => {
+        this.catalogs = catalogs;
+        this.selectedCatalog = this.settingsService.selectedCatalog(catalogs);
+        this.cdr.markForCheck();
+        if (catalogs.length > 0) {
+          this.reload();
+        }
+      },
+      error: (err: HttpErrorResponse) => {
+        this.isLoading = false;
+        this.cdr.markForCheck();
+        this.notificationService.showError('Failed to load the Federated Catalog settings');
+        console.error(err);
+      }
+    });
   }
 
   ngOnDestroy(): void {
@@ -113,6 +134,12 @@ export class CatalogBrowserComponent implements OnInit, OnDestroy {
 
   onSearch() {
     this.searchChanges.next(this.searchText.trim());
+  }
+
+  onCatalogChange(name: string) {
+    this.settingsService.selectCatalog(name);
+    this.selectedCatalog = name;
+    this.reload();
   }
 
   clearSearch() {

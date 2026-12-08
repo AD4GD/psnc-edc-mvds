@@ -1,0 +1,27 @@
+info:
+  name: Set Catalog API Key
+  type: http
+  seq: 3
+
+http:
+  method: PATCH
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/settings"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "federatedCatalogs.public.apiKey": "{{FEDERATED_CATALOG_API_KEY}}"
+      }
+  auth: inherit
+
+docs: |-
+  Only the key of the api-key catalog named "public"; the list stays. null removes the key.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

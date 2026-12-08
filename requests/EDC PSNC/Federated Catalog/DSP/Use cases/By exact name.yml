@@ -1,0 +1,35 @@
+info:
+  name: By exact name
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/federated-catalogs/{{FEDERATED_CATALOG_NAME}}/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 20,
+        "offset": 0,
+        "filterExpression": [
+          { "@type": "Criterion", "operandLeft": "name", "operator": "json:eq", "operandRight": "DEM-745 demo: GDP" }
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  The offer named exactly so (the asset's name). datasets.name does not work: it silently matches nothing.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

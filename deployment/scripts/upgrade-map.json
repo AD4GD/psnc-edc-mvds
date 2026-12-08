@@ -14,7 +14,15 @@
       "KEYCLOAK_IMAGE_NAME"
     ],
     "dropped": [
-      "COMMON_DB_PASSWORD"
+      "COMMON_DB_PASSWORD",
+      "CATALOG_API_KEY",
+      "CATALOG_DSP_ID",
+      "CATALOGPROXY_AUTH_AUDIENCE",
+      "CATALOGPROXY_AUTH_ROLES",
+      "CONNECTOR_CATALOG_PATH",
+      "CONNECTOR_CATALOG_PROXY_PATH",
+      "EDC_CATALOG_PROXY_HTTP_APIKEY",
+      "WEB_HTTP_CATALOGPROXY_AUTH_KEY"
     ],
     "renames": {}
   },
@@ -30,7 +38,12 @@
     ],
     "dropped": [
       "expose_with",
-      "route_ip_whitelist"
+      "route_ip_whitelist",
+      "catalog_api_key",
+      "catalog_dsp_id",
+      "web_http_catalogproxy_auth_audience",
+      "web_http_catalogproxy_auth_roles",
+      "secrets.connector.web_http_catalogproxy_auth_key"
     ],
     "renames": {
       "connector_api_key": [

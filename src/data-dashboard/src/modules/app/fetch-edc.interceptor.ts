@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { OAuthService } from 'angular-oauth2-oidc';
 import { AppConfig, AppConfigService } from './app-config.service';
-import { UnauthorizedScope, UnauthorizedStateService } from './auth/unauthorized-state.service';
+import { isCatalogRequest, UnauthorizedScope, UnauthorizedStateService } from './auth/unauthorized-state.service';
 import { AuthSessionService } from './auth/auth-session.service';
 
 /* 
@@ -21,7 +21,7 @@ export class FetchInterceptorService {
   ) {}
 
   static isBackendUrl = (url: string, config: AppConfig) => {
-    return url.startsWith(config.catalogUrl) || url.startsWith(config.managementApiUrl);
+    return url.startsWith(config.managementApiUrl);
   };
 
   convertInputToUrlString = (input: any) => {
@@ -112,9 +112,6 @@ export class FetchInterceptorService {
   }
 
   private resolveScope(url: string, config: AppConfig): UnauthorizedScope {
-    if (url.startsWith(config.catalogUrl)) {
-      return 'catalog';
-    }
-    return 'management';
+    return isCatalogRequest(url) ? 'catalog' : 'management';
   }
 }

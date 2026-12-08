@@ -3,6 +3,7 @@ import { CanActivateFn, Router, ActivatedRouteSnapshot, RouterStateSnapshot } fr
 import { OAuthService } from 'angular-oauth2-oidc';
 import { AppConfigService } from '../app-config.service';
 import { AuthSessionService } from './auth-session.service';
+import { ParticipantSettingsService } from '../../edc-demo/services/participant-settings.service';
 
 const clearUrlFromKeycloakParams = () => {
   setTimeout(() => {
@@ -25,11 +26,13 @@ export const authGuard: CanActivateFn = async (route: ActivatedRouteSnapshot, st
 
   const oauthService = inject(OAuthService);
   const router = inject(Router);
+  const settings = inject(ParticipantSettingsService);
 
   await inject(AuthSessionService).tryLogin();
 
   if (oauthService.hasValidAccessToken()) {
     clearUrlFromKeycloakParams();
+    settings.prefetch();
     return true;
   } else {
     sessionStorage.setItem('auth_return_url', state.url);

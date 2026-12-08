@@ -17,14 +17,8 @@
       - name: control
         containerPort: 8083
         protocol: TCP
-      - name: catalog
-        containerPort: 8084
-        protocol: TCP
       - name: version
         containerPort: 8085
-        protocol: TCP
-      - name: catalogproxy
-        containerPort: 8086
         protocol: TCP
       - name: public
         containerPort: 11001
@@ -38,12 +32,8 @@
         port: 8082
       - name: control
         port: 8083
-      - name: catalog
-        port: 8084
       - name: version
         port: 8085
-      - name: catalogproxy
-        port: 8086
       - name: public
         port: 11001
 
@@ -87,10 +77,6 @@
     nginx_locations:
       - path: /api/management
         target: "{{ ceads_public_connector_address }}/api/management"
-      - path: /api/catalog-proxy/
-        target: "{{ ceads_public_connector_address }}/api/catalog-proxy/"
-      - path: /api/catalog
-        target: "{{ ceads_public_connector_address }}/api/catalog-proxy/catalog/request"
 
 # No ceads-public keycloak: ceads-public is the VIRTUAL connector and delegates
 # delegated auth to the shared data-space Keycloak (realm Organizations).
@@ -113,14 +99,8 @@
       - name: control
         containerPort: 8083
         protocol: TCP
-      - name: catalog
-        containerPort: 8084
-        protocol: TCP
       - name: version
         containerPort: 8085
-        protocol: TCP
-      - name: catalogproxy
-        containerPort: 8086
         protocol: TCP
       - name: public
         containerPort: 11001
@@ -161,10 +141,6 @@
     nginx_locations:
       - path: /api/management
         target: "{{ edwin_connector_address }}/api/management"
-      - path: /api/catalog-proxy/
-        target: "{{ edwin_connector_address }}/api/catalog-proxy/"
-      - path: /api/catalog
-        target: "{{ edwin_connector_address }}/api/catalog-proxy/catalog/request"
 
 - name: "Deploy edwin keycloak"
   include_tasks: deploy-stateless-tasks/templates/keycloak.yaml

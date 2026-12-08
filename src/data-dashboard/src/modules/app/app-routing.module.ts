@@ -12,6 +12,7 @@ import {
 import {PolicyViewComponent} from "../edc-demo/components/policy-view/policy-view.component";
 import {ContractViewerComponent} from "../edc-demo/components/contract-viewer/contract-viewer.component";
 import { OfferDetailsComponent } from '../edc-demo/components/offer-details/offer-details.component';
+import { SettingsComponent } from '../edc-demo/components/settings/settings.component';
 import { authGuard } from './auth/auth.guard';
 import { landingGuard } from './auth/landing.guard';
 
@@ -70,6 +71,12 @@ export const routes: Routes = [
     path: 'my-assets', // must not be "assets" to prevent conflict with assets directory
     component: AssetViewerComponent,
     data: {title: 'Assets', icon: 'upload'},
+    canActivate: [authGuard],
+  },
+  {
+    path: 'settings',
+    component: SettingsComponent,
+    data: {title: 'Settings', icon: 'settings'},
     canActivate: [authGuard],
   }
 ];

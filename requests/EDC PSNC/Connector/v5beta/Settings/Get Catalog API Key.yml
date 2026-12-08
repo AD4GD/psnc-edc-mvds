@@ -1,0 +1,18 @@
+info:
+  name: Get Catalog API Key
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/settings/federatedCatalogs.public.apiKey/secret"
+  auth: inherit
+
+docs: |-
+  The stored key in plain text ({"value": ...}); 404 when it is not set. Get Settings only says that it is set.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

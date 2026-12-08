@@ -27,6 +27,7 @@ dependencyResolutionManagement {
 include("auth-composite")
 include("vault-keys-seeder")
 include("dcp-impl")
+include("policy-functions")
 
 // iShare — split into modules under the "ishare/" banner directory
 include("ishare-core")

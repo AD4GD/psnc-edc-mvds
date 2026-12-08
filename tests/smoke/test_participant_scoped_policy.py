@@ -2,8 +2,9 @@
 connector, not the request, decides the assigner. A policy names one participant as its ODRL assignee, or several in
 a participant constraint, as the data dashboard writes it.
 
-The restriction sits on the contract policy, or on the access policy. The Federated Catalog crawls under its own DID
-and lists access-restricted offers anyway, because it presents a FederatedCatalogCredential.
+The restriction sits on the contract policy, or on the access policy. The Federated Catalog crawls every offer with
+its FederatedCatalogCredential, the access policies included, and lists an access-restricted offer only over DSP to the
+participants the policy admits; its API-key query lists public offers only.
 """
 
 import json
@@ -101,7 +102,9 @@ def test_offer_with_a_participant_scoped_access_policy(settings, participants, f
     asset_id = provider.publish(f"smoke-{run_id}-{provider_name}-access-for-{listed_name}", settings["asset_base_url"],
                                 access_permission=participant_permission("isAnyOf", listed))
     try:
-        offer = federated_catalog.find_offer(asset_id, timeouts["catalog_seconds"])
+        offer = listed.find_federated_offer(asset_id, timeouts["catalog_seconds"])
+        assert asset_id not in outsider.federated_dataset_ids([])
+        assert asset_id not in federated_catalog.dataset_ids([])
         assert listed.sees_in_catalog(offer)
         assert not outsider.sees_in_catalog(offer)
 

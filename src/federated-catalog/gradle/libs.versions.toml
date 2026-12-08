@@ -15,6 +15,7 @@ psnc-ishare-core = { module = "com.psnc.mvds:ishare-core", version.ref = "shared
 psnc-ishare-pr = { module = "com.psnc.mvds:ishare-participant-registry", version.ref = "shared-extensions" }
 psnc-ishare-capabilities = { module = "com.psnc.mvds:ishare-capabilities", version.ref = "shared-extensions" }
 psnc-ishare-nodes = { module = "com.psnc.mvds:ishare-target-node-directory", version.ref = "shared-extensions" }
+psnc-policy-functions = { module = "com.psnc.mvds:policy-functions", version.ref = "shared-extensions" }
 
 # Federated catalog runtime BOMs (EDC 0.17.0) — turnkey module aggregations.
 # base: FC core/api + DSP 2025 protocol + participant context (base + classic)
@@ -45,6 +46,11 @@ edc-lib-json = { module = "org.eclipse.edc:json-lib", version.ref = "edc" }
 edc-spi-catalog = { module = "org.eclipse.edc:catalog-spi", version.ref = "edc" }
 edc-spi-participant = { module = "org.eclipse.edc:participant-spi", version.ref = "edc" }
 edc-fc-core-v2025 = { module = "org.eclipse.edc:federated-catalog-core-2025", version.ref = "edc" }
+edc-fc-spi = { module = "org.eclipse.edc:federated-catalog-spi", version.ref = "edc" }
+edc-spi-control-plane = { module = "org.eclipse.edc:control-plane-spi", version.ref = "edc" }
+edc-spi-request-policy-context = { module = "org.eclipse.edc:request-policy-context-spi", version.ref = "edc" }
+edc-spi-policy-engine = { module = "org.eclipse.edc:policy-engine-spi", version.ref = "edc" }
+edc-spi-participant-context = { module = "org.eclipse.edc:participant-context-spi", version.ref = "edc" }
 jakarta-rsApi = { module = "jakarta.ws.rs:jakarta.ws.rs-api", version = "3.1.0" }
 edc-spi-identity-did = { module = "org.eclipse.edc:identity-did-spi", version.ref = "edc" }
 

@@ -3,10 +3,8 @@
 {% set identity_hub = application ~ '-identity-hub' %}
 - {group: connector, name: connector-management, host: "{{ connector_host }}", path: /api/management, service: "{{ connector }}", port: management}
 - {group: connector, name: connector-dsp, host: "{{ connector_host }}", path: /api/dsp, service: "{{ connector }}", port: protocol}
-- {group: connector, name: connector-catalog-proxy, host: "{{ connector_host }}", path: /api/catalog-proxy, service: "{{ connector }}", port: catalogproxy}
 - {group: connector, name: connector-public, host: "{{ connector_host }}", path: /api/public, service: "{{ connector }}", port: public}
 - {group: connector, name: connector-control, host: "{{ connector_host }}", path: /api/control, service: "{{ connector }}", port: control}
-- {group: connector, name: connector-catalog, host: "{{ connector_host }}", path: /api/catalog, service: "{{ connector }}", port: catalog}
 - {group: connector, name: connector-version, host: "{{ connector_host }}", path: /api/version, service: "{{ connector }}", port: version}
 - {group: connector, name: connector-api, host: "{{ connector_host }}", path: /api, service: "{{ connector }}", port: api}
 {% if ishare_enabled | default(false) | bool %}

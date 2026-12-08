@@ -11,7 +11,7 @@ import { Observable, throwError } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 import { AppConfigService } from '../app-config.service';
 import { AuthSessionService } from './auth-session.service';
-import { UnauthorizedScope, UnauthorizedStateService } from './unauthorized-state.service';
+import { isCatalogRequest, UnauthorizedScope, UnauthorizedStateService } from './unauthorized-state.service';
 
 @Injectable()
 export class UnauthorizedHttpInterceptor implements HttpInterceptor {
@@ -54,7 +54,7 @@ export class UnauthorizedHttpInterceptor implements HttpInterceptor {
             return 'management';
         }
 
-        if (url.startsWith(config.catalogUrl)) {
+        if (isCatalogRequest(url)) {
             return 'catalog';
         }
 

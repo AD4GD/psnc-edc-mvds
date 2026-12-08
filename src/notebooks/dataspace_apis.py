@@ -534,13 +534,43 @@ def put_dcat_record(record: dict, management: str, default_headers: dict, asset_
 
 
 def fetch_catalog(federated_catalog_url: str, default_headers: dict, limit: int = 1000, offset: int = 0):
-    """Query the Federated Catalog cache. `federated_catalog_url` ends in
-    /api/catalog - since 0.17.0 the FC REST API lives in the management context."""
+    """Query the Federated Catalog cache with its API key: public offers only. `federated_catalog_url`
+    ends in /api/catalog - since 0.17.0 the FC REST API lives in the management context."""
     return requests.post(
         f"{federated_catalog_url.rstrip('/')}/{FEDERATED_CATALOG_API}/catalogs/request",
         headers=default_headers,
         data=json.dumps(query_spec(limit=limit, offset=offset)),
     )
+
+
+def fetch_federated_catalog(management: str, federated_catalog_dsp: str, federated_catalog_did: str,
+                            default_headers: dict, limit: int = 1000, offset: int = 0):
+    """The Federated Catalog over DSP, through this participant's connector: the catalog checks the
+    connector's credentials and lists only the offers whose access policy the participant satisfies.
+    Each provider's catalog comes nested in the response; get_offer() and list_catalog_assets() take it."""
+    return requests.post(
+        f"{management}/catalog/request",
+        headers=default_headers,
+        data=json.dumps(
+            {
+                "@context": MANAGEMENT_CONTEXT,
+                "@type": "CatalogRequest",
+                "counterPartyAddress": federated_catalog_dsp,
+                "counterPartyId": federated_catalog_did,
+                "protocol": DSP_PROTOCOL,
+                "querySpec": {"@type": "QuerySpec", "limit": limit, "offset": offset},
+            }
+        ),
+    )
+
+
+def provider_catalogs(fetched_catalog) -> list:
+    """The providers' catalogs: nested in a Federated Catalog DSP response, the catalogs themselves otherwise."""
+    catalogs = []
+    for catalog in as_list(fetched_catalog):
+        nested = as_list(jsonld_get(catalog, "catalog", DCAT_NS))
+        catalogs.extend(nested if nested else [catalog])
+    return catalogs
 
 
 def request_connector_catalog(management: str, counter_party_address: str, counter_party_id: str, default_headers: dict):
@@ -584,7 +614,7 @@ def get_offer(fetched_catalog, asset_id: str, counter_party_address: str = None)
     offer id, the provider DID, its versioned DSP address and the policy rules.
     A catalog requested straight from the provider has no `originator`, so pass
     the address it was requested from."""
-    for catalog in as_list(fetched_catalog):
+    for catalog in provider_catalogs(fetched_catalog):
         for dataset in as_list(jsonld_get(catalog, "dataset", DCAT_NS)):
             if not isinstance(dataset, dict) or dataset.get("@id") != asset_id:
                 continue
@@ -614,7 +644,7 @@ def get_offer_id(fetched_catalog, asset_id: str):
 def list_catalog_assets(fetched_catalog) -> list:
     """(asset_id, name) of every dataset in the catalog - handy for a quick look."""
     assets = []
-    for catalog in as_list(fetched_catalog):
+    for catalog in provider_catalogs(fetched_catalog):
         for dataset in as_list(jsonld_get(catalog, "dataset", DCAT_NS)):
             if isinstance(dataset, dict) and dataset.get("@id"):
                 assets.append((dataset["@id"], jsonld_value(jsonld_get(dataset, "name", EDC_NS))))

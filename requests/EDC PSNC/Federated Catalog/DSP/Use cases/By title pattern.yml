@@ -1,0 +1,35 @@
+info:
+  name: By title pattern
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/federated-catalogs/{{FEDERATED_CATALOG_NAME}}/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 20,
+        "offset": 0,
+        "filterExpression": [
+          { "@type": "Criterion", "operandLeft": "dct:title", "operator": "json:like", "operandRight": "%co2%" }
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  Pattern on one property, case-insensitive (SQL ILIKE: % any text, _ one character).
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -241,6 +241,7 @@ provider_keycloak_hostname: "provider-keycloak-dcp-data-space.apps.bst2.paas.psn
 providerdashboard_address_shorten: "provider-dashboard-dcp-data-space.apps.bst2.paas.psnc.pl"
 
 federated_catalog_address: "https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl"
+federated_catalog_id: "did:web:federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:piotr"
 federated_catalog_identity_hub_address: "https://federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl"
 federated_catalog_keyvault_address: "https://federated-catalog-keyvault-dcp-data-space.apps.bst2.paas.psnc.pl"
 data_space_portal_address: "https://data-space-portal-dcp-data-space.apps.bst2.paas.psnc.pl"
@@ -256,7 +257,6 @@ ptf_site_address: "https://trust-framework-dcp-data-space.apps.bst2.paas.psnc.pl
 # CONFIG OBJECTS
 consumer_dashboard_app_config_obj:
   managementApiUrl: "/api/management"
-  catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-4"
   deploymentMode: "production"
   backendUrl: "https://consumer-backend-dcp-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
@@ -265,7 +265,6 @@ consumer_dashboard_app_config_obj:
 
 provider_dashboard_app_config_obj:
   managementApiUrl: "/api/management"
-  catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-3"
   deploymentMode: "production"
   backendUrl: "https://consumer-backend-dcp-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
@@ -306,23 +305,11 @@ routes:
     service: "{{ application }}-connectorconsumer"
     target_port: control
 
-  - name: consumer-connector-catalog
-    host: "{{ consumer_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/catalog"
-    service: "{{ application }}-connectorconsumer"
-    target_port: catalog
-
   - name: consumer-connector-version
     host: "{{ consumer_connector_address | regex_replace('^https?://', '') }}"
     path: "/api/version"
     service: "{{ application }}-connectorconsumer"
     target_port: version
-
-  - name: consumer-connector-catalogproxy
-    host: "{{ consumer_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/catalog-proxy"
-    service: "{{ application }}-connectorconsumer"
-    target_port: catalogproxy
 
   - name: consumer-connector-public
     host: "{{ consumer_connector_address | regex_replace('^https?://', '') }}"
@@ -428,23 +415,11 @@ routes:
     service: "{{ application }}-connectorprovider"
     target_port: control
 
-  - name: provider-connector-catalog
-    host: "{{ provider_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/catalog"
-    service: "{{ application }}-connectorprovider"
-    target_port: catalog
-
   - name: provider-connector-version
     host: "{{ provider_connector_address | regex_replace('^https?://', '') }}"
     path: "/api/version"
     service: "{{ application }}-connectorprovider"
     target_port: version
-
-  - name: provider-connector-catalogproxy
-    host: "{{ provider_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/catalog-proxy"
-    service: "{{ application }}-connectorprovider"
-    target_port: catalogproxy
 
   - name: provider-connector-public
     host: "{{ provider_connector_address | regex_replace('^https?://', '') }}"

@@ -1,0 +1,36 @@
+info:
+  name: Sorted by title
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/federated-catalogs/{{FEDERATED_CATALOG_NAME}}/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 20,
+        "offset": 0,
+        "sortField": "dct:title",
+        "sortOrder": "ASC",
+        "filterExpression": []
+      }
+  auth: inherit
+
+docs: |-
+  Any offer property orders the page (dct:title, edc:name, a full IRI; id = the asset id). Ties go by id, so pages
+  are stable; offers without the property come last.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

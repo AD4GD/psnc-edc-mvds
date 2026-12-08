@@ -80,8 +80,11 @@ variables:
     value: authority
   - name: FEDERATED_CATALOG_DID
     value: did:web:federated-catalog-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:authority
+  - name: FEDERATED_CATALOG_NAME
+    value: default
+    description: "a Federated Catalog of the connector's list (Settings)"
   - name: FEDERATED_CATALOG_DSP_URL
-    value: "{{FEDERATED_CATALOG_URL}}/api/dsp/authority/2025-1"
+    value: "{{FEDERATED_CATALOG_URL}}/api/dsp/2025-1"
   - name: FEDERATED_CATALOG_IH_API_KEY
     value: "{{ENTER_VALUE_HERE}}"
   - name: FEDERATED_CATALOG_STS_CLIENT_SECRET

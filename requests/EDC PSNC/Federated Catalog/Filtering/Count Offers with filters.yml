@@ -1,0 +1,34 @@
+info:
+  name: Count Offers with filters
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{FEDERATED_CATALOG_URL}}/api/catalog/v4/catalogs/request/count"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "filterExpression": [
+          { "@type": "Criterion", "operandLeft": "*", "operator": "page:datasets", "operandRight": "true" },
+          { "@type": "Criterion", "operandLeft": "*", "operator": "text:contains", "operandRight": "demo" }
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  How many public offers match; the same criteria as the list.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

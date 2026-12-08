@@ -1,8 +1,25 @@
 <div id="wrapper">
   <edc-demo-access-denied-banner *ngIf="isUnauthorized" resourceName="the catalog" details="Please sign in with an account that has access, or ask an admin to grant permissions."></edc-demo-access-denied-banner>
   
-  <ng-container *ngIf="!isUnauthorized">
+  <mat-card *ngIf="!isUnauthorized && catalogs?.length === 0" class="no-catalog-card">
+    <mat-card-header>
+      <mat-icon mat-card-avatar>travel_explore</mat-icon>
+      <mat-card-title>No Federated Catalog configured</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      Add a Federated Catalog in <a routerLink="/settings">Settings</a> to browse the offers of the data space.
+    </mat-card-content>
+  </mat-card>
+
+  <ng-container *ngIf="!isUnauthorized && catalogs?.length !== 0">
     <div class="search-pagination-container">
+      <mat-form-field *ngIf="catalogs && catalogs.length > 1" class="catalog-select" color="accent">
+        <mat-label>Federated Catalog</mat-label>
+        <mat-select [value]="selectedCatalog" (selectionChange)="onCatalogChange($event.value)">
+          <mat-option *ngFor="let catalog of catalogs" [value]="catalog.name">{{ catalog.label || catalog.name }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+
       <mat-form-field class="search-form-field" color="accent">
         <mat-label>Search catalog</mat-label>
         <input (input)="onSearch()" [(ngModel)]="searchText" matInput [disabled]="isUnauthorized">
@@ -158,10 +175,10 @@
                         </div>
                     </mat-list-item>
                     <mat-list-item>
-                      <mat-icon matListItemIcon>group</mat-icon>
-                      <div class="asset-property-name" matListItemTitle>Available to</div>
+                      <mat-icon matListItemIcon>how_to_reg</mat-icon>
+                      <div class="asset-property-name" matListItemTitle>Accessibility<info-tip [text]="accessibilityHint"></info-tip></div>
                       <div matListItemLine>
-                        <audience-list [policy]="contractOffer.policy" [compact]="true"></audience-list>
+                        <accessibility [policy]="contractOffer.policy"></accessibility>
                       </div>
                     </mat-list-item>
                 </mat-list>

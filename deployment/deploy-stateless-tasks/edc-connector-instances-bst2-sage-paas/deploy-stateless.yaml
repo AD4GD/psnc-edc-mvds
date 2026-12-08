@@ -17,14 +17,8 @@
       - name: control
         containerPort: 8083
         protocol: TCP
-      - name: catalog
-        containerPort: 8084
-        protocol: TCP
       - name: version
         containerPort: 8085
-        protocol: TCP
-      - name: catalogproxy
-        containerPort: 8086
         protocol: TCP
       - name: capabilities
         containerPort: 8087
@@ -41,12 +35,8 @@
         port: 8082
       - name: control
         port: 8083
-      - name: catalog
-        port: 8084
       - name: version
         port: 8085
-      - name: catalogproxy
-        port: 8086
       - name: capabilities
         port: 8087
       - name: public
@@ -92,10 +82,6 @@
     nginx_locations:
       - path: /api/management
         target: "{{ sage_public_connector_address }}/api/management"
-      - path: /api/catalog-proxy/
-        target: "{{ sage_public_connector_address }}/api/catalog-proxy/"
-      - path: /api/catalog
-        target: "{{ sage_public_connector_address }}/api/catalog-proxy/catalog/request"
 
 # No sage-public keycloak: sage-public is the VIRTUAL connector and delegates
 # delegated auth to the shared data-space Keycloak (realm Organizations).
@@ -118,14 +104,8 @@
       - name: control
         containerPort: 8083
         protocol: TCP
-      - name: catalog
-        containerPort: 8084
-        protocol: TCP
       - name: version
         containerPort: 8085
-        protocol: TCP
-      - name: catalogproxy
-        containerPort: 8086
         protocol: TCP
       - name: capabilities
         containerPort: 8087
@@ -169,10 +149,6 @@
     nginx_locations:
       - path: /api/management
         target: "{{ edwin_connector_address }}/api/management"
-      - path: /api/catalog-proxy/
-        target: "{{ edwin_connector_address }}/api/catalog-proxy/"
-      - path: /api/catalog
-        target: "{{ edwin_connector_address }}/api/catalog-proxy/catalog/request"
 
 - name: "Deploy edwin keycloak"
   include_tasks: deploy-stateless-tasks/templates/keycloak.yaml

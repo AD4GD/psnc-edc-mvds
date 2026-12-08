@@ -6,7 +6,6 @@ import { BrandConfig } from './brand';
 
 export interface AppConfig {
   managementApiUrl: string;
-  catalogUrl: string;
   storageAccount: string;
   storageExplorerLinkTemplate: string;
   theme: string;

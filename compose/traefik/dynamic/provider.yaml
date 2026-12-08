@@ -14,8 +14,6 @@ http:
     provider-connector-mgmt:         { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/management`)",    middlewares: [cors], service: provider-connector-mgmt }
     provider-connector-protocol:     { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/dsp`)",           middlewares: [cors], service: provider-connector-protocol }
     provider-connector-control:      { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/control`)",       middlewares: [cors], service: provider-connector-control }
-    provider-connector-catalog:      { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/catalog`)",       middlewares: [cors], service: provider-connector-catalog }
-    provider-connector-catalogproxy: { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/catalog-proxy`)", middlewares: [cors], service: provider-connector-catalogproxy }
     provider-connector-version:      { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/version`)",       middlewares: [cors], service: provider-connector-version }
     provider-connector-public:       { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/public`)",        middlewares: [cors], service: provider-connector-public }
 
@@ -38,9 +36,7 @@ http:
     provider-connector-mgmt:         { loadBalancer: { servers: [{ url: "http://provider-connector:8081" }] } }
     provider-connector-protocol:     { loadBalancer: { servers: [{ url: "http://provider-connector:8082" }] } }
     provider-connector-control:      { loadBalancer: { servers: [{ url: "http://provider-connector:8083" }] } }
-    provider-connector-catalog:      { loadBalancer: { servers: [{ url: "http://provider-connector:8084" }] } }
     provider-connector-version:      { loadBalancer: { servers: [{ url: "http://provider-connector:8085" }] } }
-    provider-connector-catalogproxy: { loadBalancer: { servers: [{ url: "http://provider-connector:8086" }] } }
     provider-connector-public:       { loadBalancer: { servers: [{ url: "http://provider-connector:11001" }] } }
 
     provider-ih-api:         { loadBalancer: { servers: [{ url: "http://provider-ih:7080" }] } }

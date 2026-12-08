@@ -38,6 +38,8 @@ import {MatProgressSpinnerModule} from "@angular/material/progress-spinner";
 import {SafePipe} from "./pipes/safe.pipe";
 import {ReplacePipe} from "./pipes/replace.pipe";
 import {AudienceListComponent} from "./components/audience-list/audience-list.component";
+import {AccessibilityComponent} from "./components/accessibility/accessibility.component";
+import {InfoTipComponent} from "./components/common/info-tip/info-tip.component";
 import {AssetEditorDialog} from "./components/asset-editor-dialog/asset-editor-dialog.component";
 import {AssetViewerComponent} from "./components/asset-viewer/asset-viewer.component";
 
@@ -52,6 +54,8 @@ import { JsonLdCodeDisplayComponent } from './components/common/jsonld-code-disp
 import { MetadataDisplayComponent } from './components/common/metadata-display/metadata-display.component';
 import { AccessDeniedBannerComponent } from './components/common/access-denied-banner/access-denied-banner.component';
 import { OfferDetailsComponent } from './components/offer-details/offer-details.component';
+import { SettingsComponent } from './components/settings/settings.component';
+import { FederatedCatalogSettingsComponent } from './components/settings/federated-catalog-settings.component';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -107,6 +111,8 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
     SafePipe,
     ReplacePipe,
     AudienceListComponent,
+    AccessibilityComponent,
+    InfoTipComponent,
     PolicyViewComponent,
     PolicyRuleViewerComponent,
     CatalogBrowserTransferDialog,
@@ -119,6 +125,8 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
     MetadataDisplayComponent,
     AccessDeniedBannerComponent,
     OfferDetailsComponent,
+    SettingsComponent,
+    FederatedCatalogSettingsComponent,
   ],
   exports: [
     CatalogBrowserComponent,
@@ -130,7 +138,8 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
     IntroductionComponent,
     NewPolicyDialogComponent,
     ContractViewerComponent,
-    OfferDetailsComponent
+    OfferDetailsComponent,
+    SettingsComponent
   ]
 })
 export class EdcDemoModule {

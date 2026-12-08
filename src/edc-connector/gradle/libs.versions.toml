@@ -25,6 +25,7 @@ psnc-ishare-core = { module = "com.psnc.mvds:ishare-core", version.ref = "shared
 psnc-ishare-pr = { module = "com.psnc.mvds:ishare-participant-registry", version.ref = "shared-extensions" }
 psnc-ishare-capabilities = { module = "com.psnc.mvds:ishare-capabilities", version.ref = "shared-extensions" }
 psnc-ishare-guard = { module = "com.psnc.mvds:ishare-dataspace-guard", version.ref = "shared-extensions" }
+psnc-policy-functions = { module = "com.psnc.mvds:policy-functions", version.ref = "shared-extensions" }
 
 # EDC libs
 # standard

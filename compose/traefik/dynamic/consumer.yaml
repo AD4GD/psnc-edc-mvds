@@ -14,8 +14,6 @@ http:
     consumer-connector-mgmt:         { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/management`)",    middlewares: [cors], service: consumer-connector-mgmt }
     consumer-connector-protocol:     { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/dsp`)",           middlewares: [cors], service: consumer-connector-protocol }
     consumer-connector-control:      { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/control`)",       middlewares: [cors], service: consumer-connector-control }
-    consumer-connector-catalog:      { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/catalog`)",       middlewares: [cors], service: consumer-connector-catalog }
-    consumer-connector-catalogproxy: { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/catalog-proxy`)", middlewares: [cors], service: consumer-connector-catalogproxy }
     consumer-connector-version:      { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/version`)",       middlewares: [cors], service: consumer-connector-version }
     consumer-connector-public:       { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/public`)",        middlewares: [cors], service: consumer-connector-public }
 
@@ -38,9 +36,7 @@ http:
     consumer-connector-mgmt:         { loadBalancer: { servers: [{ url: "http://consumer-connector:8081" }] } }
     consumer-connector-protocol:     { loadBalancer: { servers: [{ url: "http://consumer-connector:8082" }] } }
     consumer-connector-control:      { loadBalancer: { servers: [{ url: "http://consumer-connector:8083" }] } }
-    consumer-connector-catalog:      { loadBalancer: { servers: [{ url: "http://consumer-connector:8084" }] } }
     consumer-connector-version:      { loadBalancer: { servers: [{ url: "http://consumer-connector:8085" }] } }
-    consumer-connector-catalogproxy: { loadBalancer: { servers: [{ url: "http://consumer-connector:8086" }] } }
     consumer-connector-public:       { loadBalancer: { servers: [{ url: "http://consumer-connector:11001" }] } }
 
     consumer-ih-api:         { loadBalancer: { servers: [{ url: "http://consumer-ih:7080" }] } }

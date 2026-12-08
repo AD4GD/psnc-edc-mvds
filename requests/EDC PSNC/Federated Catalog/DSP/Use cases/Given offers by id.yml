@@ -1,0 +1,36 @@
+info:
+  name: Given offers by id
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/federated-catalogs/{{FEDERATED_CATALOG_NAME}}/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 20,
+        "offset": 0,
+        "filterExpression": [
+          { "@type": "Criterion", "operandLeft": "datasets.id", "operator": "in", "operandRight": ["<asset id>", "<asset id>"] }
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  Offers by asset id, e.g. to refresh known offers. datasets.id also takes =, != and like ("abc%"). Other datasets.*
+  fields do not work.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

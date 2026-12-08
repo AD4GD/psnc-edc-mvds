@@ -18,8 +18,6 @@ http:
     virtual-connector-mgmt:         { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/management`)",    middlewares: [cors], service: virtual-connector-mgmt }
     virtual-connector-protocol:     { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/dsp`)",           middlewares: [cors], service: virtual-connector-protocol }
     virtual-connector-control:      { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/control`)",       middlewares: [cors], service: virtual-connector-control }
-    virtual-connector-catalog:      { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/catalog`)",       middlewares: [cors], service: virtual-connector-catalog }
-    virtual-connector-catalogproxy: { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/catalog-proxy`)", middlewares: [cors], service: virtual-connector-catalogproxy }
     virtual-connector-version:      { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/version`)",       middlewares: [cors], service: virtual-connector-version }
     virtual-connector-public:       { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/public`)",        middlewares: [cors], service: virtual-connector-public }
 
@@ -43,9 +41,7 @@ http:
     virtual-connector-mgmt:         { loadBalancer: { servers: [{ url: "http://virtual-connector:8391" }] } }
     virtual-connector-protocol:     { loadBalancer: { servers: [{ url: "http://virtual-connector:8392" }] } }
     virtual-connector-control:      { loadBalancer: { servers: [{ url: "http://virtual-connector:8393" }] } }
-    virtual-connector-catalog:      { loadBalancer: { servers: [{ url: "http://virtual-connector:8394" }] } }
     virtual-connector-version:      { loadBalancer: { servers: [{ url: "http://virtual-connector:8395" }] } }
-    virtual-connector-catalogproxy: { loadBalancer: { servers: [{ url: "http://virtual-connector:8396" }] } }
     virtual-connector-public:       { loadBalancer: { servers: [{ url: "http://virtual-connector:12101" }] } }
 
     virtual-ih-api:         { loadBalancer: { servers: [{ url: "http://virtual-ih:7110" }] } }

@@ -1,0 +1,37 @@
+info:
+  name: Grouped by provider
+  type: http
+  seq: 12
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/federated-catalogs/{{FEDERATED_CATALOG_NAME}}/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 5,
+        "offset": 0,
+        "filterExpression": [
+          { "@type": "Criterion", "operandLeft": "*", "operator": "page:catalogs", "operandRight": "true" }
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  page:catalogs: limit/offset and the count are provider catalogs, each with all of its offers the participant may
+  see. For a short list of providers with everything they offer; with many offers per provider keep the default,
+  one offer per row (page:datasets).
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

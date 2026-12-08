@@ -1,0 +1,77 @@
+<mat-card class="settings-section">
+  <mat-card-header>
+    <mat-icon mat-card-avatar>travel_explore</mat-icon>
+    <mat-card-title>Federated Catalogs</mat-card-title>
+    <mat-card-subtitle>
+      The catalogs the Catalog Browser asks for offers.
+      <mat-chip-set *ngIf="isDefault" class="default-chip">
+        <mat-chip matTooltip="This participant has not changed the list; it comes from the connector configuration.">Connector default</mat-chip>
+      </mat-chip-set>
+    </mat-card-subtitle>
+  </mat-card-header>
+
+  <mat-card-content>
+    <div *ngIf="rows.length === 0" class="empty">No Federated Catalog configured.</div>
+
+    <div *ngFor="let row of rows; let i = index" class="catalog-row">
+      <div class="catalog-fields">
+        <mat-form-field class="field-name">
+          <mat-label>Name</mat-label>
+          <input matInput [(ngModel)]="row.label" (ngModelChange)="validate()" required placeholder="CEADS Staging">
+        </mat-form-field>
+        <mat-form-field class="field-type">
+          <mat-label>Type</mat-label>
+          <mat-select [(ngModel)]="row.type" (ngModelChange)="validate()">
+            <mat-option value="dsp">DSP</mat-option>
+            <mat-option value="api-key">API key</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field class="field-wide">
+          <mat-label>{{ row.type === 'dsp' ? 'DSP endpoint' : 'Catalog API address' }}</mat-label>
+          <input matInput [(ngModel)]="row.address" (ngModelChange)="validate()" required
+                 placeholder="https://fc.example.org">
+        </mat-form-field>
+        <mat-form-field *ngIf="row.type === 'dsp'" class="field-wide">
+          <mat-label>Catalog DID</mat-label>
+          <input matInput [(ngModel)]="row.id" (ngModelChange)="validate()" placeholder="did:web:...">
+          <mat-hint *ngIf="!row.id.trim()">Optional: read from the catalog when empty.</mat-hint>
+        </mat-form-field>
+        <mat-form-field *ngIf="row.type === 'api-key'" class="field-wide" [floatLabel]="hasStoredKey(row) ? 'always' : 'auto'">
+          <mat-label>API key</mat-label>
+          <input matInput [type]="shownKeys.has(row) ? 'text' : 'password'" autocomplete="new-password" [(ngModel)]="row.apiKey"
+                 [placeholder]="hasStoredKey(row) ? '••••••••' : ''">
+          <button mat-icon-button matSuffix type="button" (click)="toggleKey(row)"
+                  [attr.aria-label]="shownKeys.has(row) ? 'Hide API key' : 'Show API key'"
+                  [matTooltip]="shownKeys.has(row) ? 'Hide' : 'Show'">
+            <mat-icon>{{ shownKeys.has(row) ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          <mat-hint *ngIf="!hasStoredKey(row)">No key set.</mat-hint>
+        </mat-form-field>
+        <button mat-icon-button color="warn" (click)="remove(i)" matTooltip="Remove" aria-label="Remove catalog">
+          <mat-icon>delete</mat-icon>
+        </button>
+      </div>
+      <div *ngIf="row.type === 'api-key'" class="note">Shows public offers only.</div>
+      <div *ngIf="errors[i]?.label" class="field-error">{{ errors[i].label }}</div>
+      <div *ngIf="errors[i]?.address" class="field-error">{{ errors[i].address }}</div>
+      <div *ngIf="errors[i]?.id" class="field-error">{{ errors[i].id }}</div>
+    </div>
+
+    <button mat-stroked-button color="accent" (click)="add()">
+      <mat-icon>add_circle_outline</mat-icon> Add catalog
+    </button>
+
+    <div *ngFor="let message of serverErrors" class="field-error server-error">{{ message }}</div>
+  </mat-card-content>
+
+  <mat-card-actions class="card-actions">
+    <button mat-raised-button color="accent" (click)="save()" [disabled]="!isDirty || !isValid || isSaving">
+      <mat-icon>save</mat-icon> Save
+    </button>
+    <button mat-stroked-button (click)="discard()" [disabled]="!isDirty || isSaving">Discard changes</button>
+    <button *ngIf="!isDefault" mat-stroked-button color="warn" (click)="resetToDefault()" [disabled]="isSaving">
+      <mat-icon>restart_alt</mat-icon> Reset to default
+    </button>
+  </mat-card-actions>
+  <mat-progress-bar *ngIf="isSaving" color="accent" mode="indeterminate"></mat-progress-bar>
+</mat-card>

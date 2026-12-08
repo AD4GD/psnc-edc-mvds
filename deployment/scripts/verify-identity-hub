@@ -187,39 +187,43 @@ verify_data_space_hub() {
 }
 
 # ---------------------------------------------------------------------------
-# Verify the connector's catalog proxy can query the Federated Catalog
+# Verify the default Federated Catalog: its DSP endpoint, and the description at
+# .well-known that gives the connector the catalog's DID
 # ---------------------------------------------------------------------------
 
 FC_URL=$(jq -r '.federated_catalog.url // empty' "$CONFIG_DIR/dataspace.json")
-FC_API_KEY=$(jq -r '.federated_catalog.api_key // empty' "$CONFIG_DIR/dataspace.json")
 
-# The connector forwards the dashboard's catalog requests with CATALOG_API_KEY; a refused key
-# surfaces in the dashboard only as "Insufficient permissions".
 verify_federated_catalog() {
-    if [ -z "$FC_URL" ] || [[ "$FC_URL" == *example.org* ]] || [[ "$FC_URL" == *"<"* ]]; then
-        warn "federated_catalog_address not set — skipping the catalog check"
+    if [ -z "$FC_URL" ] || [[ "$FC_URL" == *example.org* ]] || [[ "$FC_URL" == *"<"* ]] || [[ "$FC_URL" == CHANGE_ME* ]]; then
+        warn "federated_catalog_address not set: no default Federated Catalog, participants add one in the dashboard's Settings"
         return
     fi
 
-    log "--- Verifying Federated Catalog access ---"
+    log "--- Verifying the Federated Catalog ---"
     local fc_status
+    # unauthenticated, the DSP endpoint must refuse: 401 proves it is there
     fc_status=$(curl -sk -o /dev/null -w "%{http_code}" --max-time 15 \
-        -X POST "${FC_URL%/}/api/catalog/v4/catalogs/request" \
+        -X POST "${FC_URL%/}/api/dsp/2025-1/catalog/request" \
         -H "Content-Type: application/json" \
-        -H "x-api-key: ${FC_API_KEY}" \
-        -d '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},"@type":"QuerySpec","limit":1}' 2>/dev/null) || true
-
+        -d '{"@context":["https://w3id.org/dspace/2025/1/context.jsonld"],"@type":"CatalogRequestMessage"}' 2>/dev/null) || true
     case "$fc_status" in
-        200) ok "Federated Catalog: accepts CATALOG_API_KEY" ;;
-        401|403)
-            if [ -z "$FC_API_KEY" ] || [[ "$FC_API_KEY" == CHANGE_ME* || "$FC_API_KEY" == PROVIDED_BY_DATA_SPACE ]]; then
-                fail_check "Federated Catalog: catalog_api_key is not set (HTTP ${fc_status}) — the dashboard's catalog browser shows 'Insufficient permissions' until it is set; the key is provided by the data space"
-            else
-                fail_check "Federated Catalog: refused CATALOG_API_KEY (HTTP ${fc_status}) — ask the data space for the current key"
-            fi ;;
+        401|403) ok "Federated Catalog: DSP endpoint reachable" ;;
         000) fail_check "Federated Catalog: UNREACHABLE at ${FC_URL}" ;;
-        *)   fail_check "Federated Catalog: catalog query returned HTTP ${fc_status} (expected 200)" ;;
+        *)   fail_check "Federated Catalog: DSP catalog endpoint returned HTTP ${fc_status} (expected 401 without a token)" ;;
     esac
+
+    local fc_id did_status
+    fc_id=$(curl -sk --max-time 15 "${FC_URL%/}/api/dsp/.well-known/federated-catalog" 2>/dev/null | jq -r '.participantId // empty' 2>/dev/null) || true
+    if [ -z "$fc_id" ]; then
+        warn "Federated Catalog: publishes no DID at /api/dsp/.well-known/federated-catalog (older catalog?) — participants set its DID in Settings"
+    else
+        did_status=$(curl -sk -o /dev/null -w "%{http_code}" --max-time 15 "$(did_web_url "$fc_id")" 2>/dev/null) || true
+        if [ "$did_status" = 200 ]; then
+            ok "Federated Catalog: DID ${fc_id} resolves"
+        else
+            fail_check "Federated Catalog: DID ${fc_id} published by the catalog does not resolve (HTTP ${did_status})"
+        fi
+    fi
 
     echo ""
 }

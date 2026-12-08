@@ -226,6 +226,7 @@ edwin_keycloak_hostname: "edwin-keycloak-sage-data-space.apps.bst2.paas.psnc.pl"
 edwindashboard_address_shorten: "edwin-dashboard-sage-data-space.apps.bst2.paas.psnc.pl"
 
 federated_catalog_address: "https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl"
+federated_catalog_id: "did:web:federated-catalog-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:authority"
 federated_catalog_identity_hub_address: "https://federated-catalog-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl"
 federated_catalog_keyvault_address: "https://federated-catalog-keyvault-sage-data-space.apps.bst2.paas.psnc.pl"
 data_space_portal_address: "https://data-space-portal-sage-data-space.apps.bst2.paas.psnc.pl"
@@ -246,7 +247,6 @@ onboarding_portal_frontend_address: "https://onboarding-portal.gdds.eu"
 # CONFIG OBJECTS
 sagepublicdashboard_app_config_obj:
   managementApiUrl: "/api/management"
-  catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-4"
   brand:
     id: sage
@@ -257,7 +257,6 @@ sagepublicdashboard_app_config_obj:
 
 edwindashboard_app_config_obj:
   managementApiUrl: "/api/management"
-  catalogUrl: "/api/catalog-proxy/catalog/request"
   theme: "theme-3"
   brand:
     id: sage
@@ -302,23 +301,11 @@ routes:
     service: "{{ application }}-sagepublicconnector"
     target_port: control
 
-  - name: sage-public-connector-catalog
-    host: "{{ sage_public_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/catalog"
-    service: "{{ application }}-sagepublicconnector"
-    target_port: catalog
-
   - name: sage-public-connector-version
     host: "{{ sage_public_connector_address | regex_replace('^https?://', '') }}"
     path: "/api/version"
     service: "{{ application }}-sagepublicconnector"
     target_port: version
-
-  - name: sage-public-connector-catalogproxy
-    host: "{{ sage_public_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/catalog-proxy"
-    service: "{{ application }}-sagepublicconnector"
-    target_port: catalogproxy
 
   - name: sage-public-connector-public
     host: "{{ sage_public_connector_address | regex_replace('^https?://', '') }}"
@@ -424,23 +411,11 @@ routes:
     service: "{{ application }}-edwinconnector"
     target_port: control
 
-  - name: edwin-connector-catalog
-    host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/catalog"
-    service: "{{ application }}-edwinconnector"
-    target_port: catalog
-
   - name: edwin-connector-version
     host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
     path: "/api/version"
     service: "{{ application }}-edwinconnector"
     target_port: version
-
-  - name: edwin-connector-catalogproxy
-    host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/catalog-proxy"
-    service: "{{ application }}-edwinconnector"
-    target_port: catalogproxy
 
   - name: edwin-connector-public
     host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"

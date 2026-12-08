@@ -1,17 +1,18 @@
 package psnc;
 
 import org.eclipse.edc.catalog.cache.sql.BaseSqlDialectStatements;
-import org.eclipse.edc.catalog.cache.sql.schema.postgres.FederatedCatalogMapping;
-import org.eclipse.edc.catalog.cache.sql.schema.postgres.PostgresDialectStatements;
+import org.eclipse.edc.catalog.cache.sql.schema.postgres.PrefixedJsonFieldTranslator;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.query.SortOrder;
 import org.eclipse.edc.sql.dialect.PostgresDialect;
 import org.eclipse.edc.sql.translation.CriterionToWhereClauseConverterImpl;
+import org.eclipse.edc.sql.translation.JsonFieldTranslator;
 import org.eclipse.edc.sql.translation.PostgresqlOperatorTranslator;
 import org.eclipse.edc.sql.translation.SortFieldConverterImpl;
 import org.eclipse.edc.sql.translation.SqlQueryStatement;
+import org.eclipse.edc.sql.translation.TranslationMapping;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -23,6 +24,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import static com.psnc.connector.policy.PolicyVocabulary.ACCESS_POLICIES_PROPERTY;
 import static java.lang.String.format;
 import static java.util.stream.Collectors.joining;
 
@@ -35,18 +37,51 @@ import static java.util.stream.Collectors.joining;
  *   <li>{@code text:contains}: free text in the dataset id and property values, or the provider's id and address;</li>
  *   <li>{@code page:datasets}: not a filter, it makes {@code limit}/{@code offset} page datasets instead of catalogs.</li>
  * </ul>
- * Queries without them are delegated to the stock {@link PostgresDialectStatements}. With them, only the matching
- * datasets of each catalog are returned and catalogs left without any are dropped.
+ * Only the matching datasets of each catalog are returned and catalogs left without any are dropped. Each dataset
+ * keeps only the offers whose access policy the requester satisfies ({@link AllowedAccessPolicies}; public ones when
+ * absent), and loses the access policies themselves.
  */
 public class PostGisDialectStatements extends BaseSqlDialectStatements {
 
+    /** Every row carries the total of the query, the rows before {@code limit}/{@code offset}: the page and its count in one pass. */
+    public static final String TOTAL_COLUMN = "total";
+
     private static final String TABLE_ALIAS = "efc";
+    private static final String TOTAL = "count(*) OVER () AS " + TOTAL_COLUMN;
     private static final String PARSED_ALIAS = "cat";
     private static final String DATASETS_FIELD = "datasets";
     private static final String DATA_SERVICES_FIELD = "dataServices";
     private static final String ORIGINATOR_PROPERTY = JsonLdPathResolver.EDC_NAMESPACE + "originator";
 
-    private static final List<String> OPERATOR_PREFIXES = List.of("geo:", "json:", "text:", "page:");
+    private static final String ACCESS_POLICIES = "properties,\"" + ACCESS_POLICIES_PROPERTY + "\"";
+
+    /** The offer's access policy, from the dataset's {@code ACCESS_POLICIES_PROPERTY} map keyed by offer id. */
+    private static final String OFFER_POLICY = "(raw #> '{" + ACCESS_POLICIES + "}' -> o.key)";
+
+    /**
+     * An access policy that restricts nobody: a permission, no constraint in any rule, and no assignee. A prohibition
+     * without constraints restricts nobody either: the policy engine only fails one whose constraints hold, and
+     * management v5 requires one in every policy. Reads the policy in the cache's (Jackson) form.
+     */
+    private static final String PUBLIC_POLICY = "(jsonb_array_length(COALESCE(%1$s -> 'permissions', '[]')) > 0" +
+            " AND NOT jsonb_path_exists(%1$s, 'lax $.**.constraints[*]')" +
+            " AND COALESCE(%1$s ->> 'assignee', '') = '')";
+
+    private static final String LISTED_POLICY = "%s IN (SELECT jsonb_array_elements(?::jsonb))";
+
+    // a provider that exports no access policies (an older or a foreign connector) has public offers only; our
+    // connectors v0.11.1-v0.13.x send the crawler all of them, restricted ones too (known limitation, see README)
+    private static final String OR_NO_ACCESS_POLICIES = "(raw #> '{" + ACCESS_POLICIES + "}' IS NULL OR %s)";
+
+    /**
+     * The dataset as the requester may see it: only the offers whose access policy it satisfies, and without the
+     * access policies themselves, so no criterion can read them.
+     */
+    private static final String VISIBLE_DATASET = "CROSS JOIN LATERAL (" +
+            "SELECT (raw #- '{" + ACCESS_POLICIES + "}') || jsonb_build_object('offers', COALESCE(jsonb_object_agg(o.key, o.value), '{}'::jsonb)) AS elem" +
+            " FROM jsonb_each(COALESCE(raw -> 'offers', '{}'::jsonb)) o WHERE %s) visible";
+
+    private static final String HAS_OFFERS = "elem -> 'offers' <> '{}'::jsonb";
 
     private static final Map<String, String> GEO_RELATIONS = Map.of(
             "geo:intersects", "intersects",
@@ -61,9 +96,17 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
     );
 
     private static final String TEXT_CONTAINS = "text:contains";
-    private static final String PAGE_DATASETS = "page:datasets";
+    static final String PAGE_DATASETS = "page:datasets";
+    static final String PAGE_CATALOGS = "page:catalogs";
 
-    public static final List<String> OPERATORS = Stream.of(GEO_RELATIONS.keySet(), JSON_COMPARISONS.keySet(), Set.of(TEXT_CONTAINS, PAGE_DATASETS))
+    /** The query with {@code page:datasets} added unless it chooses its paging itself: the DSP endpoint's default. */
+    static QuerySpec pagedByDatasetUnlessStated(QuerySpec query) {
+        var stated = query.getFilterExpression().stream().anyMatch(criterion -> operatorOf(criterion).startsWith("page:"));
+        return stated ? query : query.toBuilder().filter(new Criterion("*", PAGE_DATASETS, "true")).build();
+    }
+
+    public static final List<String> OPERATORS = Stream.of(GEO_RELATIONS.keySet(), JSON_COMPARISONS.keySet(),
+                    Set.of(TEXT_CONTAINS, PAGE_DATASETS, PAGE_CATALOGS))
             .flatMap(Set::stream)
             .toList();
 
@@ -95,7 +138,6 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
                     " OR " + PARSED_ALIAS + ".head ->> 'participantId' ILIKE ? ESCAPE '\\'" +
                     " OR " + PARSED_ALIAS + ".head -> 'properties' ->> '" + ORIGINATOR_PROPERTY + "' ILIKE ? ESCAPE '\\')";
 
-    private final PostgresDialectStatements fallback = new PostgresDialectStatements();
     private final JsonLdPathResolver pathResolver;
     private final String defaultGeometryPath;
     private final Monitor monitor;
@@ -112,43 +154,43 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
         return PostgresDialect.getJsonCastOperator();
     }
 
+    /**
+     * Every query goes through the per-dataset statements, also without dataset filters: the cache holds the access
+     * policies and every offer, the stock statement would return them as they are.
+     */
     @Override
     public SqlQueryStatement createQuery(QuerySpec querySpec) {
-        if (querySpec.getFilterExpression().stream().noneMatch(PostGisDialectStatements::isDatasetFilter)) {
-            return fallback.createQuery(querySpec);
-        }
-        return createDatasetFilteringQuery(querySpec);
-    }
-
-    private static boolean isDatasetFilter(Criterion criterion) {
-        var operator = operatorOf(criterion);
-        return OPERATOR_PREFIXES.stream().anyMatch(operator::startsWith);
-    }
-
-    private static String operatorOf(Criterion criterion) {
-        return criterion.getOperator().toLowerCase(Locale.ROOT);
-    }
-
-    private SqlQueryStatement createDatasetFilteringQuery(QuerySpec querySpec) {
         var datasetPredicates = new ArrayList<String>();
         var datasetParameters = new ArrayList<Object>();
         var catalogCriteria = new ArrayList<Criterion>();
         var pagedByDataset = false;
+        String pagedBy = null;
+        AllowedAccessPolicies allowed = null;
 
         for (var criterion : querySpec.getFilterExpression()) {
             var operator = operatorOf(criterion);
             var operandLeft = Optional.ofNullable(criterion.getOperandLeft()).map(Object::toString).orElse("");
-            if (operator.startsWith("geo:")) {
+            if (operator.startsWith("access:")) {
+                if (!(criterion.getOperandRight() instanceof AllowedAccessPolicies policies)) {
+                    throw new IllegalArgumentException(format("Operator '%s' is not available to queries", criterion.getOperator()));
+                }
+                allowed = policies;
+            } else if (operator.startsWith("geo:")) {
                 addGeoPredicate(criterion, datasetPredicates, datasetParameters);
             } else if (operator.startsWith("json:")) {
                 addJsonPredicate(criterion, datasetPredicates, datasetParameters);
             } else if (operator.startsWith("text:")) {
                 addTextPredicate(criterion, datasetPredicates, datasetParameters);
             } else if (operator.startsWith("page:")) {
-                if (!PAGE_DATASETS.equals(operator)) {
-                    throw new IllegalArgumentException(format("Unsupported page operator '%s'. Supported: %s", criterion.getOperator(), PAGE_DATASETS));
+                if (!PAGE_DATASETS.equals(operator) && !PAGE_CATALOGS.equals(operator)) {
+                    throw new IllegalArgumentException(format("Unsupported page operator '%s'. Supported: %s, %s",
+                            criterion.getOperator(), PAGE_DATASETS, PAGE_CATALOGS));
                 }
-                pagedByDataset = true;
+                if (pagedBy != null && !pagedBy.equals(operator)) {
+                    throw new IllegalArgumentException(format("%s and %s exclude each other", PAGE_DATASETS, PAGE_CATALOGS));
+                }
+                pagedBy = operator;
+                pagedByDataset = PAGE_DATASETS.equals(operator);
             } else if (operandLeft.startsWith(DATASETS_FIELD + ".")) {
                 addDatasetFieldPredicate(criterion, datasetPredicates, datasetParameters);
             } else if (operandLeft.equals(DATA_SERVICES_FIELD) || operandLeft.startsWith(DATA_SERVICES_FIELD + ".")) {
@@ -158,12 +200,21 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
             }
         }
 
-        var datasetFilter = datasetPredicates.isEmpty() ? "TRUE" : String.join(" AND ", datasetPredicates);
+        // the visible-dataset placeholder comes first in the SQL text
+        if (allowed != null) {
+            datasetParameters.add(0, allowed.policiesJson());
+        }
+        var offerPolicy = allowed == null ? format(PUBLIC_POLICY, OFFER_POLICY) : format(LISTED_POLICY, OFFER_POLICY);
+        var visibleDataset = format(VISIBLE_DATASET, format(OR_NO_ACCESS_POLICIES, offerPolicy));
+        // unfiltered, every catalog comes back, as from the stock statement: the participant list relies on it
+        var keepEmptyCatalogs = datasetPredicates.isEmpty();
+        datasetPredicates.add(0, HAS_OFFERS);
+        var datasetFilter = String.join(" AND ", datasetPredicates);
         var statement = pagedByDataset
-                ? datasetPerRowStatement(querySpec, datasetFilter, datasetParameters)
-                : matchingDatasetsPerCatalogStatement(querySpec, datasetFilter, datasetParameters);
+                ? datasetPerRowStatement(querySpec, visibleDataset, datasetFilter, datasetParameters)
+                : matchingDatasetsPerCatalogStatement(querySpec, visibleDataset, datasetFilter, datasetParameters, keepEmptyCatalogs);
 
-        var converter = new CriterionToWhereClauseConverterImpl(new FederatedCatalogMapping(this), operatorTranslator);
+        var converter = new CriterionToWhereClauseConverterImpl(new CatalogHeadMapping(), operatorTranslator);
         for (var criterion : catalogCriteria) {
             var whereClause = converter.convert(criterion);
             statement.addWhereClause(whereClause.sql(), whereClause.parameters().toArray());
@@ -180,25 +231,26 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
     }
 
     /**
-     * One row per catalog, its {@code datasets} narrowed to the matching ones; catalogs without any are dropped.
-     * {@code limit}/{@code offset} count catalogs.
+     * One row per catalog, its {@code datasets} narrowed to the matching ones; catalogs without any are dropped unless
+     * kept. {@code limit}/{@code offset} count catalogs.
      */
-    private SqlQueryStatement matchingDatasetsPerCatalogStatement(QuerySpec querySpec, String datasetFilter, List<Object> datasetParameters) {
+    private SqlQueryStatement matchingDatasetsPerCatalogStatement(QuerySpec querySpec, String visibleDataset, String datasetFilter,
+                                                                  List<Object> datasetParameters, boolean keepEmptyCatalogs) {
         var select = format(
-                "SELECT %3$s.%1$s AS %1$s, jsonb_set(%4$s.head, '{%6$s}', filtered.%6$s)::json AS %2$s, %3$s.%5$s AS %5$s" +
+                "SELECT %3$s.%1$s AS %1$s, jsonb_set(%4$s.head, '{%6$s}', COALESCE(filtered.%6$s, '[]'::jsonb))::json AS %2$s, %3$s.%5$s AS %5$s, " + TOTAL +
                         " FROM %7$s" +
                         " CROSS JOIN LATERAL (" +
                         "SELECT jsonb_agg(elem) AS %6$s" +
-                        " FROM jsonb_array_elements(%4$s.%6$s) elem" +
+                        " FROM jsonb_array_elements(%4$s.%6$s) raw %9$s" +
                         " WHERE %8$s" +
                         ") filtered",
                 getIdColumn(), getCatalogColumn(), TABLE_ALIAS, PARSED_ALIAS, getMarkedColumn(), DATASETS_FIELD,
-                parsedCatalogs(), datasetFilter);
+                parsedCatalogs(), datasetFilter, visibleDataset);
 
         var statement = new SqlQueryStatement(select, querySpec.getLimit(), querySpec.getOffset());
         // JDBC binds parameters by position: the LATERAL placeholders come first in the SQL text, so their
         // values ride on this first where clause.
-        statement.addWhereClause("filtered." + DATASETS_FIELD + " IS NOT NULL", datasetParameters.toArray());
+        statement.addWhereClause(keepEmptyCatalogs ? "TRUE" : "filtered." + DATASETS_FIELD + " IS NOT NULL", datasetParameters.toArray());
         return statement;
     }
 
@@ -206,12 +258,12 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
      * One row per matching dataset, each a copy of its catalog holding only that dataset, so {@code limit}/
      * {@code offset} page datasets across all catalogs.
      */
-    private SqlQueryStatement datasetPerRowStatement(QuerySpec querySpec, String datasetFilter, List<Object> datasetParameters) {
+    private SqlQueryStatement datasetPerRowStatement(QuerySpec querySpec, String visibleDataset, String datasetFilter, List<Object> datasetParameters) {
         var select = format(
-                "SELECT %3$s.%1$s AS %1$s, jsonb_set(%4$s.head, '{%6$s}', jsonb_build_array(elem))::json AS %2$s, %3$s.%5$s AS %5$s" +
+                "SELECT %3$s.%1$s AS %1$s, jsonb_set(%4$s.head, '{%6$s}', jsonb_build_array(elem))::json AS %2$s, %3$s.%5$s AS %5$s, " + TOTAL +
                         " FROM %7$s" +
-                        " CROSS JOIN LATERAL jsonb_array_elements(%4$s.%6$s) elem",
-                getIdColumn(), getCatalogColumn(), TABLE_ALIAS, PARSED_ALIAS, getMarkedColumn(), DATASETS_FIELD, parsedCatalogs());
+                        " CROSS JOIN LATERAL jsonb_array_elements(%4$s.%6$s) raw %8$s",
+                getIdColumn(), getCatalogColumn(), TABLE_ALIAS, PARSED_ALIAS, getMarkedColumn(), DATASETS_FIELD, parsedCatalogs(), visibleDataset);
 
         var statement = new SqlQueryStatement(select, querySpec.getLimit(), querySpec.getOffset());
         statement.addWhereClause(datasetFilter, datasetParameters.toArray());
@@ -350,12 +402,16 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
             throw new IllegalArgumentException(format(
                     "Sorting by '%s' cannot be combined with geo:/json:/text: filters", sortField));
         }
-        var sortExpression = new SortFieldConverterImpl(new FederatedCatalogMapping(this)).convert(sortField);
+        var sortExpression = new SortFieldConverterImpl(new CatalogHeadMapping()).convert(sortField);
         if (sortExpression == null) {
             throw new IllegalArgumentException(format("Cannot sort by %s because the field does not exist", sortField));
         }
         var direction = querySpec.getSortOrder() == SortOrder.ASC ? "ASC" : "DESC";
         return Optional.of(format("TRUE ORDER BY %s %s", sortExpression, direction));
+    }
+
+    private static String operatorOf(Criterion criterion) {
+        return criterion.getOperator().toLowerCase(Locale.ROOT);
     }
 
     private static String escapeLikePattern(String text) {
@@ -373,5 +429,15 @@ public class PostGisDialectStatements extends BaseSqlDialectStatements {
             literal.append('"').append(segments[i].replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
         }
         return literal.append('}').toString();
+    }
+
+    // EDC's FederatedCatalogMapping reads the raw cache row, every offer and access policy in it: a catalog criterion
+    // such as participantId.datasets LIKE ? would reveal hidden offers. Catalog fields come from the head only.
+    private class CatalogHeadMapping extends TranslationMapping {
+        CatalogHeadMapping() {
+            add("id", getIdColumn());
+            add("participantId", new JsonFieldTranslator(PARSED_ALIAS + ".head"));
+            add("properties", new PrefixedJsonFieldTranslator(PARSED_ALIAS + ".head", "properties"));
+        }
     }
 }

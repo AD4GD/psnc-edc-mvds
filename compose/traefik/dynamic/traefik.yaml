@@ -12,7 +12,7 @@
 #     entrypoints explicitly the day a second one (e.g. websecure) is added.
 #
 #   * No `priority:`. Traefik orders routers by rule length, so a longer rule
-#     always wins: /api/catalog-proxy > /api/catalog > /api > host-only.
+#     always wins: /api/management > /api > host-only.
 #     A host-only router is therefore the catch-all for that host.
 #
 #   * One router and one service per line. The `services` block is then a plain

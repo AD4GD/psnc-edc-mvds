@@ -1,0 +1,42 @@
+info:
+  name: Get Federated Catalog via catalog request
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/catalog/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "CatalogRequest",
+        "counterPartyAddress": "{{FEDERATED_CATALOG_DSP_URL}}",
+        "counterPartyId": "{{FEDERATED_CATALOG_DID}}",
+        "protocol": "dataspace-protocol-http:2025-1",
+        "querySpec": {
+          "@type": "QuerySpec",
+          "limit": 20,
+          "offset": 0,
+          "sortField": "edc:name",
+          "sortOrder": "ASC",
+          "filterExpression": []
+        }
+      }
+  auth: inherit
+
+docs: |-
+  The same catalog through EDC's own catalog request: the caller names the catalog's DSP endpoint and DID itself.
+  Works for DSP catalogs only; Get Federated Catalog takes them from the participant's settings.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

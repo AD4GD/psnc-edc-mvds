@@ -87,10 +87,10 @@
               </div>
             </div>
             <div class="detail-item">
-              <mat-icon>group</mat-icon>
+              <mat-icon>how_to_reg</mat-icon>
               <div class="detail-text">
-                <div class="label">Available to</div>
-                <div class="value"><audience-list [policy]="offer.policy"></audience-list></div>
+                <div class="label">Accessibility<info-tip [text]="accessibilityHint"></info-tip></div>
+                <div class="value"><accessibility [policy]="offer.policy"></accessibility></div>
               </div>
             </div>
             <div class="detail-item">

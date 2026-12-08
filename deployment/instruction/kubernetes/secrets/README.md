@@ -44,7 +44,6 @@ EDC Connector configuration including database connection, OAuth, and API keys.
 - `WEB_HTTP_AUTH_KEY` - API token-based authentication key
 - `WEB_HTTP_MANAGEMENT_AUTH_KEY` - API token-based authentication key
 - `WEB_HTTP_CONTROL_AUTH_KEY` - API token-based authentication key
-- `WEB_HTTP_CATALOGPROXY_AUTH_KEY` - API token-based authentication key
 
 - OAuth/OIDC configuration (if using Keycloak integration)
 

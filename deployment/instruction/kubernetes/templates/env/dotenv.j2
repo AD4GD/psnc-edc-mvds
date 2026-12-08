@@ -26,7 +26,6 @@ ISSUER_DID={{ issuer_did | to_json }}
 FEDERATED_CATALOG_ADDRESS={{ federated_catalog_address | to_json }}
 DATASPACE_HUB_URL={{ data_space_hub_address | to_json }}
 DSH_API_KEY={{ dsh_api_key | default("") | to_json }}
-CATALOG_API_KEY={{ catalog_api_key | to_json }}
 DATASPACE_PROFILE={{ dataspace_profile | to_json }}
 
 CONNECTOR_ID={{ connector_id | to_json }}
@@ -37,11 +36,8 @@ IS_VIRTUAL_CONNECTOR={{ is_virtual_connector | bool | to_json }}
 
 CONNECTOR_STS_CLIENT_SECRET_ALIAS={{ sts_client_secret | to_json }}
 CONNECTOR_PUBLIC_KEY_ID={{ (participant_id ~ '#key-1') | to_json }}
-CATALOG_DSP_ID={{ catalog_dsp_id | default('federated-catalog') | to_json }}
 CONNECTOR_AUTH_ENABLED={{ ('true' if is_auth | default(true) else 'false') | to_json }}
 MANAGEMENT_AUTH_AUDIENCE={{ web_http_management_auth_audience | default('', true) | to_json }}
-CATALOGPROXY_AUTH_AUDIENCE={{ ((web_http_catalogproxy_auth_audience | to_json) if (web_http_catalogproxy_auth_audience | default([]) | length > 0) else '') | to_json }}
-CATALOGPROXY_AUTH_ROLES={{ ((web_http_catalogproxy_auth_roles | to_json) if (web_http_catalogproxy_auth_roles | default([]) | length > 0) else '') | to_json }}
 IDENTITY_HUB_SUPERUSER_OVERWRITE_ENABLED={{ ('true' if identity_hub_superuser_overwrite_enabled | default(false) else 'false') | to_json }}
 CONNECTOR_API_KEY={{ secrets.connector.web_http_management_auth_key | to_json }}
 IDENTITY_HUB_SUPERUSER_KEY={{ secrets.identity_hub.ih_api_superuser_key | to_json }}

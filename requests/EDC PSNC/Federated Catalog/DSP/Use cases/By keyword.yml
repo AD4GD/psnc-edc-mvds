@@ -1,0 +1,36 @@
+info:
+  name: By keyword
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/federated-catalogs/{{FEDERATED_CATALOG_NAME}}/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 20,
+        "offset": 0,
+        "filterExpression": [
+          { "@type": "Criterion", "operandLeft": "dcat:keyword", "operator": "json:eq", "operandRight": "climate" }
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  Exact value of one property (here a DCAT keyword; any of them matches). The left operand is a path into the
+  offer's properties: prefixed (dct:, dcat:, foaf:, locn:, skos:, ...) or bare for the EDC namespace (name, contenttype).
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,35 @@
+info:
+  name: Count only
+  type: http
+  seq: 11
+
+http:
+  method: POST
+  url: "{{CONNECTOR_URL}}/api/management/v5beta/participants/{{CONNECTOR_CONTEXT_ID}}/federated-catalogs/{{FEDERATED_CATALOG_NAME}}/request"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "@context": [
+          "https://w3id.org/edc/connector/management/v2"
+        ],
+        "@type": "QuerySpec",
+        "limit": 1,
+        "offset": 0,
+        "filterExpression": [
+          { "@type": "Criterion", "operandLeft": "*", "operator": "text:contains", "operandRight": "demo" }
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  How many offers match: read https://w3id.org/psnc/catalog/v1/count; the page itself can be a single offer.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,6 +1,10 @@
 package psnc;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.json.JsonObject;
+import org.eclipse.edc.sql.QueryExecutor;
+import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
+import org.eclipse.edc.transaction.spi.NoopTransactionContext;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
@@ -9,12 +13,17 @@ import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.web.spi.exception.InvalidRequestException;
 import org.junit.jupiter.api.Test;
 
+import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
+import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -36,6 +45,30 @@ class CatalogCounterTest {
                 .startsWith("SELECT COUNT(*) FROM (SELECT efc.id AS id")
                 .endsWith("LIMIT ? OFFSET ?) counted");
         assertThat(rows.getParameters()).endsWith(Integer.MAX_VALUE, 0);
+    }
+
+    @Test
+    void everyRowCarriesTheTotal_pagedByDatasetOrByCatalog() {
+        var byDataset = QuerySpec.Builder.newInstance().filter(new Criterion("*", "page:datasets", "true")).build();
+
+        assertThat(statements.createQuery(byDataset).getQueryAsString()).contains("count(*) OVER () AS total FROM");
+        assertThat(statements.createQuery(QuerySpec.none()).getQueryAsString()).contains("count(*) OVER () AS total FROM");
+    }
+
+    @Test
+    void page_pastTheEnd_countsSeparately() throws Exception {
+        var executor = mock(QueryExecutor.class);
+        var registry = mock(DataSourceRegistry.class);
+        var dataSource = mock(DataSource.class);
+        when(registry.resolve("default")).thenReturn(dataSource);
+        when(dataSource.getConnection()).thenReturn(mock(Connection.class));
+        when(executor.query(any(), anyBoolean(), any(), anyString(), any(Object[].class))).thenAnswer(i -> Stream.empty());
+        when(executor.single(any(), anyBoolean(), any(), anyString(), any(Object[].class))).thenReturn(12L);
+        var counter = new CatalogCounter(statements, registry, "default", new NoopTransactionContext(), executor, new ObjectMapper());
+
+        assertThat(counter.page(QuerySpec.Builder.newInstance().offset(40).build()))
+                .isEqualTo(new CatalogCounter.Page(List.of(), 12L));
+        assertThat(counter.page(QuerySpec.none())).isEqualTo(new CatalogCounter.Page(List.of(), 0L));
     }
 
     @Test

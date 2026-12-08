@@ -6,19 +6,6 @@
     "changeOrigin": true
   },
   {
-    "context": ["/api/catalog-proxy"],
-    "target": "http://provider.connector.localhost",
-    "secure": false,
-    "changeOrigin": true
-  },
-  {
-    "context": ["/api/catalog"],
-    "target": "http://provider.connector.localhost",
-    "secure": false,
-    "changeOrigin": true,
-    "pathRewrite": { "^/api/catalog$": "/api/catalog-proxy/catalog/request" }
-  },
-  {
     "context": ["/w3c"],
     "target": "http://www.w3.org",
     "secure": false,

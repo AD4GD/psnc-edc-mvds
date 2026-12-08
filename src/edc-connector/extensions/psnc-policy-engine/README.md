@@ -112,8 +112,10 @@ access policies. Nothing else changes:
   that type, or for all types as with `edc.trusted.issuers`. EDC on its own accepts an issuer trusted for any one of a
   credential's types.
 
-Everyone browsing the catalog therefore also sees offers they cannot negotiate; filtering those out per participant
-is not part of this.
+The crawler also gets each offer's access policy, as the dataset property `psnc:accessPolicies` (`AccessPolicyExport`:
+ODRL policies whose `@id` is the offer id). Nobody else does. The catalog evaluates them against whoever asks it over
+DSP and lists only the offers that requester may see; its API-key query lists public offers only, see
+[catalog-geo-spatial-filtering](../../../federated-catalog/extensions/catalog-geo-spatial-filtering/README.md).
 
 **How the credential reaches the provider.** In DCP the verifier decides which credentials it asks for, from its own
 scopes: every connector asks for `MembershipCredential` (`dcp-impl`) and `DataProcessorCredential`
@@ -225,22 +227,31 @@ policyEngine.registerFunction(contextType, Permission.class, PSNC_POLICY_NAMESPA
 
 ## Module layout
 
+The vocabulary and the constraint functions live in `src/shared-extensions/policy-functions`, because the Federated
+Catalog evaluates access policies with them too:
+
 - `PsncPolicyFunctionsExtension` — scope bindings, function and assignee-check registrations
-- `PolicyAssignerExtension` — stamps the owning participant as assigner on saved policy definitions
-- `FederatedCatalogListingExtension` — replaces the catalog's `DatasetResolver` with the Federated Catalog-aware one
 - `PolicyVocabulary` — namespaces and leftOperand aliases
-- `catalog/FederatedCatalogDatasetResolver` — sends the Federated Catalog's catalog requests past the access policies
-- `catalog/FederatedCatalogCrawler` — recognises the Federated Catalog by its credential
-- `catalog/UnrestrictedContractDefinitionResolver` — contract definitions without access-policy evaluation
 - `functions/CredentialClaimConstraintFunction` — generic VC-claim predicate (purpose, location, ...)
 - `functions/MembershipConstraintFunction` — membership gate
 - `functions/TimeIntervalConstraintFunction` — temporal window, safe parsing
 - `vc/ParticipantCredentials` — reads verified VCs from the `ParticipantAgent`
 - `party/AssigneeValidator` — policy pre-validator restricting a policy to its assignee
+
+This module, connector only:
+
+- `PolicyAssignerExtension` — stamps the owning participant as assigner on saved policy definitions
+- `FederatedCatalogListingExtension` — replaces the catalog's `DatasetResolver` with the Federated Catalog-aware one
+- `catalog/FederatedCatalogDatasetResolver` — sends the Federated Catalog's catalog requests past the access policies
+- `catalog/AccessPolicyExport` — adds each offer's access policy to the crawler's datasets
+- `catalog/FederatedCatalogCrawler` — recognises the Federated Catalog by its credential
+- `catalog/UnrestrictedContractDefinitionResolver` — contract definitions without access-policy evaluation
 - `party/AssignerStamp` — synchronous policy-definition event subscriber that sets the assigner
 
 ## Tests
 
 ```
 ./gradlew :extensions:psnc-policy-engine:test
+# the shared functions, from src/shared-extensions; the connector builds against the published jar
+./gradlew :policy-functions:test :policy-functions:publishToMavenLocal
 ```
