@@ -1,4 +1,4 @@
-import { offerDistributions, PULL, TransferChoice, transferOptions, withoutPushEntries } from './offer-distributions';
+import { datasetMetadata, offerDistributions, PULL, TransferChoice, transferOptions, withoutPushEntries } from './offer-distributions';
 
 const PUSH = 'HttpData-PUSH';
 const service = { '@id': 'svc', '@type': 'DataService' };
@@ -78,5 +78,15 @@ describe('transferOptions', () => {
 
   it('keeps the custom path without a selection', () => {
     expect(transferOptions(choice([]))).toEqual({ proxyPath: 'sub', proxyQueryParams: [], paths: ['sub'], bundle: [] });
+  });
+});
+
+describe('datasetMetadata', () => {
+  it('keeps the provider\'s edc: metadata and drops the connector\'s own fields', () => {
+    const metadata = datasetMetadata({
+      '@id': 'a', '@type': 'dcat:Dataset', 'edc:name': 'n', 'edc:contenttype': 'application/json', 'edc:version': '1.0', 'edc:baseUrlDownloadable': 'true',
+      'edc:endpointTemplate': '/x/{id}', 'https://w3id.org/edc/v0.0.1/ns/exampleCall': '/x/1', 'dct:publisher': 'PCSS',
+    });
+    expect(metadata).toEqual({ 'edc:endpointTemplate': '/x/{id}', 'https://w3id.org/edc/v0.0.1/ns/exampleCall': '/x/1', 'dct:publisher': 'PCSS' });
   });
 });

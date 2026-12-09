@@ -27,9 +27,11 @@ No role covers everything: a provisioner gets 403 on a tenant's assets, a partic
 
 ## Traps
 
-- Asset properties through v5: write full IRIs (`http://purl.org/dc/terms/title`,
-  `http://www.w3.org/ns/dcat#keyword`). Prefixes `dct:`/`dcat:` are stored as IRIs with scheme `dct` and
-  break the DSP catalog of the **whole tenant** (500 `IRI_CONFUSED_WITH_PREFIX`), also in the FC.
+- Asset properties through v5: our connector adds a default `@context` to asset writes (extension `asset-write`),
+  so `dct:title`, `dcat:keyword` and the other default prefixes work as they are; the readable label is `name`
+  (it and `dct:title` fill in each other). A stock EDC does not: there `dct:` is stored as an IRI with scheme `dct`
+  and breaks the DSP catalog of the **whole tenant** (500 `IRI_CONFUSED_WITH_PREFIX`), so use full IRIs
+  (`http://purl.org/dc/terms/title`). On v5beta `@context` may only hold strings.
 - `ContractRequest` v5: at least one permission and one prohibition, empty lists give 400; rules need
   compact ODRL terms (`{"action": "use"}`). FC returns expanded IRIs, so compact them
   (`compact_odrl` in `src/notebooks/dataspace_apis.py`).

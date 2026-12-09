@@ -20,7 +20,7 @@ import { UnauthorizedStateService } from 'src/modules/app/auth/unauthorized-stat
 import { CatalogBrowserTransferDialog } from '../catalog-browser-transfer-dialog/catalog-browser-transfer-dialog.component';
 import { ContractOffer } from '../../models/contract-offer';
 import {
-    downloadName, offerDistributions, PULL, TransferChoice, transferOptions, withoutPushEntries
+    datasetMetadata, downloadName, offerDistributions, PULL, TransferChoice, transferOptions
 } from '../../models/offer-distributions';
 import { toBareRules } from '../../models/odrl-rules';
 import { TransferProcessStates } from '../../models/transfer-process-states';
@@ -802,14 +802,7 @@ export class OfferDetailsComponent implements OnInit, OnDestroy {
             return dataset[METADATA_CONTEXT][0];
         }
 
-        return OfferDetailsComponent.flatMetadata(dataset);
-    }
-
-    /** DCAT metadata kept flat in the dataset, without the connector's own fields shown elsewhere on the page. */
-    private static flatMetadata(dataset: any): any {
-        const shownElsewhere = ['@id', '@type', '@context', 'id', 'hasPolicy', 'odrl:hasPolicy'];
-        return Object.fromEntries(Object.entries(withoutPushEntries(dataset)).filter(([key]) =>
-            !shownElsewhere.includes(key) && !key.startsWith('edc:') && !key.startsWith('https://w3id.org/edc/')));
+        return datasetMetadata(dataset);
     }
 
     private hasMetadataValue(value: any): boolean {

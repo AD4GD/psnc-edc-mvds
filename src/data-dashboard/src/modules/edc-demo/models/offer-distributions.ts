@@ -85,6 +85,16 @@ export function withoutPushEntries(dataset: any): any {
   return { ...dataset, [key]: entries };
 }
 
+const SHOWN_ELSEWHERE = ['@id', '@type', '@context', 'id', 'hasPolicy', 'odrl:hasPolicy'];
+// the connector's own fields; other edc: keys are the provider's metadata
+const CONNECTOR_FIELDS = ['id', 'name', 'version', 'contenttype', 'baseUrl', 'proxyPath', 'proxyQueryParams', 'metadata', 'baseUrlDownloadable', 'originator', 'participantId'];
+
+export function datasetMetadata(dataset: any): any {
+  const connectorField = (key: string) => CONNECTOR_FIELDS.some(field => key === `edc:${field}` || key === EDC + field);
+  return Object.fromEntries(Object.entries(withoutPushEntries(dataset))
+    .filter(([key]) => !SHOWN_ELSEWHERE.includes(key) && !connectorField(key)));
+}
+
 export function transferOptions(choice: TransferChoice): TransferOptions {
   const ids = choice.distributions.map(distribution => distribution.id);
   return {
