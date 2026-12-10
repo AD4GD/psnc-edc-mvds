@@ -93,6 +93,8 @@ federatedcatalog_configmap__05_defaults:
   ISHARE_VAULT_KEY_SECRET: ishare-private-key
   ISHARE_VAULT_CERT_SECRET: ishare-certificate-chain
   PSNC_FC_TARGETS_SOURCE: ishare
+  # The FC evaluates access policies with the same vocabulary as the connectors (kontrakt §4.2)
+  PSNC_POLICY_CREDENTIAL_PROFILE: ishare
   ISHARE_AUTO_INIT: true
   ISHARE_CAPABILITIES_TEMPLATE: capabilities-template-fc.json
   ISHARE_CAPABILITIES_TOKEN_VALIDITY: 30
