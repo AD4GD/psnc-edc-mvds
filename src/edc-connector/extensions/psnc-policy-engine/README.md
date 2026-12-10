@@ -140,6 +140,10 @@ access policies. Nothing else changes:
 The crawler also gets each offer's access policy, as the dataset property `psnc:accessPolicies` (`AccessPolicyExport`:
 ODRL policies whose `@id` is the offer id). Nobody else does. The catalog evaluates them against whoever asks it over
 DSP and lists only the offers that requester may see; its API-key query lists public offers only, see
+- On the `ishare` profile the catalog is also recognised by its role in the dataspace: a verified credential of the
+  requester itself, from an issuer trusted for every type it carries, whose `dataspaces[]` entry has `id` equal to
+  `psnc.policy.dataspace.id` and a role `type` equal to `psnc.policy.catalog.role`. A role in another dataspace's entry
+  does not count. Both settings are empty by default: nobody is recognised this way.
 [catalog-geo-spatial-filtering](../../../federated-catalog/extensions/catalog-geo-spatial-filtering/README.md).
 
 **How the credential reaches the provider.** In DCP the verifier decides which credentials it asks for, from its own
@@ -171,6 +175,8 @@ EDC's `DatasetResolverImpl` with `UnrestrictedContractDefinitionResolver`, which
 ## Example policy definitions (Management API `POST /v5beta/participants/<id>/policydefinitions`)
 
 Permission — only consumers whose MembershipCredential states `purpose = research` may use the asset,
+| `psnc.policy.dataspace.id` (`PSNC_POLICY_DATASPACE_ID`) | empty | `ishare` only: `membership` also requires a `dataspaces[]` entry with this `id`; with the next setting, the dataspace whose entry carries the catalog role |
+| `psnc.policy.catalog.role` (`PSNC_POLICY_CATALOG_ROLE`) | empty | `ishare` only: the role type (IRI) that makes a participant the Federated Catalog in the dataspace above |
 and only until end of 2026:
 
 ```json

@@ -1,5 +1,6 @@
 package com.psnc.connector.policy.catalog;
 
+import com.psnc.connector.policy.vc.IShareClaims;
 import com.psnc.connector.policy.vc.ParticipantCredentials;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.iam.verifiablecredentials.spi.validation.TrustedIssuerRegistry;
@@ -14,22 +15,52 @@ import static org.eclipse.edc.iam.verifiablecredentials.spi.validation.TrustedIs
 
 /**
  * Recognises the Federated Catalog's crawler by a FederatedCatalogCredential among the requester's verified
- * credentials.
+ * credentials or, on the iSHARE profile when configured, by the catalog role in the requester's own dataspace entry.
  */
 public class FederatedCatalogCrawler implements Predicate<ParticipantAgent> {
 
     private static final String VC_TYPE = "VerifiableCredential";
 
     private final TrustedIssuerRegistry trustedIssuerRegistry;
+    private final String dataspaceId;
+    private final String catalogRole;
 
     public FederatedCatalogCrawler(TrustedIssuerRegistry trustedIssuerRegistry) {
+        this(trustedIssuerRegistry, null, null);
+    }
+
+    /** Without both {@code dataspaceId} and {@code catalogRole} (null) no role makes a participant the catalog. */
+    public FederatedCatalogCrawler(TrustedIssuerRegistry trustedIssuerRegistry, String dataspaceId, String catalogRole) {
         this.trustedIssuerRegistry = trustedIssuerRegistry;
+        this.dataspaceId = dataspaceId;
+        this.catalogRole = catalogRole;
     }
 
     @Override
     public boolean test(ParticipantAgent agent) {
         var credentials = ParticipantCredentials.credentialsOf(agent);
-        return credentials.succeeded() && credentials.getContent().stream().anyMatch(this::isCatalogCredential);
+        return credentials.succeeded() && credentials.getContent().stream()
+                .anyMatch(credential -> isCatalogCredential(credential) || hasCatalogRole(agent, credential));
+    }
+
+    // The role counts only in the configured dataspace's entry, on the requester's own credential, from an issuer
+    // trusted for every type the credential carries (the identity layer needs just one).
+    private boolean hasCatalogRole(ParticipantAgent agent, VerifiableCredential credential) {
+        if (dataspaceId == null || catalogRole == null) {
+            return false;
+        }
+        var subjects = credential.getCredentialSubject();
+        if (subjects.isEmpty() || !subjects.stream().allMatch(subject -> agent.getIdentity().equals(subject.getId()))) {
+            return false;
+        }
+        var types = new HashSet<>(credential.getType());
+        types.remove(VC_TYPE);
+        if (types.isEmpty()) {
+            return false;
+        }
+        var supportedTypes = trustedIssuerRegistry.getSupportedTypes(credential.getIssuer());
+        return (supportedTypes.contains(WILDCARD) || supportedTypes.containsAll(types))
+                && IShareClaims.rolesInDataspace(credential, dataspaceId).contains(catalogRole);
     }
 
     // The identity layer accepts an issuer trusted for any of a credential's types, so check the catalog type itself.

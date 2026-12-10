@@ -22,6 +22,8 @@ public enum CredentialProfile {
 
     public static final String SETTING = "psnc.policy.credential.profile";
 
+    public static final String DATASPACE_ID_SETTING = "psnc.policy.dataspace.id";
+    public static final String CATALOG_ROLE_SETTING = "psnc.policy.catalog.role";
     private final String membershipCredentialType;
     private final boolean purposeAndLocation;
     private final boolean roleAndLegalAdherence;
@@ -44,6 +46,12 @@ public enum CredentialProfile {
     public String membershipCredentialType() {
         return membershipCredentialType;
     }
+    /** An optional dataspace setting of the iSHARE profile; null when empty or when the profile is not iSHARE. */
+    public String dataspaceSetting(ServiceExtensionContext context, String key) {
+        var value = this == ISHARE ? context.getSetting(key, "").trim() : "";
+        return value.isEmpty() ? null : value;
+    }
+
 
     public boolean supportsPurposeAndLocation() {
         return purposeAndLocation;

@@ -6,6 +6,7 @@ import org.eclipse.edc.policy.model.Permission;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static com.psnc.connector.policy.functions.TestParticipants.agentWithCredential;
@@ -60,5 +61,20 @@ class MembershipConstraintFunctionTest {
         assertThat(function.validate(Operator.NEQ, "ACTIVE", null).succeeded()).isTrue();
         assertThat(function.validate(Operator.EQ, "inactive", null).failed()).isTrue();
         assertThat(function.validate(Operator.GT, "active", null).failed()).isTrue();
+    }
+
+    @Test
+    void evaluate_dataspaceCheck_requiresTheDataspaceEntryOfTheConfiguredId() {
+        var dataspace = new MembershipConstraintFunction<Permission, ContractNegotiationPolicyContext>(
+                "TrustedParticipantCredential", "https://dataspace.test/ds", monitor, false);
+        var member = new ContractNegotiationPolicyContext(agentWithCredential("TrustedParticipantCredential",
+                Map.of("dataspaces", List.of(Map.of("id", "https://dataspace.test/ds")))));
+        var otherDataspace = new ContractNegotiationPolicyContext(agentWithCredential("TrustedParticipantCredential",
+                Map.of("dataspaces", List.of(Map.of("id", "https://other.test/ds")))));
+        var noEntry = new ContractNegotiationPolicyContext(agentWithCredential("TrustedParticipantCredential", Map.of("membership", "yes")));
+
+        assertThat(dataspace.evaluate(Operator.EQ, "active", null, member)).isTrue();
+        assertThat(dataspace.evaluate(Operator.EQ, "active", null, otherDataspace)).isFalse();
+        assertThat(dataspace.evaluate(Operator.EQ, "active", null, noEntry)).isFalse();
     }
 }
