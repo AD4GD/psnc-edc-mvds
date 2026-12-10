@@ -1,5 +1,6 @@
 package com.psnc.connector.policy.functions;
 
+import com.psnc.connector.policy.vc.IShareClaims;
 import com.psnc.connector.policy.vc.ParticipantCredentials;
 import org.eclipse.edc.participant.spi.ParticipantAgentPolicyContext;
 import org.eclipse.edc.policy.engine.spi.AtomicConstraintRuleFunction;
@@ -20,6 +21,7 @@ public class MembershipConstraintFunction<R extends Rule, C extends ParticipantA
     public static final String ACTIVE = "active";
 
     private final String credentialType;
+    private final String dataspaceId;
     private final Monitor monitor;
     private final boolean logEvaluations;
 
@@ -28,7 +30,13 @@ public class MembershipConstraintFunction<R extends Rule, C extends ParticipantA
     }
 
     public MembershipConstraintFunction(String credentialType, Monitor monitor, boolean logEvaluations) {
+        this(credentialType, null, monitor, logEvaluations);
+    }
+
+    /** With a {@code dataspaceId}, the credential must also carry a {@code dataspaces[]} entry with that id. */
+    public MembershipConstraintFunction(String credentialType, String dataspaceId, Monitor monitor, boolean logEvaluations) {
         this.credentialType = credentialType;
+        this.dataspaceId = dataspaceId;
         this.monitor = monitor;
         this.logEvaluations = logEvaluations;
     }
@@ -48,7 +56,8 @@ public class MembershipConstraintFunction<R extends Rule, C extends ParticipantA
         }
 
         var active = credentials.getContent().stream()
-                .anyMatch(credential -> credential.getType().stream().anyMatch(type -> type.endsWith(credentialType)));
+                .filter(credential -> credential.getType().stream().anyMatch(type -> type.endsWith(credentialType)))
+                .anyMatch(credential -> dataspaceId == null || IShareClaims.dataspaceIds(credential).contains(dataspaceId));
         if (logEvaluations) {
             monitor.debug(() -> "Membership constraint: participant '%s' holds a %s: %s"
                     .formatted(context.participantAgent().getIdentity(), credentialType, active));

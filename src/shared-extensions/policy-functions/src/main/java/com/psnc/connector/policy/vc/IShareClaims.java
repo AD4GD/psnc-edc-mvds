@@ -23,6 +23,7 @@ public final class IShareClaims {
     private static final String ROLES = "roles";
     private static final String TYPE = "type";
     private static final String LEGAL_ADHERENCE = "legalAdherence";
+    private static final String ID = "id";
 
     private IShareClaims() {
     }
@@ -35,6 +36,28 @@ public final class IShareClaims {
             }
             for (var framework : maps(claim(subject.getClaims(), FRAMEWORKS))) {
                 roles.addAll(types(claim(framework, ROLES)));
+            }
+        }
+        return roles;
+    }
+
+    /** Ids of the {@code dataspaces[]} entries: the dataspace definition URLs the credential's subject belongs to. */
+    public static Set<String> dataspaceIds(VerifiableCredential credential) {
+        var ids = new LinkedHashSet<String>();
+        for (var subject : credential.getCredentialSubject()) {
+            maps(claim(subject.getClaims(), DATASPACES)).forEach(dataspace -> ids.addAll(idOf(dataspace)));
+        }
+        return ids;
+    }
+
+    /** Role types of the {@code dataspaces[]} entries with the given id only; roles of other dataspaces do not count. */
+    public static List<String> rolesInDataspace(VerifiableCredential credential, String dataspaceId) {
+        var roles = new ArrayList<String>();
+        for (var subject : credential.getCredentialSubject()) {
+            for (var dataspace : maps(claim(subject.getClaims(), DATASPACES))) {
+                if (idOf(dataspace).contains(dataspaceId)) {
+                    roles.addAll(types(claim(dataspace, ROLES)));
+                }
             }
         }
         return roles;
@@ -53,6 +76,13 @@ public final class IShareClaims {
             }
         }
         return values;
+    }
+
+    private static List<String> idOf(Map<String, Object> node) {
+        var ids = new ArrayList<String>();
+        addStrings(ids, claim(node, ID));
+        addStrings(ids, node.get("@id"));
+        return ids;
     }
 
     private static List<Map<String, Object>> rolesOf(Map<String, Object> node) {

@@ -18,6 +18,7 @@ import org.eclipse.edc.policy.model.Policy;
 import org.eclipse.edc.spi.EdcException;
 import org.eclipse.edc.spi.query.CriterionOperatorRegistry;
 import org.eclipse.edc.spi.system.ServiceExtension;
+import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import jakarta.json.JsonObject;
 
@@ -51,9 +52,19 @@ public class FederatedCatalogListingExtension implements ServiceExtension {
     @Inject
     private TypeTransformerRegistry transformerRegistry;
 
+    private String dataspaceId;
+    private String catalogRole;
+
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public void initialize(ServiceExtensionContext context) {
+        var profile = CredentialProfile.from(context);
+        dataspaceId = profile.dataspaceSetting(context, CredentialProfile.DATASPACE_ID_SETTING);
+        catalogRole = profile.dataspaceSetting(context, CredentialProfile.CATALOG_ROLE_SETTING);
     }
 
     @Provider
@@ -62,7 +73,7 @@ public class FederatedCatalogListingExtension implements ServiceExtension {
                 new UnrestrictedContractDefinitionResolver(contractDefinitionStore, policyDefinitionStore),
                 assetIndex, policyDefinitionStore, distributionResolver, criterionOperatorRegistry);
         var export = new AccessPolicyExport(contractDefinitionStore, policyDefinitionStore, this::toJsonLd);
-        return new FederatedCatalogDatasetResolver(datasetResolver, crawlerResolver, new FederatedCatalogCrawler(trustedIssuerRegistry), export);
+        return new FederatedCatalogDatasetResolver(datasetResolver, crawlerResolver, new FederatedCatalogCrawler(trustedIssuerRegistry, dataspaceId, catalogRole), export);
     }
 
     // the DSP transformer, so the access policies have the shape of the offers next to them

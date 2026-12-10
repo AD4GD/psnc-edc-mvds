@@ -47,4 +47,13 @@ class CredentialProfileTest {
         when(context.getSetting(eq(CredentialProfile.SETTING), anyString())).thenReturn(value);
         return CredentialProfile.from(context);
     }
+    @Test
+    void dataspaceSettingsApplyToTheIshareProfileOnlyAndEmptyMeansUnset() {
+        when(context.getSetting(eq(CredentialProfile.DATASPACE_ID_SETTING), anyString())).thenReturn(" https://dataspace.test/ds ", "  ");
+
+        assertThat(CredentialProfile.ISHARE.dataspaceSetting(context, CredentialProfile.DATASPACE_ID_SETTING)).isEqualTo("https://dataspace.test/ds");
+        assertThat(CredentialProfile.ISHARE.dataspaceSetting(context, CredentialProfile.DATASPACE_ID_SETTING)).isNull();
+        assertThat(CredentialProfile.DSH.dataspaceSetting(context, CredentialProfile.DATASPACE_ID_SETTING)).isNull();
+    }
+
 }

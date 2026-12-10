@@ -99,6 +99,7 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
     private Monitor monitor;
 
     private boolean logEvaluations;
+    private String dataspaceId;
 
     @Override
     public String name() {
@@ -110,6 +111,7 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
         var claimsNamespace = context.getSetting(CLAIMS_NAMESPACE_SETTING, DEFAULT_CREDENTIAL_CLAIMS_NAMESPACE);
         logEvaluations = Boolean.parseBoolean(context.getSetting(EVALUATION_LOGGING_SETTING, "false"));
         var profile = CredentialProfile.from(context);
+        dataspaceId = profile.dataspaceSetting(context, CredentialProfile.DATASPACE_ID_SETTING);
         var clock = Clock.systemUTC();
 
         // make rules with the "use" action and our leftOperands visible to the evaluator in every scope
@@ -135,7 +137,7 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
                                                                                        String claimsNamespace, Clock clock) {
         policyEngine.registerPreValidator(contextType, new AssigneeValidator<>(monitor, logEvaluations));
         TIME_INTERVAL_KEYS.forEach(key -> registerTimeInterval(contextType, key, clock));
-        MEMBERSHIP_KEYS.forEach(key -> register(contextType, key, new MembershipConstraintFunction<>(profile.membershipCredentialType(), monitor, logEvaluations)));
+        MEMBERSHIP_KEYS.forEach(key -> register(contextType, key, new MembershipConstraintFunction<>(profile.membershipCredentialType(), dataspaceId, monitor, logEvaluations)));
         PARTICIPANT_KEYS.forEach(key -> register(contextType, key, new ParticipantConstraintFunction<>(monitor, logEvaluations)));
         CREDENTIAL_KEYS.forEach(key -> register(contextType, key, new CredentialTypeConstraintFunction<>(monitor, logEvaluations)));
 

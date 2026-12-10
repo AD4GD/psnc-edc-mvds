@@ -36,6 +36,16 @@ final class TestAgents {
         return new ParticipantAgent(did, Map.of(VC_CLAIM, List.of(builder.build())), Map.of());
     }
 
+    static ParticipantAgent agentWithClaims(String identity, String subjectId, String issuer, List<String> types, Map<String, Object> claims) {
+        var builder = VerifiableCredential.Builder.newInstance()
+                .type("VerifiableCredential")
+                .credentialSubject(CredentialSubject.Builder.newInstance().id(subjectId).claims(claims).build())
+                .issuer(new Issuer(issuer, Map.of()))
+                .issuanceDate(Instant.now());
+        types.forEach(builder::type);
+        return new ParticipantAgent(identity, Map.of(VC_CLAIM, List.of(builder.build())), Map.of());
+    }
+
     static TrustedIssuerRegistry trustedIssuers(Map<String, Set<String>> supportedTypesByIssuer) {
         var registry = mock(TrustedIssuerRegistry.class);
         when(registry.getSupportedTypes(any())).thenAnswer(invocation ->
