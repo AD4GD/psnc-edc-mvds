@@ -39,14 +39,14 @@ class CredentialProfileTest {
     void mapsTheMembershipCredentialPerProfile() {
         assertThat(CredentialProfile.ISHARE.membershipCredentialType()).isEqualTo("TrustedParticipantCredential");
         assertThat(CredentialProfile.DSH.membershipCredentialType()).isEqualTo("MembershipCredential");
-        assertThat(CredentialProfile.ISHARE.supportsPurposeAndLocation()).isFalse();
+        assertThat(CredentialProfile.ISHARE.supportsPurposeAndLocation()).isTrue();
+        assertThat(CredentialProfile.ISHARE.supportsDataAccessLevel()).isFalse();
+        assertThat(CredentialProfile.DSH.supportsPurposeAndLocation()).isTrue();
+        assertThat(CredentialProfile.DSH.supportsDataAccessLevel()).isTrue();
+        assertThat(CredentialProfile.DSH.supportsRoleAndLegalAdherence()).isFalse();
         assertThat(CredentialProfile.ISHARE.supportsRoleAndLegalAdherence()).isTrue();
     }
 
-    private CredentialProfile profile(String value) {
-        when(context.getSetting(eq(CredentialProfile.SETTING), anyString())).thenReturn(value);
-        return CredentialProfile.from(context);
-    }
     @Test
     void dataspaceSettingsApplyToTheIshareProfileOnlyAndEmptyMeansUnset() {
         when(context.getSetting(eq(CredentialProfile.DATASPACE_ID_SETTING), anyString())).thenReturn(" https://dataspace.test/ds ", "  ");
@@ -56,4 +56,8 @@ class CredentialProfileTest {
         assertThat(CredentialProfile.DSH.dataspaceSetting(context, CredentialProfile.DATASPACE_ID_SETTING)).isNull();
     }
 
+    private CredentialProfile profile(String value) {
+        when(context.getSetting(eq(CredentialProfile.SETTING), anyString())).thenReturn(value);
+        return CredentialProfile.from(context);
+    }
 }

@@ -14,6 +14,10 @@ Registry (PR), so this is the only profile that enables the iSHARE integration.
 The iSHARE VC issuer is trusted only for the iSHARE credential types; a policy asks for one of them
 with the constraint `iSHARE.credential EQ <type>`.
 
+The `purpose` and `location` policy concepts read the `DataProcessorCredential` of the data space hub
+(`DATASPACE_HUB_URL`), which is trusted next to the iSHARE issuer. iSHARE has no claim for them, so the values the participant
+declares when it requests the credential are used as declared, not verified.
+
 Apply it with `make init PROFILE=sage` in [docker](../../docker/README.md) or
 [kubernetes](../../kubernetes/README.md). The steps that only SAGE needs:
 

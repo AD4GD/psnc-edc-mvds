@@ -155,8 +155,6 @@ export const CUSTOM_PRESET: PolicyPresetType = {
 
 // The connector rejects (400) a constraint its credential profile cannot evaluate; offer only the ones it can.
 export function presetsForProfile(profile: 'dsh' | 'ishare' = 'dsh'): PolicyPresetType[] {
-    const profileSpecific = profile === 'ishare'
-        ? [ROLE_PRESET, LEGAL_ADHERENCE_PRESET]
-        : [LOCATION_PRESET, PURPOSE_PRESET];
-    return [TIME_INTERVAL_PRESET, ...profileSpecific, MEMBERSHIP_PRESET, CREDENTIAL_PRESET, CUSTOM_PRESET];
+    const profileSpecific = profile === 'ishare' ? [ROLE_PRESET, LEGAL_ADHERENCE_PRESET] : [];
+    return [TIME_INTERVAL_PRESET, LOCATION_PRESET, PURPOSE_PRESET, ...profileSpecific, MEMBERSHIP_PRESET, CREDENTIAL_PRESET, CUSTOM_PRESET];
 }
