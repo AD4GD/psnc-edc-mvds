@@ -24,3 +24,5 @@ dependencyResolutionManagement {
 include("launchers:dcp")
 include("extensions:superuser-seed")
 include("extensions:presentation-fix")
+include("extensions:rejected-request-filter")
+include("extensions:did-also-known-as")

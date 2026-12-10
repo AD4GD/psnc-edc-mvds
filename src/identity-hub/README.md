@@ -50,3 +50,8 @@ Single policy can be linked to multiple assets. To link a policy with assets nee
 ## Extensions
 - connector-persistence - required for adding a persistence layer for connector's control plane. Creates required database scheme if it is not exists
 - policy-engine - adds policy rules which can be used for the policies creation
+- rejected-request-filter - IH 0.17 stores an issuer's REJECTED `CredentialMessage` as ISSUED; this filter on the Storage API ends the
+  holder request in ERROR with the issuer's `rejectionReason` (after the same issuer token check)
+- did-also-known-as - adds the participant's iSHARE identifier to `alsoKnownAs` in the DID document (IH 0.17 does not write it), so the
+  iSHARE VC issuer does not need `require_holder_also_known_as: false`. Setting `psnc.ih.did.alsoknownas` (env `PSNC_IH_DID_ALSOKNOWNAS`):
+  comma-separated `<participant context id>=<identifier>` pairs, e.g. `edwin=did:ishare:EU.EORI.PL1234`; unset, nothing changes
