@@ -15,22 +15,25 @@ import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_ISHARE_CREDE
  */
 public enum CredentialProfile {
 
-    DSH(MEMBERSHIP_DSH_CREDENTIAL_TYPE, true, false),
+    DSH(MEMBERSHIP_DSH_CREDENTIAL_TYPE, true, true, false),
     // iSHARE does not issue DataspaceParticipantCredential yet (contract, question 1); TrustedParticipantCredential
     // carries the same membership. Switch the constant when the issuer provides it.
-    ISHARE(MEMBERSHIP_ISHARE_CREDENTIAL_TYPE, false, true);
+    // purpose and location come from the hub's DataProcessorCredential, which iSHARE has no claim for (decision D21).
+    ISHARE(MEMBERSHIP_ISHARE_CREDENTIAL_TYPE, true, false, true);
 
     public static final String SETTING = "psnc.policy.credential.profile";
-
     public static final String DATASPACE_ID_SETTING = "psnc.policy.dataspace.id";
     public static final String CATALOG_ROLE_SETTING = "psnc.policy.catalog.role";
+
     private final String membershipCredentialType;
     private final boolean purposeAndLocation;
+    private final boolean dataAccessLevel;
     private final boolean roleAndLegalAdherence;
 
-    CredentialProfile(String membershipCredentialType, boolean purposeAndLocation, boolean roleAndLegalAdherence) {
+    CredentialProfile(String membershipCredentialType, boolean purposeAndLocation, boolean dataAccessLevel, boolean roleAndLegalAdherence) {
         this.membershipCredentialType = membershipCredentialType;
         this.purposeAndLocation = purposeAndLocation;
+        this.dataAccessLevel = dataAccessLevel;
         this.roleAndLegalAdherence = roleAndLegalAdherence;
     }
 
@@ -43,18 +46,22 @@ public enum CredentialProfile {
                         "%s must be one of %s, was '%s'".formatted(SETTING, Arrays.toString(values()), value)));
     }
 
-    public String membershipCredentialType() {
-        return membershipCredentialType;
-    }
     /** An optional dataspace setting of the iSHARE profile; null when empty or when the profile is not iSHARE. */
     public String dataspaceSetting(ServiceExtensionContext context, String key) {
         var value = this == ISHARE ? context.getSetting(key, "").trim() : "";
         return value.isEmpty() ? null : value;
     }
 
+    public String membershipCredentialType() {
+        return membershipCredentialType;
+    }
 
     public boolean supportsPurposeAndLocation() {
         return purposeAndLocation;
+    }
+
+    public boolean supportsDataAccessLevel() {
+        return dataAccessLevel;
     }
 
     public boolean supportsRoleAndLegalAdherence() {

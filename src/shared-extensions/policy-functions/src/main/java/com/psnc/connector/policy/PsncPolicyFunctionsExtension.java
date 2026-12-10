@@ -146,11 +146,15 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
                     DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, PURPOSE_CLAIM, monitor, logEvaluations)));
             LOCATION_KEYS.forEach(key -> register(contextType, key, new CredentialClaimConstraintFunction<>(
                     DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, REGION_CLAIM, monitor, logEvaluations)));
-            DATA_ACCESS_LEVEL_KEYS.forEach(key -> register(contextType, key, new CredentialClaimConstraintFunction<>(
-                    DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, LEVEL_CLAIM, monitor, logEvaluations)));
         } else {
             PURPOSE_KEYS.forEach(key -> register(contextType, key, new UnavailableConstraintFunction<>("purpose", profile)));
             LOCATION_KEYS.forEach(key -> register(contextType, key, new UnavailableConstraintFunction<>("location", profile)));
+        }
+
+        if (profile.supportsDataAccessLevel()) {
+            DATA_ACCESS_LEVEL_KEYS.forEach(key -> register(contextType, key, new CredentialClaimConstraintFunction<>(
+                    DATAPROCESSOR_CREDENTIAL_TYPE, claimsNamespace, LEVEL_CLAIM, monitor, logEvaluations)));
+        } else {
             DATA_ACCESS_LEVEL_KEYS.forEach(key -> register(contextType, key, new UnavailableConstraintFunction<>("DataAccess.level", profile)));
         }
 

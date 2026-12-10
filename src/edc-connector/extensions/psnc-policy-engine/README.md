@@ -51,11 +51,15 @@ when the policy is saved (HTTP 400 with a readable message) and fails closed if 
 | Concept | `dsh` (CEADS) | `ishare` (SAGE) |
 |---|---|---|
 | `membership` | `MembershipCredential` | `TrustedParticipantCredential` (until iSHARE issues `DataspaceParticipantCredential`) |
-| `purpose`, `location` | `DataProcessorCredential` claims | unavailable |
+| `purpose`, `location` | `DataProcessorCredential` claims | `DataProcessorCredential` claims, issued by the data space hub (iSHARE has no such claim) |
 | `role` | unavailable | `credentialSubject.dataspaces[].roles[].type`, fallback `frameworks[].roles[].type` |
 | `legalAdherence` | unavailable | `dataspaces[].legalAdherence`, `roles[].legalAdherence` (`yes`/`no`) |
 | `credential` | any presented credential type | any presented credential type |
 | `participant` | DID | DID |
+
+`purpose` (a W3C DPV IRI) and `location` (ISO 3166-1 alpha-2 or `EU`) are declared by the participant when it requests the
+`DataProcessorCredential` and are not verified; a participant without that credential fails the constraint. `DataAccess.level`
+stays `dsh` only.
 
 The default is `dsh`, so a connector without the setting behaves as before. The catalog access list (which
 credential types a provider may request when the caller declares them) is a separate closed list in
@@ -136,14 +140,14 @@ access policies. Nothing else changes:
 - The catalog is recognised by a verified credential of type `FederatedCatalogCredential` whose issuer is trusted for
   that type, or for all types as with `edc.trusted.issuers`. EDC on its own accepts an issuer trusted for any one of a
   credential's types.
-
-The crawler also gets each offer's access policy, as the dataset property `psnc:accessPolicies` (`AccessPolicyExport`:
-ODRL policies whose `@id` is the offer id). Nobody else does. The catalog evaluates them against whoever asks it over
-DSP and lists only the offers that requester may see; its API-key query lists public offers only, see
 - On the `ishare` profile the catalog is also recognised by its role in the dataspace: a verified credential of the
   requester itself, from an issuer trusted for every type it carries, whose `dataspaces[]` entry has `id` equal to
   `psnc.policy.dataspace.id` and a role `type` equal to `psnc.policy.catalog.role`. A role in another dataspace's entry
   does not count. Both settings are empty by default: nobody is recognised this way.
+
+The crawler also gets each offer's access policy, as the dataset property `psnc:accessPolicies` (`AccessPolicyExport`:
+ODRL policies whose `@id` is the offer id). Nobody else does. The catalog evaluates them against whoever asks it over
+DSP and lists only the offers that requester may see; its API-key query lists public offers only, see
 [catalog-geo-spatial-filtering](../../../federated-catalog/extensions/catalog-geo-spatial-filtering/README.md).
 
 **How the credential reaches the provider.** In DCP the verifier decides which credentials it asks for, from its own
@@ -171,12 +175,12 @@ EDC's `DatasetResolverImpl` with `UnrestrictedContractDefinitionResolver`, which
 |---|---|---|
 | `edc.policy.credential.claims.namespace` | `https://w3id.org/mvd/credentials/` | Namespace under which claims are looked up inside the credential subject |
 | `psnc.policy.credential.profile` (`PSNC_POLICY_CREDENTIAL_PROFILE`) | `dsh` | Which credential carries each concept (`dsh` / `ishare`, see [Credential profiles](#credential-profiles)) |
+| `psnc.policy.dataspace.id` (`PSNC_POLICY_DATASPACE_ID`) | empty | `ishare` only: `membership` also requires a `dataspaces[]` entry with this `id`; with the next setting, the dataspace whose entry carries the catalog role |
+| `psnc.policy.catalog.role` (`PSNC_POLICY_CATALOG_ROLE`) | empty | `ishare` only: the role type (IRI) that makes a participant the Federated Catalog in the dataspace above |
 
 ## Example policy definitions (Management API `POST /v5beta/participants/<id>/policydefinitions`)
 
 Permission — only consumers whose MembershipCredential states `purpose = research` may use the asset,
-| `psnc.policy.dataspace.id` (`PSNC_POLICY_DATASPACE_ID`) | empty | `ishare` only: `membership` also requires a `dataspaces[]` entry with this `id`; with the next setting, the dataspace whose entry carries the catalog role |
-| `psnc.policy.catalog.role` (`PSNC_POLICY_CATALOG_ROLE`) | empty | `ishare` only: the role type (IRI) that makes a participant the Federated Catalog in the dataspace above |
 and only until end of 2026:
 
 ```json

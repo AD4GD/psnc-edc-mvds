@@ -69,6 +69,27 @@ async def test_a_tenant_gets_only_the_types_due_and_keeps_its_declared_claims():
 
 
 @pytest.mark.asyncio
+async def test_on_sage_the_hub_renews_only_the_data_processor_credential():
+    connector = SimpleNamespace(participant_context_id="tenant-1", participant_id="p-1", did="did:web:t1", id="c-1", name="t1")
+    declared = SimpleNamespace(credential_type=DATAPROCESSOR_CREDENTIAL, issued_at=NOW,
+                               credential_metadata={"claims": {"region": "PL", "purpose": "https://w3id.org/dpv#ScientificResearch"}})
+    with patch.object(renewal.async_postgres_service, "list_virtual_connectors", AsyncMock(return_value=[connector])), \
+            patch.object(renewal.async_postgres_service, "get_participant", AsyncMock(return_value=None)), \
+            patch.object(renewal.async_postgres_service, "list_issued_credentials", AsyncMock(return_value=[declared])), \
+            patch("api.services.app.vc_saver_service.vc_saver_service") as saver, \
+            patch.object(renewal, "build_membership_claims", return_value={"name": "t1"}), \
+            patch.object(renewal.VCS, "credential_types", [DATAPROCESSOR_CREDENTIAL]):
+        saver.list_identity_hub_credentials = AsyncMock(return_value=[entry("TrustedParticipantCredential", 300)])
+        saver.generate_and_store = AsyncMock(return_value=[{"credential_metadata": {"raw_vc": "manifest"}}])
+        saver.push_to_identity_hub = AsyncMock()
+
+        result = await renewal.credential_renewal_service.renew_virtual_connectors()
+
+    assert result == {"renewed": {"tenant-1": [DATAPROCESSOR_CREDENTIAL]}, "failed": {}}
+    assert saver.generate_and_store.await_args.args[1] == [DATAPROCESSOR_CREDENTIAL]
+
+
+@pytest.mark.asyncio
 async def test_nothing_is_issued_where_the_hub_issues_no_tenant_credentials():
     with patch.object(renewal.VCS, "credential_types", []), \
             patch.object(renewal.async_postgres_service, "list_virtual_connectors", AsyncMock()) as listing:

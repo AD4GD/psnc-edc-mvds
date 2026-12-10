@@ -97,9 +97,9 @@ class PsncPolicyFunctionsExtensionTest {
         verify(policyEngine).registerFunction(eq(CatalogPolicyContext.class), eq(Permission.class),
                 eq(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "legalAdherence"), isA(LegalAdherenceConstraintFunction.class));
         verify(policyEngine).registerFunction(eq(CatalogPolicyContext.class), eq(Permission.class),
-                eq(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "purpose"), isA(UnavailableConstraintFunction.class));
+                eq(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "purpose"), isA(CredentialClaimConstraintFunction.class));
         verify(policyEngine).registerFunction(eq(ContractNegotiationPolicyContext.class), eq(Permission.class),
-                eq(PolicyVocabulary.EDC_NAMESPACE + "regionLocation"), isA(UnavailableConstraintFunction.class));
+                eq(PolicyVocabulary.EDC_NAMESPACE + "regionLocation"), isA(CredentialClaimConstraintFunction.class));
         verify(policyEngine).registerFunction(eq(ContractNegotiationPolicyContext.class), eq(Duty.class),
                 eq("DataAccess.level"), isA(UnavailableConstraintFunction.class));
     }
