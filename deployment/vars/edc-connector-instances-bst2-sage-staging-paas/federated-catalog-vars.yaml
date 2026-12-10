@@ -48,7 +48,7 @@ federatedcatalog_configmap__05_defaults:
   JAVA_TOOL_OPTIONS: -Dedc.vault.hashicorp.token.scheduled-renew-enabled=true -Dedc.vault.hashicorp.token.renew-buffer=86400
 
   # trusted issuers: a DID trusts every credential type, {id, supportedTypes} only those types
-  EDC_TRUSTED_ISSUERS: "{{ [{'id': 'did:web:' ~ (data_space_hub_address | regex_replace('^https?://', '')), 'supportedTypes': ['FederatedCatalogCredential']}, {'id': 'did:web:vc-issuer.gdds.eu', 'supportedTypes': ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential']}] | to_json }}"
+  EDC_TRUSTED_ISSUERS: "{{ [{'id': 'did:web:' ~ (data_space_hub_address | regex_replace('^https?://', '')), 'supportedTypes': ['FederatedCatalogCredential', 'DataProcessorCredential']}, {'id': 'did:web:vc-issuer.gdds.eu', 'supportedTypes': ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential']}] | to_json }}"
 
   # The catalog asks for its own credential; the resolver accepts an issuer trusted for this type.
   # The catalog must also ask for the membership type the connectors request: a provider only requests
@@ -56,6 +56,11 @@ federatedcatalog_configmap__05_defaults:
   EDC_IAM_DCP_SCOPES_MEMBERSHIP_ID: membership
   EDC_IAM_DCP_SCOPES_MEMBERSHIP_TYPE: default
   EDC_IAM_DCP_SCOPES_MEMBERSHIP_VALUE: org.eclipse.dspace.dcp.vc.type:TrustedParticipantCredential:read
+  # purpose and location come from the hub's DataProcessorCredential. Deploy this scope only once every
+  # SAGE participant holds one: a participant without it fails every negotiation (contract, section 11 Z3).
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
+  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
   EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_ID: federatedcatalog
   EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_TYPE: default
   EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_VALUE: org.eclipse.dspace.dcp.vc.type:FederatedCatalogCredential:read
