@@ -21,6 +21,8 @@ plugins {
 dependencies {
     runtimeOnly(project(":extensions:superuser-seed"))
     runtimeOnly(project(":extensions:presentation-fix"))
+    runtimeOnly(project(":extensions:rejected-request-filter"))
+    runtimeOnly(project(":extensions:did-also-known-as"))
     runtimeOnly(libs.psnc.jwt.revocation) // VC-JOSE-COSE Bitstring status lists
 
     implementation(libs.edc.ih.spi) // needed in the extensions here

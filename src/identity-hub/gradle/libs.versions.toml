@@ -36,7 +36,12 @@ edc-participant-context-config-spi = { module = "org.eclipse.edc:participant-con
 edc-encryption-aes = { module = "org.eclipse.edc:aes-encryption", version.ref = "edc" }
 
 edc-spi-identity-did = { module = "org.eclipse.edc:identity-did-spi", version.ref = "edc" }
+edc-spi-transaction = { module = "org.eclipse.edc:transaction-spi", version.ref = "edc" }
 edc-spi-web = { module = "org.eclipse.edc:web-spi", version.ref = "edc" }
+edc-ih-spi-dcp = { module = "org.eclipse.edc:dcp-spi", version.ref = "edc" }
+edc-ih-spi-holder-request = { module = "org.eclipse.edc:holder-credential-request-spi", version.ref = "edc" }
+jakarta-json-api = { module = "jakarta.json:jakarta.json-api", version.ref = "jakarta-json" }
+parsson = { module = "org.eclipse.parsson:parsson", version.ref = "parsson" }
 jakarta-rsApi = { module = "jakarta.ws.rs:jakarta.ws.rs-api", version.ref = "jakartaRs" }
 
 # BOM modules
