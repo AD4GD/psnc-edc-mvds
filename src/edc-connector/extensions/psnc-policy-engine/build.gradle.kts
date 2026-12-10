@@ -31,3 +31,9 @@ dependencies {
     testImplementation(libs.snakeyaml)                  // deployment vars: FC scopes guard
     testRuntimeOnly(libs.parsson)                 // JSON-P implementation for the request validator tests
 }
+
+// Deployment tests read deployment/vars and the DCP service source; without this a cached run survives their change.
+tasks.test {
+    inputs.dir("${rootDir}/../../deployment/vars").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file("${rootDir}/../shared-extensions/dcp-impl/src/main/java/org/eclipse/edc/demo/dcp/core/CallerDeclaredScopesPresentationRequestService.java")
+}
