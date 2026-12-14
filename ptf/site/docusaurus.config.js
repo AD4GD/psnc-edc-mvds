@@ -1,6 +1,8 @@
 // @ts-check
 
 const specAnnotations = require('./src/remark/spec-annotations');
+const profileFramework = require('./src/remark/profile-framework');
+const profileFrameworkPlugin = require('./src/profile-framework/plugin');
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
@@ -23,6 +25,7 @@ const config = {
           path: '../spec',
           routeBasePath: '/',
           sidebarPath: './sidebars.js',
+          beforeDefaultRemarkPlugins: [profileFramework],
           remarkPlugins: [specAnnotations],
           // ../spec is the version being worked on. Released versions are snapshots made
           // with "npm run release-version -- <version>" and appear in the navbar dropdown.
@@ -33,6 +36,7 @@ const config = {
       }),
     ],
   ],
+  plugins: [profileFrameworkPlugin],
   themes: [
     [
       // Builds the search index at build time; no external service. The index exists
@@ -44,6 +48,9 @@ const config = {
         indexBlog: false,
         hashed: true,
         highlightSearchTermsOnTargetPage: true,
+        // A framework page repeats the core text, which would show every core hit twice.
+        // Routes are matched without the leading slash: "profiles/ceads/framework", "0.1/profiles/...".
+        ignoreFiles: [/(^|\/)profiles\/[^/]+\/framework$/],
       },
     ],
   ],

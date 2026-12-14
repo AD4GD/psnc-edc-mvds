@@ -18,7 +18,13 @@ const sidebars = {
       label: 'Profiles',
       collapsed: false,
       items: [
-        {type: 'doc', id: 'profiles/ceads', label: 'CEADS'},
+        {
+          type: 'category',
+          label: 'CEADS',
+          link: {type: 'doc', id: 'profiles/ceads'},
+          collapsed: false,
+          items: [{type: 'doc', id: 'profiles/ceads/framework', label: 'Complete framework'}],
+        },
         {type: 'doc', id: 'profiles/template', label: 'Template'},
       ],
     },

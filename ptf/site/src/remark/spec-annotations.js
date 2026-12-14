@@ -3,11 +3,12 @@
 // profile parameters (P1 ... P23), which link to their row in core 14.1, references to core
 // sections ("(3.2)", "core 10.4 and 10.6", "sections 3.4 and 13", "Annex A"), which link to the
 // section, and values not set yet ("**\<name\>**"), which link to their row in core Annex B.
+// A profile's framework page holds the core text, so there these links stay on the page.
 
 const fs = require('fs');
 const path = require('path');
+const {CORE, findSpecRoot, frameworkPage, plainText, slug} = require('../spec-files');
 
-const CORE = 'core.md';
 const TOKENS = /\b(MUST NOT|SHOULD NOT|MUST|SHOULD|MAY)\b|\bP(\d{1,2})\b/g;
 const SKIP = new Set(['code', 'inlineCode', 'heading', 'link', 'html']);
 
@@ -20,30 +21,8 @@ const VERSION_WORD = /\b(TLS|ODRL|DCAT|Model|Protocol|Version|version|Blueprint|
 
 const coreIndexCache = new Map();
 
-function plainText(node) {
-  if (node.type === 'text') return node.value;
-  return (node.children || []).map(plainText).join('');
-}
-
-// github-slugger's rule, which Docusaurus uses for heading ids.
-function slug(text) {
-  return text.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
-}
-
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-// The spec root is the nearest directory with a core.md, so released versions in
-// versioned_docs link to their own core.
-function findSpecRoot(file) {
-  let dir = path.dirname(file);
-  while (!fs.existsSync(path.join(dir, CORE))) {
-    const parent = path.dirname(dir);
-    if (parent === dir) return null;
-    dir = parent;
-  }
-  return dir;
 }
 
 function coreIndex(root) {
@@ -97,6 +76,8 @@ function coreIndex(root) {
 function fileContext(file) {
   const root = file.path ? findSpecRoot(file.path) : null;
   if (!root) return null;
+  const page = frameworkPage(file.path);
+  if (page) return {index: coreIndex(root), isCore: true, coreUrl: '', profileUrl: `../${page.slug}`};
   const rel = path.relative(root, file.path);
   const isCore = rel === CORE;
   const depth = rel.split(path.sep).length - 1;
@@ -142,14 +123,14 @@ function openValueNode(node, ctx) {
   const label = plainText(node).trim();
   const name = OPEN_VALUE.exec(label)[1];
   const inCore = ctx.index.values.has(name);
-  const url = inCore ? `${ctx.coreUrl}#value-${slug(name)}` : '#open-decisions';
+  const url = inCore ? `${ctx.coreUrl}#value-${slug(name)}` : `${ctx.profileUrl || ''}#open-decisions`;
   const title = inCore ? 'Not set yet (core Annex B)' : 'Not set yet (open decisions)';
   return link(url, label, title, {className: ['open-value']});
 }
 
 // A row of core Annex B: \<name\> | unit | used in. Its first cell becomes the anchor.
 function markValueRow(row) {
-  if (row.children.length !== 3) return;
+  if (row.children.length < 3) return;
   const [nameCell] = row.children;
   const label = plainText(nameCell).trim();
   const match = OPEN_VALUE.exec(label);
@@ -256,7 +237,7 @@ function linkSections(value, ctx) {
 
 // A row of the parameter tables in core 14.1: # | Parameter | Core section | Required | Default.
 function markParameterRow(row, ctx) {
-  if (row.children.length !== 5) return;
+  if (row.children.length < 5) return;
   const [numberCell, , sectionCell] = row.children;
   const match = /^P(\d+)$/.exec(plainText(numberCell).trim());
   const name = match && ctx.index.params.get(match[1]);

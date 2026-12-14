@@ -23,6 +23,8 @@
   --ptf-ring: rgba(31, 95, 168, 0.12);
   --ptf-open-bg: #fff7e6;
   --ptf-open-line: #d99a1c;
+  --ptf-profile-bg: #eef8f5;
+  --ptf-profile-line: #1d8a6e;
 }
 
 html[data-theme='light'] {
@@ -47,6 +49,8 @@ html[data-theme='dark'] {
   --ptf-line: #343a45;
   --ptf-muted: #aab4c3;
   --ptf-ring: rgba(127, 178, 238, 0.16);
+  --ptf-profile-bg: #13271f;
+  --ptf-profile-line: #4cc29f;
   --ptf-open-bg: #33290f;
   --ptf-open-line: #d99a1c;
 }
@@ -327,6 +331,123 @@ html[data-theme='dark'] {
 
 .markdown tr:has(a.param-def:target) {
   background: var(--ptf-ring);
+}
+
+/* A profile's values on its framework page, added by src/remark/profile-framework.js */
+
+.markdown .profile-values {
+  background: var(--ptf-profile-bg);
+  border-left: 4px solid var(--ptf-profile-line);
+  border-radius: 0 8px 8px 0;
+  margin: -0.4rem 0 1.4rem;
+  max-width: 46rem;
+  padding: 0.65rem 1rem;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+  break-inside: avoid;
+}
+
+.markdown .profile-value + .profile-value {
+  border-top: 1px solid var(--ptf-line);
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+}
+
+.markdown .profile-values p,
+.markdown .profile-values table {
+  margin-bottom: 0.4rem;
+}
+
+/* Too wide for the text column on smaller screens. */
+.markdown table.has-profile-values,
+.markdown .profile-values table {
+  display: block;
+  overflow-x: auto;
+}
+
+.markdown .profile-values > .profile-value > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown .profile-value-head {
+  color: var(--ptf-profile-line);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.markdown .profile-value-head a.param-ref {
+  letter-spacing: normal;
+}
+
+.markdown .profile-value.is-default > p:not(.profile-value-head) {
+  color: var(--ptf-muted);
+  font-style: italic;
+}
+
+.markdown .profile-value.is-missing > p:not(.profile-value-head) {
+  color: var(--ptf-open-line);
+  font-weight: 650;
+}
+
+.markdown .profile-value-open {
+  font-size: 0.9em;
+}
+
+.markdown .profile-value-open > a:first-child {
+  background: var(--ptf-open-bg);
+  border: 1px solid var(--ptf-open-line);
+  border-radius: 4px;
+  color: var(--ptf-open-line);
+  font-size: 0.84em;
+  font-weight: 700;
+  padding: 0 0.35em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.markdown .profile-unset {
+  border-radius: 4px;
+  font-size: 0.84em;
+  font-weight: 650;
+  padding: 0 0.35em;
+  white-space: nowrap;
+}
+
+.markdown .profile-unset.is-default {
+  background: var(--ptf-tint);
+  border: 1px solid var(--ptf-line);
+  color: var(--ptf-muted);
+}
+
+.markdown .profile-unset.is-missing {
+  background: var(--ptf-open-bg);
+  border: 1px solid var(--ptf-open-line);
+  color: var(--ptf-open-line);
+}
+
+.markdown .profile-set-value {
+  background: var(--ptf-profile-bg);
+  border: 1px solid var(--ptf-profile-line);
+  border-radius: 4px;
+  color: var(--ptf-profile-line);
+  font-weight: 700;
+  padding: 0 0.35em;
+}
+
+/* The link from a profile to its framework page */
+
+.markdown .framework-link {
+  background: var(--ptf-profile-bg);
+  border-left: 4px solid var(--ptf-profile-line);
+  border-radius: 0 8px 8px 0;
+  max-width: 46rem;
+  padding: 0.6rem 1rem;
+}
+
+.markdown .framework-link > a:first-child {
+  font-weight: 700;
 }
 
 /* Sidebar and table of contents */

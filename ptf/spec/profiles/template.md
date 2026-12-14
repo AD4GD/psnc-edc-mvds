@@ -64,6 +64,16 @@ its governing documents, such as a rulebook, a code of conduct or a consortium a
 | P23 | Delegation: enabled or not, and if enabled, its issuers, allowed data categories and maximum validity | |
 | P24 | Additional DID methods, each meeting the requirements in core 9.1 | |
 
+## Stricter values
+
+The values from core Annex B that the data space sets stricter than the core (P13), one per row,
+named as in Annex B, for example \<evidence retention\>, and given in the unit Annex B states. The
+P13 row then reads "See [Stricter values](#stricter-values)." Where the core values apply, the
+section is left out.
+
+| Value | Stricter value |
+| --- | --- |
+
 ## Local terms
 
 The mapping of terms used by the data space to the corresponding core terms, for example the local

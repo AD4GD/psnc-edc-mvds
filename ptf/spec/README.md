@@ -129,6 +129,7 @@ The complete list of obligations is set out in core 3.5.
 | [Delegation module](modules/delegation.md) | Optional rules for acting on behalf of another party. |
 | [Credential schemas](schemas/README.md) | JSON Schemas, contexts and examples for the credentials. |
 | [CEADS profile](profiles/ceads.md) | The choices made for the Common European Agricultural Data Space. |
+| [CEADS: complete framework](profiles/ceads/framework.md) | The core specification with the values of the CEADS profile filled in. |
 | [Profile template](profiles/template.md) | The template a data space completes to adopt the framework. |
 
 The core specification is organised in the three layers above. It opens with an introduction and
