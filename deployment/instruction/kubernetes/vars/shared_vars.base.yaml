@@ -80,10 +80,6 @@ is_auth: true
 # "Connector mode (single-tenant or virtual)" in README.md for the full value set.
 is_virtual_connector: false
 
-# Optional overrides. Empty keeps the default: the management audience is connector_id.
-web_http_management_auth_audience: ""
-web_http_management_auth_roles: []
-
 # Empty uses the cluster's default ingress class.
 ingress_class_name: ""
 # TLS on the Ingresses. Without a secret name the controller uses its default

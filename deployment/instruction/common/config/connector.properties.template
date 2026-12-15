@@ -29,14 +29,6 @@ edc.iam.oauth2.issuer=__KEYCLOAK_ADDRESS__/realms/Organizations
 edc.jsonld.http.enabled=true
 edc.jsonld.https.enabled=true
 
-web.http.management.auth.type=__CONNECTOR_AUTH_TYPE__
-web.http.management.auth.includes=["tokenbased", "delegated"]
-web.http.management.auth.dac.key.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs
-web.http.management.auth.audience=__MANAGEMENT_AUTH_AUDIENCE__
-web.http.management.auth.dac.audience=__MANAGEMENT_AUTH_AUDIENCE__
-
-web.http.control.auth.type=__CONNECTOR_CONTROL_AUTH_TYPE__
-
 # dataplane specific config
 edc.dataplane.api.public.baseurl=__PUBLIC_SCHEME__://__CONNECTOR_HOST__/api/public
 edc.transfer.proxy.token.verifier.publickey.alias=__CONNECTOR_PUBLIC_KEY_ID__

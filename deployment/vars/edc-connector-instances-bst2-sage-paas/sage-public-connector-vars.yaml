@@ -28,15 +28,6 @@
   EDC_JSONLD_HTTP_ENABLED: true
   EDC_JSONLD_HTTPS_ENABLED: true
 
-  # control plane AUTH (tokenbased, delegated, composite, none)
-
-  WEB_HTTP_MANAGEMENT_AUTH_TYPE: composite
-  WEB_HTTP_MANAGEMENT_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
-
-  WEB_HTTP_MANAGEMENT_AUTH_DAC_KEY_URL: "{{ data_space_keycloak_address }}/realms/Organizations/protocol/openid-connect/certs"
-
-  WEB_HTTP_CONTROL_AUTH_TYPE: tokenbased
-
   # dataplane specific config
   EDC_DATAPLANE_API_PUBLIC_BASEURL: "{{ sage_public_connector_address }}/api/public"
   EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS: key1-public
@@ -57,12 +48,6 @@
   # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.
   JAVA_TOOL_OPTIONS: >-
     -Dedc.vault.hashicorp.token.scheduled-renew-enabled=true -Dedc.vault.hashicorp.token.renew-buffer=86400
-
-  # tokenbased - api-key, delegated - oauth2/daps
-
-  #aud
-  WEB_HTTP_MANAGEMENT_AUTH_AUDIENCE: federated-catalog
-  WEB_HTTP_MANAGEMENT_AUTH_DAC_AUDIENCE: federated-catalog
 
   # trusted issuers (JSON array of DIDs)
   EDC_TRUSTED_ISSUERS: "{{ ['did:web:' ~ (data_space_hub_address | regex_replace('^https?://', ''))] | to_json }}"

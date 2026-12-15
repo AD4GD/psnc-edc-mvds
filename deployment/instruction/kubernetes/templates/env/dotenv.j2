@@ -36,10 +36,8 @@ IS_VIRTUAL_CONNECTOR={{ is_virtual_connector | bool | to_json }}
 
 CONNECTOR_STS_CLIENT_SECRET_ALIAS={{ sts_client_secret | to_json }}
 CONNECTOR_PUBLIC_KEY_ID={{ (participant_id ~ '#key-1') | to_json }}
-CONNECTOR_AUTH_ENABLED={{ ('true' if is_auth | default(true) else 'false') | to_json }}
-MANAGEMENT_AUTH_AUDIENCE={{ web_http_management_auth_audience | default('', true) | to_json }}
 IDENTITY_HUB_SUPERUSER_OVERWRITE_ENABLED={{ ('true' if identity_hub_superuser_overwrite_enabled | default(false) else 'false') | to_json }}
-CONNECTOR_API_KEY={{ secrets.connector.web_http_management_auth_key | to_json }}
+CONNECTOR_API_KEY={{ connector_api_key | to_json }}
 IDENTITY_HUB_SUPERUSER_KEY={{ secrets.identity_hub.ih_api_superuser_key | to_json }}
 IDENTITY_HUB_AES_KEY_ALIAS={{ identity_hub_aes_key_alias | to_json }}
 IDENTITY_HUB_STS_PUBLIC_KEY_ID={{ identity_hub_sts_public_key_id | to_json }}

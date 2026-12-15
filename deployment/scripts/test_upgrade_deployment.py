@@ -174,6 +174,9 @@ class KubernetesUpgrade(unittest.TestCase):
                 plan = k8s_plan(variant, profile)
                 self.assertNotIn("web_http_auth_key", plan.files["vars/secrets.yaml"])
                 self.assertNotIn("secrets.connector.web_http_auth_key", plan.report.only_in_old)
+                for key in ("web_http_management_auth_key", "web_http_control_auth_key", "web_http_management_auth_audience"):
+                    self.assertNotIn(key, plan.files["vars/secrets.yaml"] + plan.files["vars/shared_vars.yaml"])
+                    self.assertFalse([k for k in plan.report.only_in_old if key in k])
 
     def test_vault_secrets_are_copied(self):
         plan = k8s_plan("sage-related", "sage")
