@@ -573,9 +573,9 @@ deployment, the Kubernetes one, and the private inventory repository. It lists e
 credential with the EDC property it maps to, and carries placeholders only.
 
 Settings whose names contain a hyphen, such as
-`edc.negotiation.state-machine.iteration-wait-millis`, can only be expressed in the
-properties file; environment variables cannot represent them. They used to be smuggled in
-through `JAVA_TOOL_OPTIONS`, which is no longer needed.
+`edc.vault.hashicorp.token.renew-buffer`, can only be expressed in the properties file;
+environment variables cannot represent them. They used to be smuggled in through
+`JAVA_TOOL_OPTIONS`, which is no longer needed.
 
 ## 8.2 Bootstrap and verify full dataspace
 

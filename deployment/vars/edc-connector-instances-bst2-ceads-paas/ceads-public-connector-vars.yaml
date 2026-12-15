@@ -58,8 +58,6 @@
   # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.
   JAVA_TOOL_OPTIONS: >-
     -Dedc.vault.hashicorp.token.scheduled-renew-enabled=true -Dedc.vault.hashicorp.token.renew-buffer=86400
-    -Dedc.negotiation.state-machine.iteration-wait-millis=200
-    -Dedc.transfer.state-machine.iteration-wait-millis=200
 
   # tokenbased - api-key, delegated - oauth2/daps
 
