@@ -41,7 +41,6 @@ EDC Connector configuration including database connection, OAuth, and API keys.
 - `EDC_DATASOURCE_DEFAULT_USER` - Database username
 - `EDC_DATASOURCE_DEFAULT_PASSWORD` - Database password
 - `API_AUTH_KEY` - API token-based authentication key
-- `WEB_HTTP_AUTH_KEY` - API token-based authentication key
 - `WEB_HTTP_MANAGEMENT_AUTH_KEY` - API token-based authentication key
 - `WEB_HTTP_CONTROL_AUTH_KEY` - API token-based authentication key
 

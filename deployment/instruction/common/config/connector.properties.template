@@ -35,10 +35,6 @@ edc.dataspace.profiles=__DATASPACE_PROFILE__
 edc.jsonld.http.enabled=true
 edc.jsonld.https.enabled=true
 
-web.http.auth.type=__CONNECTOR_AUTH_TYPE__
-web.http.auth.includes=["tokenbased", "delegated"]
-web.http.auth.dac.key.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs
-
 web.http.management.auth.type=__CONNECTOR_AUTH_TYPE__
 web.http.management.auth.includes=["tokenbased", "delegated"]
 web.http.management.auth.dac.key.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs

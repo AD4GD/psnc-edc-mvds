@@ -32,9 +32,6 @@
   EDC_JSONLD_HTTPS_ENABLED: true
 
   # control plane AUTH (tokenbased, delegated, composite, none)
-  WEB_HTTP_AUTH_TYPE: composite
-  WEB_HTTP_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
-  WEB_HTTP_AUTH_DAC_KEY_URL: "{{ data_space_keycloak_address }}/realms/Organizations/protocol/openid-connect/certs"
 
   WEB_HTTP_MANAGEMENT_AUTH_TYPE: composite
   WEB_HTTP_MANAGEMENT_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"

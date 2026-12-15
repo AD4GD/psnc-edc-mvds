@@ -168,6 +168,13 @@ class KubernetesUpgrade(unittest.TestCase):
             self.assertFalse([key for key in plan.report.only_in_old if "catalog" in key and "federated" not in key], variant)
         self.assertNotIn("federated_catalog_id", k8s_plan("ceads-related", "ceads").files["vars/shared_vars.yaml"])
 
+    def test_removed_connector_auth_key_is_dropped(self):
+        for variant, profile in (("ceads-related", "ceads"), ("sage-related", "sage"), ("develop", "ceads")):
+            with self.subTest(variant):
+                plan = k8s_plan(variant, profile)
+                self.assertNotIn("web_http_auth_key", plan.files["vars/secrets.yaml"])
+                self.assertNotIn("secrets.connector.web_http_auth_key", plan.report.only_in_old)
+
     def test_vault_secrets_are_copied(self):
         plan = k8s_plan("sage-related", "sage")
         self.assertEqual(plan.files["secrets/vault.secrets"], (FIXTURES / "kubernetes/sage-related/secrets/vault.secrets").read_text())
