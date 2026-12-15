@@ -40,7 +40,7 @@
         labels:
           application: "{{ application }}"
       data:
-        app.config.json: "{{ vars[component + '_app_config_obj'] | to_nice_json }}"
+        app.config.json: "{{ lookup('vars', component + '_app_config_obj') | to_nice_json }}"
 
         nginx.conf: |
           events {}
