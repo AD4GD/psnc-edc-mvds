@@ -249,8 +249,8 @@ ceadspublicdashboard_app_config_obj:
   # 'local' | 'production' only - 'local' merely rewrites http: URLs, and staging is
   # https, so 'production' is the correct value here. There is no "staging" mode.
   deploymentMode: "production"
-  backendUrl: "https://ceads-public-backend-ceads-staging-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
-  oauthIssuer: "https://data-space-keycloak-ceads-staging-data-space.apps.bst2.paas.psnc.pl/realms/Organizations"
+  backendUrl: "{{ ceads_public_backend_address }}/edr-endpoint"
+  oauthIssuer: "{{ data_space_keycloak_address }}/realms/Organizations"
   oauthClientId: "data-space-users"
 
 edwindashboard_app_config_obj:
@@ -259,14 +259,14 @@ edwindashboard_app_config_obj:
   brand:
     id: ceads
   deploymentMode: "production"
-  backendUrl: "https://ceads-public-backend-ceads-staging-data-space.apps.bst2.paas.psnc.pl/edr-endpoint"
-  oauthIssuer: "https://edwin-keycloak-ceads-staging-data-space.apps.bst2.paas.psnc.pl/realms/Organizations"
+  backendUrl: "{{ ceads_public_backend_address }}/edr-endpoint"
+  oauthIssuer: "{{ edwin_keycloak_address }}/realms/Organizations"
   oauthClientId: "data-space-users"
 
 dataspaceportal_app_config_obj:
-  apiBaseUrl: "https://data-space-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl/api"
+  apiBaseUrl: "{{ data_space_hub_address }}/api"
   isProduction: true
-  keycloakUrl: "https://data-space-keycloak-ceads-staging-data-space.apps.bst2.paas.psnc.pl"
+  keycloakUrl: "{{ data_space_keycloak_address }}"
   keycloakRealm: "dataspace"
   keycloakClientId: "data-space-users"
   brand:

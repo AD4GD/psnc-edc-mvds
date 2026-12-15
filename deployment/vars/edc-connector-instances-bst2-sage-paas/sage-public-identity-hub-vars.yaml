@@ -13,14 +13,14 @@ sagepublicidentityhub_configmap__05_defaults:
   WEB_HTTP_STS_PATH: /api/sts
   EDC_IAM_DID_WEB_USE_HTTPS: true
   EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
-  EDC_IAM_STS_PUBLICKEY_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl#key-1
+  EDC_IAM_STS_PUBLICKEY_ID: "did:web:{{ sage_public_identity_hub_address | regex_replace('^https?://', '') }}#key-1"
   EDC_ENCRYPTION_AES_KEY_ALIAS: ih-aes-key
-  EDC_IH_IAM_ID: did:web:sage-public-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl
+  EDC_IH_IAM_ID: "did:web:{{ sage_public_identity_hub_address | regex_replace('^https?://', '') }}"
   EDC_MVD_CREDENTIALS_PATH: app
 
   # persistence
   EDC_SQL_SCHEMA_AUTOCREATE: true
-  EDC_VAULT_HASHICORP_URL: https://sage-public-keyvault-sage-data-space.apps.bst2.paas.psnc.pl
+  EDC_VAULT_HASHICORP_URL: "{{ sage_public_keyvault_address }}"
   # 28 days, the period of the runtime token; it must be a periodic token, a root token logs itself at start
   EDC_VAULT_HASHICORP_TOKEN_TTL: 2419200
   EDC_VAULT_HASHICORP_API_SECRET_PATH: /v1/secret
