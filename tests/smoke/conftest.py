@@ -30,7 +30,7 @@ def participants(settings) -> dict:
 
 @pytest.fixture(scope="session")
 def federated_catalog(settings) -> FederatedCatalog:
-    return FederatedCatalog(settings["federated_catalog_url"])
+    return FederatedCatalog(settings["federated_catalog_url"], settings.get("federated_catalog_api_key"))
 
 
 @pytest.fixture(scope="session")

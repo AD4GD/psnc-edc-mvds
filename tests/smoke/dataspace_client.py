@@ -383,13 +383,16 @@ class ConsumerBackend:
 
 
 class FederatedCatalog:
-    def __init__(self, catalog_url: str):
+    def __init__(self, catalog_url: str, api_key: str = None):
         self.url = f"{catalog_url.rstrip('/')}/v4/catalogs/request"
+        self.headers = {"Content-Type": "application/json"}
+        if api_key:
+            self.headers["x-api-key"] = api_key
 
     def find_offer(self, asset_id: str, timeout: float) -> dict:
         """Wait until a crawl has picked the asset up and return what negotiating it needs."""
         def lookup():
-            r = requests.post(self.url, timeout=30, headers={"Content-Type": "application/json"},
+            r = requests.post(self.url, timeout=30, headers=self.headers,
                               data=json.dumps(catalog_query()))
             return offer_in(r.json(), asset_id) if r.ok else None
 
@@ -403,9 +406,8 @@ class FederatedCatalog:
         """Total of a query: datasets with page:datasets, catalogs otherwise."""
         return self._post(f"{self.url}/count", catalog_query(filter_expression))["count"]
 
-    @staticmethod
-    def _post(url: str, body: dict):
-        r = requests.post(url, timeout=30, headers={"Content-Type": "application/json"}, data=json.dumps(body))
+    def _post(self, url: str, body: dict):
+        r = requests.post(url, timeout=30, headers=self.headers, data=json.dumps(body))
         if not r.ok:
             raise DataspaceError(f"Federated Catalog {url} -> HTTP {r.status_code}: {r.text[:500]}")
         return r.json()
