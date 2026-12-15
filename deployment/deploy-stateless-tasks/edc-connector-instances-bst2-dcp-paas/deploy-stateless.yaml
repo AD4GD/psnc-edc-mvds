@@ -17,9 +17,6 @@
       - name: control
         containerPort: 8083
         protocol: TCP
-      - name: version
-        containerPort: 8085
-        protocol: TCP
       - name: public
         containerPort: 11001
         protocol: TCP
@@ -32,8 +29,6 @@
         port: 8082
       - name: control
         port: 8083
-      - name: version
-        port: 8085
       - name: public
         port: 11001
 
@@ -54,9 +49,6 @@
         protocol: TCP
       - name: did
         containerPort: 7083
-        protocol: TCP
-      - name: version
-        containerPort: 7085
         protocol: TCP
       - name: sts
         containerPort: 7086
@@ -102,9 +94,6 @@
       - name: control
         containerPort: 8083
         protocol: TCP
-      - name: version
-        containerPort: 8085
-        protocol: TCP
       - name: public
         containerPort: 11001
         protocol: TCP
@@ -126,9 +115,6 @@
         protocol: TCP
       - name: did
         containerPort: 7083
-        protocol: TCP
-      - name: version
-        containerPort: 7085
         protocol: TCP
       - name: sts
         containerPort: 7086
@@ -188,9 +174,6 @@
         protocol: TCP
       - name: did
         containerPort: 7083
-        protocol: TCP
-      - name: version
-        containerPort: 7085
         protocol: TCP
       - name: sts
         containerPort: 7086

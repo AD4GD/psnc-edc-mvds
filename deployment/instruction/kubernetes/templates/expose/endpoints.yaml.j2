@@ -5,7 +5,6 @@
 - {group: connector, name: connector-dsp, host: "{{ connector_host }}", path: /api/dsp, service: "{{ connector }}", port: protocol}
 - {group: connector, name: connector-public, host: "{{ connector_host }}", path: /api/public, service: "{{ connector }}", port: public}
 - {group: connector, name: connector-control, host: "{{ connector_host }}", path: /api/control, service: "{{ connector }}", port: control}
-- {group: connector, name: connector-version, host: "{{ connector_host }}", path: /api/version, service: "{{ connector }}", port: version}
 - {group: connector, name: connector-api, host: "{{ connector_host }}", path: /api, service: "{{ connector }}", port: api}
 {% if ishare_enabled | default(false) | bool %}
 {# Public: other parties' catalog crawlers and dataspace guards resolve this connector's participant_did here. #}
@@ -20,7 +19,6 @@
 - {group: identity-hub, name: identity-hub-api, host: "{{ identity_hub_host }}", path: /api, service: "{{ identity_hub }}", port: api}
 - {group: identity-hub, name: identity-hub-credentials, host: "{{ identity_hub_host }}", path: /api/credentials, service: "{{ identity_hub }}", port: credentials}
 - {group: identity-hub, name: identity-hub-identity, host: "{{ identity_hub_host }}", path: /api/identity, service: "{{ identity_hub }}", port: identity}
-- {group: identity-hub, name: identity-hub-version, host: "{{ identity_hub_host }}", path: /api/version, service: "{{ identity_hub }}", port: version}
 - {group: identity-hub, name: identity-hub-sts, host: "{{ identity_hub_host }}", path: /api/sts, service: "{{ identity_hub }}", port: sts}
 - {group: vault, name: "vault-{{ identity_hub_vault_instance }}", host: "{{ keyvault_host }}", path: /, service: "{{ application }}-vault-{{ identity_hub_vault_instance }}", port: vault-http}
 {% endif %}

@@ -7,8 +7,6 @@ identityhubfederatedcatalog_configmap__05_defaults:
   WEB_HTTP_IDENTITY_PATH: /api/identity
   WEB_HTTP_DID_PORT: 7083
   WEB_HTTP_DID_PATH: /
-  WEB_HTTP_VERSION_PORT: 7085
-  WEB_HTTP_VERSION_PATH: /api/version
   WEB_HTTP_STS_PORT: 7086
   WEB_HTTP_STS_PATH: /api/sts
   EDC_IAM_DID_WEB_USE_HTTPS: true

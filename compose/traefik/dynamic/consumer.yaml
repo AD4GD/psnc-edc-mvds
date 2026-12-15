@@ -14,7 +14,6 @@ http:
     consumer-connector-mgmt:         { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/management`)",    middlewares: [cors], service: consumer-connector-mgmt }
     consumer-connector-protocol:     { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/dsp`)",           middlewares: [cors], service: consumer-connector-protocol }
     consumer-connector-control:      { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/control`)",       middlewares: [cors], service: consumer-connector-control }
-    consumer-connector-version:      { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/version`)",       middlewares: [cors], service: consumer-connector-version }
     consumer-connector-public:       { rule: "Host(`consumer.connector.localhost`) && PathPrefix(`/api/public`)",        middlewares: [cors], service: consumer-connector-public }
 
     # ── Identity Hub ──────────────────────────────────────────────────────
@@ -23,7 +22,6 @@ http:
     consumer-ih-api:         { rule: "Host(`consumer.ih.localhost`) && PathPrefix(`/api`)", service: consumer-ih-api }
     consumer-ih-credentials: { rule: "Host(`consumer.ih.localhost`) && PathPrefix(`/api/credentials`)", service: consumer-ih-credentials }
     consumer-ih-identity:    { rule: "Host(`consumer.ih.localhost`) && PathPrefix(`/api/identity`)", service: consumer-ih-identity }
-    consumer-ih-version:     { rule: "Host(`consumer.ih.localhost`) && PathPrefix(`/api/version`)", service: consumer-ih-version }
     consumer-ih-sts:         { rule: "Host(`consumer.ih.localhost`) && PathPrefix(`/api/sts`)", service: consumer-ih-sts }
 
     # ── Dashboard / Keycloak / Vault ──────────────────────────────────────
@@ -36,14 +34,12 @@ http:
     consumer-connector-mgmt:         { loadBalancer: { servers: [{ url: "http://consumer-connector:8081" }] } }
     consumer-connector-protocol:     { loadBalancer: { servers: [{ url: "http://consumer-connector:8082" }] } }
     consumer-connector-control:      { loadBalancer: { servers: [{ url: "http://consumer-connector:8083" }] } }
-    consumer-connector-version:      { loadBalancer: { servers: [{ url: "http://consumer-connector:8085" }] } }
     consumer-connector-public:       { loadBalancer: { servers: [{ url: "http://consumer-connector:11001" }] } }
 
     consumer-ih-api:         { loadBalancer: { servers: [{ url: "http://consumer-ih:7080" }] } }
     consumer-ih-credentials: { loadBalancer: { servers: [{ url: "http://consumer-ih:7081" }] } }
     consumer-ih-identity:    { loadBalancer: { servers: [{ url: "http://consumer-ih:7082" }] } }
     consumer-ih-did:         { loadBalancer: { servers: [{ url: "http://consumer-ih:7083" }] } }
-    consumer-ih-version:     { loadBalancer: { servers: [{ url: "http://consumer-ih:7085" }] } }
     consumer-ih-sts:         { loadBalancer: { servers: [{ url: "http://consumer-ih:7086" }] } }
 
     consumer-dashboard: { loadBalancer: { servers: [{ url: "http://consumer-dashboard:80" }] } }

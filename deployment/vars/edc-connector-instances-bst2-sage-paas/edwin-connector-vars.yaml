@@ -8,8 +8,6 @@
   WEB_HTTP_PROTOCOL_PATH: /api/dsp
   WEB_HTTP_CONTROL_PORT: 8083
   WEB_HTTP_CONTROL_PATH: /api/control
-  WEB_HTTP_VERSION_PORT: 8085
-  WEB_HTTP_VERSION_PATH: /api/version
   EDC_IAM_DID_WEB_USE_HTTPS: true
   EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
   EDC_IAM_STS_PUBLICKEY_ID: "did:web:{{ edwin_identity_hub_address | regex_replace('^https?://', '') }}:edwin#key-1"

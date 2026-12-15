@@ -297,12 +297,6 @@ routes:
     service: "{{ application }}-ceadspublicconnector"
     target_port: control
 
-  - name: ceads-public-connector-version
-    host: "{{ ceads_public_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/version"
-    service: "{{ application }}-ceadspublicconnector"
-    target_port: version
-
   - name: ceads-public-connector-public
     host: "{{ ceads_public_connector_address | regex_replace('^https?://', '') }}"
     path: "/api/public"
@@ -338,12 +332,6 @@ routes:
     host: "{{ ceads_public_identity_hub_address | regex_replace('^https?://', '') }}"
     service: "{{ application }}-ceadspublicidentityhub"
     target_port: did
-
-  - name: ceads-public-identity-hub-version
-    host: "{{ ceads_public_identity_hub_address | regex_replace('^https?://', '') }}"
-    path: "/api/version"
-    service: "{{ application }}-ceadspublicidentityhub"
-    target_port: version
 
   - name: ceads-public-identity-hub-sts
     host: "{{ ceads_public_identity_hub_address | regex_replace('^https?://', '') }}"
@@ -401,12 +389,6 @@ routes:
     service: "{{ application }}-edwinconnector"
     target_port: control
 
-  - name: edwin-connector-version
-    host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/version"
-    service: "{{ application }}-edwinconnector"
-    target_port: version
-
   - name: edwin-connector-public
     host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
     path: "/api/public"
@@ -442,12 +424,6 @@ routes:
     host: "{{ edwin_identity_hub_address | regex_replace('^https?://', '') }}"
     service: "{{ application }}-edwinidentityhub"
     target_port: did
-
-  - name: edwin-identity-hub-version
-    host: "{{ edwin_identity_hub_address | regex_replace('^https?://', '') }}"
-    path: "/api/version"
-    service: "{{ application }}-edwinidentityhub"
-    target_port: version
 
   - name: edwin-identity-hub-sts
     host: "{{ edwin_identity_hub_address | regex_replace('^https?://', '') }}"
@@ -517,12 +493,6 @@ routes:
     host: "{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}"
     service: "{{ application }}-federatedcatalogidentityhub"
     target_port: did
-
-  - name: federated-catalog-identity-hub-version
-    host: "{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}"
-    path: "/api/version"
-    service: "{{ application }}-federatedcatalogidentityhub"
-    target_port: version
 
   - name: federated-catalog-identity-hub-sts
     host: "{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}"

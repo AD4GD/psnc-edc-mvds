@@ -115,13 +115,6 @@ services:
       - "traefik.http.services.connector-control.loadbalancer.server.port=8083"
 
 
-      - "traefik.http.routers.connector-version.rule=Host(`${CONNECTOR_HOST}`) && PathPrefix(`/api/version`)"
-      - "traefik.http.routers.connector-version.entrypoints=websecure"
-      - "traefik.http.routers.connector-version.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.connector-version.service=connector-version"
-      - "traefik.http.routers.connector-version.middlewares=cors"
-      - "traefik.http.routers.connector-version.priority=100"
-      - "traefik.http.services.connector-version.loadbalancer.server.port=8085"
 
 
       - "traefik.http.routers.connector-public.rule=Host(`${CONNECTOR_HOST}`) && PathPrefix(`/api/public`)"
@@ -343,13 +336,6 @@ services:
       - "traefik.http.routers.identity-hub-did.priority=1"
       - "traefik.http.services.identity-hub-did.loadbalancer.server.port=7083"
 
-      - "traefik.http.routers.identity-hub-version.rule=Host(`${IDENTITY_HUB_HOST}`) && PathPrefix(`/api/version`)"
-      - "traefik.http.routers.identity-hub-version.entrypoints=websecure"
-      - "traefik.http.routers.identity-hub-version.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.identity-hub-version.service=identity-hub-version"
-      - "traefik.http.routers.identity-hub-version.middlewares=cors"
-      - "traefik.http.routers.identity-hub-version.priority=100"
-      - "traefik.http.services.identity-hub-version.loadbalancer.server.port=7085"
 
       - "traefik.http.routers.identity-hub-sts.rule=Host(`${IDENTITY_HUB_HOST}`) && PathPrefix(`/api/sts`)"
       - "traefik.http.routers.identity-hub-sts.entrypoints=websecure"

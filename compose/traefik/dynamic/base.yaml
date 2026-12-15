@@ -30,7 +30,6 @@ http:
     fc-ih-api:         { rule: "Host(`fc.ih.localhost`) && PathPrefix(`/api`)", service: fc-ih-api }
     fc-ih-credentials: { rule: "Host(`fc.ih.localhost`) && PathPrefix(`/api/credentials`)", service: fc-ih-credentials }
     fc-ih-identity:    { rule: "Host(`fc.ih.localhost`) && PathPrefix(`/api/identity`)", service: fc-ih-identity }
-    fc-ih-version:     { rule: "Host(`fc.ih.localhost`) && PathPrefix(`/api/version`)", service: fc-ih-version }
     fc-ih-sts:         { rule: "Host(`fc.ih.localhost`) && PathPrefix(`/api/sts`)", service: fc-ih-sts }
     fc-vault:          { rule: "Host(`fc.vault.localhost`)", service: fc-vault }
 
@@ -55,6 +54,5 @@ http:
     fc-ih-credentials: { loadBalancer: { servers: [{ url: "http://fc-ih:7081" }] } }
     fc-ih-identity:    { loadBalancer: { servers: [{ url: "http://fc-ih:7082" }] } }
     fc-ih-did:         { loadBalancer: { servers: [{ url: "http://fc-ih:7083" }] } }
-    fc-ih-version:     { loadBalancer: { servers: [{ url: "http://fc-ih:7085" }] } }
     fc-ih-sts:         { loadBalancer: { servers: [{ url: "http://fc-ih:7086" }] } }
     fc-vault:          { loadBalancer: { servers: [{ url: "http://fc-ih-vault:8200" }] } }
