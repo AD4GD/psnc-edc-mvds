@@ -25,7 +25,6 @@ edc.iam.sts.oauth.client.id=__PARTICIPANT_ID__
 edc.iam.sts.oauth.token.url=__IDENTITY_HUB_ADDRESS__/api/sts/token
 edc.iam.oauth2.jwks.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs
 edc.iam.oauth2.issuer=__KEYCLOAK_ADDRESS__/realms/Organizations
-edc.dataspace.profiles=__DATASPACE_PROFILE__
 # Remote JSON-LD contexts (DCP presentation messages) cannot be fetched without these.
 edc.jsonld.http.enabled=true
 edc.jsonld.https.enabled=true

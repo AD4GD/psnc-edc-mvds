@@ -25,8 +25,6 @@
   # virtual (multi-tenant) mode: participant contexts are created at runtime by
   # the data-space-hub. 'sage-virtual-participant-1' above is the default context, and
   # EDC_DSP_CALLBACK_ADDRESS carries the /%s per-context routing placeholder.
-  EDC_DATASPACE_ENABLE_PROFILES_ALL: true
-  EDC_DATASPACE_PROFILES: http-dsp-profile-2025-1
   EDC_JSONLD_HTTP_ENABLED: true
   EDC_JSONLD_HTTPS_ENABLED: true
 
