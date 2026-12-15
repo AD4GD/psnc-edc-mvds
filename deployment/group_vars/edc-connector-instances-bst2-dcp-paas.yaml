@@ -514,12 +514,6 @@ routes:
     service: "{{ application }}-federatedcatalog"
     target_port: targets
 
-  - name: federated-catalog-public
-    host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
-    path: "/api/public"
-    service: "{{ application }}-federatedcatalog"
-    target_port: public
-
   # federated catalog identity hub
   - name: federated-catalog-identity-hub-api
     host: "{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}"

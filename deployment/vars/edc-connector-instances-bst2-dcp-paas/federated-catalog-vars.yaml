@@ -39,13 +39,6 @@ federatedcatalog_configmap__05_defaults:
   WEB_HTTP_MANAGEMENT_AUTH_DAC_AUDIENCE: account
   WEB_HTTP_MANAGEMENT_AUTH_DAC_KEY_URL: "{{ data_space_keycloak_address }}/realms/Organizations/protocol/openid-connect/certs"
 
-  # dataplane specific config
-  EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS: did:web:{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}:piotr#key-1
-  EDC_TRANSFER_PROXY_TOKEN_SIGNER_PRIVATEKEY_ALIAS: did:web:{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}:piotr-alias
-  EDC_DPF_SELECTOR_URL: "{{ federated_catalog_address }}/api/control/v1/dataplanes"
-  WEB_HTTP_PUBLIC_PORT: 13001
-  WEB_HTTP_PUBLIC_PATH: /api/public
-
   # CORS
   EDC_WEB_REST_CORS_ENABLED: true
   EDC_WEB_REST_CORS_HEADERS: origin,content-type,accept,authorization,x-api-key

@@ -181,9 +181,6 @@
       - name: capabilities
         containerPort: 8297
         protocol: TCP
-      - name: public
-        containerPort: 13001
-        protocol: TCP
 
 - name: "Deploy edc federated catalog identity hub"
   include_tasks: deploy-stateless-tasks/templates/edc-service.yaml
