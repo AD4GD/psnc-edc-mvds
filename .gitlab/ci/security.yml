@@ -1,0 +1,63 @@
+# The security stage, see .gitlab/ci/README.md. Each job reports only what the branch adds since it
+# forked from develop. Logs and artifacts are visible to project members only; keep it that way.
+
+.security-scan:
+  stage: security
+  needs: []
+  allow_failure: true
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$SKIP_BUILD == "true"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH && $RELEASE_BRANCH != "true"'
+  before_script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - git fetch --quiet --no-tags origin develop
+    - BASE=$(git merge-base FETCH_HEAD HEAD)
+    - echo "Reporting findings added since $BASE"
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+
+# Named like matrix jobs, so the pipeline shows the three as one "Security scan" group.
+"Security scan: [secrets]":
+  extends: .security-scan
+  image:
+    name: zricethezav/gitleaks:v8.30.1
+    entrypoint: [""]
+  script:
+    - gitleaks git --no-banner --redact --log-opts="$BASE..HEAD" --report-format json --report-path gitleaks.json .
+  artifacts:
+    paths: [gitleaks.json]
+
+"Security scan: [code]":
+  extends: .security-scan
+  image:
+    name: semgrep/semgrep:1.188.0
+    entrypoint: [""]
+  # The image sets SEMGREP_IN_DOCKER, so semgrep aborts unless the code is in this directory (default /src).
+  variables:
+    SEMGREP_SRC_DIRECTORY: $CI_PROJECT_DIR
+  script:
+    - semgrep scan --config p/default --metrics off --baseline-commit "$BASE" --error --json-output semgrep.json
+  artifacts:
+    paths: [semgrep.json]
+
+# Trivy has no baseline mode: scan the fork point too and report the findings it does not have.
+"Security scan: [dependencies]":
+  extends: .security-scan
+  image:
+    name: aquasec/trivy:0.77.0
+    entrypoint: [""]
+  variables:
+    TRIVY_CACHE_DIR: .trivy-cache
+    TRIVY_NO_PROGRESS: "true"
+  cache:
+    key: trivy-db
+    paths: [.trivy-cache/]
+  script:
+    - git worktree add --quiet --detach /tmp/base "$BASE"
+    - sh .gitlab/ci/trivy-new-findings.sh . /tmp/base
+  artifacts:
+    paths: [trivy.json]

@@ -31,15 +31,19 @@ exist in only one of them. Search both before concluding a job is missing.
 ## What the token can and cannot do
 
 - Read freely.
-- Write (MR description, comments, retrying a job) only when the user asks. For an MR description show
-  the full new text first: the `## Release` section in it decides a public release (see README,
-  "Releases and image tags").
+- Write (opening an MR, its description, comments, retrying a job) only when the user asks; the
+  `blue-team` skill is such a request. For an MR description show the full new text first: the
+  `## Release` section in it decides a public release (see README, "Releases and image tags").
+- It cannot read `/user`, `/users`, `/version`, its own token details or `ci/lint` (403
+  `insufficient_granular_scope`).
 - It cannot merge to `develop` or push to it, and cannot play manual deploy jobs on protected refs;
   ask the user to press the button in the UI.
 - Never merge, close, or delete a branch, tag or release through the API, and never create or move a
   tag or `latest`.
 
 ```bash
+gl -X POST "$G/merge_requests" --data-urlencode "source_branch=<branch>" --data-urlencode "target_branch=develop" \
+  --data-urlencode "title=DEM-<n> | <Title>" --data-urlencode "description@desc.md"   # after the user's push
 gl -X PUT "$G/merge_requests/<iid>" --data-urlencode "description@desc.md"
 gl -X POST "$G/merge_requests/<iid>/notes" --data-urlencode "body=..."
 ```

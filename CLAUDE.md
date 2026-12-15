@@ -38,6 +38,13 @@ stays out of the repo too.
 Not every piece of work gets a ticket: create one for a change that is delivered (feature, fix,
 improvement, maintenance); skip it for questions, analysis and throwaway experiments. When unsure, ask.
 
+## Security findings
+
+The repository and its GitHub mirror are public, and so is every pushed branch. A vulnerability, a
+proof of concept or an exploit detail goes only into a ticket under epic DEM-858, never into the
+repo, a commit, a branch, a GitLab issue, an MR description or release notes. Skill `red-team` finds
+them (against the local devstack only), skill `blue-team` fixes them.
+
 ## Branches
 
 - name `DEM-<number>_<Short_Name>`

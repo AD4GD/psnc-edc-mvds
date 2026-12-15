@@ -13,9 +13,10 @@ workflow:
         RELEASE_BRANCH: "true"
     - when: always
 
-# The unit-tests stage (.gitlab/ci/README.md), listed by name.
+# The unit-tests and security stages (.gitlab/ci/README.md), listed by name.
 include:
   - local: '.gitlab/ci/unit-tests.yml'
+  - local: '.gitlab/ci/security.yml'
 
 variables:
   GIT_STRATEGY: clone
@@ -27,6 +28,7 @@ variables:
 stages:
   - build
   - unit-tests
+  - security
   - upload
   - deploy-staging
   - deploy
