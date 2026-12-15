@@ -39,6 +39,12 @@ GET <fc>/api/dsp/.well-known/federated-catalog
 
 It changes only when the catalog is moved, so cache it.
 
+The catalog also advertises its endpoints in its signed iSHARE capabilities document at
+`GET <fc>/capabilities`. The response is `{"capabilitiesToken": "<JWT>"}`; `capabilitiesInfo.publicServices`
+lists `catalog`, `dsp` (the DSP endpoint above), `federated-catalog` (the discovery document above) and
+`identity-hub-did` (the catalog's DID document). An application that finds the catalog through the
+Participant Registry can read its base address and these service URLs from that signed document.
+
 ## Public offers: the catalog API
 
 ```
