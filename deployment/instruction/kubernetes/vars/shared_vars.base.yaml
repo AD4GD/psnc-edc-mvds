@@ -56,10 +56,9 @@ participant_id: "did:web:{{ identity_hub_host }}:{{ connector_id }}"
 # Must equal the last ":" segment of participant_id - the bootstrap scripts derive it
 # that way when the participant file omits it.
 participant_context_id: "{{ connector_id }}"
-# Identity of the hub itself, and the key id it signs STS tokens with. In virtual mode
-# drop the participant suffix: "did:web:{{ identity_hub_host }}".
+# Identity of the hub itself. In virtual mode drop the participant suffix:
+# "did:web:{{ identity_hub_host }}".
 identity_hub_id: "{{ participant_id }}"
-identity_hub_sts_public_key_id: "{{ participant_id }}#key-1"
 identity_hub_aes_key_alias: "ih-aes-key"
 # Allows "make init-identity-hub FORCE_SUPERUSER=true" to delete and recreate the
 # super-user. The bootstrap endpoint is unauthenticated, so leave this off except

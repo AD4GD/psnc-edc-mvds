@@ -65,7 +65,6 @@ fi
 : "${IDENTITY_HUB_ADDRESS:?IDENTITY_HUB_ADDRESS is required}"
 : "${ISSUER_DID:?ISSUER_DID is required}"
 : "${IDENTITY_HUB_HOST:?IDENTITY_HUB_HOST is required}"
-: "${IDENTITY_HUB_STS_PUBLIC_KEY_ID:?IDENTITY_HUB_STS_PUBLIC_KEY_ID is required}"
 
 # Defaults keep a docker .env, or one carried over from 0.14.0, rendering as before.
 IDENTITY_HUB_SUPERUSER_OVERWRITE_ENABLED="${IDENTITY_HUB_SUPERUSER_OVERWRITE_ENABLED:-false}"

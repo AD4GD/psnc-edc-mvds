@@ -40,7 +40,6 @@ IDENTITY_HUB_SUPERUSER_OVERWRITE_ENABLED={{ ('true' if identity_hub_superuser_ov
 CONNECTOR_API_KEY={{ connector_api_key | to_json }}
 IDENTITY_HUB_SUPERUSER_KEY={{ secrets.identity_hub.ih_api_superuser_key | to_json }}
 IDENTITY_HUB_AES_KEY_ALIAS={{ identity_hub_aes_key_alias | to_json }}
-IDENTITY_HUB_STS_PUBLIC_KEY_ID={{ identity_hub_sts_public_key_id | to_json }}
 
 KEYCLOAK_ADMIN_PASSWORD={{ secrets.keycloak.admin_password | to_json }}
 KEYCLOAK_ADMIN_USER={{ secrets.keycloak.admin | to_json }}

@@ -10,8 +10,6 @@ federatedcatalogidentityhub_configmap__05_defaults:
   WEB_HTTP_STS_PORT: 7086
   WEB_HTTP_STS_PATH: /api/sts
   EDC_IAM_DID_WEB_USE_HTTPS: true
-  EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
-  EDC_IAM_STS_PUBLICKEY_ID: did:web:{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}:authority#key-1
   EDC_ENCRYPTION_AES_KEY_ALIAS: ih-aes-key
   EDC_MVD_CREDENTIALS_PATH: app
 

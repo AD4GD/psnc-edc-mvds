@@ -115,7 +115,6 @@ MIGRATED_KEYS=(
     "participant_context_id"
     "dataspace_profile"
     "identity_hub_id"
-    "identity_hub_sts_public_key_id"
     "identity_hub_aes_key_alias"
     "is_virtual_connector"
     "vault_key_shares"
@@ -213,10 +212,8 @@ phase_patch_vars() {
                 dataspace_profile)
                     echo "dataspace_profile: \"http-dsp-profile-2025-1\"" ;;
                 identity_hub_id)
-                    echo "# Identity of the hub itself, and the key id it signs STS tokens with."
+                    echo "# Identity of the hub itself."
                     echo "identity_hub_id: \"{{ participant_id }}\"" ;;
-                identity_hub_sts_public_key_id)
-                    echo "identity_hub_sts_public_key_id: \"{{ participant_id }}#key-1\"" ;;
                 identity_hub_aes_key_alias)
                     echo "identity_hub_aes_key_alias: \"ih-aes-key\"" ;;
                 is_virtual_connector)

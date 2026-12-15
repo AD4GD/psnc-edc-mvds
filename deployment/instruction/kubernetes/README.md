@@ -380,8 +380,8 @@ deployment) and start again.
 ### The participant's signing key
 
 `init-identity-hub` generates a P-256 signing key pair on its first run and stores both
-halves in your Vault, under the Identity Hub's alias (`edc.iam.sts.privatekey.alias`,
-`key-1` by default). The public half goes into the DID document. There is nothing to
+halves in your Vault, under the alias `key-1` (`identity_hub.private_key_alias`), and
+registers it as the participant's key pair. The public half goes into the DID document. There is nothing to
 prepare and no key material in this repository.
 
 Re-runs reuse whatever is already in the Vault, so the key survives a repeated
@@ -567,7 +567,6 @@ To use it, change these in `vars/shared_vars.yaml` - everything else stays as it
 | `participant_context_id` | a seed context id, e.g. `anonymous` |
 | `participant_id` | `did:web:{{ identity_hub_host }}:anonymous` |
 | `identity_hub_id` | `did:web:{{ identity_hub_host }}` - no participant suffix, the hub serves many |
-| `identity_hub_sts_public_key_id` | `did:web:{{ identity_hub_host }}#key-1` |
 | `sts_client_secret` | the seed context's alias, e.g. `anonymous-sts-secret` |
 | `enable_identity_provider` | `true` - required |
 
