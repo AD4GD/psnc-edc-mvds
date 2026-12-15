@@ -34,14 +34,6 @@ federatedcatalog_configmap__05_defaults:
   EDC_IAM_STS_OAUTH_CLIENT_ID: did:web:{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}:piotr
   EDC_IAM_STS_OAUTH_TOKEN_URL: "{{ federated_catalog_identity_hub_address }}/api/sts/token"
 
-  # CONTROL plane AUTH (tokenbased, delegated, composite, none)
-  # Delegated auth points at the data-space Keycloak: no federated-catalog Keycloak
-  # is deployed here (no parameters pack, no route).
-  WEB_HTTP_AUTH_TYPE: composite
-  WEB_HTTP_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
-  WEB_HTTP_AUTH_DAC_KEY_URL: "{{ data_space_keycloak_address }}/realms/Organizations/protocol/openid-connect/certs"
-  WEB_HTTP_AUTH_DAC_AUDIENCE: account
-
   # FC REST API auth - bound to the management context, where the API now lives
   WEB_HTTP_MANAGEMENT_AUTH_TYPE: composite
   WEB_HTTP_MANAGEMENT_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
