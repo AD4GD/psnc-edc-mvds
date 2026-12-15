@@ -13,7 +13,6 @@ identityhubconsumer_configmap__05_defaults:
   EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
   EDC_IAM_STS_PUBLICKEY_ID: "did:web:{{ consumer_identity_hub_address | regex_replace('^https?://', '') }}:alice#key-1"
   EDC_ENCRYPTION_AES_KEY_ALIAS: ih-aes-key
-  EDC_IH_IAM_ID: "did:web:{{ consumer_identity_hub_address | regex_replace('^https?://', '') }}:alice"
   EDC_MVD_CREDENTIALS_PATH: app
 
   # persistence

@@ -1,6 +1,5 @@
 federatedcatalog_configmap__05_defaults:
   # control plane specific config
-  EDC_IAM_ISSUER_ID: did:web:{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}:authority
   WEB_HTTP_PORT: 8290
   WEB_HTTP_PATH: /api
   # In 0.17.0 the Federated Catalog REST API is served under the MANAGEMENT context
