@@ -11,8 +11,6 @@ federatedcatalog_configmap__05_defaults:
   WEB_HTTP_MANAGEMENT_PATH: /api/catalog
   WEB_HTTP_PROTOCOL_PORT: 8292
   WEB_HTTP_PROTOCOL_PATH: /api/dsp
-  WEB_HTTP_CONTROL_PORT: 8293
-  WEB_HTTP_CONTROL_PATH: /api/control
   WEB_HTTP_TARGETS_PORT: 8296
   WEB_HTTP_TARGETS_PATH: /api/targets
   EDC_IAM_DID_WEB_USE_HTTPS: true
@@ -35,10 +33,6 @@ federatedcatalog_configmap__05_defaults:
   WEB_HTTP_MANAGEMENT_AUTH_AUDIENCE: federated-catalog
   WEB_HTTP_MANAGEMENT_AUTH_DAC_AUDIENCE: account
   WEB_HTTP_MANAGEMENT_AUTH_DAC_KEY_URL: "{{ data_space_keycloak_address }}/realms/Organizations/protocol/openid-connect/certs"
-
-  # public context (dataplane)
-  WEB_HTTP_PUBLIC_PORT: 13001
-  WEB_HTTP_PUBLIC_PATH: /api/public
 
   # CORS
   EDC_WEB_REST_CORS_ENABLED: true

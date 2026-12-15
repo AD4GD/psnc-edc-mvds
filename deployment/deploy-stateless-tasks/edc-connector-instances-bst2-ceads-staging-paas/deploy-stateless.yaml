@@ -160,18 +160,12 @@
       - name: dsp
         containerPort: 8292
         protocol: TCP
-      - name: control
-        containerPort: 8293
-        protocol: TCP
       # 0.17.0: the FC REST API moved from the 'catalog' context to 'management'
       - name: management
         containerPort: 8294
         protocol: TCP
       - name: targets
         containerPort: 8296
-        protocol: TCP
-      - name: public
-        containerPort: 13001
         protocol: TCP
 
 - name: "Deploy edc federated catalog identity hub"
