@@ -494,12 +494,6 @@ routes:
     service: "{{ application }}-federatedcatalog"
     target_port: dsp
 
-  - name: federated-catalog-control
-    host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
-    path: "/api/control"
-    service: "{{ application }}-federatedcatalog"
-    target_port: control
-
   # 0.17.0: the FC REST API is served by the management context. The external path
   # stays /api/catalog, so clients and the connectors' catalog proxy are unaffected.
   - name: federated-catalog-catalog

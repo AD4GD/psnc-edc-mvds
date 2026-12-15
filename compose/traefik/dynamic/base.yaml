@@ -21,7 +21,6 @@ http:
     # ── Federated Catalog ─────────────────────────────────────────────────
     fc:          { rule: "Host(`fc.localhost`)", service: fc-api }
     fc-protocol: { rule: "Host(`fc.localhost`) && PathPrefix(`/api/dsp`)", service: fc-protocol }
-    fc-control:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/control`)", service: fc-control }
     fc-catalog:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/catalog`)", service: fc-catalog }
     fc-version:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/version`)", service: fc-version }
     fc-targets:  { rule: "Host(`fc.localhost`) && PathPrefix(`/api/targets`)", service: fc-targets }
@@ -51,7 +50,6 @@ http:
 
     fc-api:      { loadBalancer: { servers: [{ url: "http://federated-catalog:8290" }] } }
     fc-protocol: { loadBalancer: { servers: [{ url: "http://federated-catalog:8292" }] } }
-    fc-control:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8293" }] } }
     fc-catalog:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8294" }] } }
     fc-version:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8295" }] } }
     fc-targets:  { loadBalancer: { servers: [{ url: "http://federated-catalog:8296" }] } }
