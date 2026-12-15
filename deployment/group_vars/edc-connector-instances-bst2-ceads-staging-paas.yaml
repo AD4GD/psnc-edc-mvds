@@ -482,6 +482,12 @@ routes:
     service: "{{ application }}-federatedcatalog"
     target_port: dsp
 
+  - name: federated-catalog-control
+    host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
+    path: "/api/control"
+    service: "{{ application }}-federatedcatalog"
+    target_port: control
+
   # 0.17.0: the FC REST API is served by the management context. The external path
   # stays /api/catalog, so clients and the connectors' catalog proxy are unaffected.
   - name: federated-catalog-catalog
@@ -490,11 +496,23 @@ routes:
     service: "{{ application }}-federatedcatalog"
     target_port: management
 
+  - name: federated-catalog-version
+    host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
+    path: "/api/version"
+    service: "{{ application }}-federatedcatalog"
+    target_port: version
+
   - name: federated-catalog-targets
     host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
     path: "/api/targets"
     service: "{{ application }}-federatedcatalog"
     target_port: targets
+
+  - name: federated-catalog-public
+    host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
+    path: "/api/public"
+    service: "{{ application }}-federatedcatalog"
+    target_port: public
 
   # federated catalog identity hub
   - name: federated-catalog-identity-hub-api
