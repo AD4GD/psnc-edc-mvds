@@ -14,6 +14,7 @@ PAIRS = [
     ("core/MembershipCredential.schema.json", "core/examples/membership-credential.json"),
     ("core/FederatedCatalogCredential.schema.json", "core/examples/federated-catalog-credential.json"),
     ("core/DelegationCredential.schema.json", "core/examples/delegation-credential.json"),
+    ("core/AccessAuthorizationCredential.schema.json", "core/examples/access-authorization-credential.json"),
     (
         "ceads/DataSharingInitiativeCredential.schema.json",
         "ceads/examples/data-sharing-initiative-credential.json",
@@ -44,7 +45,20 @@ MUTATIONS = {
         ("no delegator", lambda c: c["credentialSubject"].pop("delegator")),
         ("transfer without read", lambda c: c["credentialSubject"].update(actions=["transfer"])),
         ("empty data", lambda c: c["credentialSubject"].update(data={})),
+        ("data category", lambda c: c["credentialSubject"].update(data={"category": "machinery"})),
+        ("listed and all offerings", lambda c: c["credentialSubject"]["data"].update(offerings=["telemetry"])),
         ("empty provider list", lambda c: c["credentialSubject"].update(providers=[])),
+        ("no validity end", lambda c: c.pop("validUntil")),
+    ],
+    "core/AccessAuthorizationCredential.schema.json": [
+        ("no provider", lambda c: c["credentialSubject"].pop("provider")),
+        ("provider not a DID", lambda c: c["credentialSubject"].update(provider="https://member-0412.example")),
+        ("empty data", lambda c: c["credentialSubject"].update(data={})),
+        ("data category", lambda c: c["credentialSubject"].update(data={"category": "machinery"})),
+        ("listed and all offerings", lambda c: c["credentialSubject"]["data"].update(allOfferings=True)),
+        ("all offerings false", lambda c: c["credentialSubject"].update(data={"allOfferings": False})),
+        ("acting on behalf", lambda c: c["credentialSubject"].update(onBehalfOf="member-7f3a91")),
+        ("passing on permitted", lambda c: c["credentialSubject"].update(maxDelegationDepth=1)),
         ("no validity end", lambda c: c.pop("validUntil")),
     ],
     "ceads/DataSharingInitiativeCredential.schema.json": [

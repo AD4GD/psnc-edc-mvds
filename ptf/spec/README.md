@@ -69,6 +69,22 @@ that represents the farmer who owns it.
 
 The complete rules are set out in the [delegation module](modules/delegation.md).
 
+## Access authorization (optional)
+
+Access authorization is an optional module that a data space enables through its profile. It allows
+a provider to make offerings available on request and to decide on each request, instead of stating
+in advance which participants may conclude an agreement. For example, a farmer can approve each
+organisation that asks for the data of his holding.
+
+1. The consumer sends a request through the access request service of the data space.
+2. The provider approves or rejects the request.
+3. Upon approval, an issuer issues an AccessAuthorizationCredential into the consumer's wallet. The
+   provider can withdraw it at any time.
+4. The consumer presents the credential when it negotiates a contract, and the provider's policy
+   accepts it through the `authorization` constraint.
+
+The complete rules are set out in the [access authorization module](modules/access-authorization.md).
+
 ## Three layers
 
 A trust framework operates on three layers, each building on the one above it. The governance layer
@@ -95,7 +111,7 @@ takes part in a data exchange itself.
 | Service | Purpose | Operated by |
 | --- | --- | --- |
 | Data Space Portal | applications, review and the participant's account | the data space |
-| Data Space Hub | credentials, participant directory and trusted issuers | the data space |
+| Data Space Hub | credentials, access requests, participant directory and trusted issuers | the data space |
 | Federated Catalog | one search across all offerings (optional) | the data space |
 | Hosting | connectors for participants without their own infrastructure (optional) | a hosting provider |
 | Connector | publishing offerings, negotiating agreements and transferring data | each participant |
@@ -127,6 +143,7 @@ The complete list of obligations is set out in core 3.5.
 | [Core specification](core.md) | The rules that apply in every data space using PTF. |
 | [Services](services.md) | The services of the reference implementation and who operates them. |
 | [Delegation module](modules/delegation.md) | Optional rules for acting on behalf of another party. |
+| [Access authorization module](modules/access-authorization.md) | Optional rules for a provider's decision on each request for access. |
 | [Credential schemas](schemas/README.md) | JSON Schemas, contexts and examples for the credentials. |
 | [CEADS profile](profiles/ceads.md) | The choices made for the Common European Agricultural Data Space. |
 | [CEADS: complete framework](profiles/ceads/framework.md) | The core specification with the values of the CEADS profile filled in. |

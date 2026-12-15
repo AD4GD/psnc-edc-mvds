@@ -19,6 +19,10 @@ a provider on behalf of another party, the delegator, that is entitled to that d
 The numbered steps are specified in the sections below: the request and issuance (1, 2) under
 Issuance, and the presentation, verification and policy decision (3 to 5) under Use.
 
+A participant that obtains data in its own name after the provider approved its request needs no
+delegation, as that case is covered by the [access authorization module](access-authorization.md).
+Delegation also does not allow a participant to pass its own access on to others.
+
 Delegation does not constitute consent. A DelegationCredential states who may act on behalf of
 whom. Whether a natural person has consented to a specific use of their data is a separate matter
 and remains outside the scope of PTF ([core, Purpose and scope](../core.md#purpose-and-scope)).
@@ -48,10 +52,14 @@ A delegate MUST NOT delegate further.
 | `delegator` | the DID of the delegating participant |
 | `onBehalfOf` | optional: a reference to the person or organisation represented by the delegator, resolvable only by the delegator |
 | `providers` | the provider DIDs to which the delegation applies, or `any` |
-| `data` | the data covered: a list of `offerings`, a `category`, or both |
+| `data` | the data covered: a list of `offerings`, or `allOfferings` for all offerings of the listed providers |
 | `actions` | the permitted actions: `read`, or `read` and `transfer` |
 
-The schema and an example are published under [schemas](../schemas/README.md).
+An offering is referenced by the identifier of its dataset in the provider's catalogue (core 12.1).
+A delegation for all offerings lets the delegate obtain any offering of the listed providers whose
+policy accepts delegates of the delegator, so that a farmer, for example, can let an advisor obtain
+all of its machinery data with one delegation. The schema and an example are published under
+[schemas](../schemas/README.md).
 
 ## Issuance
 

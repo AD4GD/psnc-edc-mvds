@@ -10,7 +10,10 @@ const sidebars = {
       type: 'category',
       label: 'Modules',
       collapsed: false,
-      items: [{type: 'doc', id: 'modules/delegation', label: 'Delegation'}],
+      items: [
+        {type: 'doc', id: 'modules/delegation', label: 'Delegation'},
+        {type: 'doc', id: 'modules/access-authorization', label: 'Access authorization'},
+      ],
     },
     {type: 'doc', id: 'schemas/README', label: 'Credential schemas'},
     {

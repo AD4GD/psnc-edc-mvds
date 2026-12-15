@@ -38,6 +38,9 @@ or cannot be addressed by a trust framework:
 - technical enforcement of usage rules after the data has left the provider
 - pricing, billing and payment
 
+A provider's decision on who may obtain its data, including a decision on an individual request
+(12.7), is not consent in this sense and is within the scope of PTF.
+
 ### Principles
 
 *Which principles guide the framework and settle cases the rules do not cover?*
@@ -63,28 +66,36 @@ governing authority decides in accordance with them.
 
 *What do the terms used in this document mean?*
 
-| Term | Definition |
-| --- | --- |
-| Trust framework | The complete set of governance, legal and technical rules defined by this document together with a profile. The use of the term is explained in the [overview](README.md#terminology). |
-| Data space | A group of participants that exchange data under one PTF profile, identified by its identifier and name (P1). |
-| Governing authority | The body that owns the profile, admits participants and appoints issuers. |
-| Participant | A legal entity admitted to the data space, or a natural person where the profile permits it (3.1). |
-| Community | A participant that represents its own members, such as a platform, consortium or association. It holds no separate role, but it can be appointed as an issuer for its members (9.2) or to register them (3.4). |
-| Recognised data space | Another data space whose issuers are on the trusted issuer list under a recognition agreement (7.2). Its members are not participants of this data space. |
-| Trust anchor | A party whose statements the data space accepts without further proof. In PTF, this is the governing authority. |
-| Issuer | An organisation appointed by the governing authority to issue PTF credentials. Issuers of external credentials are recognised rather than appointed (9.2). |
-| Credential | A W3C verifiable credential of one of the types defined in section 10. |
-| Holder | The participant that holds and presents a credential. In PTF, the holder is always the subject of the credential. |
-| Verifier | The participant that verifies a credential. |
-| Hosted participant | A participant whose connector, wallet and keys are operated by a hosting provider. |
-| Shared service | A service operated for the whole data space (section 11). |
-| Connector | The component a participant uses to communicate over the Dataspace Protocol. |
-| Wallet | The component in which a participant stores its credentials and from which it presents them. |
-| Offering | A dataset or service published together with an access policy and a contract policy (12.1). |
-| Access policy | The policy of an offering that defines which participants can see it. |
-| Contract policy | The policy of an offering that defines which participants can conclude an agreement for it. |
-| Agreement | The result of a successful contract negotiation between two participants. |
-| Profile | The values a data space sets for the variable parts of PTF (section 14). |
+| Term | Definition | Name in Eclipse EDC and the protocols |
+| --- | --- | --- |
+| Trust framework | The complete set of governance, legal and technical rules defined by this document together with a profile. The use of the term is explained in the [overview](README.md#terminology). | |
+| Data space | A group of participants that exchange data under one PTF profile, identified by its identifier and name (P1). | |
+| Governing authority | The body that owns the profile, admits participants and appoints issuers. | |
+| Participant | A legal entity admitted to the data space, or a natural person where the profile permits it (3.1). | a participant context, which in a virtual connector is one tenant |
+| Community | A participant that represents its own members, such as a platform, consortium or association. It holds no separate role, but it can be appointed as an issuer for its members (9.2) or to register them (3.4). | |
+| Recognised data space | Another data space whose issuers are on the trusted issuer list under a recognition agreement (7.2). Its members are not participants of this data space. | |
+| Trust anchor | A party whose statements the data space accepts without further proof. In PTF, this is the governing authority. | |
+| Issuer | An organisation appointed by the governing authority to issue PTF credentials. Issuers of external credentials are recognised rather than appointed (9.2). | |
+| Credential | A W3C verifiable credential of one of the types defined in section 10. | a verifiable credential, presented through the Decentralized Claims Protocol (DCP) |
+| Holder | The participant that holds and presents a credential. In PTF, the holder is always the subject of the credential. A holder is not to be confused with a rights holder. | |
+| Rights holder | The party that holds the rights over data. It can be the provider itself, a member registered through a community (3.4) or a party outside the data space (12.9). | |
+| Verifier | The participant that verifies a credential. | |
+| Hosted participant | A participant whose connector, wallet and keys are operated by a hosting provider. | a tenant of a virtual connector and Identity Hub operated by the hosting provider |
+| Shared service | A service operated for the whole data space (section 11). | |
+| Connector | The component a participant uses to communicate over the Dataspace Protocol. | the control plane and the data plane |
+| Wallet | The component in which a participant stores its credentials and from which it presents them. | the Identity Hub |
+| Offering | A dataset or service published together with a visibility policy and a contract policy (12.1). | an asset with a contract definition, published over the Dataspace Protocol (DSP) as a dataset with its offers |
+| Visibility policy | The policy of an offering that defines which participants can see it. | the access policy of a contract definition |
+| Contract policy | The policy of an offering that defines which participants can conclude an agreement for it. | the contract policy of a contract definition |
+| Agreement | The result of a successful contract negotiation between two participants. | a contract agreement |
+| Access authorization | A provider's decision on an individual request that lets a participant conclude agreements for some of its offerings, issued as an AccessAuthorizationCredential (12.7). | |
+| Delegation | Acting on behalf of another party under a DelegationCredential (12.5). It does not cover passing one's own access on to others. | |
+| Profile | The values a data space sets for the variable parts of PTF (section 14). | |
+
+The third column gives the name of the corresponding element in Eclipse EDC, on which the reference
+implementation is based, and in the protocols it implements. As EDC calls the visibility policy its
+access policy, PTF does not use the term "access policy", so that it cannot be mistaken for the
+contract policy.
 
 ### Normative language
 
@@ -100,22 +111,28 @@ A profile MAY turn a SHOULD into a MUST, but it MUST NOT weaken a MUST.
 
 *Which data sharing use cases does the framework support?*
 
-PTF supports the following five interaction patterns:
+PTF describes a data exchange along three dimensions: who may obtain the data, on whose behalf it is
+provided or obtained, and how it moves. The table lists the cases of each dimension and the part of
+the framework that covers them.
 
-1. **Open offering.** A provider offers data to all members of the data space.
-2. **Restricted offering.** A provider offers data only to members with a specific role, attribute
-   or identity.
-3. **Cross-community exchange.** Members of two different communities exchange data, each having
-   been onboarded by its own community.
-4. **Public-sector exchange.** A public administration provides or consumes data as a regular
-   participant.
-5. **Delegated exchange.** A participant obtains data on behalf of another party entitled to it.
-   This pattern is available only in data spaces whose profile enables the
-   [delegation module](modules/delegation.md) (12.5).
+| Dimension | Case | Covered by |
+| --- | --- | --- |
+| Who may obtain the data | any participant | the Members policy (12.3) |
+| Who may obtain the data | participants with a verified attribute or a given identity | the policy constraints and standard policies (12.2, 12.3) |
+| Who may obtain the data | participants that the provider approves on each request | the [access authorization module](modules/access-authorization.md) (12.7) |
+| On whose behalf | the provider holds the rights itself | agreements (12.4) |
+| On whose behalf | the provider offers data of another rights holder | registration of the rights holder (3.4), otherwise 12.9 |
+| On whose behalf | the consumer obtains data on behalf of another party | the [delegation module](modules/delegation.md) (12.5) |
+| How the data moves | the consumer retrieves it, or it is delivered to a destination the consumer specifies | delivery (12.8) |
+| How the data moves | a service returns a result derived from the consumer's input | services (12.8) |
+| How the data moves | a computation runs where the data is held and only its result leaves | services (12.8) |
+| How the data moves | the provider delivers new data whenever it becomes available, over a period | subscriptions (12.8) |
 
-Data exchange with members of other data spaces is covered by federation (section 7). Exchange with
+Every exchange takes place between two participants. Members of different communities and public
+administrations take part as regular participants (3.1, 3.4) and need no case of their own. Data
+exchange with members of other data spaces is covered by federation (section 7), and exchange with
 other organisations outside the data space is not covered. Each profile maps the use cases of its
-data space to these patterns (P22).
+data space to these cases (P22).
 
 ### Structure of this specification
 
@@ -261,6 +278,9 @@ Before admission, the issuer verifies the following:
 | The applicant accepts the rules | the signed accession agreement (8.1) |
 | The applicant controls its identifier | proof of control of its DID (step 4 in 3.3) |
 
+For a natural person registered through a community (3.4), confirmation of an email address replaces
+control of an email address in the applicant's domain, as such a person usually has no domain.
+
 Two assurance levels are defined. At the **basic** level, the issuer verifies the register entry
 and the email domain. At the **substantial** level, the accession agreement additionally carries a
 qualified electronic signature, or the representative's authority is confirmed in the register. The
@@ -302,8 +322,10 @@ agreements are made in each member's own name, so that it is clear which offerin
 member. Registration follows the onboarding procedure (3.3) with the following differences:
 
 1. **Application and agreement.** The member applies and signs the accession agreement (8.1) in the
-   community's platform. The community submits the application and the signed agreement to the
-   issuer through the issuer's interface.
+   community's platform. The member's acceptance MUST be explicit and is recorded by the community.
+   Acceptance of the platform's own terms of use does not count as acceptance of the accession
+   agreement. The community submits the application and the signed agreement to the issuer through
+   the issuer's interface.
 2. **Verification.** The community performs the admission checks (3.2) and confirms them in the
    application. The issuer relies on this confirmation and repeats the checks that the profile
    specifies (P26), such as looking up the identifier in the register.
@@ -315,12 +337,18 @@ member. Registration follows the onboarding procedure (3.3) with the following d
 The community is accountable for the checks it confirms. If it registers a member that does not
 meet the admission criteria, the governing authority MAY suspend or withdraw its appointment. Where
 the community manages a member's offerings and agreements through its platform, it acts only on
-that member's instructions given in the platform. When a member leaves the community, the community
+that member's instructions given in the platform and keeps a record of them (12.6). When a member
+leaves the community, the community
 notifies the issuer, which revokes the member's credential (10.6). The member MAY then apply again
 directly or through another community.
 
 A community appointed as an issuer (9.2) can register its members in the same way and issue their
 credentials itself.
+
+A community that uses the data of its members in its own offerings, for example in an aggregate of
+the data of many members, obtains the data of each member through an agreement with that member
+(12.4). The offering is made in the community's name, and the agreements state what the community
+may do with the data, including whether it may offer results derived from it.
 
 #### 3.5 Ongoing obligations
 
@@ -336,6 +364,10 @@ Following admission, a participant MUST:
 - report security incidents (5.1)
 - remain conformant with the current version of its profile (section 13)
 - renew its credentials before they expire (10.4)
+
+For a member registered through a community, the community or the member's hosting provider MAY
+perform these obligations on the member's behalf, as agreed between them. The member remains the
+party to the accession agreement.
 
 #### 3.6 Withdrawal and downgrade
 
@@ -400,7 +432,8 @@ every **\<risk review interval\>** months.
 | A participant key is compromised | emergency suspension within **\<emergency suspension time\>** hours (10.6) and key rotation (9.4) |
 | A revoked participant continues to exchange data | status check on every request (10.5) |
 | A shared service is unavailable | no shared service on the data path, and cached lists (9.3, 10.6) |
-| The catalogue service shows an offering to participants that may not see it | indexing only where the access policy admits the catalogue service, evaluation of the access policy for each search, and a credential issued only to the appointed operator and revocable (10.1, 12.1) |
+| The catalogue service shows an offering to participants that may not see it | indexing only where the visibility policy admits the catalogue service, evaluation of the visibility policy for each search, and a credential issued only to the appointed operator and revocable (10.1, 12.1) |
+| Data of a rights holder is offered without its permission | registration of the rights holder as a participant (3.4), and otherwise the provider's obligation to hold the rights holder's authorization, with liability (8.2, 12.9) |
 | A recognised data space admits members under weaker checks | equivalent checks required by the recognition agreement, the block list and the ending of the recognition (7.2, 7.3) |
 | A hosting provider misuses the keys it holds | separate key stores and a contractual obligation (9.5), with the residual risk accepted |
 | Data is misused after transfer | contract terms only (12.3), with the risk accepted and out of scope |
@@ -676,8 +709,8 @@ verifier MUST accept a credential only if its issuer is on the list for that cre
 time of verification, and MUST refresh its copy of the list at least every **\<issuer list refresh interval\>** hours. In a data space
 with a single issuer, the list MAY be distributed as static configuration.
 
-**Open:** the format of the list (a signed JSON document or a credential issued by the governing
-authority), and whether connectors load it automatically.
+The list is published as a credential issued by the governing authority and secured as described in
+10.3. Connectors load it from its URL and refresh it automatically.
 
 #### 9.4 Key management
 
@@ -706,8 +739,7 @@ participant, subject to the following conditions:
 - A hosted participant MUST be able to change provider. The hosting provider hands over the
   configuration, and the participant receives new credentials for its new DID.
 
-**Open:** whether the DID of a hosted participant is hosted under its own domain or under the
-domain of the hosting provider.
+The DID of a hosted participant MAY be hosted under the domain of the hosting provider (9.1).
 
 ### 10. Credentials
 
@@ -715,8 +747,8 @@ domain of the hosting provider.
 
 *Which credentials exist, and what does each of them mean?*
 
-PTF defines one mandatory credential, the MembershipCredential, and two optional credentials, the
-DelegationCredential and the FederatedCatalogCredential. In addition, each profile MAY accept its
+PTF defines one mandatory credential, the MembershipCredential, and three optional credentials, the
+DelegationCredential, the AccessAuthorizationCredential and the FederatedCatalogCredential. In addition, each profile MAY accept its
 own attribute credentials.
 
 **MembershipCredential.** The MembershipCredential confirms that the holder is an admitted
@@ -758,13 +790,19 @@ governing authority removes it from the trusted issuer list for the affected cre
 (9.3).
 
 An attribute credential, whether profile-defined or external, MUST NOT replace the
-MembershipCredential or the DelegationCredential. Membership is proven exclusively with a
-MembershipCredential, and acting on behalf of another party exclusively with a
-DelegationCredential.
+MembershipCredential, the DelegationCredential or the AccessAuthorizationCredential. Membership is
+proven exclusively with a MembershipCredential, acting on behalf of another party exclusively with a
+DelegationCredential, and a provider's approval of an individual request exclusively with an
+AccessAuthorizationCredential.
 
 **DelegationCredential.** The DelegationCredential confirms that the holder may act on behalf of
 another party. It is specified in the [delegation module](modules/delegation.md) and is used only
 where the profile enables delegation (P23).
+
+**AccessAuthorizationCredential.** The AccessAuthorizationCredential confirms that a provider
+approved the holder's request for access to some of its offerings. It is specified in the
+[access authorization module](modules/access-authorization.md) and is used only where the profile
+enables access authorization (P28).
 
 **FederatedCatalogCredential.** The FederatedCatalogCredential confirms that the holder is the
 catalogue service of the data space (11.1), operated by the operator appointed under 11.2. It is
@@ -773,18 +811,19 @@ used only where a data space operates a catalogue service, and it is subject to 
 - It is issued only to the appointed operator of the catalogue service, and only by an issuer
   trusted for this credential type itself (9.3).
 - It grants nothing by itself. A provider lists an offering to the catalogue service only if the
-  access policy of the offering admits it, either because the offering is open to all members or
+  visibility policy of the offering admits it, either because the offering is open to all members or
   through the `catalogue` constraint (12.2).
 - It is also typed MembershipCredential and carries the membership claims of the operator, so that
   it is presented whenever membership is requested.
 
 A credential states a fact about its holder and does not grant access by itself. Access is
-determined by the provider's policy (12.2).
+determined by the provider's policy (12.2). A DelegationCredential or an AccessAuthorizationCredential
+therefore takes effect only where the provider's policy contains the corresponding constraint.
 
 An issuer MUST NOT include a claim in a credential that it has not verified. Values declared only by
-the holder, such as an intended purpose of use, are not included in credentials. Delegations are the
-only exception, as their terms are defined and signed by the delegator and the issuer verifies the
-signature.
+the holder, such as an intended purpose of use, are not included in credentials. Delegations and
+access authorizations are the only exceptions, as their terms are defined by the delegator or by the
+provider and the issuer verifies that they come from that party.
 
 #### 10.2 Issuers per credential
 
@@ -797,6 +836,8 @@ Credentials are issued as follows:
   external credential, these are issuers of the framework that defines it.
 - A DelegationCredential is issued by an issuer appointed for delegation, and only on a request
   signed by the delegator ([delegation module](modules/delegation.md)).
+- An AccessAuthorizationCredential is issued by an issuer appointed for this type, and only on a
+  decision of the provider ([access authorization module](modules/access-authorization.md)).
 - The FederatedCatalogCredential is issued by the governing authority or by an issuer it has
   appointed for this type, and only to the appointed operator of the catalogue service.
 
@@ -831,17 +872,15 @@ credential, provided that it defines the same terms.
 Credentials are issued only after admission (3.3). A MembershipCredential is valid for a maximum of
 **\<membership validity\>** months, and the profile sets the validity of attribute credentials.
 
-On renewal, the issuer verifies again that the organisation still exists and that its registered
-data is unchanged. Issuance SHOULD use the issuance flow of the Decentralized Claims Protocol so
-that renewal requires no manual step.
+Issuance and renewal require no manual step by the participant. The issuer issues a credential once
+the decision on which it is based is recorded, and renews it before it expires. On renewal, the
+issuer verifies again that the organisation still exists and that its registered data is unchanged.
+Issuance SHOULD use the issuance flow of the Decentralized Claims Protocol.
 
 A credential is never modified after issuance. When the registered data of a participant changes
 (3.5), the issuer verifies the change, issues a new credential with the updated claims and MUST
 revoke the previous credential (10.6). The holder SHOULD remove the revoked credential from its
 wallet. Verifiers reject the revoked credential regardless of whether it has been removed.
-
-**Open:** whether version 1 issues credentials through a manual step in the portal or through the
-automated protocol flow.
 
 #### 10.5 Presentation and verification
 
@@ -868,8 +907,8 @@ Each credential references a status list published by its issuer, using the
 permanent, whereas a suspension can be lifted. Credentials issued under Data Model 1.1 before the
 change to 2.0 carry no status entry and cannot be revoked, so they remain valid until they expire.
 
-An issuer MUST update its status list within **\<status update time\>** hours of a decision under 3.6 or 3.7 and
-within **\<emergency suspension time\>** hours of an emergency suspension. A verifier MUST NOT rely on a
+An issuer MUST update its status list within **\<status update time\>** hours of a decision under 3.6 or 3.7 or of the
+withdrawal of a delegation or an access authorization, and within **\<emergency suspension time\>** hours of an emergency suspension. A verifier MUST NOT rely on a
 cached status older than **\<status cache age\>** hours.
 
 ### 11. Shared services
@@ -886,7 +925,8 @@ The following services are operated for the data space as a whole:
 | Trusted issuer list | as defined in 9.3 | yes |
 | Participant directory | lists participants with their DID, name, country and connector endpoint | yes |
 | Onboarding portal | handles applications, their review and their status | yes |
-| Catalogue | aggregates the offerings whose access policy admits it and shows each only to the participants allowed to see it (12.1) | no |
+| Access requests | receives requests for offerings available on request and forwards them to the provider (12.7) | no (P28) |
+| Catalogue | aggregates the offerings whose visibility policy admits it and shows each only to the participants allowed to see it (12.1) | no |
 | Hosting | operates connectors and wallets for hosted participants | no |
 
 A data space MAY operate several instances of a service, for example one onboarding portal per
@@ -898,7 +938,8 @@ community. No shared service is located on the path of the exchanged data.
 
 Each shared service has one named operator, and the list of operators is public. Administrative
 access MUST be personal, restricted to named persons and logged. The operator of the issuer service
-MUST NOT be able to issue a credential without a recorded admission decision.
+MUST NOT be able to issue a credential without the recorded decision on which it is based, namely an
+admission decision, a delegator's signed request or a provider's decision on an access request.
 
 #### 11.3 Service levels
 
@@ -910,7 +951,7 @@ Availability requirements reflect the role of each service in verification.
 | --- | --- | --- |
 | Status lists, trusted issuer list | **\<verification availability\>**% | required for verification |
 | Participant directory, catalogue | **\<discovery availability\>**% | used for discovery only |
-| Issuer service, onboarding portal | **\<onboarding availability\>**% during working hours | not on the transaction path |
+| Issuer service, onboarding portal, access requests | **\<onboarding availability\>**% during working hours | not on the transaction path |
 
 Planned maintenance is announced **\<maintenance notice\>** working days in advance. A profile MAY set higher values (P13).
 
@@ -933,24 +974,27 @@ do not depend on the continued availability of any shared service.
 *How must offerings be described and published?*
 
 Offerings are described in DCAT and published in the provider's own catalogue through the Dataspace
-Protocol. Each offering MUST include a title, a description, the provider's DID, an access policy
+Protocol. Each offering MUST include a title, a description, the provider's DID, a visibility policy
 and a contract policy. A profile MAY require a metadata profile, such as DCAT-AP, and specific domain vocabularies (P11).
+An offering is identified by the provider's DID together with the identifier of its dataset in the
+provider's catalogue.
 
-Each offering has two separate policies (12.2): an access policy, which defines who can see the
-offering, and a contract policy, which defines who can conclude an agreement for it. A provider
-chooses both for each offering. It can, for example, keep an offering visible to all participants
+Each offering has two separate policies (12.2): a visibility policy, which defines who can see the
+offering, and a contract policy, which defines who can conclude an agreement for it. In Eclipse EDC,
+these are the access policy and the contract policy of a contract definition. A provider chooses
+both for each offering. It can, for example, keep an offering visible to all participants
 while limiting who can conclude an agreement, or hide it from everyone who may not use it.
 
-Only participants that satisfy the access policy of an offering can see it, whether in the
+Only participants that satisfy the visibility policy of an offering can see it, whether in the
 provider's own catalogue or in the catalogue service (11.1). The catalogue service indexes an
-offering only if its access policy admits the catalogue service. Offerings open to all members are
-indexed without further action. A provider that wants a restricted offering listed in the catalogue
-service admits it explicitly with the `catalogue` constraint (12.2). The provider publishes the
-access policy with the offering, so that the catalogue service can evaluate it.
+offering only if its visibility policy admits the catalogue service. Offerings open to all members
+are indexed without further action. A provider that wants a restricted offering listed in the
+catalogue service admits it explicitly with the `catalogue` constraint (12.2). The provider
+publishes the visibility policy with the offering, so that the catalogue service can evaluate it.
 
-The catalogue service MUST show an indexed offering only to the participants that satisfy its access
-policy. It authenticates each search with the Decentralized Claims Protocol and evaluates the access
-policy against the credentials of the participant searching, using the same constraints as a
+The catalogue service MUST show an indexed offering only to the participants that satisfy its
+visibility policy. It authenticates each search with the Decentralized Claims Protocol and evaluates the
+visibility policy against the credentials of the participant searching, using the same constraints as a
 connector (12.2).
 
 #### 12.2 Policy vocabulary
@@ -975,7 +1019,8 @@ able to evaluate:
 The `membership` constraint is satisfied by every participant of this data space and is retained so
 that the Members policy in 12.3 can be stated explicitly. A policy without a `dataSpace` constraint
 admits only participants of this data space (7.3). Where delegation is enabled, the delegation module
-adds the `delegatedBy` constraint.
+adds the `delegatedBy` constraint. Where access authorization is enabled, its module adds the
+`authorization` constraint (12.7).
 
 A profile MAY define additional constraints (P10). A connector that receives a constraint it cannot
 evaluate MUST refuse the request and MUST NOT ignore the constraint. This requirement applies to
@@ -984,7 +1029,9 @@ accepted as contract terms.
 
 The left operands use the namespace `https://w3id.org/psnc/policy/v1/`. Constraints that would
 evaluate values declared only by the holder, such as an intended purpose of use or a processing
-location, are not part of the vocabulary. Such terms are expressed as duties or prohibitions (12.3).
+location, are not part of the vocabulary. Such terms are expressed as usage terms (12.3), which the
+connector does not evaluate. A purpose stated by the provider in an access authorization is likewise
+a usage term, which binds through the authorization rather than through the policy (12.7).
 
 #### 12.3 Standard policies
 
@@ -997,8 +1044,21 @@ To spare providers from writing ODRL manually, PTF provides three standard polic
 3. **Attribute holders:** only participants holding a given attribute credential.
 
 Usage terms that cannot be checked by software, such as the purpose of use, a prohibition on
-redistribution or deletion after use, are expressed as ODRL duties and prohibitions and are binding
-as contract terms (12.4).
+redistribution or deletion after use, are expressed in ODRL and are binding as contract terms
+(12.4). PTF defines the following standard usage terms, so that providers and consumers read them in
+the same way:
+
+| Term | Meaning | ODRL expression |
+| --- | --- | --- |
+| Purpose | the consumer uses the data only for the stated purpose | a constraint of the permission with the left operand `odrl:purpose` |
+| No redistribution | the consumer does not pass the data on to third parties | a prohibition of the action `odrl:distribute` |
+| Deletion | the consumer deletes the data by the stated date or after the stated period | a duty with the action `odrl:delete` and a constraint with the left operand `odrl:dateTime` or `odrl:elapsedTime` |
+
+The terms are taken from the ODRL vocabulary rather than defined by PTF. A connector does not
+evaluate them and MUST NOT refuse a request because it contains them.
+
+**Open:** the placement of the standard usage terms in a policy so that the reference implementation
+carries them through negotiation without evaluating them, to be confirmed by testing.
 
 #### 12.4 Agreements
 
@@ -1028,8 +1088,67 @@ For each agreement, each party MUST retain the agreement, the policy, the counte
 timestamps of the negotiation and of the start and end of each transfer. This evidence is retained
 for at least **\<evidence retention\>** years after the agreement ends, unless the profile specifies a longer period (P13).
 
+In addition, a provider retains its decisions on access requests (12.7), a community retains the
+instructions its members gave in its platform (3.4), and a provider retains a record of each call
+of a service and of each delivery under a subscription (12.8).
+
 There is no central transaction log. In the event of a dispute, each party provides its own evidence
 to the governing authority.
+
+#### 12.7 Access authorization
+
+*Can a provider decide on each request who may obtain an offering?*
+
+A provider can make an offering available on request, decide on each request, and have each approval
+issued to the consumer as a credential that the contract policy of the offering requires. This is an
+optional module that applies only in data spaces whose profile enables it (P28), and its rules are
+set out in the [access authorization module](modules/access-authorization.md). Where it is not
+enabled, the contract policy alone decides who can conclude an agreement.
+
+#### 12.8 Delivery and services
+
+*How is data delivered, and how are services and computations offered?*
+
+PTF does not prescribe how data is delivered. Any transfer type of the Dataspace Protocol can be
+used, for example retrieval by the consumer or delivery to a destination that the consumer
+specifies. In each case, the consumer starts the transfer under an agreement (12.4).
+
+A service is published as an offering in the same way as a dataset. This includes a computation
+that runs where the data is held, so that only its result leaves the provider. The consumer's input
+and the result pass over a transfer of that offering. The description and the contract terms of the
+offering state which operations the consumer may request and what a result may contain. Limits that
+apply to individual calls, such as the accepted computations or a minimum level of aggregation in a
+result, are enforced by the provider's service, because the connector evaluates the contract policy
+when the transfer starts and not on each call.
+
+A transfer can also remain open over a period as a subscription, under which the provider delivers
+new data to the destination specified by the consumer whenever it becomes available. The consumer
+starts the transfer once, and the provider decides when to deliver. While a subscription is open,
+the provider:
+
+- checks before each delivery that the agreement is still in force and that the consumer's
+  MembershipCredential, and any access authorization on which the agreement is based, is still
+  valid (10.5)
+- terminates the transfer as soon as one of them ends (3.6, 3.7, 12.7)
+- retains a record of each delivery (12.6)
+
+Either party MAY terminate a subscription at any time.
+
+#### 12.9 Data of other rights holders
+
+*Who may offer data over which another party holds the rights?*
+
+A participant normally offers data over which it holds the rights itself. Where another party holds
+them, for example a farmer whose data is held by a platform, that party SHOULD be registered as a
+participant through its community (3.4), so that it offers its data and concludes agreements in its
+own name. The community can operate the member's connector and wallet as its hosting provider (9.5)
+and acts on the member's instructions.
+
+Where the rights holder is not a participant, a participant MAY offer the data in its own name only
+if it holds the rights holder's authorization to do so. It is liable for holding this authorization
+(8.2), retains it as evidence (12.6) and need not disclose it to consumers. The provider identifies
+the rights holder itself, and an offering refers to the rights holder at most through a reference
+that only the provider can resolve.
 
 ### 13. Technical conformance
 
@@ -1133,15 +1252,17 @@ is identical in every profile.
 | --- | --- | --- | --- | --- |
 | P20 | Recognised data spaces, with the recognised issuers and populations | 7.2 | no | none |
 | P21 | Evidence from other data spaces accepted for admission | 7.5 | no | none |
-| P22 | Use cases of the data space, mapped to the supported interaction patterns | Supported use cases | no | |
-| P23 | Delegation: enabled or not, and if enabled, its issuers, the allowed data categories and a shorter maximum validity | 12.5 | no | not enabled |
+| P22 | Use cases of the data space, mapped to the cases in Supported use cases | Supported use cases | no | |
+| P23 | Delegation: enabled or not, and if enabled, its issuers and a shorter maximum validity | 12.5 | no | not enabled |
 | P24 | Additional DID methods, each meeting the requirements in 9.1 | 9.1 | no | none (`did:web` only) |
+| P28 | Access authorization: enabled or not, and if enabled, the access request service, its issuers and a shorter maximum validity | 12.7 | no | not enabled |
 
 The following elements cannot be changed by a profile: the identity model (9.1), apart from the
 additional DID methods a profile may permit (P24), the
 MembershipCredential and its meaning (10.1), the verification rules (10.5), the core policy
 constraints (12.2) and the participant rights in 3.6 and 3.7. A profile MUST NOT accept another
-credential in place of the MembershipCredential or the DelegationCredential (10.1). It MAY turn a
+credential in place of the MembershipCredential, the DelegationCredential or the
+AccessAuthorizationCredential (10.1). It MAY turn a
 SHOULD into a MUST or tighten a value, but MUST NOT weaken either.
 
 A requirement not covered by any parameter is a change request to the core (2.4) and not a profile
@@ -1154,8 +1275,9 @@ another with the same software.
 
 Each data space publishes its profile based on the [profile template](profiles/template.md) and
 states the core version on which it is based. The first published profile is the
-[CEADS profile](profiles/ceads.md). Optional modules, currently limited to
-[delegation](modules/delegation.md), are enabled through profile parameters.
+[CEADS profile](profiles/ceads.md). Optional modules, currently
+[delegation](modules/delegation.md) and [access authorization](modules/access-authorization.md), are
+enabled through profile parameters.
 
 ## Annex A: open decisions
 
@@ -1166,10 +1288,8 @@ section.
 | --- | --- | --- |
 | 1 | 8.1 | The accession agreement template |
 | 2 | 8.2 | Liability limits and governing law |
-| 3 | 9.3 | The format of the trusted issuer list, and whether connectors load it automatically |
-| 4 | 9.5 | Whether a hosted participant's DID is hosted under its own domain or under the hosting provider's |
-| 5 | 10.3 | The registration of the namespace `https://w3id.org/psnc/` |
-| 6 | 10.4 | Manual or protocol-based issuance in version 1 |
+| 3 | 10.3 | The registration of the namespace `https://w3id.org/psnc/` |
+| 4 | 12.3 | The placement of the standard usage terms in a policy, to be confirmed with the reference implementation |
 
 ## Annex B: values not yet set
 
@@ -1207,3 +1327,4 @@ placeholder, and a profile can then only set a stricter value (P13).
 | \<critical update time\> | days | 13.2 |
 | \<admin log retention\> | months | 13.2 |
 | \<delegation validity\> | months | [delegation module](modules/delegation.md) |
+| \<authorization validity\> | months | [access authorization module](modules/access-authorization.md) |

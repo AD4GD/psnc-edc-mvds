@@ -1,7 +1,8 @@
 # Credential schemas
 
 This page contains the machine-readable definitions of the credentials described in
-core 10.1, in the [delegation module](../modules/delegation.md) and in the profiles. The
+core 10.1, in the [delegation module](../modules/delegation.md), in the
+[access authorization module](../modules/access-authorization.md) and in the profiles. The
 claim tables in the specification and these schemas describe the same credentials. In case of a
 discrepancy, the specification prevails and the schema is corrected. The schemas describe credentials
 in the W3C Verifiable Credentials Data Model 2.0 (core 10.3).
@@ -57,7 +58,7 @@ contains the following claims:
 ### FederatedCatalogCredential
 
 The FederatedCatalogCredential confirms that the holder is the catalogue service of the data space
-(core 10.1). A provider's access policy admits the catalogue service with the `catalogue` constraint
+(core 10.1). A provider's visibility policy admits the catalogue service with the `catalogue` constraint
 (core 12.2). The credential is also typed MembershipCredential and carries the membership claims of
 the operator:
 
@@ -90,11 +91,32 @@ claims:
 | `delegator` | the DID of the delegating participant |
 | `onBehalfOf` | optional: a reference to the person or organisation represented by the delegator, resolvable only by the delegator |
 | `providers` | the provider DIDs to which the delegation applies, or `any` |
-| `data` | the data covered: a list of `offerings`, a `category`, or both |
+| `data` | the data covered: a list of `offerings`, or `allOfferings` for all offerings of the listed providers |
 | `actions` | the permitted actions: `read`, or `read` and `transfer` |
 
 **Schema:** [DelegationCredential.schema.json](core/DelegationCredential.schema.json) ·
 **Example:** [delegation-credential.json](core/examples/delegation-credential.json)
+
+## Access authorization module
+
+This credential is used only where a profile enables access authorization, and it shares the core
+context.
+
+### AccessAuthorizationCredential
+
+The AccessAuthorizationCredential confirms that the provider approved the holder's request for
+access ([access authorization module](../modules/access-authorization.md#the-accessauthorizationcredential)).
+It contains the following claims:
+
+| Claim | Description |
+| --- | --- |
+| `id` | the consumer's DID (the holder) |
+| `provider` | the DID of the provider that approved the request |
+| `data` | the data covered: a list of `offerings`, or `allOfferings` for all offerings of the provider that are available on request |
+| `purpose` | optional: the purpose of use stated by the provider |
+
+**Schema:** [AccessAuthorizationCredential.schema.json](core/AccessAuthorizationCredential.schema.json) ·
+**Example:** [access-authorization-credential.json](core/examples/access-authorization-credential.json)
 
 ## CEADS profile
 
@@ -128,8 +150,11 @@ initiative. It contains the following claims:
 - A FederatedCatalogCredential is also typed MembershipCredential and carries the operator's
   membership claims, without `memberOf`, as the operator is appointed rather than onboarded by a
   community (core 10.1).
-- A delegation always includes `read`, names at least one offering or a category, and contains no
-  claim permitting further delegation ([delegation module](../modules/delegation.md)).
+- A delegation always includes `read`, names either a list of offerings or all offerings of its
+  providers, and contains no claim permitting further delegation ([delegation module](../modules/delegation.md)).
+- An access authorization names its provider and either a list of offerings or all its offerings
+  available on request, represents no other party and contains no claim permitting it to be passed
+  on ([access authorization module](../modules/access-authorization.md)).
 
 ## Adding a credential to a profile
 
@@ -164,4 +189,4 @@ The contexts are published as `https://w3id.org/psnc/credentials/v1` and
 slash, for example `https://w3id.org/psnc/credentials/v1/legalName`. A credential can reference a
 context by its URL or embed it, as long as the terms are the same (core 10.3). The `https://w3id.org/psnc/`
 namespace is shared with the policy vocabulary `https://w3id.org/psnc/policy/v1/` and is not
-registered yet (core Annex A, item 5).
+registered yet (core Annex A, item 3).

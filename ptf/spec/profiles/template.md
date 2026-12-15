@@ -60,9 +60,10 @@ its governing documents, such as a rulebook, a code of conduct or a consortium a
 | --- | --- | --- |
 | P20 | Recognised data spaces, with the recognised issuers and populations | |
 | P21 | Evidence from other data spaces accepted for admission | |
-| P22 | Use cases, mapped to the interaction patterns in the core (Supported use cases) | |
-| P23 | Delegation: enabled or not, and if enabled, its issuers, allowed data categories and maximum validity | |
+| P22 | Use cases, mapped to the cases in the core (Supported use cases) | |
+| P23 | Delegation: enabled or not, and if enabled, its issuers and maximum validity | |
 | P24 | Additional DID methods, each meeting the requirements in core 9.1 | |
+| P28 | Access authorization: enabled or not, and if enabled, the access request service, its issuers and maximum validity | |
 
 ## Stricter values
 

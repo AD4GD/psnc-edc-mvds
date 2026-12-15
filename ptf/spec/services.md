@@ -18,7 +18,7 @@ with each other.
 | Service | PTF function | Operated by |
 | --- | --- | --- |
 | [Data Space Portal](#data-space-portal) | onboarding portal (core 11.1) | the governing authority or an appointed operator |
-| [Data Space Hub](#data-space-hub) | issuer service, participant directory, trusted issuer list (core 11.1) | the governing authority or an appointed issuer |
+| [Data Space Hub](#data-space-hub) | issuer service, participant directory, trusted issuer list, access requests (core 11.1) | the governing authority or an appointed issuer |
 | [Federated Catalog](#federated-catalog) | catalogue service, optional (core 11.1) | an appointed catalogue operator |
 | [Hosting](#hosting) | hosting, optional (core 9.5) | an appointed hosting provider |
 | [Connector](#connector) | catalogue, negotiation and transfer over the Dataspace Protocol (core 13.1) | each participant or its hosting provider |
@@ -33,7 +33,10 @@ The Data Space Portal is the web application through which organisations join th
 applicant submits its organisation data and requested roles, confirms its email address and follows
 the review of its application. Administrators of the admission function review applications and
 approve or reject them (core 3.3). After admission, a participant uses the portal to register its
-connectors, request its credentials and keep its registered data up to date.
+connectors, request its credentials and keep its registered data up to date. Where access
+authorization is enabled (core 12.7), participants also use the portal to request access to
+offerings available on request and to decide on requests for their own offerings, unless they decide
+in the platform of their community.
 
 The portal is the front end of the Data Space Hub and holds no data of its own. A data space MAY
 run several portals, for example one per community (core 11.1). People sign in to the portal through
@@ -48,9 +51,13 @@ The Data Space Hub is the central back end of the data space. It provides the fo
   (core 3.2, 3.3).
 - **Community registration.** It provides the interface through which an appointed community
   submits the applications of its members and receives the result (core 3.4).
-- **Issuer service.** It issues, renews and revokes credentials, such as the MembershipCredential and
-  the FederatedCatalogCredential, and publishes the issuer's DID document and status lists (core
-  10.2, 10.4, 10.6). Its signing keys are kept in a key store that does not release them (core 9.4).
+- **Issuer service.** It issues, renews and revokes credentials, such as the MembershipCredential,
+  the FederatedCatalogCredential and the AccessAuthorizationCredential, and publishes the issuer's
+  DID document and status lists (core 10.2, 10.4, 10.6). Its signing keys are kept in a key store
+  that does not release them (core 9.4).
+- **Access requests.** It receives requests for offerings available on request, forwards them to the
+  provider or to the platform of the provider's community, and passes each approval to the issuer
+  service, which issues the AccessAuthorizationCredential to the consumer (core 11.1, 12.7).
 - **Participant directory.** It keeps the list of participants with their DID, name, country and
   connector endpoints (core 11.1), and makes it available to recognised data spaces through a read
   interface (core 7.4).
@@ -68,11 +75,11 @@ cached by verifiers, so a temporary outage of the hub does not interrupt data ex
 
 The Federated Catalog provides one search across the offerings of all participants (core 11.1). It
 periodically requests the catalogue of every registered connector with its FederatedCatalogCredential
-(core 10.1) and keeps the results in its own store. A connector returns only the offerings whose access
-policy admits the catalogue: offerings open to all members, and restricted offerings whose provider
+(core 10.1) and keeps the results in its own store. A connector returns only the offerings whose
+visibility policy admits the catalogue: offerings open to all members, and restricted offerings whose provider
 added the `catalogue` constraint (core 12.2). When a participant searches, the catalogue verifies
 the participant's credentials with the Decentralized Claims Protocol and shows an offering only if
-the participant satisfies its access policy, exactly as in the provider's own catalogue (core 12.1).
+the participant satisfies its visibility policy, exactly as in the provider's own catalogue (core 12.1).
 
 ### Hosting
 
@@ -88,7 +95,8 @@ infrastructure or to another hosting provider at any time.
 The connector is the participant's component for data exchange. It is based on
 [Eclipse Dataspace Components](https://github.com/eclipse-edc/Connector) and implements the Dataspace
 Protocol (core 13.1). As a provider, it publishes offerings in its catalogue and evaluates their
-access and contract policies, including the PTF policy constraints (core 12.2). As a consumer, it
+visibility and contract policies, which EDC calls the access policy and the contract policy of a
+contract definition, including the PTF policy constraints (core 12.2). As a consumer, it
 requests catalogues, negotiates agreements and starts transfers. Its data plane carries the data
 directly between the two participants.
 
@@ -104,6 +112,6 @@ release them (core 9.4).
 ### Data Dashboard
 
 The Data Dashboard is the user interface for the connector. Users of a participant publish offerings
-and set their access and contract policies, browse the catalogue of the data space, negotiate
+and set their visibility and contract policies, browse the catalogue of the data space, negotiate
 agreements and start transfers. The dashboard is a convenience for people and is not required by PTF:
 a participant can also use the connector's management interface directly.

@@ -32,10 +32,19 @@
       "@id": "psnc:data",
       "@context": {
         "offerings": "psnc:offerings",
-        "category": "psnc:category"
+        "allOfferings": {
+          "@id": "psnc:allOfferings",
+          "@type": "xsd:boolean"
+        }
       }
     },
     "actions": "psnc:actions",
-    "FederatedCatalogCredential": "psnc:FederatedCatalogCredential"
+    "FederatedCatalogCredential": "psnc:FederatedCatalogCredential",
+    "AccessAuthorizationCredential": "psnc:AccessAuthorizationCredential",
+    "provider": {
+      "@id": "psnc:provider",
+      "@type": "@id"
+    },
+    "purpose": "psnc:purpose"
   }
 }
