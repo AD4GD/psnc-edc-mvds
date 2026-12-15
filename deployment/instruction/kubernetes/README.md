@@ -380,9 +380,9 @@ deployment) and start again.
 ### The participant's signing key
 
 `init-identity-hub` generates a P-256 signing key pair on its first run and stores both
-halves in your Vault, under the alias the connector and the Identity Hub are configured
-with (`edc.iam.sts.privatekey.alias`, `key-1` by default). The public half goes into the
-DID document. There is nothing to prepare and no key material in this repository.
+halves in your Vault, under the Identity Hub's alias (`edc.iam.sts.privatekey.alias`,
+`key-1` by default). The public half goes into the DID document. There is nothing to
+prepare and no key material in this repository.
 
 Re-runs reuse whatever is already in the Vault, so the key survives a repeated
 `make init-identity-hub`.

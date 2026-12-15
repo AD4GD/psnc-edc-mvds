@@ -9,8 +9,6 @@
   WEB_HTTP_CONTROL_PORT: 8083
   WEB_HTTP_CONTROL_PATH: /api/control
   EDC_IAM_DID_WEB_USE_HTTPS: true
-  EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
-  EDC_IAM_STS_PUBLICKEY_ID: "did:web:{{ sage_public_identity_hub_address | regex_replace('^https?://', '') }}:anonymous#key-1"
   EDC_DSP_CALLBACK_ADDRESS: "{{ sage_public_connector_address }}/api/dsp/%s"
   EDC_PARTICIPANT_ID: "did:web:{{ sage_public_identity_hub_address | regex_replace('^https?://', '') }}:sage-virtual-participant-1"
   EDC_FEDERATEDCATALOG_ADDRESS: "{{ federated_catalog_address }}/api/dsp/2025-1"

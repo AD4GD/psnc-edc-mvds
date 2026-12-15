@@ -457,7 +457,7 @@ process_participant() {
     local vault_addr vault_token private_key_alias key_id
     vault_addr=$(jq -r '.identity_hub.vault_address // empty' "$config_file")
     vault_token=$(vault_token_of "$config_file")
-    # Must match edc.iam.sts.privatekey.alias on the connector and the Identity Hub.
+    # Must match edc.iam.sts.privatekey.alias on the Identity Hub.
     private_key_alias=$(jq -r '.identity_hub.private_key_alias // "key-1"' "$config_file")
     key_id="${did}#key-1"
 

@@ -16,8 +16,6 @@ web.http.public.port=11001
 web.http.public.path=/api/public
 edc.iam.did.web.use.https=__USE_HTTPS__
 edc.https.enforce=__USE_HTTPS__
-edc.iam.sts.privatekey.alias=key-1
-edc.iam.sts.publickey.id=__CONNECTOR_PUBLIC_KEY_ID__
 
 # %s is substituted with the participant context id; 0.17.0 routes DSP per context.
 edc.dsp.callback.address=__PUBLIC_SCHEME__://__CONNECTOR_HOST__/api/dsp/%s
