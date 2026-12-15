@@ -1,6 +1,6 @@
 # PTF profile: CEADS
 
-Based on PTF core 0.1. Profile version 0.1. This profile is a proposal and has not yet been agreed
+Based on PTF core 0.2. Profile version 0.2. This profile is a proposal and has not yet been agreed
 with the CEADS consortium.
 
 ## About CEADS

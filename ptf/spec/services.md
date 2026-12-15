@@ -3,7 +3,7 @@
 This page describes the services of the PCSS reference implementation and the PTF functions they
 provide. PTF does not require these products (core 13.3): any implementation that meets the core
 specification can take their place. The page describes the architecture of the reference
-implementation for PTF 0.1.
+implementation for PTF 0.2.
 
 ![Services of the PCSS reference implementation](img/services.svg)
 

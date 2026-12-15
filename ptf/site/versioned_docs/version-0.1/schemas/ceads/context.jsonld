@@ -1,0 +1,12 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "@protected": true,
+    "ceads": "https://w3id.org/psnc/profiles/ceads/v1/",
+    "DataSharingInitiativeCredential": "ceads:DataSharingInitiativeCredential",
+    "initiativeName": "ceads:initiativeName",
+    "scope": "ceads:scope",
+    "countries": "ceads:countries",
+    "mayIssueMembership": "ceads:mayIssueMembership"
+  }
+}

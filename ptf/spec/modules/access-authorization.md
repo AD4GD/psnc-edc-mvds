@@ -1,6 +1,6 @@
 # PTF module: access authorization
 
-Version 0.1, draft.
+Version 0.2.
 
 This module is optional and applies only in data spaces whose profile enables it through parameter
 P28 (core 14.1). Where it is not enabled, access to an offering is decided only by its contract

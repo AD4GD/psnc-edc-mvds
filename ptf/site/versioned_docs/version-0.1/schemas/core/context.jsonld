@@ -1,0 +1,41 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "@protected": true,
+    "psnc": "https://w3id.org/psnc/credentials/v1/",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "MembershipCredential": "psnc:MembershipCredential",
+    "DelegationCredential": "psnc:DelegationCredential",
+    "legalName": "psnc:legalName",
+    "legalIdentifier": {
+      "@id": "psnc:legalIdentifier",
+      "@context": {
+        "type": "psnc:legalIdentifierType",
+        "value": "psnc:legalIdentifierValue"
+      }
+    },
+    "country": "psnc:country",
+    "dataSpace": "psnc:dataSpace",
+    "profileVersion": "psnc:profileVersion",
+    "assuranceLevel": "psnc:assuranceLevel",
+    "memberOf": {
+      "@id": "psnc:memberOf",
+      "@type": "@id"
+    },
+    "delegator": {
+      "@id": "psnc:delegator",
+      "@type": "@id"
+    },
+    "onBehalfOf": "psnc:onBehalfOf",
+    "providers": "psnc:providers",
+    "data": {
+      "@id": "psnc:data",
+      "@context": {
+        "offerings": "psnc:offerings",
+        "category": "psnc:category"
+      }
+    },
+    "actions": "psnc:actions",
+    "FederatedCatalogCredential": "psnc:FederatedCatalogCredential"
+  }
+}

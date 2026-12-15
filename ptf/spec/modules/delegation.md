@@ -1,6 +1,6 @@
 # PTF module: delegation
 
-Version 0.1, draft.
+Version 0.2.
 
 This module is optional and applies only in data spaces whose profile enables it through parameter
 P23 (core 14.1). Where it is not enabled, a participant acts only on its own behalf.

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 424" width="800" height="424" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Services of the PCSS reference implementation</title>
+  <desc id="d">Operated for the data space: the Data Space Portal, the front end for applications and review; the Federated Catalog, one search across all offerings; the Data Space Hub, which issues credentials and keeps the directory and status lists; and hosting for participants without their own servers. Operated by each participant, or by a hosting provider on its behalf: the Data Dashboard, the Connector and the Identity Hub. The Federated Catalog indexes the offerings of connectors, the hub issues credentials into identity hubs, connectors exchange data with other participants over the Dataspace Protocol, and identity hubs exchange credentials over the Decentralized Claims Protocol.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4d5b6e"/>
+    </marker>
+  </defs>
+  <rect width="800" height="424" rx="12" fill="#ffffff"/>
+
+  <g fill="#f4f7fb" stroke="#9aa8bb" stroke-width="1.5" stroke-dasharray="5 4">
+    <rect x="16" y="16" width="768" height="136" rx="10"/>
+    <rect x="16" y="212" width="768" height="196" rx="10"/>
+  </g>
+  <g font-size="11" font-weight="700" fill="#4d5b6e" letter-spacing="0.08em">
+    <text x="32" y="38">OPERATED FOR THE DATA SPACE</text>
+    <text x="32" y="234">OPERATED BY EACH PARTICIPANT</text>
+  </g>
+
+  <g fill="#0150b2">
+    <rect x="32" y="54" width="132" height="84" rx="8"/>
+    <rect x="233" y="54" width="132" height="84" rx="8"/>
+    <rect x="435" y="54" width="132" height="84" rx="8"/>
+    <rect x="636" y="54" width="132" height="84" rx="8"/>
+  </g>
+  <g text-anchor="middle" font-size="13" font-weight="650" fill="#ffffff">
+    <text x="98" y="86">Data Space Portal</text>
+    <text x="299" y="86">Federated Catalog</text>
+    <text x="501" y="86">Data Space Hub</text>
+    <text x="702" y="86">Hosting</text>
+  </g>
+  <g text-anchor="middle" font-size="11" fill="#d1e0f1">
+    <text x="98" y="106">applications and review</text>
+    <text x="98" y="121">front end of the hub</text>
+    <text x="299" y="106">one search across</text>
+    <text x="299" y="121">all offerings</text>
+    <text x="501" y="106">issues credentials</text>
+    <text x="501" y="121">directory, status lists</text>
+    <text x="702" y="106">connectors for</text>
+    <text x="702" y="121">hosted participants</text>
+  </g>
+
+  <g fill="#e8eff8" stroke="#0150b2" stroke-width="1.5">
+    <rect x="32" y="250" width="132" height="84" rx="8"/>
+    <rect x="233" y="250" width="132" height="84" rx="8"/>
+    <rect x="435" y="250" width="132" height="84" rx="8"/>
+    <rect x="636" y="250" width="132" height="84" rx="8"/>
+  </g>
+  <g text-anchor="middle" font-size="13" font-weight="650" fill="#01387d">
+    <text x="98" y="282">Data Dashboard</text>
+    <text x="299" y="282">Connector</text>
+    <text x="501" y="282">Identity Hub</text>
+    <text x="702" y="282">Other participants</text>
+  </g>
+  <g text-anchor="middle" font-size="11" fill="#4d5b6e">
+    <text x="98" y="302">publish offerings,</text>
+    <text x="98" y="317">browse and negotiate</text>
+    <text x="299" y="302">catalogue, contracts,</text>
+    <text x="299" y="317">data transfer</text>
+    <text x="501" y="302">wallet, DID document,</text>
+    <text x="501" y="317">keys in Vault</text>
+    <text x="702" y="302">their own connector</text>
+    <text x="702" y="317">and identity hub</text>
+  </g>
+
+  <g stroke="#4d5b6e" stroke-width="1.5" fill="none">
+    <line x1="299" y1="138" x2="299" y2="246" marker-end="url(#arrow)"/>
+    <line x1="501" y1="138" x2="501" y2="246" marker-end="url(#arrow)"/>
+    <line x1="702" y1="138" x2="702" y2="246" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <line x1="166" y1="292" x2="229" y2="292" marker-end="url(#arrow)"/>
+    <line x1="571" y1="292" x2="632" y2="292" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <path d="M299,334 V368 H702 V338" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  </g>
+  <g font-size="11.5" fill="#1a2433">
+    <text x="291" y="186" text-anchor="end">indexes offerings</text>
+    <text x="493" y="186" text-anchor="end">issues credentials</text>
+    <text x="694" y="179" text-anchor="end">runs connectors and</text>
+    <text x="694" y="194" text-anchor="end">identity hubs</text>
+    <text x="198" y="283" text-anchor="middle">manages</text>
+    <text x="601" y="283" text-anchor="middle">DCP</text>
+    <text x="501" y="390" text-anchor="middle">Dataspace Protocol: catalogue, negotiation, transfer</text>
+  </g>
+</svg>

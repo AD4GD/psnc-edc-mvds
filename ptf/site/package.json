@@ -2,7 +2,7 @@
   "name": "ptf-site",
   "version": "0.1.0",
   "private": true,
-  "description": "Browsable view of the PCSS Trust Framework drafts in ../spec",
+  "description": "Browsable view of the PCSS Trust Framework documents in ../spec",
   "scripts": {
     "start": "docusaurus start --host 0.0.0.0 --port 3100",
     "build": "docusaurus build",

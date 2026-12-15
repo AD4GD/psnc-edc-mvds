@@ -1,6 +1,6 @@
 # PCSS Trust Framework: core specification
 
-Version 0.1, draft.
+Version 0.2.
 
 This document contains the core of the PCSS Trust Framework (PTF), which comprises the rules that
 apply in every data space using PTF. It is independent of any particular sector, project or

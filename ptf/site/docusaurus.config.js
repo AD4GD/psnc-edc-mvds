@@ -29,7 +29,13 @@ const config = {
           remarkPlugins: [specAnnotations],
           // ../spec is the version being worked on. Released versions are snapshots made
           // with "npm run release-version -- <version>" and appear in the navbar dropdown.
-          versions: {current: {label: '0.1'}},
+          // Without lastVersion, the newest snapshot would take the root and ../spec would move to /next.
+          lastVersion: 'current',
+          // The navbar dropdown shows the version; badge: false keeps it off the top of every page.
+          versions: {
+            current: {label: 'Version 0.2', badge: false},
+            '0.1': {label: 'Version 0.1', badge: false},
+          },
         },
         blog: false,
         theme: {customCss: './src/css/custom.css'},
