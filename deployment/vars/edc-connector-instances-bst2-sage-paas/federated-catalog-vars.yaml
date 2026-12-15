@@ -11,8 +11,6 @@ federatedcatalog_configmap__05_defaults:
   WEB_HTTP_MANAGEMENT_PATH: /api/catalog
   WEB_HTTP_PROTOCOL_PORT: 8292
   WEB_HTTP_PROTOCOL_PATH: /api/dsp
-  WEB_HTTP_VERSION_PORT: 8295
-  WEB_HTTP_VERSION_PATH: /api/version
   WEB_HTTP_TARGETS_PORT: 8296
   WEB_HTTP_TARGETS_PATH: /api/targets
   EDC_IAM_DID_WEB_USE_HTTPS: true
@@ -20,13 +18,10 @@ federatedcatalog_configmap__05_defaults:
   EDC_JSONLD_HTTP_ENABLED: true
   EDC_JSONLD_HTTPS_ENABLED: true
 
-  EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
-  EDC_IAM_STS_PUBLICKEY_ID: did:web:{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}:authority#key-1
   EDC_DSP_CALLBACK_ADDRESS: "{{ federated_catalog_address }}/api/dsp"
   EDC_PARTICIPANT_ID: did:web:{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}:authority
   EDC_CATALOG_CACHE_EXECUTION_DELAY_SECONDS: 20
   EDC_CATALOG_CACHE_EXECUTION_PERIOD_SECONDS: 60
-  EDC_MVD_PARTICIPANTS_LIST_FILE: config/participants.json
   EDC_MANAGEMENT_CONTEXT_ENABLED: true
   EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: fc-sts-client-secret
   EDC_IAM_STS_OAUTH_CLIENT_ID: did:web:{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}:authority
