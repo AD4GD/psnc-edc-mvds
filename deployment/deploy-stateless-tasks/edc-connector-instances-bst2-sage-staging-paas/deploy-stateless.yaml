@@ -175,9 +175,6 @@
       - name: management
         containerPort: 8294
         protocol: TCP
-      - name: version
-        containerPort: 8295
-        protocol: TCP
       - name: targets
         containerPort: 8296
         protocol: TCP

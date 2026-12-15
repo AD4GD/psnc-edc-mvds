@@ -13,8 +13,6 @@ federatedcatalog_configmap__05_defaults:
   WEB_HTTP_PROTOCOL_PATH: /api/dsp
   WEB_HTTP_CONTROL_PORT: 8293
   WEB_HTTP_CONTROL_PATH: /api/control
-  WEB_HTTP_VERSION_PORT: 8295
-  WEB_HTTP_VERSION_PATH: /api/version
   WEB_HTTP_TARGETS_PORT: 8296
   WEB_HTTP_TARGETS_PATH: /api/targets
   EDC_IAM_DID_WEB_USE_HTTPS: true

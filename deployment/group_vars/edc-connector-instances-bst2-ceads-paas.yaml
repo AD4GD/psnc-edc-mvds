@@ -494,12 +494,6 @@ routes:
     service: "{{ application }}-federatedcatalog"
     target_port: management
 
-  - name: federated-catalog-version
-    host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
-    path: "/api/version"
-    service: "{{ application }}-federatedcatalog"
-    target_port: version
-
   - name: federated-catalog-targets
     host: "{{ federated_catalog_address | regex_replace('^https?://', '') }}"
     path: "/api/targets"
