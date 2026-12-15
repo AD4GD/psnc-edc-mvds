@@ -9,8 +9,6 @@
   WEB_HTTP_CONTROL_PORT: 8083
   WEB_HTTP_CONTROL_PATH: /api/control
   EDC_IAM_DID_WEB_USE_HTTPS: true
-  EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
-  EDC_IAM_STS_PUBLICKEY_ID: "did:web:{{ consumer_identity_hub_address | regex_replace('^https?://', '') }}:alice#key-1"
   EDC_DSP_CALLBACK_ADDRESS: "{{ consumer_connector_address }}/api/dsp/%s"
   EDC_PARTICIPANT_ID: "did:web:{{ consumer_identity_hub_address | regex_replace('^https?://', '') }}:alice"
   EDC_FEDERATEDCATALOG_ADDRESS: "{{ federated_catalog_address }}/api/dsp/2025-1"
@@ -24,9 +22,6 @@
   EDC_IAM_OAUTH2_ISSUER: "{{ consumer_keycloak_address }}/realms/Organizations"
 
   # control plane AUTH (tokenbased, delegated, composite, none)
-  WEB_HTTP_AUTH_TYPE: composite
-  WEB_HTTP_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
-  WEB_HTTP_AUTH_DAC_KEY_URL: "{{ consumer_keycloak_address }}/realms/Organizations/protocol/openid-connect/certs"
 
   WEB_HTTP_MANAGEMENT_AUTH_TYPE: composite
   WEB_HTTP_MANAGEMENT_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
@@ -54,8 +49,6 @@
   # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.
   JAVA_TOOL_OPTIONS: >-
     -Dedc.vault.hashicorp.token.scheduled-renew-enabled=false
-    -Dedc.negotiation.state-machine.iteration-wait-millis=200
-    -Dedc.transfer.state-machine.iteration-wait-millis=200
 
   # tokenbased - api-key, delegated - oauth2/daps
 
