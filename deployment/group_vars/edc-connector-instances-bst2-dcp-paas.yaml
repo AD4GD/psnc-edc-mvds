@@ -299,12 +299,6 @@ routes:
     service: "{{ application }}-connectorconsumer"
     target_port: dsp
 
-  - name: consumer-connector-control
-    host: "{{ consumer_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/control"
-    service: "{{ application }}-connectorconsumer"
-    target_port: control
-
   - name: consumer-connector-public
     host: "{{ consumer_connector_address | regex_replace('^https?://', '') }}"
     path: "/api/public"
@@ -396,12 +390,6 @@ routes:
     path: "/api/dsp"
     service: "{{ application }}-connectorprovider"
     target_port: dsp
-
-  - name: provider-connector-control
-    host: "{{ provider_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/control"
-    service: "{{ application }}-connectorprovider"
-    target_port: control
 
   - name: provider-connector-public
     host: "{{ provider_connector_address | regex_replace('^https?://', '') }}"

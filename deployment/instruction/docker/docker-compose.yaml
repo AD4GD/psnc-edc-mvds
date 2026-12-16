@@ -106,13 +106,6 @@ services:
       - "traefik.http.routers.connector-protocol.priority=100"
       - "traefik.http.services.connector-protocol.loadbalancer.server.port=8082"
 
-      - "traefik.http.routers.connector-control.rule=Host(`${CONNECTOR_HOST}`) && PathPrefix(`/api/control`)"
-      - "traefik.http.routers.connector-control.entrypoints=websecure"
-      - "traefik.http.routers.connector-control.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.connector-control.service=connector-control"
-      - "traefik.http.routers.connector-control.middlewares=cors"
-      - "traefik.http.routers.connector-control.priority=100"
-      - "traefik.http.services.connector-control.loadbalancer.server.port=8083"
 
 
 

@@ -33,7 +33,6 @@ edc.jsonld.https.enabled=true
 edc.dataplane.api.public.baseurl=__PUBLIC_SCHEME__://__CONNECTOR_HOST__/api/public
 edc.transfer.proxy.token.verifier.publickey.alias=__CONNECTOR_PUBLIC_KEY_ID__
 edc.transfer.proxy.token.signer.privatekey.alias=key-1
-edc.dpf.selector.url=__PUBLIC_SCHEME__://__CONNECTOR_HOST__/api/control/v1/dataplanes
 
 # CORS
 edc.web.rest.cors.enabled=true

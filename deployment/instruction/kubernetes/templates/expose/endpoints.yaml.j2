@@ -4,7 +4,6 @@
 - {group: connector, name: connector-management, host: "{{ connector_host }}", path: /api/management, service: "{{ connector }}", port: management}
 - {group: connector, name: connector-dsp, host: "{{ connector_host }}", path: /api/dsp, service: "{{ connector }}", port: protocol}
 - {group: connector, name: connector-public, host: "{{ connector_host }}", path: /api/public, service: "{{ connector }}", port: public}
-- {group: connector, name: connector-control, host: "{{ connector_host }}", path: /api/control, service: "{{ connector }}", port: control}
 - {group: connector, name: connector-api, host: "{{ connector_host }}", path: /api, service: "{{ connector }}", port: api}
 {% if ishare_enabled | default(false) | bool %}
 {# Public: other parties' catalog crawlers and dataspace guards resolve this connector's participant_did here. #}

@@ -291,12 +291,6 @@ routes:
     service: "{{ application }}-ceadspublicconnector"
     target_port: dsp
 
-  - name: ceads-public-connector-control
-    host: "{{ ceads_public_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/control"
-    service: "{{ application }}-ceadspublicconnector"
-    target_port: control
-
   - name: ceads-public-connector-public
     host: "{{ ceads_public_connector_address | regex_replace('^https?://', '') }}"
     path: "/api/public"
@@ -382,12 +376,6 @@ routes:
     path: "/api/dsp"
     service: "{{ application }}-edwinconnector"
     target_port: dsp
-
-  - name: edwin-connector-control
-    host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/control"
-    service: "{{ application }}-edwinconnector"
-    target_port: control
 
   - name: edwin-connector-public
     host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"

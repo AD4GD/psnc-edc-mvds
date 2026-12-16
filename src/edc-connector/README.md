@@ -42,7 +42,7 @@ Each API is its own web context on its own port:
 | default | `/api` | 8080 | health check (`/api/check/health`) and utility endpoints |
 | management | `/api/management` | 8081 | managing entities: assets, policies, contract definitions, EDRs; `/v5beta/participants/<participant-context-id>` in both modes, no `/v3` (it ignored the tenant) |
 | protocol | `/api/dsp` | 8082 | Dataspace Protocol, `/api/dsp/<participant-context-id>/2025-1` |
-| control | `/api/control` | 8083 | control plane <-> data plane signaling |
+| control | `/api/control` | 8083 | data plane -> control plane callbacks over `localhost`; not published (no authentication) |
 | capabilities | `/capabilities` | 8087 | iSHARE capabilities, `/capabilities/<participant-context-id>` per tenant; public |
 | public | `/api/public` | 11001 | accessing an asset's data during a transfer |
 

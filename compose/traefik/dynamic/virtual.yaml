@@ -17,7 +17,6 @@ http:
     virtual-connector:              { rule: "Host(`virtual.connector.localhost`)",                                     middlewares: [cors], service: virtual-connector-api }
     virtual-connector-mgmt:         { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/management`)",    middlewares: [cors], service: virtual-connector-mgmt }
     virtual-connector-protocol:     { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/dsp`)",           middlewares: [cors], service: virtual-connector-protocol }
-    virtual-connector-control:      { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/control`)",       middlewares: [cors], service: virtual-connector-control }
     virtual-connector-public:       { rule: "Host(`virtual.connector.localhost`) && PathPrefix(`/api/public`)",        middlewares: [cors], service: virtual-connector-public }
 
     # ── Identity Hub ──────────────────────────────────────────────────────
@@ -38,7 +37,6 @@ http:
     virtual-connector-api:          { loadBalancer: { servers: [{ url: "http://virtual-connector:8390" }] } }
     virtual-connector-mgmt:         { loadBalancer: { servers: [{ url: "http://virtual-connector:8391" }] } }
     virtual-connector-protocol:     { loadBalancer: { servers: [{ url: "http://virtual-connector:8392" }] } }
-    virtual-connector-control:      { loadBalancer: { servers: [{ url: "http://virtual-connector:8393" }] } }
     virtual-connector-public:       { loadBalancer: { servers: [{ url: "http://virtual-connector:12101" }] } }
 
     virtual-ih-api:         { loadBalancer: { servers: [{ url: "http://virtual-ih:7110" }] } }

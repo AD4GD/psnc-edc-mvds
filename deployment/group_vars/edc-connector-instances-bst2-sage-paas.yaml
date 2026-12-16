@@ -295,12 +295,6 @@ routes:
     service: "{{ application }}-sagepublicconnector"
     target_port: dsp
 
-  - name: sage-public-connector-control
-    host: "{{ sage_public_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/control"
-    service: "{{ application }}-sagepublicconnector"
-    target_port: control
-
   - name: sage-public-connector-public
     host: "{{ sage_public_connector_address | regex_replace('^https?://', '') }}"
     path: "/api/public"
@@ -392,12 +386,6 @@ routes:
     path: "/api/dsp"
     service: "{{ application }}-edwinconnector"
     target_port: dsp
-
-  - name: edwin-connector-control
-    host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
-    path: "/api/control"
-    service: "{{ application }}-edwinconnector"
-    target_port: control
 
   - name: edwin-connector-public
     host: "{{ edwin_connector_address | regex_replace('^https?://', '') }}"
