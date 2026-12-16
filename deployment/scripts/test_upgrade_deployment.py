@@ -204,6 +204,29 @@ class KubernetesUpgrade(unittest.TestCase):
         self.assertEqual(code, 2)
 
 
+@unittest.skipUnless(DOCKER_DIR.is_dir(), "needs the repository layout")
+class VariantDetection(unittest.TestCase):
+    def test_deployments_with_profiles_are_not_taken_for_legacy_layouts(self):
+        for profile in ("default", "ceads", "sage"):
+            with self.subTest(profile), tempfile.TemporaryDirectory() as tmp:
+                old = Path(tmp)
+                (old / "secrets").mkdir()
+                (old / ".env").write_text((DOCKER_DIR / ".env.example").read_text() + (PROFILES / profile / "profile.env").read_text())
+                shutil.copy(DOCKER_DIR / "secrets/values.env.example", old / "secrets/values.env")
+                (old / "vars").mkdir()
+                (old / "vars/shared_vars.yaml").write_text((K8S_DIR / "vars/shared_vars.base.yaml").read_text() + (PROFILES / profile / "shared_vars.yaml").read_text())
+                shutil.copy(K8S_DIR / "vars/secrets.yaml", old / "vars/secrets.yaml")
+                docker = ud.plan_docker(old, DOCKER_DIR, PROFILES, profile, None, MAPPING).report.variant
+                k8s = ud.plan_kubernetes(old, K8S_DIR, PROFILES, profile, None, MAPPING).report.variant
+                self.assertIn("instruction with profiles", docker)
+                self.assertIn("instruction with profiles", k8s)
+
+    def test_legacy_kubernetes_layouts(self):
+        for variant, expected in (("sage-related", "SAGE-related"), ("ceads-related", "CEADS-related"), ("develop", "develop")):
+            with self.subTest(variant):
+                self.assertIn(expected, k8s_plan(variant, "ceads").report.variant)
+
+
 class YamlOverlay(unittest.TestCase):
     def merge(self, template, old, forced=(), sets=None, renames=None):
         report = ud.Report()

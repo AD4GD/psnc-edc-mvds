@@ -174,6 +174,8 @@ def normalize_project(name):
 def detect_docker_variant(old_dir, old):
     has_values = (Path(old_dir) / "secrets/values.env").is_file()
     tag = unquote(old.get("IMAGE_TAG", ""))
+    if "ISHARE_ENABLED" in old:
+        return f"instruction with profiles (tag {tag})"
     if not has_values and "CATALOG_API_KEY" in old:
         return f"CEADS-related (secrets in .env, tag {tag})"
     if tag.startswith("sage") or any(key.startswith("ISHARE_") for key in old):
@@ -478,13 +480,15 @@ def top_level(path):
 
 def detect_k8s_variant(old_shared, old_secrets):
     secrets_text = old_secrets
+    tag = re.search(r'^image_tag:\s*"?([^"\n]+)', old_shared, re.MULTILINE)
+    tag = tag.group(1) if tag else "?"
+    if re.search(r"^ishare_enabled:", old_shared, re.MULTILINE):
+        return f"instruction with profiles (tag {tag})"
     if "api_auth_key" in secrets_text and "connector_api_key" not in secrets_text:
         return "CEADS-related (older secrets.yaml, shared_vars.yaml without profile keys)"
     if re.search(r"^ishare_", old_shared, re.MULTILINE) is None and "image_tag" in old_shared:
-        tag = re.search(r'^image_tag:\s*"?([^"\n]+)', old_shared, re.MULTILINE)
-        return f"develop (tag {tag.group(1) if tag else '?'})"
-    tag = re.search(r'^image_tag:\s*"?([^"\n]+)', old_shared, re.MULTILINE)
-    return f"SAGE-related (tag {tag.group(1) if tag else '?'})"
+        return f"develop (tag {tag})"
+    return f"SAGE-related (tag {tag})"
 
 
 def detect_secrets_prefix(old_dir):
