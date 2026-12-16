@@ -1,5 +1,7 @@
 /.idea/
 **/.env
+# Upgrade test fixtures: dummy values only
+!deployment/scripts/test-fixtures/**/.env
 /src/.gradle/8.0/executionHistory/executionHistory.bin
 .vscode
 __pycache__
