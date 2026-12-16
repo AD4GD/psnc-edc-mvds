@@ -224,9 +224,9 @@ forward. Releases come from merges to `develop` or to a release line; there are 
 A release that changes the deployment (`MINOR`) has to say what the deployer does. For deployments
 made with an earlier version of the instruction, or from the `SAGE-related`, `CEADS-related` or an
 older `develop` instruction, that is one command: `deployment/scripts/upgrade-deployment`, run as
-`make upgrade` in the [docker](deployment/instruction/docker/README.md) instruction (in place) or
-`make upgrade OLD=<old directory>` in the [kubernetes](deployment/instruction/kubernetes/README.md)
-one. It keeps the profile the deployment was made from (`PROFILE=<name>` changes it), reads the
+`make upgrade` after `git pull` in the instruction directory, [docker](deployment/instruction/docker/README.md)
+or [kubernetes](deployment/instruction/kubernetes/README.md) (`OLD=<old directory>` upgrades another
+directory instead; `make upgrade-cleanup` removes the backups it leaves). It keeps the profile the deployment was made from (`PROFILE=<name>` changes it), reads the
 old values, builds the new files from the new templates and profile with those values, redeploys
 on the same volumes and Secrets, and `DRY_RUN=true` checks all of it without changing anything.
 The rules for renamed, forced and dropped values are in `deployment/scripts/upgrade-map.json`; the

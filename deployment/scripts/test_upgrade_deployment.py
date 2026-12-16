@@ -1,6 +1,4 @@
-import contextlib
 import importlib.machinery
-import io
 import importlib.util
 import shutil
 import tempfile
@@ -213,10 +211,6 @@ class KubernetesUpgrade(unittest.TestCase):
                 plan = ud.plan_kubernetes(old, K8S_DIR, PROFILES, None, None, MAPPING)
                 self.assertIn(f'secrets_prefix: "{prefix}"', plan.files["vars/shared_vars.yaml"])
 
-    def test_in_place_is_refused(self):
-        code = ud.main(["kubernetes", "--old", str(K8S_DIR), "--new", str(K8S_DIR), "--profile", "sage", "--dry-run"])
-        self.assertEqual(code, 2)
-
 
 @unittest.skipUnless(DOCKER_DIR.is_dir(), "needs the repository layout")
 class VariantDetection(unittest.TestCase):
@@ -229,7 +223,7 @@ class VariantDetection(unittest.TestCase):
                 shutil.copy(DOCKER_DIR / "secrets/values.env.example", old / "secrets/values.env")
                 (old / "vars").mkdir()
                 (old / "vars/shared_vars.yaml").write_text((K8S_DIR / "vars/shared_vars.base.yaml").read_text() + (PROFILES / profile / "shared_vars.yaml").read_text())
-                shutil.copy(K8S_DIR / "vars/secrets.yaml", old / "vars/secrets.yaml")
+                shutil.copy(K8S_DIR / "vars/secrets.yaml.example", old / "vars/secrets.yaml")
                 docker = ud.plan_docker(old, DOCKER_DIR, PROFILES, profile, None, MAPPING).report.variant
                 k8s = ud.plan_kubernetes(old, K8S_DIR, PROFILES, profile, None, MAPPING).report.variant
                 self.assertIn("instruction with profiles", docker)
@@ -258,7 +252,7 @@ def k8s_init(directory, profile, drop=(), issuer=None):
         lines = [f'issuer_did: "{issuer}"' if l.startswith("issuer_did:") else l for l in lines]
     (directory / "vars").mkdir(exist_ok=True)
     (directory / "vars/shared_vars.yaml").write_text("\n".join(l for l in lines if l.split(":")[0] not in drop) + "\n")
-    shutil.copy(K8S_DIR / "vars/secrets.yaml", directory / "vars/secrets.yaml")
+    shutil.copy(K8S_DIR / "vars/secrets.yaml.example", directory / "vars/secrets.yaml")
 
 
 @unittest.skipUnless(DOCKER_DIR.is_dir(), "needs the repository layout")
@@ -317,12 +311,31 @@ class ProfileSelection(unittest.TestCase):
             self.assertEqual((here / ".env").read_text(), before)
             self.assertFalse(plan.report.only_in_old)
 
-    def test_kubernetes_refuses_in_place_and_says_what_to_do(self):
+    def test_secrets_left_in_the_example_by_git_stash_are_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
-            k8s_init(Path(tmp), "ceads")
-            with contextlib.redirect_stderr(io.StringIO()) as err:
-                self.assertEqual(ud.main(["kubernetes", "--old", tmp, "--new", tmp, "--profiles-dir", str(PROFILES)]), 2)
-            self.assertIn("OLD=<this directory>", err.getvalue())
+            here = Path(tmp)
+            k8s_init(here, "ceads")
+            secrets = here / "vars/secrets.yaml"
+            secrets.write_text(secrets.read_text().replace("change-me", "mine"))
+            secrets.rename(here / "vars/secrets.yaml.example")
+            with self.assertRaisesRegex(ud.UpgradeError, "git stash pop"):
+                ud.plan_kubernetes(here, here, PROFILES, None, None, MAPPING)
+
+    def test_kubernetes_upgrades_in_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path(tmp)
+            for name in ("vars/shared_vars.base.yaml", "vars/secrets.yaml.example", "secrets/connector.yaml"):
+                (here / name).parent.mkdir(exist_ok=True)
+                shutil.copy(K8S_DIR / name, here / name)
+            k8s_init(here, "ceads")
+            secrets = here / "vars/secrets.yaml"
+            secrets.write_text(secrets.read_text().replace("change-me-connector-db-password", "mine"))
+            before = secrets.read_text()
+            plan = ud.plan_kubernetes(here, here, PROFILES, None, None, MAPPING)
+            self.assertEqual(plan.profile, "ceads")
+            self.assertEqual(plan.files["vars/secrets.yaml"], before)
+            self.assertIn('secrets_prefix: "{{ application }}-"', plan.files["vars/shared_vars.yaml"])
+            self.assertFalse(plan.report.only_in_old)
 
 
 class YamlOverlay(unittest.TestCase):

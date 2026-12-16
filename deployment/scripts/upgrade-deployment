@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Upgrades a deployment made with an older instruction to the current one.
 
-  upgrade-deployment docker     [--old <old instruction dir>] [--profile <name>] [--dry-run] ...
-  upgrade-deployment kubernetes --old <old instruction dir> [--profile <name>] [--dry-run] ...
+  upgrade-deployment docker|kubernetes [--old <old instruction dir>] [--profile <name>] [--dry-run] ...
 
 Without --profile the profile the old deployment was made from is used (see choose_profile).
 
-Run it from the NEW instruction directory (make upgrade does). The old directory is only read.
+Run it from the NEW instruction directory (make upgrade does). Without --old it upgrades that directory
+in place, after copying the files it replaces into upgrade-backup-<time>/; another --old is only read.
 See README.md, "Upgrading an existing deployment".
 """
 import argparse
@@ -220,7 +220,7 @@ def plan_docker(old_dir, new_dir, profile_dir, profile, image_tag, mapping, old_
     obsolete = mapping.get("obsolete_values", {})
     old, found = read_old_env(old_dir, docker_map["old_files"])
     if not old:
-        raise UpgradeError(f"no .env found in {old_dir}: is this an instruction directory of the docker deployment?")
+        raise UpgradeError(f"no .env found in {old_dir}: in a fresh checkout pass the deployment's directory as OLD=<path>")
     report.variant = detect_docker_variant(old_dir, old)
     report.notes.append(f"old files read: {', '.join(found)}")
 
@@ -538,8 +538,14 @@ def plan_kubernetes(old_dir, new_dir, profile_dir, profile, image_tag, mapping):
     k8s_map = mapping["kubernetes"]
     obsolete = mapping.get("obsolete_values", {})
     old_shared_path, old_secrets_path = (Path(old_dir) / name for name in k8s_map["old_files"])
+    example = Path(old_dir) / "vars/secrets.yaml.example"
+    if not old_secrets_path.is_file() and example.is_file() and (
+            "change-me" not in example.read_text()
+            or run(["git", "diff", "--quiet", "--", "vars/secrets.yaml.example"], cwd=old_dir).returncode == 1):
+        raise UpgradeError("vars/secrets.yaml is missing and vars/secrets.yaml.example holds your values "
+                           "(git stash pop puts them there): mv vars/secrets.yaml.example vars/secrets.yaml && git checkout vars/secrets.yaml.example")
     if not old_shared_path.is_file() or not old_secrets_path.is_file():
-        raise UpgradeError(f"{old_dir} has no vars/shared_vars.yaml and vars/secrets.yaml: is it an instruction directory of the kubernetes deployment?")
+        raise UpgradeError(f"{old_dir} has no vars/shared_vars.yaml and vars/secrets.yaml: in a fresh checkout pass the deployment's directory as OLD=<path>")
     old_shared, old_secrets = old_shared_path.read_text(), old_secrets_path.read_text()
     report.variant = detect_k8s_variant(old_shared, old_secrets)
 
@@ -549,9 +555,7 @@ def plan_kubernetes(old_dir, new_dir, profile_dir, profile, image_tag, mapping):
     if not profile_file.is_file():
         raise UpgradeError(f"unknown profile '{profile}' (no {profile_file})")
     shared_template = (Path(new_dir) / "vars/shared_vars.base.yaml").read_text() + "\n" + profile_file.read_text()
-    secrets_template = (Path(new_dir) / "vars/secrets.yaml").read_text()
-    if "change-me" not in secrets_template and "secrets:" in secrets_template:
-        report.warnings.append("vars/secrets.yaml of the new directory holds no change-me placeholders: it may already contain values; make sure it is a fresh checkout")
+    secrets_template = (Path(new_dir) / "vars/secrets.yaml.example").read_text()
 
     old_index = {}
     for text in (old_shared, old_secrets):
@@ -928,10 +932,10 @@ def apply_plan(kind, plan, args, new_dir):
     if any(item.partition(": ")[0].startswith(("secrets", "vars/secrets")) for item in plan.report.needs_value):
         steps.insert(0, ("generate-secrets", []))
     if args.no_run:
-        print("==> --no-run: files written, nothing deployed. Next: " + " && ".join(f"make {s}" for s, _ in steps))
+        print("==> --no-run: files written, nothing deployed. Next: " + " && ".join(f"make {s}" for s, _ in steps if not s.startswith("@")))
         return True
     if not confirm("Deploy the new version now?", args.yes):
-        print("Stopped before deploying. Files are written; run: " + " && ".join(f"make {s}" for s, _ in steps))
+        print("Stopped before deploying. Files are written; run: " + " && ".join(f"make {s}" for s, _ in steps if not s.startswith("@")))
         return True
     for target, extra in steps:
         if target == "@wait-vault":
@@ -976,6 +980,11 @@ def post_checks(kind, plan, args, new_dir, baseline=None):
     return ok and verified
 
 
+ROLLBACK_IN_PLACE = """Rollback:
+  - the replaced files are in upgrade-backup-<time>/ of this directory; the data stays in the {data}, which the upgrade did not recreate.
+  - go back: `git checkout <your old version>` here, copy the files from upgrade-backup-<time>/ back, then {redeploy}.
+  - `make upgrade-cleanup` removes the backups and the report once the new version works."""
+
 ROLLBACK_DOCKER = """Rollback:
   - the old directory {old} is untouched; the data lives in the Docker volumes of project '{project}', which the upgrade did not recreate.
   - go back to the previous images: set IMAGE_TAG to your old tag in the old .env and run `docker compose up -d` there
@@ -991,14 +1000,14 @@ ROLLBACK_K8S = """Rollback:
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("kind", choices=["docker", "kubernetes"])
-    parser.add_argument("--old", default=".", help="old instruction directory (default: current; docker only, kubernetes needs another directory)")
+    parser.add_argument("--old", default=".", help="old instruction directory (default: the current one, upgraded in place)")
     parser.add_argument("--new", default=".", help="new instruction directory (default: current)")
     parser.add_argument("--profile", default=None, help="profile to upgrade to (default: the one the old deployment was made from)")
     parser.add_argument("--profiles-dir", default=None)
     parser.add_argument("--image-tag", default=None, help="image tag to deploy (default: the one of the profile)")
     parser.add_argument("--dry-run", action="store_true", help="check everything, change nothing")
     parser.add_argument("--yes", action="store_true", help="do not ask for confirmation")
-    parser.add_argument("--backup", action="store_true", help="dump the databases before deploying (docker)")
+    parser.add_argument("--backup", action="store_true", help="dump the databases into backup/ before deploying")
     parser.add_argument("--no-run", action="store_true", help="write the new files but do not deploy")
     parser.add_argument("--offline", action="store_true", help="do not look images up in the registry")
     parser.add_argument("--skip-pull", action="store_true", help="docker: use the images already present locally")
@@ -1016,17 +1025,16 @@ def main(argv=None):
     try:
         if not old_dir.is_dir():
             raise UpgradeError(f"old directory {old_dir} does not exist")
-        if old_dir == new_dir and args.kind == "kubernetes":
-            raise UpgradeError("kubernetes cannot be upgraded in place: vars/secrets.yaml would be both the old values and the new template. "
-                               "Check the new version out into another directory and run make upgrade OLD=<this directory> there")
         if args.kind == "docker":
             plan = plan_docker(old_dir, new_dir, profile_dir, args.profile, args.image_tag, mapping, args.old_project)
             check_docker(plan, new_dir, old_dir, plan.profile, args.offline)
-            rollback = ROLLBACK_DOCKER.format(old=old_dir, project=plan.project)
+            rollback = (ROLLBACK_IN_PLACE.format(data=f"Docker volumes of project '{plan.project}'", redeploy="`make up`") if old_dir == new_dir
+                        else ROLLBACK_DOCKER.format(old=old_dir, project=plan.project))
         else:
             plan = plan_kubernetes(old_dir, new_dir, profile_dir, args.profile, args.image_tag, mapping)
             check_kubernetes(plan, new_dir, old_dir, args)
-            rollback = ROLLBACK_K8S.format(old=old_dir)
+            rollback = (ROLLBACK_IN_PLACE.format(data="PersistentVolumeClaims", redeploy="`make deploy`") if old_dir == new_dir
+                        else ROLLBACK_K8S.format(old=old_dir))
     except UpgradeError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

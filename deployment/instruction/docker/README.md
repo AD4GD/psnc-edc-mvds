@@ -162,6 +162,9 @@ and recreates the containers on the same volumes. Connector nodes use the plain
 4. Read `upgrade-report.md`. Values that are new and secret (nothing existed before) are generated
    by `make generate-secrets`; for a database credential of an existing volume set the existing
    value instead. Keys only your old files had are saved in `.env.old-only` and are not used.
+5. Once the new version works, `make upgrade-cleanup` removes `upgrade-backup-*/`,
+   `upgrade-report.md` and `.env.old-only`. The database dumps in `./backup` stay unless you add
+   `DUMPS=true`.
 
 Notes: the new `.env` gets `COMPOSE_PROJECT_NAME` of the old stack when the directory name differs,
 so the volumes are reused; never run `make clean` or `docker compose down -v`, which delete them.
@@ -172,9 +175,9 @@ The Vault service token is carried over unchanged. It has no period and expires 
 made: after the upgrade run `make vault-init` and `make up` once, see
 [7.3](#73-service-token-renewal).
 
-Rollback: the old directory is untouched. Run `make up` there with the old `IMAGE_TAG`, or
-`docker compose up -d` after setting it back: the data is in the same volumes and the images did
-not migrate it.
+Rollback: the data is in the same volumes and the images did not migrate it. In place:
+`git checkout <your old version>`, copy the files from `upgrade-backup-<time>/` back and run
+`make up`. With `OLD=` the old directory is untouched: run `make up` there with the old `IMAGE_TAG`.
 
 Deployments that were not made from this instruction: change the image names and tags to
 `psncedcmvds/<image>:v0.11.0` (the Keycloak image is `identity-provider`), add the new settings

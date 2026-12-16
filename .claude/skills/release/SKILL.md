@@ -44,7 +44,7 @@ Release notes in Markdown.
    `up`?
    - No: `PATCH` (fixes, backwards-compatible features, docs, dependency bumps, an EDC patch update).
    - Yes, configuration, a profile or a migration changes without backwards compatibility: `MINOR`,
-     and `Upgrade notes:` say exactly what to change (usually `make upgrade`, kubernetes `make upgrade OLD=...`, see
+     and `Upgrade notes:` say exactly what to change (usually `git pull` and `make upgrade` in the instruction directory, see
      README "Upgrading deployments made with an older instruction").
    - A new EDC line (0.17 to 0.18, 1.0): `MAJOR`.
 3. Notes: what changed for a deployer or user, by component; no ticket history.

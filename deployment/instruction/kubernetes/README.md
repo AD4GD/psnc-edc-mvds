@@ -63,10 +63,11 @@ nodes use the plain `identity-provider` Keycloak image in every profile.
 
 What changes for you:
 
-- `vars/shared_vars.yaml` is generated from `vars/shared_vars.base.yaml` and a profile. The
-  script sets `secrets_prefix` to what your old manifests used (read from `secrets/connector.yaml`):
-  `""` for `CEADS-related` and the old `develop` (`connector-secret`, ...), `<application>-` for
-  `SAGE-related` (`edc-connector-connector-secret`, ...). Your Secrets keep their names and nothing
+- `vars/shared_vars.yaml` is generated from `vars/shared_vars.base.yaml` and a profile, and
+  `vars/secrets.yaml` from `vars/secrets.yaml.example`. `secrets_prefix` keeps the value of your old
+  `vars/shared_vars.yaml`; a layout without it gets what its manifests used (read from
+  `secrets/connector.yaml`): `""` for `CEADS-related` and the old `develop` (`connector-secret`, ...),
+  `<application>-` for `SAGE-related` (`edc-connector-connector-secret`, ...). Your Secrets keep their names and nothing
   is renamed or duplicated; with `CLUSTER=true` the script checks the real names in the namespace
   and blocks if they do not match. A new deployment uses `<application>-` names.
 - `image_tag` and `keycloak_image` come from the profile (or `IMAGE_TAG=`); pin `v0.11.0`.
@@ -83,12 +84,26 @@ What changes for you:
 
 Steps:
 
-1. Keep your old instruction directory. Check out this version into **another** directory (in
-   place `vars/secrets.yaml` would be both your values and the template; the script refuses it).
+1. Update this directory to the new version (`git pull`); the upgrade then works in place, and the
+   files it replaces are saved in `upgrade-backup-<time>/`. You can also check the new version out
+   into another directory and pass the old one as `OLD=/path/to/old/kubernetes`.
+
+   Up to v0.14.2 `vars/secrets.yaml` was a file of the repository, so in a directory made with
+   those versions `git pull` stops on it ("Your local changes ... would be overwritten"). Check the
+   new version out into another directory and pass `OLD=` (recommended, the old directory stays as
+   it is), or move the file aside for the pull:
+
+   ```bash
+   mv vars/secrets.yaml vars/secrets.yaml.mine && git checkout vars/secrets.yaml
+   git pull && mv vars/secrets.yaml.mine vars/secrets.yaml
+   ```
+
+   Not `git stash`: `git stash pop` follows the rename and writes your values into the tracked
+   `vars/secrets.yaml.example`. `make upgrade` notices it and prints how to move them back.
 2. Check what would happen. Nothing is changed and the cluster is not contacted:
 
    ```bash
-   make upgrade OLD=/path/to/old/kubernetes DRY_RUN=true
+   make upgrade DRY_RUN=true
    ```
 
    Without `PROFILE` the upgrade keeps the profile the deployment was made from: the one
@@ -105,7 +120,7 @@ Steps:
 3. Upgrade:
 
    ```bash
-   make upgrade OLD=/path/to/old/kubernetes IMAGE_TAG=v0.11.0 CLUSTER=true
+   make upgrade IMAGE_TAG=v0.11.0 CLUSTER=true
    ```
 
    It asks before it deploys. It writes the new vars (previous ones are saved in
@@ -116,16 +131,20 @@ Steps:
    `BACKUP=true` first dumps the connector, Keycloak and Identity Hub databases to `./backup`.
 4. Read `upgrade-report.md`. Secrets that are new and had no old value are created by
    `make generate-secrets` (for a database password of an existing volume set the existing value
-   instead).
+   instead). Keys only your old files had are listed in `vars/old-only.txt` and are not used.
+5. Once the new version works, `make upgrade-cleanup` removes `upgrade-backup-*/`,
+   `upgrade-report.md` and `vars/old-only.txt`. The database dumps in `./backup` stay unless you
+   add `DUMPS=true`.
 
 Back up before you start: `BACKUP=true` does the database dumps; by hand it is
 `kubectl -n <namespace> exec <db pod> -- sh -c 'pg_dump -U $POSTGRESQL_USERNAME $POSTGRESQL_DATABASE'`.
 Keep a copy of `secrets/vault.secrets` and of the Vault unseal keys; the Vault data lives in its
 PVC (snapshot it with your storage tooling).
 
-Rollback: the old directory is untouched and the Secret names did not change: run `make deploy` in
-the old directory (it applies the old manifests and the old image tags), or
-`kubectl -n <namespace> rollout undo deploy/<name>` for one Deployment.
+Rollback: the Secret names did not change. In place: `git checkout <your old version>`, copy the
+files from `upgrade-backup-<time>/` back and run `make deploy`. With `OLD=` the old directory is
+untouched: run `make deploy` there (it applies the old manifests and the old image tags). For one
+Deployment `kubectl -n <namespace> rollout undo deploy/<name>` is enough.
 
 Deployments that were not made from this instruction: change the image names and tags to
 `psncedcmvds/<image>:v0.11.0` (Keycloak: `identity-provider`), add the new settings, keep your
@@ -136,12 +155,12 @@ Secrets as they are and roll the Deployments.
 If you already have an EDC v0.14.0 connector deployed, using the updated instruction do the
 following steps:
 
-1. `make init PROFILE=<name>` - creates `vars/shared_vars.yaml` from a profile if it is missing
-   (see [Profiles](#profiles))
+1. `make init PROFILE=<name>` - creates `vars/shared_vars.yaml` from a profile and
+   `vars/secrets.yaml` from `vars/secrets.yaml.example` if they are missing (see [Profiles](#profiles))
 2. Fill in settings in `vars/shared_vars.yaml`.
 3. Check `image_tag` in `vars/shared_vars.yaml`: a file carried over from
    0.14.0 still names the old tag. Use `latest` (or a version tag, see [Version](#version)).
-4. Fill secret values in [vars/secrets.yaml](vars/secrets.yaml) (grouped by service) with the
+4. Fill secret values in `vars/secrets.yaml` (grouped by service) with the
    values of your running deployment - Keycloak and Vault keep their data, so their
    passwords must not change. `make generate-secrets` then fills only what this version
    added and is still `change-me-...`.
@@ -264,14 +283,15 @@ kubectl -n "$NS" get secret dockerhub-creds
 
 ## Typical flow
 
-1. `make init PROFILE=<name>` - creates `vars/shared_vars.yaml` from a profile if it is missing
-   (see [Profiles](#profiles))
+1. `make init PROFILE=<name>` - creates `vars/shared_vars.yaml` from a profile and
+   `vars/secrets.yaml` from [vars/secrets.yaml.example](vars/secrets.yaml.example) if they are
+   missing (see [Profiles](#profiles))
 2. Fill in settings in `vars/shared_vars.yaml`: `k8s_namespace`,
    `connector_id` and the `hosts` section. The data space values come from the profile, see
    [Provided by the dataspace](#provided-by-the-dataspace). With the `sage` profile also your
    iSHARE party (`ishare_client_id`, `ishare_pr_iss`).
 3. Decide which optional sections are needed for the participant.
-4. `make generate-secrets` - fills every `change-me-...` in [vars/secrets.yaml](vars/secrets.yaml);
+4. `make generate-secrets` - fills every `change-me-...` in `vars/secrets.yaml`;
    then set `dsh_api_key` by hand if your data space hub requires one. See [Secrets](#secrets).
 5. `make deploy-env` - renderes `.env` files from `vars/` catalog to allow automatic scripts run later
 6. `make deploy-vault` - step to create vault for the first time. You can skip 6 and 7 if vault is already up & running 
@@ -598,7 +618,7 @@ that up in realm `Organizations`:
 | user profile attributes `participant_context_id`, `edc_role` | Keycloak 26 silently drops undeclared attributes |
 | mappers on `data-space-users`: `participant_context_id`, `edc_role` and `edc_role` → `role` | the dashboard reads `participant_context_id` and `edc_role`; the connector reads `role` and fails with a 500 without it |
 | default client scopes `management-api:read`, `management-api:write` on `data-space-users` | the dashboard requests them at sign-in, and the connector refuses `v5beta` calls without them |
-| the dashboard sign-in (`keycloak.dashboard_user` in [vars/secrets.yaml](vars/secrets.yaml)) as **provisioner** of the seed context | it administers the connector; `make register-virtual-participant` signs in with it |
+| the dashboard sign-in (`keycloak.dashboard_user` in `vars/secrets.yaml`) as **provisioner** of the seed context | it administers the connector; `make register-virtual-participant` signs in with it |
 
 Run `make configure-keycloak CREATE_DASHBOARD_USER=true` before adding tenants, and again after
 switching an existing deployment to virtual mode. On a deployment whose Keycloak is already in use, `make
@@ -669,7 +689,8 @@ see [profiles/sage/kubernetes.md](../profiles/sage/kubernetes.md). `default` and
 ## Secrets
 
 See [secrets/README.md](secrets/README.md) for detailed examples and templates. Secret values
-are maintained centrally in [vars/secrets.yaml](vars/secrets.yaml) and referenced from secret
+are maintained centrally in `vars/secrets.yaml` (created by `make init` from
+[vars/secrets.yaml.example](vars/secrets.yaml.example), not part of the repository) and referenced from secret
 manifests with `{{ secrets.<service>.<key> }}`. Services that share components must carry
 matching credentials (for example the database user in both the database and the connector
 secret); if they diverge, the section deploys but does not work.

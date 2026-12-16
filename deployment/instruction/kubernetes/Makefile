@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: upgrade help init shared-vars check-vars generate-secrets check-env check-shared-scripts bundle-shared-scripts deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-management-claims configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
+.PHONY: upgrade upgrade-cleanup help init shared-vars check-vars generate-secrets check-env check-shared-scripts bundle-shared-scripts deploy-env deploy deploy-vault deploy-all deploy-all-with-init-vault init-vault unseal-vault sync-vault python-venv python-deps configure-participant ensure-connector configure-management-claims configure-keycloak render-dataspace-config init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 bootstrap-all
 
 ANSIBLE_PLAYBOOK ?= ansible-playbook
 ANSIBLE_ARGS ?=
@@ -15,6 +15,7 @@ REMOVE ?= false
 CONFIRM ?=
 OLD ?=
 BACKUP ?=
+DUMPS ?=
 YES ?=
 OFFLINE ?=
 OLD_PROJECT ?=
@@ -74,7 +75,14 @@ help: ## Show available targets
 	@echo 'Targets:'
 	@grep -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
-init: shared-vars ## Create vars/shared_vars.yaml from a profile (PROFILE=default|ceads|sage); next: fill it in, make generate-secrets, make deploy-env
+init: shared-vars ## Create vars/shared_vars.yaml from a profile (PROFILE=default|ceads|sage) and vars/secrets.yaml; next: fill them in, make generate-secrets, make deploy-env
+	@if [ -f vars/secrets.yaml ]; then \
+		echo "✓ vars/secrets.yaml already exists"; \
+	else \
+		cp vars/secrets.yaml.example vars/secrets.yaml; \
+		chmod 600 vars/secrets.yaml; \
+		echo "✓ Created vars/secrets.yaml from vars/secrets.yaml.example"; \
+	fi
 
 shared-vars: ## Create vars/shared_vars.yaml from shared_vars.base.yaml + a profile (FORCE=true replaces an existing file)
 	@profile="$(or $(PROFILE),default)"; \
@@ -94,13 +102,15 @@ shared-vars: ## Create vars/shared_vars.yaml from shared_vars.base.yaml + a prof
 		echo "✓ Created vars/shared_vars.yaml from shared_vars.base.yaml and profile '$$profile'"; \
 	fi
 
-check-vars: ## Ensure vars/shared_vars.yaml exists
-	@if [ ! -f vars/shared_vars.yaml ]; then \
-		echo "Missing vars/shared_vars.yaml. Run 'make init PROFILE=<default|ceads|sage>' first."; \
-		exit 1; \
-	fi
+check-vars: ## Ensure vars/shared_vars.yaml and vars/secrets.yaml exist
+	@for f in vars/shared_vars.yaml vars/secrets.yaml; do \
+		if [ ! -f $$f ]; then \
+			echo "Missing $$f. Run 'make init PROFILE=<default|ceads|sage>' first."; \
+			exit 1; \
+		fi; \
+	done
 
-generate-secrets: check-shared-scripts ## Fill every "change-me-..." in vars/secrets.yaml (values already set are kept)
+generate-secrets: check-shared-scripts check-vars ## Fill every "change-me-..." in vars/secrets.yaml (values already set are kept)
 	@bash $(SHARED_SCRIPTS_DIR)/generate-secrets vars/secrets.yaml
 
 deploy-env: check-shared-scripts check-vars ## Render environment files from vars/*.yaml
@@ -254,10 +264,14 @@ upload-ishare-identity: check-env check-shared-scripts ## Validate this runtime'
 	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
 	bash $(SHARED_SCRIPTS_DIR)/upload-ishare-identity $$args
 
-upgrade: check-shared-scripts ## Upgrade a deployment made with an older instruction (OLD=<its directory>; PROFILE=<name> to change the profile; DRY_RUN=true only checks; CLUSTER=true also reads the running deployment)
-	@test -n "$(OLD)" || { echo "❌ Pass the old instruction directory: make upgrade OLD=<path> DRY_RUN=true (kubernetes is not upgraded in place)"; exit 1; }
-	@python3 $(SHARED_SCRIPTS_DIR)/upgrade-deployment kubernetes --old "$(OLD)" $(if $(PROFILE),--profile "$(PROFILE)") --profiles-dir "$(PROFILES_DIR)" \
+upgrade: check-shared-scripts ## Upgrade this deployment, or OLD=<directory> made with an older instruction, to this version (PROFILE=<name> to change the profile; DRY_RUN=true only checks; CLUSTER=true also reads the running deployment; BACKUP=true dumps the databases first)
+	@python3 $(SHARED_SCRIPTS_DIR)/upgrade-deployment kubernetes --old "$(or $(OLD),.)" $(if $(PROFILE),--profile "$(PROFILE)") --profiles-dir "$(PROFILES_DIR)" \
 		$(if $(IMAGE_TAG),--image-tag "$(IMAGE_TAG)") $(if $(filter true,$(DRY_RUN_REQUESTED)),--dry-run) $(if $(filter true,$(YES)),--yes) $(if $(filter true,$(OFFLINE)),--offline) $(if $(filter true,$(BACKUP)),--backup) $(if $(filter true,$(CLUSTER)),--cluster) $(if $(KUBECONFIG_PATH),--kubeconfig "$(KUBECONFIG_PATH)")
+
+upgrade-cleanup: ## Remove what make upgrade left behind: upgrade-backup-*/, upgrade-report.md, vars/old-only.txt (DUMPS=true also the database dumps in backup/)
+	@for p in upgrade-backup-*/ upgrade-report.md vars/old-only.txt $(if $(filter true,$(DUMPS)),backup/); do \
+		if [ -e "$$p" ]; then rm -rf "$$p" && echo "✓ Removed $$p"; fi; \
+	done
 
 migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0 (DESTRUCTIVE; DRY_RUN=true to preview)
 	@args=""; \
