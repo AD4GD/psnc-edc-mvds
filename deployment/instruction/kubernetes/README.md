@@ -53,10 +53,10 @@ to pin one.
 
 #### Upgrading a deployment made with an older instruction
 
-For a deployment made from the `SAGE-related` or `CEADS-related` instruction, or from the
-`develop` instruction before the profiles (images tagged `sage-latest`, `ceads-latest`,
-`main-latest`). All data spaces now run one image set (`vX.Y.Z` and `latest`) and differ only in
-profile. Your values, Secrets, Vault, databases and Keycloak data stay: the script reads your old
+For a deployment made with an earlier version of this instruction, and for one made from the
+`SAGE-related` or `CEADS-related` instruction or from the `develop` instruction before the profiles
+(images tagged `sage-latest`, `ceads-latest`, `main-latest`). All data spaces now run one image
+set (`vX.Y.Z` and `latest`) and differ only in profile. Your values, Secrets, Vault, databases and Keycloak data stay: the script reads your old
 `vars/shared_vars.yaml`, `vars/secrets.yaml` and `secrets/vault.secrets`, builds the new ones from
 the new templates with your values, and re-applies the manifests to the same namespace. Connector
 nodes use the plain `identity-provider` Keycloak image in every profile.
@@ -88,8 +88,14 @@ Steps:
 2. Check what would happen. Nothing is changed and the cluster is not contacted:
 
    ```bash
-   make upgrade OLD=/path/to/old/kubernetes PROFILE=<sage|ceads|default> DRY_RUN=true
+   make upgrade OLD=/path/to/old/kubernetes DRY_RUN=true
    ```
+
+   Without `PROFILE` the upgrade keeps the profile the deployment was made from: the one
+   `make init` recorded (`deployment_profile` in `vars/shared_vars.yaml`) or, for a deployment
+   made before that, the profile with the same `issuer_did`. If neither matches, it uses `default`
+   and says so in the report. `PROFILE=<name>` picks another profile, and the report shows the
+   change.
 
    Add `CLUSTER=true` (and `KUBECONFIG_PATH=<file>`, default is `kubeconfig_path` from your vars)
    to also compare with the running namespace: Secrets, PVCs and the images running now. The report
@@ -99,7 +105,7 @@ Steps:
 3. Upgrade:
 
    ```bash
-   make upgrade OLD=/path/to/old/kubernetes PROFILE=<sage|ceads|default> IMAGE_TAG=v0.11.0 CLUSTER=true
+   make upgrade OLD=/path/to/old/kubernetes IMAGE_TAG=v0.11.0 CLUSTER=true
    ```
 
    It asks before it deploys. It writes the new vars (previous ones are saved in

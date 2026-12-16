@@ -254,9 +254,9 @@ upload-ishare-identity: check-env check-shared-scripts ## Validate this runtime'
 	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
 	bash $(SHARED_SCRIPTS_DIR)/upload-ishare-identity $$args
 
-upgrade: check-shared-scripts ## Upgrade a deployment made with an older instruction (OLD=<its directory> PROFILE=<name>; DRY_RUN=true only checks; CLUSTER=true also reads the running deployment)
-	@test -n "$(OLD)" || { echo "❌ Pass the old instruction directory: make upgrade OLD=<path> PROFILE=<default|ceads|sage> DRY_RUN=true"; exit 1; }
-	@python3 $(SHARED_SCRIPTS_DIR)/upgrade-deployment kubernetes --old "$(OLD)" --profile "$(or $(PROFILE),default)" --profiles-dir "$(PROFILES_DIR)" \
+upgrade: check-shared-scripts ## Upgrade a deployment made with an older instruction (OLD=<its directory>; PROFILE=<name> to change the profile; DRY_RUN=true only checks; CLUSTER=true also reads the running deployment)
+	@test -n "$(OLD)" || { echo "❌ Pass the old instruction directory: make upgrade OLD=<path> DRY_RUN=true (kubernetes is not upgraded in place)"; exit 1; }
+	@python3 $(SHARED_SCRIPTS_DIR)/upgrade-deployment kubernetes --old "$(OLD)" $(if $(PROFILE),--profile "$(PROFILE)") --profiles-dir "$(PROFILES_DIR)" \
 		$(if $(IMAGE_TAG),--image-tag "$(IMAGE_TAG)") $(if $(filter true,$(DRY_RUN_REQUESTED)),--dry-run) $(if $(filter true,$(YES)),--yes) $(if $(filter true,$(OFFLINE)),--offline) $(if $(filter true,$(BACKUP)),--backup) $(if $(filter true,$(CLUSTER)),--cluster) $(if $(KUBECONFIG_PATH),--kubeconfig "$(KUBECONFIG_PATH)")
 
 migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0 (DESTRUCTIVE; DRY_RUN=true to preview)

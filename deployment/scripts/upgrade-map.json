@@ -11,7 +11,8 @@
     ],
     "forced": [
       "IMAGE_TAG",
-      "KEYCLOAK_IMAGE_NAME"
+      "KEYCLOAK_IMAGE_NAME",
+      "DEPLOYMENT_PROFILE"
     ],
     "dropped": [
       "COMMON_DB_PASSWORD",
@@ -36,7 +37,8 @@
     "forced": [
       "image_tag",
       "keycloak_image",
-      "secrets_prefix"
+      "secrets_prefix",
+      "deployment_profile"
     ],
     "dropped": [
       "expose_with",

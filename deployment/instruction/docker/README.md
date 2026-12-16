@@ -119,21 +119,28 @@ Two important notes:
 
 #### Upgrading a deployment made with an older instruction
 
-For a deployment made from the `SAGE-related` or `CEADS-related` instruction, or from the
-`develop` instruction before the profiles (images tagged `sage-latest`, `ceads-latest`,
-`main-latest`). All data spaces now run one image set (`vX.Y.Z` and `latest`) and differ only in
-profile. Your values, secrets, Vault, databases and Keycloak data stay: the upgrade reads your
-old directory, builds the new `.env` and `secrets/*.env` from the new templates with your values,
+For a deployment made with an earlier version of this instruction, and for one made from the
+`SAGE-related` or `CEADS-related` instruction or from the `develop` instruction before the profiles
+(images tagged `sage-latest`, `ceads-latest`, `main-latest`). All data spaces now run one image
+set (`vX.Y.Z` and `latest`) and differ only in profile. Your values, secrets, Vault, databases and
+Keycloak data stay: the upgrade reads your old files, builds the new `.env` and `secrets/*.env` from the new templates with your values,
 and recreates the containers on the same volumes. Connector nodes use the plain
 `identity-provider` Keycloak image in every profile.
 
-1. Keep your old instruction directory as it is. Check out this version into another directory
-   (in place also works for docker, but then the old files are overwritten, with a backup).
+1. Update this directory to the new version (`git pull`, or unpack the new release over it); the
+   upgrade then works in place, and the files it replaces are saved in `upgrade-backup-<time>/`.
+   You can also check the new version out into another directory and pass the old one as
+   `OLD=/path/to/old/docker`.
 2. Check what would happen. Nothing is changed:
 
    ```bash
-   make upgrade OLD=/path/to/old/docker PROFILE=<sage|ceads|default> DRY_RUN=true
+   make upgrade DRY_RUN=true
    ```
+
+   Without `PROFILE` the upgrade keeps the profile the deployment was made from: the one
+   `make init` recorded (`DEPLOYMENT_PROFILE` in `.env`) or, for a deployment made before that,
+   the profile with the same `ISSUER_DID`. If neither matches, it uses `default` and says so in
+   the report. `PROFILE=<name>` picks another profile, and the report shows the change.
 
    The report names the layout it recognised, every value it keeps, forces or finds new, values
    that exist only in your old files (custom edits), whether the volumes of the old stack exist,
@@ -143,7 +150,7 @@ and recreates the containers on the same volumes. Connector nodes use the plain
 3. Upgrade:
 
    ```bash
-   make upgrade OLD=/path/to/old/docker PROFILE=<sage|ceads|default> IMAGE_TAG=v0.11.0 BACKUP=true
+   make upgrade IMAGE_TAG=v0.11.0 BACKUP=true
    ```
 
    It asks before it deploys. `BACKUP=true` first dumps the three databases to `./backup`. Then it

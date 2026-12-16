@@ -1,4 +1,6 @@
+import contextlib
 import importlib.machinery
+import io
 import importlib.util
 import shutil
 import tempfile
@@ -225,6 +227,90 @@ class VariantDetection(unittest.TestCase):
         for variant, expected in (("sage-related", "SAGE-related"), ("ceads-related", "CEADS-related"), ("develop", "develop")):
             with self.subTest(variant):
                 self.assertIn(expected, k8s_plan(variant, "ceads").report.variant)
+
+
+def docker_init(directory, profile, drop=(), issuer=None):
+    """The .env that "make init PROFILE=<profile>" writes, without the keys in drop."""
+    lines = ((DOCKER_DIR / ".env.example").read_text() + (PROFILES / profile / "profile.env").read_text()).splitlines()
+    if issuer:
+        lines.append(f"ISSUER_DID={issuer}")
+    (directory / ".env").write_text("\n".join(l for l in lines if l.split("=")[0] not in drop) + "\n")
+    (directory / "secrets").mkdir(exist_ok=True)
+    for name in ("values", "vault"):
+        shutil.copy(DOCKER_DIR / f"secrets/{name}.env.example", directory / f"secrets/{name}.env")
+
+
+def k8s_init(directory, profile, drop=(), issuer=None):
+    lines = ((K8S_DIR / "vars/shared_vars.base.yaml").read_text() + (PROFILES / profile / "shared_vars.yaml").read_text()).splitlines()
+    if issuer:
+        lines = [f'issuer_did: "{issuer}"' if l.startswith("issuer_did:") else l for l in lines]
+    (directory / "vars").mkdir(exist_ok=True)
+    (directory / "vars/shared_vars.yaml").write_text("\n".join(l for l in lines if l.split(":")[0] not in drop) + "\n")
+    shutil.copy(K8S_DIR / "vars/secrets.yaml", directory / "vars/secrets.yaml")
+
+
+@unittest.skipUnless(DOCKER_DIR.is_dir(), "needs the repository layout")
+class ProfileSelection(unittest.TestCase):
+    def plans(self, profile, requested=None, drop=(), issuer=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp)
+            docker_init(old, profile, drop, issuer)
+            k8s_init(old, profile, drop, issuer)
+            return (ud.plan_docker(old, DOCKER_DIR, PROFILES, requested, None, MAPPING),
+                    ud.plan_kubernetes(old, K8S_DIR, PROFILES, requested, None, MAPPING))
+
+    def test_recorded_profile_is_used(self):
+        for profile in ("default", "ceads", "sage"):
+            for plan in self.plans(profile):
+                with self.subTest(profile):
+                    self.assertEqual(plan.profile, profile)
+                    self.assertIn(f"profile: {profile} (recorded in the old files)", plan.report.notes)
+
+    def test_profile_is_recognised_by_issuer_did(self):
+        for profile in ("ceads", "sage"):
+            for plan in self.plans(profile, drop=("DEPLOYMENT_PROFILE", "deployment_profile")):
+                with self.subTest(profile):
+                    self.assertEqual(plan.profile, profile)
+                    self.assertIn(f"profile: {profile} (recognised by its issuer DID)", plan.report.notes)
+
+    def test_unknown_issuer_falls_back_to_default_with_a_warning(self):
+        for issuer in (None, "did:web:data-space-hub.other.example"):
+            for plan in self.plans("default", drop=("DEPLOYMENT_PROFILE", "deployment_profile"), issuer=issuer):
+                with self.subTest(issuer):
+                    self.assertEqual(plan.profile, "default")
+                    self.assertTrue(any("cannot tell which profile" in w for w in plan.report.warnings))
+
+    def test_explicit_profile_overrides_and_is_reported(self):
+        docker, k8s = self.plans("ceads", requested="sage")
+        self.assertIn("profile changed: ceads -> sage", docker.report.warnings)
+        self.assertIn("profile changed: ceads -> sage", k8s.report.warnings)
+        self.assertEqual(ud.unquote(ud.parse_env(docker.files[".env"])["DEPLOYMENT_PROFILE"]), "sage")
+        self.assertIn('deployment_profile: "sage"', k8s.files["vars/shared_vars.yaml"])
+
+    def test_old_deployment_without_recorded_profile_gets_it(self):
+        docker, k8s = self.plans("sage", drop=("DEPLOYMENT_PROFILE", "deployment_profile"))
+        self.assertEqual(ud.unquote(ud.parse_env(docker.files[".env"])["DEPLOYMENT_PROFILE"]), "sage")
+        self.assertIn('deployment_profile: "sage"', k8s.files["vars/shared_vars.yaml"])
+
+    def test_docker_upgrades_in_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path(tmp)
+            for name in (".env.example", "secrets/values.env.example", "secrets/vault.env.example"):
+                (here / name).parent.mkdir(exist_ok=True)
+                shutil.copy(DOCKER_DIR / name, here / name)
+            docker_init(here, "ceads")
+            before = (here / ".env").read_text()
+            plan = ud.plan_docker(here, here, PROFILES, None, None, MAPPING)
+            self.assertEqual(plan.profile, "ceads")
+            self.assertEqual((here / ".env").read_text(), before)
+            self.assertFalse(plan.report.only_in_old)
+
+    def test_kubernetes_refuses_in_place_and_says_what_to_do(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            k8s_init(Path(tmp), "ceads")
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(ud.main(["kubernetes", "--old", tmp, "--new", tmp, "--profiles-dir", str(PROFILES)]), 2)
+            self.assertIn("OLD=<this directory>", err.getvalue())
 
 
 class YamlOverlay(unittest.TestCase):
