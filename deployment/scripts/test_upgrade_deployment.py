@@ -201,6 +201,18 @@ class KubernetesUpgrade(unittest.TestCase):
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_secrets_prefix_of_a_deployment_with_profiles_is_kept(self):
+        for prefix in ("", "{{ application }}-"):
+            with self.subTest(prefix), tempfile.TemporaryDirectory() as tmp:
+                old = Path(tmp)
+                k8s_init(old, "ceads")
+                shared = old / "vars/shared_vars.yaml"
+                shared.write_text(shared.read_text().replace('secrets_prefix: "{{ application }}-"', f'secrets_prefix: "{prefix}"'))
+                (old / "secrets").mkdir()
+                shutil.copy(K8S_DIR / "secrets/connector.yaml", old / "secrets/connector.yaml")
+                plan = ud.plan_kubernetes(old, K8S_DIR, PROFILES, None, None, MAPPING)
+                self.assertIn(f'secrets_prefix: "{prefix}"', plan.files["vars/shared_vars.yaml"])
+
     def test_in_place_is_refused(self):
         code = ud.main(["kubernetes", "--old", str(K8S_DIR), "--new", str(K8S_DIR), "--profile", "sage", "--dry-run"])
         self.assertEqual(code, 2)

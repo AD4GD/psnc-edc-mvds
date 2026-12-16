@@ -474,8 +474,9 @@ def overlay_yaml(new_items, old_index, renames, forced_paths, sets, obsolete, re
             continue
         source = dotted if dotted in old_index and entry_value_usable(old_index[dotted]) else None
         if source is None:
+            # A "{{ ... }}" at the old path is the current layout pointing back at this key, not a value to carry over.
             source = next((candidate for candidate in renames.get(dotted, [])
-                           if candidate in old_index and entry_value_usable(old_index[candidate])), None)
+                           if candidate in old_index and entry_value_usable(old_index[candidate]) and "{{" not in old_index[candidate].head), None)
         if source is None:
             out.append(item.line)
             out.extend(item.rest)
@@ -557,11 +558,14 @@ def plan_kubernetes(old_dir, new_dir, profile_dir, profile, image_tag, mapping):
         old_index.update(dict(flatten(parse_yaml(text.splitlines()))))
 
     sets = dict(k8s_map.get("set", {}))
-    prefix = detect_secrets_prefix(old_dir)
-    if prefix is None:
-        report.warnings.append("cannot tell how the old Secrets were named (no secrets/connector.yaml): secrets_prefix is set to \"\"; check the Secret names in the cluster")
-        prefix = ""
-    sets["secrets_prefix"] = f'"{prefix}"'
+    if "secrets_prefix" in old_index:
+        sets["secrets_prefix"] = old_index["secrets_prefix"].head
+    else:
+        prefix = detect_secrets_prefix(old_dir)
+        if prefix is None:
+            report.warnings.append("cannot tell how the old Secrets were named (no secrets/connector.yaml): secrets_prefix is set to \"\"; check the Secret names in the cluster")
+            prefix = ""
+        sets["secrets_prefix"] = f'"{prefix}"'
     if (Path(old_dir) / "templates/dashboard/dashboard-route.yaml.j2").is_file() or "route_ip_whitelist" in old_index:
         report.warnings.append("the old deployment published OpenShift Routes; this instruction creates Ingresses only. The Routes stay and claim the same hosts and paths: delete them once the Ingresses are in place (kubernetes README, Publishing the services). A route_ip_whitelist moves to ingress_annotations")
     if image_tag:
@@ -582,7 +586,7 @@ def plan_kubernetes(old_dir, new_dir, profile_dir, profile, image_tag, mapping):
         report.kept.append("secrets/vault.secrets (copied as is)")
     else:
         report.warnings.append("the old directory has no secrets/vault.secrets: the Vault tokens cannot be carried over, run make init-vault only if Vault is NOT initialized yet")
-    report.notes.append(f"secrets_prefix is set to \"{prefix}\" like the old manifests: the existing Secret names stay in use and nothing is renamed")
+    report.notes.append(f"secrets_prefix is set to {sets['secrets_prefix']} like the old deployment: the existing Secret names stay in use and nothing is renamed")
     return plan
 
 
@@ -979,7 +983,7 @@ ROLLBACK_DOCKER = """Rollback:
   - never run `make clean` / `docker compose down -v`: it deletes the volumes."""
 
 ROLLBACK_K8S = """Rollback:
-  - the old directory {old} is untouched and the Secrets keep their names (secrets_prefix is "").
+  - the old directory {old} is untouched and the Secrets keep their names.
   - go back to the previous images: run `make deploy` in the old directory (it applies the old manifests and image tags),
     or `kubectl -n <namespace> rollout undo deploy/<name>` for a single deployment."""
 
