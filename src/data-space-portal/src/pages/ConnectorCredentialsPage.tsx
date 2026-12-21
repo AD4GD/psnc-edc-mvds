@@ -65,7 +65,8 @@ export function ConnectorCredentialsPage() {
   const [orderError, setOrderError] = useState("");
   const [results, setResults] = useState<Record<string, Result>>({});
   const [expanded, setExpanded] = useState<Set<ManagedCredentialType>>(new Set());
-  const [confirmDelete, setConfirmDelete] = useState("");
+  const [showKey, setShowKey] = useState(false);
+  const [toDelete, setToDelete] = useState<{ row: CredentialRow; inUse: boolean } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const mounted = useRef(true);
@@ -119,33 +120,26 @@ export function ConnectorCredentialsPage() {
       return next;
     });
 
-  const deleteCredential = async (resourceId: string) => {
+  const deleteCredential = async () => {
+    if (!toDelete?.row.resource_id) return;
     setDeleting(true);
     setDeleteError("");
     try {
-      await api.deleteConnectorCredential(connectorId, hubAccess(), resourceId);
-      setConfirmDelete("");
+      await api.deleteConnectorCredential(connectorId, hubAccess(), toDelete.row.resource_id);
+      setToDelete(null);
       await loadState();
     } catch (err) {
+      setToDelete(null);
       setDeleteError(messageOf(err, "Could not delete the credential"));
     } finally {
       setDeleting(false);
     }
   };
 
-  const deleteCell = (row: CredentialRow, inUse: boolean) => {
-    if (!row.resource_id) return null;
-    if (confirmDelete !== row.resource_id) {
-      return <button className="btn btn-secondary" onClick={() => setConfirmDelete(row.resource_id ?? "")} disabled={deleting}>Delete</button>;
-    }
-    return (
-      <span>
-        <span style={{ fontSize: "12px", marginRight: "6px" }}>{inUse ? "This is the credential in use. Delete it?" : "Delete this credential?"}</span>
-        <button className="btn btn-danger" onClick={() => deleteCredential(row.resource_id ?? "")} disabled={deleting}>Delete</button>{" "}
-        <button className="btn btn-secondary" onClick={() => setConfirmDelete("")} disabled={deleting}>Cancel</button>
-      </span>
-    );
-  };
+  const deleteCell = (row: CredentialRow, inUse: boolean) =>
+    row.resource_id ? (
+      <button className="btn btn-secondary" onClick={() => setToDelete({ row, inUse })} disabled={deleting}>Delete</button>
+    ) : null;
 
   const openPicker = () => {
     setSelected(new Set((state?.credentials ?? []).filter(needsAttention).map((r) => r.type)));
@@ -259,13 +253,18 @@ export function ConnectorCredentialsPage() {
             </div>
             <div className="form-field">
               <label>API Key</label>
-              <input type="password" autoComplete="off" value={access.key} placeholder="super-user API key"
-                onChange={(e) => setAccess((p) => ({ ...p, key: e.target.value }))} />
+              <div style={{ display: "flex", gap: "8px" }}>
+                <input type={showKey ? "text" : "password"} autoComplete="off" value={access.key} placeholder="super-user API key" style={{ flex: 1 }}
+                  onChange={(e) => setAccess((p) => ({ ...p, key: e.target.value }))} />
+                <button type="button" className="btn btn-secondary" onClick={() => setShowKey((v) => !v)}>{showKey ? "Hide" : "Show"}</button>
+              </div>
             </div>
           </div>
-          <button className="btn btn-primary" onClick={loadState} disabled={loading || !canAccess}>
-            {loading ? "Checking..." : state ? "Refresh" : "Check credentials"}
-          </button>
+          {!state && (
+            <button className="btn btn-primary" onClick={loadState} disabled={loading || !canAccess}>
+              {loading ? "Checking..." : "Check credentials"}
+            </button>
+          )}
         </div>
       )}
 
@@ -276,9 +275,7 @@ export function ConnectorCredentialsPage() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
             <h3 style={{ margin: 0 }}>Credentials in the Identity Hub</h3>
             <div style={{ display: "flex", gap: "8px" }}>
-              {connector.is_virtual && (
-                <button className="btn btn-secondary" onClick={loadState} disabled={loading}>Refresh</button>
-              )}
+              <button className="btn btn-secondary" onClick={loadState} disabled={loading}>{loading ? "Refreshing..." : "Refresh"}</button>
               <button className="btn btn-primary" onClick={openPicker} disabled={ordering}>Request</button>
             </div>
           </div>
@@ -364,6 +361,27 @@ export function ConnectorCredentialsPage() {
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {toDelete && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <h3>Delete credential</h3>
+            <p><strong>{toDelete.row.type}</strong></p>
+            <p className="text-muted" style={{ fontSize: "13px" }}>
+              Issued {formatDateTime(toDelete.row.issued_at)}, valid until {formatDate(toDelete.row.expires_at)},{" "}
+              <span className={`badge ${STATE_BADGE[toDelete.row.state]}`}>{toDelete.row.state.replace("_", " ")}</span>
+            </p>
+            {toDelete.inUse && (
+              <div className="error-banner">This is the credential in use: without it the connector has none of this type until a new one is issued.</div>
+            )}
+            <p className="text-muted" style={{ fontSize: "13px" }}>It is removed from the Identity Hub only; the issuer's revocation list is not changed.</p>
+            <div className="modal-actions">
+              <button className="btn btn-danger" onClick={deleteCredential} disabled={deleting}>{deleting ? "Deleting..." : "Delete"}</button>
+              <button className="btn btn-secondary" onClick={() => setToDelete(null)} disabled={deleting}>Cancel</button>
+            </div>
+          </div>
         </div>
       )}
 
