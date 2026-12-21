@@ -1,0 +1,345 @@
+import { useState, useEffect, useCallback, useRef } from "react";
+import { Link, useParams } from "react-router-dom";
+import {
+  useApi,
+  type Connector,
+  type ConnectorCredentialsState,
+  type CredentialOrder,
+  type CredentialRow,
+  type ManagedCredentialType,
+} from "../api/apiClient";
+
+const ISHARE_TYPES: ManagedCredentialType[] = ["TrustedParticipantCredential", "PartyIdCredential", "FrameworkComplianceCredential"];
+const DATA_PROCESSOR: ManagedCredentialType = "DataProcessorCredential";
+const REGIONS = ["eu", "us", "apac"];
+const PURPOSES = ["research", "commercial", "education"];
+const POLL_MS = 3000;
+const WAIT_MS = 30000;
+
+const STATE_BADGE: Record<CredentialRow["state"], string> = {
+  valid: "badge-approved",
+  missing: "badge-requested",
+  expired: "badge-requested",
+  revoked: "badge-rejected",
+  suspended: "badge-rejected",
+  not_stored: "badge-rejected",
+};
+
+type Result = CredentialOrder & { waiting?: boolean; timedOut?: boolean };
+
+function formatDate(iso?: string): string {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
+}
+
+function describeError(error: unknown): string {
+  return typeof error === "string" ? error : JSON.stringify(error);
+}
+
+const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
+
+const needsAttention = (row: CredentialRow) => row.state !== "valid";
+
+export function ConnectorCredentialsPage() {
+  const { connectorId = "" } = useParams();
+  const api = useApi();
+  const [connector, setConnector] = useState<Connector | null | undefined>(undefined);
+  // The key stays in this tab's memory: it is sent with each call and never stored.
+  const [access, setAccess] = useState({ url: "", key: "" });
+  const [state, setState] = useState<ConnectorCredentialsState | null>(null);
+  const [stateError, setStateError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [selected, setSelected] = useState<Set<ManagedCredentialType>>(new Set());
+  const [claims, setClaims] = useState({ region: "eu", purpose: "research" });
+  const [confirming, setConfirming] = useState(false);
+  const [ordering, setOrdering] = useState(false);
+  const [orderError, setOrderError] = useState("");
+  const [results, setResults] = useState<Record<string, Result>>({});
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    api.listMyConnectors().then(
+      (list) => {
+        const found = list.find((c) => c.id === connectorId) ?? null;
+        setConnector(found);
+        setAccess((p) => ({ ...p, url: found?.identity_hub_url ?? "" }));
+      },
+      () => setConnector(null)
+    );
+  }, [connectorId]);
+
+  const hubAccess = useCallback(
+    () => (connector?.is_virtual ? {} : { identity_hub_identity_url: access.url, identity_hub_api_key: access.key }),
+    [connector, access]
+  );
+  const canAccess = !!connector && (connector.is_virtual || (!!access.url && !!access.key));
+
+  const loadState = useCallback(async () => {
+    setLoading(true);
+    setStateError("");
+    try {
+      setState(await api.getConnectorCredentials(connectorId, hubAccess()));
+    } catch (err) {
+      setState(null);
+      setStateError(messageOf(err, "Failed to read the Identity Hub"));
+    } finally {
+      setLoading(false);
+    }
+  }, [connectorId, hubAccess]);
+
+  // A managed connector needs no key, so its state is shown at once.
+  useEffect(() => {
+    if (connector?.is_virtual) loadState();
+  }, [connector]);
+
+  const openPicker = () => {
+    setSelected(new Set((state?.credentials ?? []).filter(needsAttention).map((r) => r.type)));
+    setOrderError("");
+    setPicking(true);
+  };
+
+  const toggle = (type: ManagedCredentialType) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(type)) next.add(type);
+      return next;
+    });
+
+  const allTypes = state?.credentials.map((r) => r.type) ?? [];
+  const allSelected = allTypes.length > 0 && allTypes.every((t) => selected.has(t));
+  const replacing = (state?.credentials ?? []).filter(
+    (r) => r.state === "valid" && ISHARE_TYPES.includes(r.type) && selected.has(r.type)
+  );
+
+  const waitForIssuer = async (orders: CredentialOrder[]) => {
+    const waiting = new Map(orders.filter((o) => o.outcome === "requested").map((o) => [o.type, o]));
+    const deadline = Date.now() + WAIT_MS;
+    while (waiting.size > 0 && Date.now() < deadline && mounted.current) {
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+      if (!mounted.current) return;
+      let outcomes: CredentialOrder[];
+      try {
+        outcomes = await api.getOrderStatus(connectorId, hubAccess(), [...waiting.values()]);
+      } catch (err) {
+        setOrderError(messageOf(err, "Could not read the outcome of the order"));
+        break;
+      }
+      const settled = outcomes.filter((o) => o.outcome !== "pending");
+      settled.forEach((o) => waiting.delete(o.type));
+      setResults((prev) => ({ ...prev, ...Object.fromEntries(settled.map((o) => [o.type, o])) }));
+    }
+    setResults((prev) => ({
+      ...prev,
+      ...Object.fromEntries([...waiting.keys()].map((t) => [t, { ...prev[t], waiting: false, timedOut: true }])),
+    }));
+  };
+
+  const order = async (types: ManagedCredentialType[]) => {
+    setOrdering(true);
+    setOrderError("");
+    setPicking(false);
+    setConfirming(false);
+    setResults((prev) => ({
+      ...prev,
+      ...Object.fromEntries(types.map((t) => [t, { type: t, outcome: "requested", waiting: true } as Result])),
+    }));
+    try {
+      const orders = await api.orderConnectorCredentials(
+        connectorId,
+        hubAccess(),
+        types,
+        types.includes(DATA_PROCESSOR) ? claims : undefined
+      );
+      setResults((prev) => ({
+        ...prev,
+        ...Object.fromEntries(orders.map((o) => [o.type, { ...o, waiting: o.outcome === "requested" }])),
+      }));
+      await waitForIssuer(orders);
+      if (mounted.current) await loadState();
+    } catch (err) {
+      setOrderError(messageOf(err, "Order failed"));
+      setResults({});
+    } finally {
+      setOrdering(false);
+    }
+  };
+
+  const submit = () => {
+    const types = allTypes.filter((t) => selected.has(t));
+    if (types.length === 0) return;
+    if (replacing.length > 0 && !confirming) {
+      setConfirming(true);
+      return;
+    }
+    order(types);
+  };
+
+  if (connector === undefined) return <div className="page"><p>Loading...</p></div>;
+  if (connector === null) {
+    return (
+      <div className="page">
+        <p>Connector not found.</p>
+        <Link to="/connectors" className="btn btn-secondary">Back to connectors</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page">
+      <p><Link to="/connectors">← Connectors</Link></p>
+      <h1>{connector.name}</h1>
+      <p className="subtitle"><code>{connector.did}</code></p>
+
+      {!connector.is_virtual && (
+        <div className="card">
+          <h3>Identity Hub access</h3>
+          <p className="text-muted" style={{ fontSize: "13px" }}>
+            The API key is sent with each request to your Identity Hub and is never stored; it stays in this tab until you leave the page.
+          </p>
+          <div className="form-grid">
+            <div className="form-field">
+              <label>Identity Hub URL</label>
+              <input type="url" value={access.url} placeholder="https://your-ih/api/identity"
+                onChange={(e) => setAccess((p) => ({ ...p, url: e.target.value }))} />
+            </div>
+            <div className="form-field">
+              <label>API Key</label>
+              <input type="password" autoComplete="off" value={access.key} placeholder="super-user API key"
+                onChange={(e) => setAccess((p) => ({ ...p, key: e.target.value }))} />
+            </div>
+          </div>
+          <button className="btn btn-primary" onClick={loadState} disabled={loading || !canAccess}>
+            {loading ? "Checking..." : state ? "Refresh" : "Check credentials"}
+          </button>
+        </div>
+      )}
+
+      {stateError && <div className="error-banner">{stateError}</div>}
+
+      {state && (
+        <div className="card" style={{ marginTop: "1.5rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+            <h3 style={{ margin: 0 }}>Credentials in the Identity Hub</h3>
+            <div style={{ display: "flex", gap: "8px" }}>
+              {connector.is_virtual && (
+                <button className="btn btn-secondary" onClick={loadState} disabled={loading}>Refresh</button>
+              )}
+              <button className="btn btn-primary" onClick={openPicker} disabled={ordering}>Request</button>
+            </div>
+          </div>
+          <table style={{ width: "100%", marginTop: "12px" }}>
+            <thead>
+              <tr><th align="left">Type</th><th align="left">Issuer</th><th align="left">Valid until</th><th align="left">State</th></tr>
+            </thead>
+            <tbody>
+              {state.credentials.map((row) => (
+                <tr key={row.type}>
+                  <td>{row.type}</td>
+                  <td>{row.issuer ? <code style={{ fontSize: "0.8em", wordBreak: "break-all" }}>{row.issuer}</code> : "-"}</td>
+                  <td>{formatDate(row.expires_at)}</td>
+                  <td>
+                    <span className={`badge ${STATE_BADGE[row.state]}`}>{row.state.replace("_", " ")}</span>
+                    {row.revocation_checked === false && (
+                      <span className="text-muted" style={{ fontSize: "12px", marginLeft: "6px" }}>revocation not checked</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {orderError && <div className="error-banner">{orderError}</div>}
+
+      {Object.keys(results).length > 0 && (
+        <div className="card" style={{ marginTop: "1.5rem" }}>
+          <h3>Request result</h3>
+          {Object.values(results).map((r) => (
+            <div key={r.type} style={{ margin: "10px 0" }}>
+              <strong>{r.type}</strong>{" "}
+              {r.outcome === "issued" && <span className="badge badge-approved">issued</span>}
+              {r.outcome === "rejected" && <span className="badge badge-rejected">rejected</span>}
+              {r.outcome === "failed" && <span className="badge badge-rejected">failed</span>}
+              {r.waiting && <span className="text-muted">waiting for the issuer...</span>}
+              {r.timedOut && <span className="badge badge-requested">still waiting</span>}
+              {r.outcome === "rejected" && (
+                <div className="text-muted" style={{ fontSize: "13px" }}>
+                  {r.reason ?? "The issuer gave no reason."}
+                  {r.also_known_as_missing && (
+                    <div>
+                      Give this DID to the administrator of the satellite to add to your party's alsoKnownAs:{" "}
+                      <code>{r.holder_did}</code>
+                    </div>
+                  )}
+                </div>
+              )}
+              {r.outcome === "failed" && <div className="text-muted" style={{ fontSize: "13px" }}>{describeError(r.error)}</div>}
+              {(r.outcome === "rejected" || r.outcome === "failed" || r.timedOut) && ISHARE_TYPES.includes(r.type) && (
+                <button className="btn btn-secondary btn-sm" style={{ marginLeft: "8px" }} onClick={() => order([r.type])} disabled={ordering}>
+                  Retry
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {picking && state && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <h3>Request credentials</h3>
+            <label style={{ display: "flex", gap: "8px", margin: "8px 0" }}>
+              <input type="checkbox" checked={allSelected}
+                onChange={() => setSelected(allSelected ? new Set() : new Set(allTypes))} />
+              <strong>Select all</strong>
+            </label>
+            {state.credentials.map((row) => (
+              <label key={row.type} style={{ display: "flex", gap: "8px", margin: "8px 0", alignItems: "center" }}>
+                <input type="checkbox" checked={selected.has(row.type)} onChange={() => toggle(row.type)} />
+                <span>{row.type}</span>
+                <span className={`badge ${STATE_BADGE[row.state]}`}>{row.state.replace("_", " ")}</span>
+              </label>
+            ))}
+            {selected.has(DATA_PROCESSOR) && (
+              <div className="form-grid" style={{ marginLeft: "24px" }}>
+                <div className="form-field">
+                  <label>Region</label>
+                  <select value={claims.region} onChange={(e) => setClaims((p) => ({ ...p, region: e.target.value }))}>
+                    {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label>Purpose</label>
+                  <select value={claims.purpose} onChange={(e) => setClaims((p) => ({ ...p, purpose: e.target.value }))}>
+                    {PURPOSES.map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                </div>
+              </div>
+            )}
+            {confirming && (
+              <div className="error-banner">
+                Ordering again replaces the valid credential: the issuer revokes the current one ({replacing.map((r) => r.type).join(", ")}).
+              </div>
+            )}
+            <div className="modal-actions">
+              <button className="btn btn-primary" onClick={submit} disabled={selected.size === 0}>
+                {confirming ? "Replace and request" : "Request"}
+              </button>
+              <button className="btn btn-secondary" onClick={() => { setPicking(false); setConfirming(false); }}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

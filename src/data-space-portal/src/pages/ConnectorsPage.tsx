@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import {
   useApi,
   type Connector,
@@ -385,15 +385,19 @@ export function ConnectorsPage() {
     {
       header: "Actions",
       stopPropagation: true,
-      render: (c: Connector) =>
-        c.is_virtual ? (
-          <span className="text-muted" style={{ fontSize: "0.85em" }}>
-            Managed - offboard above
-          </span>
-        ) : (
-        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-          <button className="btn btn-secondary btn-sm" onClick={() => openEdit(c)}>Edit</button>
-          <button className="btn btn-danger btn-sm" onClick={() => setDeleting(c)}>Delete</button>
+      render: (c: Connector) => (
+        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+          {ishare && <Link to={`/connectors/${c.id}`} className="btn btn-primary btn-sm">Credentials</Link>}
+          {c.is_virtual ? (
+            <span className="text-muted" style={{ fontSize: "0.85em" }}>
+              Managed - offboard above
+            </span>
+          ) : (
+            <>
+              <button className="btn btn-secondary btn-sm" onClick={() => openEdit(c)}>Edit</button>
+              <button className="btn btn-danger btn-sm" onClick={() => setDeleting(c)}>Delete</button>
+            </>
+          )}
         </div>
       ),
     },
