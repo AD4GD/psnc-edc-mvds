@@ -24,6 +24,24 @@ function TrashIcon() {
   );
 }
 
+function RefreshIcon({ spinning }: { spinning: boolean }) {
+  return (
+    <svg className={spinning ? "spin" : undefined} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5" />
+    </svg>
+  );
+}
+
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+      <circle cx="12" cy="12" r="3" />
+      {off && <path d="M3 3l18 18" />}
+    </svg>
+  );
+}
+
 function EllipsisCell({ value }: { value: string }) {
   const textRef = useRef<HTMLSpanElement>(null);
   const [show, setShow] = useState(false);
@@ -275,10 +293,13 @@ export function ConnectorCredentialsPage() {
             </div>
             <div className="form-field">
               <label>API Key</label>
-              <div style={{ display: "flex", gap: "8px" }}>
-                <input type={showKey ? "text" : "password"} autoComplete="off" value={access.key} placeholder="super-user API key" style={{ flex: 1 }}
+              <div className="input-with-action">
+                <input type={showKey ? "text" : "password"} autoComplete="off" value={access.key} placeholder="super-user API key"
                   onChange={(e) => setAccess((p) => ({ ...p, key: e.target.value }))} />
-                <button type="button" className="btn btn-secondary" onClick={() => setShowKey((v) => !v)}>{showKey ? "Hide" : "Show"}</button>
+                <button type="button" className={`input-action${showKey ? " active" : ""}`} title={showKey ? "Hide" : "Show"} aria-label={showKey ? "Hide API key" : "Show API key"}
+                  onClick={() => setShowKey((v) => !v)}>
+                  <EyeIcon off={showKey} />
+                </button>
               </div>
             </div>
           </div>
@@ -297,11 +318,12 @@ export function ConnectorCredentialsPage() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
             <h3 style={{ margin: 0 }}>Credentials in the Identity Hub</h3>
             <div style={{ display: "flex", gap: "8px" }}>
-              <button className="btn btn-secondary" onClick={loadState} disabled={loading}>{loading ? "Refreshing..." : "Refresh"}</button>
+              <button className="btn btn-secondary btn-with-icon" onClick={loadState} disabled={loading}><RefreshIcon spinning={loading} />{loading ? "Refreshing..." : "Refresh"}</button>
               <button className="btn btn-primary" onClick={openPicker} disabled={ordering}>Request</button>
             </div>
           </div>
-          <table className="data-table fixed" style={{ marginTop: "12px" }}>
+          <div className="table-wrapper" style={{ marginTop: "12px" }}>
+          <table className="data-table fixed" style={{ minWidth: "960px" }}>
             <colgroup>
               <col style={{ width: "27%" }} /><col /><col style={{ width: "165px" }} /><col style={{ width: "125px" }} /><col style={{ width: "120px" }} /><col style={{ width: "62px" }} />
             </colgroup>
@@ -350,6 +372,7 @@ export function ConnectorCredentialsPage() {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

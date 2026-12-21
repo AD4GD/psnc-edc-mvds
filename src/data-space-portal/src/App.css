@@ -661,3 +661,47 @@ body.branded .page.page-wide {
   font-size: 13px;
   color: #9aa0a6;
 }
+
+.input-with-action {
+  position: relative;
+  display: flex;
+}
+.input-with-action input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 42px;
+}
+.input-action {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #888;
+  cursor: pointer;
+  transition: color 0.15s ease-in-out, background 0.15s ease-in-out;
+}
+.input-action.active {
+  color: #7bc043;
+}
+.input-action:hover {
+  color: #e0e0e0;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.btn-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.spin {
+  animation: spin 0.8s linear infinite;
+}
