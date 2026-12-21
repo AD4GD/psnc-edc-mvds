@@ -29,6 +29,7 @@ dependencies {
     // compact catalogs in the query API responses
     runtimeOnly(project(":extensions:catalog-response-context"))
     implementation(libs.psnc.dcp.impl)
+    runtimeOnly(libs.psnc.jwt.revocation) // VC-JOSE-COSE Bitstring status lists
     implementation(libs.psnc.auth.composite)
 
     implementation(libs.psnc.ishare.core)

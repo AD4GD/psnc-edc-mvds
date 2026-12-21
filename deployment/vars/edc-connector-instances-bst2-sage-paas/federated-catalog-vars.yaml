@@ -61,9 +61,7 @@ federatedcatalog_configmap__05_defaults:
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
-  EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_ID: federatedcatalog
-  EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_TYPE: default
-  EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_VALUE: org.eclipse.dspace.dcp.vc.type:FederatedCatalogCredential:read
+  # No FederatedCatalogCredential scope: providers recognise the catalog by its role, and a default scope here makes the catalog demand that credential from every consumer.
   # iSHARE
   WEB_HTTP_CAPABILITIES_PORT: 8297
   WEB_HTTP_CAPABILITIES_PATH: /capabilities
