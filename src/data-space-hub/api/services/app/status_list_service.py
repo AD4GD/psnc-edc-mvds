@@ -45,6 +45,18 @@ def encode_list(revoked: Iterable[int], size: int = STATUS_LIST_SIZE) -> str:
     return "u" + base64.urlsafe_b64encode(gzip.compress(bytes(bits))).decode().rstrip("=")
 
 
+def decode_list(encoded: str) -> bytes:
+    """Inverse of encode_list."""
+    if not encoded.startswith("u"):
+        raise ValueError("status list is not multibase base64url")
+    raw = encoded[1:]
+    return gzip.decompress(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)))
+
+
+def bit_is_set(bits: bytes, index: int) -> bool:
+    return index // 8 < len(bits) and bool(bits[index // 8] & (0x80 >> (index % 8)))
+
+
 class StatusListService:
 
     def __init__(self):

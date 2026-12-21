@@ -1,0 +1,253 @@
+"""What a connector's Identity Hub holds, and ordering credentials into it, for the portal's connector screen (iSHARE profile).
+
+iSHARE credentials are ordered by the Identity Hub from the iSHARE issuer; the hub issues DataProcessorCredential itself and
+writes it to the Identity Hub. Nothing is stored here: the portal keeps the order between calls.
+"""
+import base64
+import json
+import time
+from datetime import datetime, timezone
+from urllib.parse import unquote, urlparse
+from uuid import uuid4
+
+import httpx
+from api.core.logging_config import setup_logging
+from api.core.settings import VerifiableCredentialsSettings as VCS_SETTINGS
+from api.core.settings import VirtualConnectorSettings as VCS
+from api.models.dto.requests import IdentityHubAccessRequest
+from api.services.app.status_list_service import bit_is_set, decode_list, status_list_service, status_list_url
+from api.services.app.vc_generator_service import DATAPROCESSOR_CREDENTIAL, build_dataprocessor_claims
+from api.services.app.vc_saver_service import vc_saver_service
+from fastapi import HTTPException
+
+logger = setup_logging()
+
+ISHARE_FORMAT = "VC2_0_JOSE"
+# Credential object ids of the issuer (its /dcp/metadata).
+ISHARE_CREDENTIAL_OBJECTS = {
+    "TrustedParticipantCredential": "https://schemas.ishare.eu/v3/trusted-participant/schema.json",
+    "PartyIdCredential": "https://schemas.ishare.eu/v3/party-id/schema.json",
+    "FrameworkComplianceCredential": "https://schemas.ishare.eu/v3/framework-compliance/schema.json",
+}
+MANAGED_TYPES = [*ISHARE_CREDENTIAL_OBJECTS, DATAPROCESSOR_CREDENTIAL]
+
+IH_CREDENTIAL_ISSUED = 500
+IH_REQUEST_STATES = {100: "CREATED", 200: "REQUESTING", 300: "REQUESTED", 400: "ERROR", 500: "ISSUED"}
+STATUS_LIST_CACHE_SECONDS = 300  # the issuer's lists carry ttl 300000 ms
+_TIMEOUT = 10
+
+_status_lists: dict[str, tuple[float, bytes]] = {}
+
+
+def identity_hub_access(connector, requested: IdentityHubAccessRequest) -> tuple[str, str]:
+    """Managed connectors use the hub's own access and never the caller's address: the hub's key must not leave for a URL the user chose."""
+    if connector.is_virtual:
+        return VCS.identity_hub_identity_url, VCS.identity_hub_api_key
+    if not (requested.identity_hub_identity_url and requested.identity_hub_api_key):
+        raise HTTPException(status_code=422, detail="Identity Hub URL and API key are required for this connector")
+    return requested.identity_hub_identity_url, requested.identity_hub_api_key
+
+
+def _credential(entry: dict) -> dict:
+    return (entry.get("verifiableCredential") or {}).get("credential") or {}
+
+
+def _types(entry: dict) -> list[str]:
+    types = _credential(entry).get("type") or []
+    return [types] if isinstance(types, str) else types
+
+
+def _parse(raw) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(raw).replace("Z", "+00:00")) if raw else None
+    except ValueError:
+        return None
+
+
+def _issued_at(entry: dict) -> tuple:
+    credential = _credential(entry)
+    issued = _parse(credential.get("issuanceDate") or credential.get("validFrom")) or datetime.min.replace(tzinfo=timezone.utc)
+    return issued, entry.get("createdAt") or 0
+
+
+def newest_by_type(entries: list) -> dict[str, dict]:
+    newest: dict[str, dict] = {}
+    for entry in entries or []:
+        for credential_type in _types(entry):
+            if credential_type in MANAGED_TYPES and (credential_type not in newest or _issued_at(entry) > _issued_at(newest[credential_type])):
+                newest[credential_type] = entry
+    return newest
+
+
+def _allowed_status_list(url: str) -> bool:
+    """Only lists of the issuers we trust are fetched: the URL comes from a credential the holder controls."""
+    issuer = VCS_SETTINGS.ishare_issuer_did
+    host = unquote(issuer.removeprefix("did:web:").split(":")[0]) if issuer.startswith("did:web:") else None
+    return bool(host) and urlparse(url).scheme == "https" and urlparse(url).netloc == host
+
+
+async def _status_list_bits(url: str) -> bytes | None:
+    """The bitstring behind a status list URL, None when it cannot be read.
+
+    shortcut: the list's signature is not verified, because the answer only labels a row; connectors verify it themselves.
+    """
+    cached = _status_lists.get(url)
+    if cached and time.monotonic() - cached[0] < STATUS_LIST_CACHE_SECONDS:
+        return cached[1]
+    if not _allowed_status_list(url):
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+            response = await client.get(url)
+        response.raise_for_status()
+        payload = response.text.strip().split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        subject = (claims.get("vc") or claims)["credentialSubject"]
+        bits = decode_list(subject["encodedList"])
+    except (httpx.HTTPError, IndexError, KeyError, ValueError) as exc:
+        logger.warning(f"Could not read status list {url}: {exc}")
+        return None
+    _status_lists[url] = (time.monotonic(), bits)
+    return bits
+
+
+async def listed_status(entry: dict) -> str | None:
+    """'revoked' or 'suspended' when a bit of the credential's status lists is set, None when none is; 'unknown' when a list is unreadable."""
+    unknown = False
+    for status in _credential(entry).get("credentialStatus") or []:
+        if status.get("type") != "BitstringStatusListEntry":
+            continue
+        url = status.get("statusListCredential")
+        try:
+            index = int(status["statusListIndex"])
+        except (KeyError, TypeError, ValueError):
+            unknown = True
+            continue
+        if url == status_list_url():  # the hub's own list is its table, not a fetch
+            is_set = status.get("statusPurpose") == "revocation" and index in await status_list_service.revoked_indices()
+        else:
+            bits = await _status_list_bits(url) if url else None
+            if bits is None:
+                unknown = True
+                continue
+            is_set = bit_is_set(bits, index)
+        if is_set:
+            return "revoked" if status.get("statusPurpose") == "revocation" else "suspended"
+    return "unknown" if unknown else None
+
+
+async def credential_row(credential_type: str, entry: dict | None, now: datetime) -> dict:
+    if entry is None:
+        return {"type": credential_type, "state": "missing"}
+    credential = _credential(entry)
+    issuer = credential.get("issuer")
+    expires = _parse(credential.get("expirationDate") or credential.get("validUntil"))
+    listed = await listed_status(entry)
+    if listed in ("revoked", "suspended"):
+        state = listed
+    elif entry.get("state") != IH_CREDENTIAL_ISSUED:
+        state = "not_stored"
+    elif expires and expires <= now:
+        state = "expired"
+    else:
+        state = "valid"
+    return {
+        "type": credential_type,
+        "state": state,
+        "revocation_checked": listed != "unknown",
+        "issuer": issuer.get("id") if isinstance(issuer, dict) else issuer,
+        "issued_at": credential.get("issuanceDate") or credential.get("validFrom"),
+        "expires_at": credential.get("expirationDate") or credential.get("validUntil"),
+        "credential_id": credential.get("id"),
+    }
+
+
+class ConnectorCredentialsService:
+
+    async def state(self, connector, requested: IdentityHubAccessRequest) -> dict:
+        url, key = identity_hub_access(connector, requested)
+        entries = await vc_saver_service.list_identity_hub_credentials(connector.participant_context_id, url, key)
+        newest = newest_by_type(entries)
+        now = datetime.now(timezone.utc)
+        return {
+            "holder_did": connector.did,
+            "credentials": [await credential_row(t, newest.get(t), now) for t in MANAGED_TYPES],
+        }
+
+    async def order(self, connector, participant, requested) -> list[dict]:
+        url, key = identity_hub_access(connector, requested)
+        entries = await vc_saver_service.list_identity_hub_credentials(connector.participant_context_id, url, key)
+        results = []
+        for credential_type in dict.fromkeys(requested.credential_types):
+            try:
+                if credential_type == DATAPROCESSOR_CREDENTIAL:
+                    await self._issue_dataprocessor(connector, participant, requested.claims, url, key)
+                    results.append({"type": credential_type, "outcome": "issued"})
+                else:
+                    holder_pid = await self._request_from_issuer(connector.participant_context_id, credential_type, url, key)
+                    known = [_credential(e).get("id") for e in entries if credential_type in _types(e)]
+                    results.append({"type": credential_type, "outcome": "requested", "holder_pid": holder_pid, "known_credential_ids": known})
+            except HTTPException as exc:
+                results.append({"type": credential_type, "outcome": "failed", "error": exc.detail})
+        return results
+
+    @staticmethod
+    async def _issue_dataprocessor(connector, participant, claims, url, key) -> None:
+        records = await vc_saver_service.generate_and_store(
+            connector, [DATAPROCESSOR_CREDENTIAL],
+            {DATAPROCESSOR_CREDENTIAL: build_dataprocessor_claims(claims.region, claims.purpose)},
+            participant_id=str(participant.id))
+        await vc_saver_service.push_to_identity_hub(records[0]["credential_metadata"]["raw_vc"], connector.participant_context_id, url, key)
+
+    @staticmethod
+    async def _request_from_issuer(participant_context_id: str, credential_type: str, url: str, key: str) -> str:
+        holder_pid = str(uuid4())
+        body = {
+            "issuerDid": VCS_SETTINGS.ishare_issuer_did,
+            "holderPid": holder_pid,
+            "credentials": [{"format": ISHARE_FORMAT, "type": credential_type, "id": ISHARE_CREDENTIAL_OBJECTS[credential_type]}],
+        }
+        # The Location header of the answer points at http and drops /api/identity: the status is built from holderPid.
+        r = await _identity_hub("POST", f"{url.rstrip('/')}/v1alpha/participants/{participant_context_id}/credentials/request", key, json=body)
+        if r.status_code not in (200, 201, 202):
+            raise HTTPException(status_code=502, detail={"credential_request_error": f"Identity Hub responded {r.status_code}: {r.text}"})
+        return holder_pid
+
+    async def order_status(self, connector, requested) -> list[dict]:
+        url, key = identity_hub_access(connector, requested)
+        entries = await vc_saver_service.list_identity_hub_credentials(connector.participant_context_id, url, key)
+        return [await self._order_outcome(connector, order, entries, url, key) for order in requested.orders]
+
+    @staticmethod
+    async def _order_outcome(connector, order, entries: list, url: str, key: str) -> dict:
+        """The credential list decides: a request an issuer rejected can end as ISSUED when the Identity Hub does not record rejections."""
+        result = {"type": order.type, "holder_pid": order.holder_pid}
+        known = set(order.known_credential_ids)
+        arrived = [e for e in entries if order.type in _types(e) and _credential(e).get("id") not in known and e.get("state") == IH_CREDENTIAL_ISSUED]
+        if arrived:
+            return {**result, "outcome": "issued", **await credential_row(order.type, newest_by_type(arrived)[order.type], datetime.now(timezone.utc))}
+        try:
+            r = await _identity_hub("GET", f"{url.rstrip('/')}/v1alpha/participants/{connector.participant_context_id}/credentials/request/{order.holder_pid}", key)
+        except HTTPException as exc:
+            return {**result, "outcome": "failed", "error": exc.detail}
+        if r.status_code != 200:
+            return {**result, "outcome": "failed", "error": {"credential_request_error": f"Identity Hub responded {r.status_code}: {r.text}"}}
+        request = r.json()
+        state = request.get("status", request.get("state"))
+        state = IH_REQUEST_STATES.get(state, state)
+        if state in ("ERROR", "ISSUED"):
+            reason = request.get("errorDetail") if state == "ERROR" else None
+            return {**result, "outcome": "rejected", "reason": reason,
+                    "also_known_as_missing": "alsoknownas" in (reason or "").lower(), "holder_did": connector.did}
+        return {**result, "outcome": "pending"}
+
+
+async def _identity_hub(method: str, url: str, key: str, **kwargs) -> httpx.Response:
+    try:
+        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+            return await client.request(method, url, headers={"x-api-key": key}, **kwargs)
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail={"identity_hub_error": f"Could not reach Identity Hub at {url}: {exc}"})
+
+
+connector_credentials_service = ConnectorCredentialsService()

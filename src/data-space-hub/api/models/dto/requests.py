@@ -187,6 +187,37 @@ class ListIhCredentialsRequest(BaseModel):
     identity_hub_api_key: str = Field(..., description="Identity Hub super-user API key")
 
 
+class IdentityHubAccessRequest(BaseModel):
+    """Identity Hub of an own connector (key is used transiently, never stored); the hub uses its own access for managed connectors."""
+    identity_hub_identity_url: Optional[str] = Field(None, description="Identity Hub identity API URL")
+    identity_hub_api_key: Optional[str] = Field(None, description="Identity Hub super-user API key")
+
+
+IshareCredentialType = Literal["TrustedParticipantCredential", "PartyIdCredential", "FrameworkComplianceCredential"]
+
+
+class OrderCredentialsRequest(IdentityHubAccessRequest):
+    """Order credentials for a connector: iSHARE types through its Identity Hub, DataProcessorCredential from the hub."""
+    credential_types: List[Literal["TrustedParticipantCredential", "PartyIdCredential", "FrameworkComplianceCredential", "DataProcessorCredential"]] = Field(..., min_length=1)
+    claims: Optional[DataProcessorClaimsRequest] = Field(None, description="Required when DataProcessorCredential is ordered")
+
+    @model_validator(mode="after")
+    def _claims_required_for_dataprocessor(self):
+        if "DataProcessorCredential" in self.credential_types and self.claims is None:
+            raise ValueError("claims (region, purpose) are required when ordering a DataProcessorCredential")
+        return self
+
+
+class OrderedCredential(BaseModel):
+    type: IshareCredentialType
+    holder_pid: str
+    known_credential_ids: List[str] = Field(default_factory=list, description="Ids of the credentials of this type held before the order")
+
+
+class OrderStatusRequest(IdentityHubAccessRequest):
+    orders: List[OrderedCredential] = Field(..., min_length=1, max_length=10)
+
+
 class InsertVcRequest(BaseModel):
     connector_did: str = Field(..., description="DID of participant owning the connector")
     participant_context_id: str = Field(..., description="Participant context ID (GUID) used in the Identity Hub")

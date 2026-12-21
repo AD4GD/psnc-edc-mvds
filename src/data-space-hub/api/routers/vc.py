@@ -6,15 +6,25 @@ from uuid import UUID
 from api.core.logging_config import setup_logging
 from api.models.dto.responses import SimpleMessageResponse
 from api.services.app import vc_saver_service
-from api.services.helper import get_onboarding_participant, get_current_participant, require_dsh_api_key
+from api.services.helper import get_onboarding_participant, get_current_participant, require_dsh_api_key, require_ishare_onboarding
 from fastapi import APIRouter, Body, Depends, HTTPException, status
-from api.models.dto.requests import InsertVcRequest, IssueVcRequest, ListIhCredentialsRequest, PushVcRequest
+from api.core.settings import OnboardingSettings
+from api.models.dto.requests import (
+    IdentityHubAccessRequest,
+    InsertVcRequest,
+    IssueVcRequest,
+    ListIhCredentialsRequest,
+    OrderCredentialsRequest,
+    OrderStatusRequest,
+    PushVcRequest,
+)
 from api.services.app.vc_generator_service import (
     DATAPROCESSOR_CREDENTIAL,
     MEMBERSHIP_CREDENTIAL,
     build_dataprocessor_claims,
     build_membership_claims,
 )
+from api.services.app.connector_credentials_service import connector_credentials_service
 from api.services.clients import federated_catalog_service, async_postgres_service
 
 logger = setup_logging()
@@ -62,6 +72,8 @@ async def request_vc(body: Annotated[IssueVcRequest, Body()], participant=Depend
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connector not found")
 
     credential_types = list(dict.fromkeys(body.credential_types))
+    if OnboardingSettings.ishare and MEMBERSHIP_CREDENTIAL in credential_types:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="MembershipCredential is not issued on iSHARE: the membership comes from the iSHARE issuer")
     if not credential_types:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="At least one credential type is required")
 
@@ -126,6 +138,47 @@ async def list_identity_hub_credentials(body: Annotated[ListIhCredentialsRequest
     return await vc_saver_service.list_identity_hub_credentials(
         connector.participant_context_id, body.identity_hub_identity_url, body.identity_hub_api_key
     )
+
+
+async def _own_connector(connector_id: UUID, participant):
+    connector = await async_postgres_service.get_connector(connector_id)
+    if not connector or connector.participant_id != participant.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connector not found")
+    return connector
+
+
+@router.post(
+    "/connectors/{connector_id}/credentials/state",
+    status_code=status.HTTP_200_OK,
+    summary="Credentials in a connector's Identity Hub, newest per type, with revocation checked (iSHARE profile)",
+    dependencies=[Depends(require_ishare_onboarding)],
+)
+async def connector_credentials_state(connector_id: UUID, body: Annotated[IdentityHubAccessRequest, Body()], participant=Depends(get_onboarding_participant)):
+    """The Identity Hub shows a revoked credential as ISSUED, so the hub reads the credential's status list bit itself.
+    The API key is used for this request only and never stored or logged."""
+    return await connector_credentials_service.state(await _own_connector(connector_id, participant), body)
+
+
+@router.post(
+    "/connectors/{connector_id}/credentials/order",
+    status_code=status.HTTP_200_OK,
+    summary="Order credentials for a connector (iSHARE profile)",
+    dependencies=[Depends(require_ishare_onboarding)],
+)
+async def order_connector_credentials(connector_id: UUID, body: Annotated[OrderCredentialsRequest, Body()], participant=Depends(get_onboarding_participant)):
+    """iSHARE types: one request per type through the connector's Identity Hub, answered later (see order-status).
+    DataProcessorCredential: issued by the hub and written to the Identity Hub at once."""
+    return {"orders": await connector_credentials_service.order(await _own_connector(connector_id, participant), participant, body)}
+
+
+@router.post(
+    "/connectors/{connector_id}/credentials/order-status",
+    status_code=status.HTTP_200_OK,
+    summary="Outcome of ordered iSHARE credentials (iSHARE profile)",
+    dependencies=[Depends(require_ishare_onboarding)],
+)
+async def connector_credentials_order_status(connector_id: UUID, body: Annotated[OrderStatusRequest, Body()], participant=Depends(get_onboarding_participant)):
+    return {"orders": await connector_credentials_service.order_status(await _own_connector(connector_id, participant), body)}
 
 
 @router.get(
