@@ -16,6 +16,26 @@ const PURPOSES = ["research", "commercial", "education"];
 const POLL_MS = 3000;
 const WAIT_MS = 30000;
 
+function TrashIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14M10 11v6M14 11v6" />
+    </svg>
+  );
+}
+
+function EllipsisCell({ value }: { value: string }) {
+  const textRef = useRef<HTMLSpanElement>(null);
+  const [show, setShow] = useState(false);
+  const enter = () => setShow(!!textRef.current && textRef.current.scrollWidth > textRef.current.clientWidth);
+  return (
+    <td className="ellipsis-cell" onMouseEnter={enter} onMouseLeave={() => setShow(false)}>
+      <code ref={textRef} className="ellipsis-text" style={{ fontSize: "0.8em" }}>{value}</code>
+      <div className={`ellipsis-popup${show ? " show" : ""}`}><code>{value}</code></div>
+    </td>
+  );
+}
+
 const STATE_BADGE: Record<CredentialRow["state"], string> = {
   valid: "badge-approved",
   missing: "badge-requested",
@@ -138,7 +158,9 @@ export function ConnectorCredentialsPage() {
 
   const deleteCell = (row: CredentialRow, inUse: boolean) =>
     row.resource_id ? (
-      <button className="btn btn-secondary" onClick={() => setToDelete({ row, inUse })} disabled={deleting}>Delete</button>
+      <button className="icon-btn" title="Delete" aria-label={`Delete ${row.type}`} onClick={() => setToDelete({ row, inUse })} disabled={deleting}>
+        <TrashIcon />
+      </button>
     ) : null;
 
   const openPicker = () => {
@@ -234,7 +256,7 @@ export function ConnectorCredentialsPage() {
   }
 
   return (
-    <div className="page">
+    <div className="page page-wide">
       <p><Link to="/connectors">← Connectors</Link></p>
       <h1>{connector.name}</h1>
       <p className="subtitle"><code>{connector.did}</code></p>
@@ -279,9 +301,12 @@ export function ConnectorCredentialsPage() {
               <button className="btn btn-primary" onClick={openPicker} disabled={ordering}>Request</button>
             </div>
           </div>
-          <table style={{ width: "100%", marginTop: "12px" }}>
+          <table className="data-table fixed" style={{ marginTop: "12px" }}>
+            <colgroup>
+              <col style={{ width: "27%" }} /><col /><col style={{ width: "165px" }} /><col style={{ width: "125px" }} /><col style={{ width: "120px" }} /><col style={{ width: "62px" }} />
+            </colgroup>
             <thead>
-              <tr><th align="left">Type</th><th align="left">Issuer</th><th align="left">Issued</th><th align="left">Valid until</th><th align="left">State</th><th></th></tr>
+              <tr><th>Type</th><th>Issuer</th><th>Issued</th><th>Valid until</th><th>State</th><th></th></tr>
             </thead>
             <tbody>
               {state.credentials.map((row) => {
@@ -298,9 +323,9 @@ export function ConnectorCredentialsPage() {
                         row.type
                       )}
                     </td>
-                    <td>{row.issuer ? <code style={{ fontSize: "0.8em", wordBreak: "break-all" }}>{row.issuer}</code> : "-"}</td>
-                    <td>{formatDateTime(row.issued_at)}</td>
-                    <td>{formatDate(row.expires_at)}</td>
+                    {row.issuer ? <EllipsisCell value={row.issuer} /> : <td>-</td>}
+                    <td className="nowrap">{formatDateTime(row.issued_at)}</td>
+                    <td className="nowrap">{formatDate(row.expires_at)}</td>
                     <td>
                       <span className={`badge ${STATE_BADGE[row.state]}`}>{row.state.replace("_", " ")}</span>
                       {row.revocation_checked === false && (
@@ -313,9 +338,9 @@ export function ConnectorCredentialsPage() {
                     ? older.map((o) => (
                         <tr key={o.resource_id ?? o.credential_id} style={{ opacity: 0.85 }}>
                           <td style={{ paddingLeft: "24px" }}>↳ older</td>
-                          <td>{o.issuer ? <code style={{ fontSize: "0.8em", wordBreak: "break-all" }}>{o.issuer}</code> : "-"}</td>
-                          <td>{formatDateTime(o.issued_at)}</td>
-                          <td>{formatDate(o.expires_at)}</td>
+                          {o.issuer ? <EllipsisCell value={o.issuer} /> : <td>-</td>}
+                          <td className="nowrap">{formatDateTime(o.issued_at)}</td>
+                          <td className="nowrap">{formatDate(o.expires_at)}</td>
                           <td><span className={`badge ${STATE_BADGE[o.state]}`}>{o.state.replace("_", " ")}</span></td>
                           <td>{deleteCell(o, false)}</td>
                         </tr>

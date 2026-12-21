@@ -538,6 +538,75 @@
   cursor: pointer;
 }
 
+.page.page-wide,
+body.branded .page.page-wide {
+  max-width: 1280px;
+}
+
+.data-table.fixed {
+  table-layout: fixed;
+}
+.data-table.fixed th {
+  white-space: nowrap;
+}
+.data-table td.nowrap {
+  white-space: nowrap;
+}
+
+.ellipsis-cell {
+  position: relative;
+}
+.ellipsis-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ellipsis-popup {
+  position: absolute;
+  left: 12px;
+  top: 100%;
+  z-index: 20;
+  max-width: 480px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid #2a2d35;
+  background: #1a1d23;
+  color: #e0e0e0;
+  font-size: 12px;
+  word-break: break-all;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease-in-out;
+}
+.ellipsis-popup.show {
+  opacity: 1;
+  transition: opacity 0.2s ease-in-out 0.5s;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #ba1a1a;
+  border-radius: 6px;
+  background: transparent;
+  color: #e5484d;
+  cursor: pointer;
+  transition: background 0.15s ease-in-out;
+}
+.icon-btn:hover:not(:disabled) {
+  background: rgba(229, 72, 77, 0.15);
+}
+.icon-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ── Utility ────────────────────────────────────────── */
 .text-muted {
   color: #666;
