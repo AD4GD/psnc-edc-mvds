@@ -3,7 +3,7 @@ package com.psnc.connector.policy.deployment;
 import com.psnc.connector.policy.PolicyVocabulary;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.IOException;
@@ -17,9 +17,10 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The catalog must declare the credential types its dataspace's connectors request by default, plus its own.
- * The same registry feeds {@code DefaultScopeMappingFunction}, so a connector carrying the catalog type would
- * request it from everyone (contract, section 3).
+ * The catalog must declare the credential types its dataspace's connectors request by default. Where providers
+ * cannot recognise it by its role (the dsh profile) it also declares its own type. The same registry feeds
+ * {@code DefaultScopeMappingFunction}, so a connector carrying the catalog type would request it from everyone
+ * (contract, section 3), and so would the catalog itself when it verifies a consumer: on iSHARE it must not carry it.
  */
 class FederatedCatalogScopesTest {
 
@@ -30,12 +31,12 @@ class FederatedCatalogScopesTest {
             "org.eclipse.dspace.dcp.vc.type:FederatedCatalogCredential:read";
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "edc-connector-instances-bst2-sage-staging-paas",
-            "edc-connector-instances-bst2-sage-paas",
-            "edc-connector-instances-bst2-ceads-staging-paas",
-            "edc-connector-instances-bst2-ceads-paas"})
-    void catalogDeclaresExactlyTheConnectorDefaultsAndItsOwnType(String environment) throws IOException {
+    @CsvSource({
+            "edc-connector-instances-bst2-sage-staging-paas, false",
+            "edc-connector-instances-bst2-sage-paas, false",
+            "edc-connector-instances-bst2-ceads-staging-paas, true",
+            "edc-connector-instances-bst2-ceads-paas, true"})
+    void catalogDeclaresTheConnectorDefaultsAndItsOwnTypeOnlyWithoutARole(String environment, boolean declaresOwnType) throws IOException {
         var dir = varsDir().resolve(environment);
         var expected = new HashSet<String>();
         try (var files = Files.list(dir)) {
@@ -43,7 +44,9 @@ class FederatedCatalogScopesTest {
                 expected.addAll(defaultScopes(file));
             }
         }
-        expected.add(FEDERATED_CATALOG_CREDENTIAL_SCOPE);
+        if (declaresOwnType) {
+            expected.add(FEDERATED_CATALOG_CREDENTIAL_SCOPE);
+        }
 
         assertThat(defaultScopes(dir.resolve("federated-catalog-vars.yaml")))
                 .containsExactlyInAnyOrderElementsOf(expected);

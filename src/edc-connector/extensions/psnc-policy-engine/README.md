@@ -157,7 +157,8 @@ chooses them in its vars — a DSH dataspace asks for `MembershipCredential`, an
 `FrameworkComplianceCredential` are requested when a policy constraint (`credential`, alias `iSHARE.credential`)
 asks for them; the DCP scope extractor in `dcp-impl` derives the request scope from the constraint. The catalog's
 credential is typed `["VerifiableCredential", "FederatedCatalogCredential"]`; the Federated Catalog declares that
-type in its own `default` DCP scope (`edc.iam.dcp.scopes.federatedcatalog`), and a provider appends it to its
+type in its own `default` DCP scope (`edc.iam.dcp.scopes.federatedcatalog`; not on the `ishare` profile, where the role
+above replaces it, because the same scope makes the catalog demand that credential from every consumer), and a provider appends it to its
 presentation request only when the caller declared it (invariant 9, `CallerDeclaredScopesPresentationRequestService`
 in `dcp-impl`). Connectors and tenants never carry the catalog type in their `default` scopes: the same registry
 feeds the presentation request, so they would start demanding it from everyone.
