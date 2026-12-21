@@ -16,6 +16,8 @@
   EDC_PARTICIPANT_CONTEXT_ID: anonymous
   # Policy vocabulary profile: which credential carries each concept (kontrakt §4.2)
   PSNC_POLICY_CREDENTIAL_PROFILE: ishare
+  PSNC_POLICY_DATASPACE_ID: https://schemas.gdds.eu/dataspaces/sage
+  PSNC_POLICY_CATALOG_ROLE: https://schemas.gdds.eu/roles/FederatedCatalog
   EDC_MANAGEMENT_CONTEXT_ENABLED: true
   EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: anonymous-sts-secret
   EDC_IAM_STS_OAUTH_CLIENT_ID: "did:web:{{ sage_public_identity_hub_address | regex_replace('^https?://', '') }}:anonymous"
