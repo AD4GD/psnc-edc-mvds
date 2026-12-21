@@ -33,6 +33,13 @@ function formatDate(iso?: string): string {
   return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
 }
 
+function formatDateTime(iso?: string): string {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return `${formatDate(iso)} ${time}`;
+}
+
 function describeError(error: unknown): string {
   return typeof error === "string" ? error : JSON.stringify(error);
 }
@@ -57,6 +64,10 @@ export function ConnectorCredentialsPage() {
   const [ordering, setOrdering] = useState(false);
   const [orderError, setOrderError] = useState("");
   const [results, setResults] = useState<Record<string, Result>>({});
+  const [expanded, setExpanded] = useState<Set<ManagedCredentialType>>(new Set());
+  const [confirmDelete, setConfirmDelete] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -100,6 +111,41 @@ export function ConnectorCredentialsPage() {
   useEffect(() => {
     if (connector?.is_virtual) loadState();
   }, [connector]);
+
+  const toggleExpanded = (type: ManagedCredentialType) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(type)) next.add(type);
+      return next;
+    });
+
+  const deleteCredential = async (resourceId: string) => {
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await api.deleteConnectorCredential(connectorId, hubAccess(), resourceId);
+      setConfirmDelete("");
+      await loadState();
+    } catch (err) {
+      setDeleteError(messageOf(err, "Could not delete the credential"));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const deleteCell = (row: CredentialRow, inUse: boolean) => {
+    if (!row.resource_id) return null;
+    if (confirmDelete !== row.resource_id) {
+      return <button className="btn btn-secondary" onClick={() => setConfirmDelete(row.resource_id ?? "")} disabled={deleting}>Delete</button>;
+    }
+    return (
+      <span>
+        <span style={{ fontSize: "12px", marginRight: "6px" }}>{inUse ? "This is the credential in use. Delete it?" : "Delete this credential?"}</span>
+        <button className="btn btn-danger" onClick={() => deleteCredential(row.resource_id ?? "")} disabled={deleting}>Delete</button>{" "}
+        <button className="btn btn-secondary" onClick={() => setConfirmDelete("")} disabled={deleting}>Cancel</button>
+      </span>
+    );
+  };
 
   const openPicker = () => {
     setSelected(new Set((state?.credentials ?? []).filter(needsAttention).map((r) => r.type)));
@@ -238,28 +284,55 @@ export function ConnectorCredentialsPage() {
           </div>
           <table style={{ width: "100%", marginTop: "12px" }}>
             <thead>
-              <tr><th align="left">Type</th><th align="left">Issuer</th><th align="left">Valid until</th><th align="left">State</th></tr>
+              <tr><th align="left">Type</th><th align="left">Issuer</th><th align="left">Issued</th><th align="left">Valid until</th><th align="left">State</th><th></th></tr>
             </thead>
             <tbody>
-              {state.credentials.map((row) => (
-                <tr key={row.type}>
-                  <td>{row.type}</td>
-                  <td>{row.issuer ? <code style={{ fontSize: "0.8em", wordBreak: "break-all" }}>{row.issuer}</code> : "-"}</td>
-                  <td>{formatDate(row.expires_at)}</td>
-                  <td>
-                    <span className={`badge ${STATE_BADGE[row.state]}`}>{row.state.replace("_", " ")}</span>
-                    {row.revocation_checked === false && (
-                      <span className="text-muted" style={{ fontSize: "12px", marginLeft: "6px" }}>revocation not checked</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {state.credentials.map((row) => {
+                const older = row.older ?? [];
+                const open = expanded.has(row.type);
+                return [
+                  <tr key={row.type}>
+                    <td>
+                      {older.length > 0 ? (
+                        <button style={{ background: "none", border: "none", padding: 0, color: "inherit", font: "inherit", cursor: "pointer", textAlign: "left" }} onClick={() => toggleExpanded(row.type)} aria-expanded={open}>
+                          {open ? "▾" : "▸"} {row.type} <span className="text-muted">(+{older.length} older)</span>
+                        </button>
+                      ) : (
+                        row.type
+                      )}
+                    </td>
+                    <td>{row.issuer ? <code style={{ fontSize: "0.8em", wordBreak: "break-all" }}>{row.issuer}</code> : "-"}</td>
+                    <td>{formatDateTime(row.issued_at)}</td>
+                    <td>{formatDate(row.expires_at)}</td>
+                    <td>
+                      <span className={`badge ${STATE_BADGE[row.state]}`}>{row.state.replace("_", " ")}</span>
+                      {row.revocation_checked === false && (
+                        <span className="text-muted" style={{ fontSize: "12px", marginLeft: "6px" }}>revocation not checked</span>
+                      )}
+                    </td>
+                    <td>{deleteCell(row, true)}</td>
+                  </tr>,
+                  ...(open
+                    ? older.map((o) => (
+                        <tr key={o.resource_id ?? o.credential_id} style={{ opacity: 0.85 }}>
+                          <td style={{ paddingLeft: "24px" }}>↳ older</td>
+                          <td>{o.issuer ? <code style={{ fontSize: "0.8em", wordBreak: "break-all" }}>{o.issuer}</code> : "-"}</td>
+                          <td>{formatDateTime(o.issued_at)}</td>
+                          <td>{formatDate(o.expires_at)}</td>
+                          <td><span className={`badge ${STATE_BADGE[o.state]}`}>{o.state.replace("_", " ")}</span></td>
+                          <td>{deleteCell(o, false)}</td>
+                        </tr>
+                      ))
+                    : []),
+                ];
+              })}
             </tbody>
           </table>
         </div>
       )}
 
       {orderError && <div className="error-banner">{orderError}</div>}
+      {deleteError && <div className="error-banner">{deleteError}</div>}
 
       {Object.keys(results).length > 0 && (
         <div className="card" style={{ marginTop: "1.5rem" }}>

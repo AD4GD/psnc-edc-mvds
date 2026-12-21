@@ -193,6 +193,10 @@ class IdentityHubAccessRequest(BaseModel):
     identity_hub_api_key: Optional[str] = Field(None, description="Identity Hub super-user API key")
 
 
+class DeleteCredentialRequest(IdentityHubAccessRequest):
+    resource_id: str = Field(..., min_length=1, max_length=200, description="Identity Hub id of the credential to delete")
+
+
 IshareCredentialType = Literal["TrustedParticipantCredential", "PartyIdCredential", "FrameworkComplianceCredential"]
 
 

@@ -47,6 +47,10 @@ export interface CredentialRow {
   issued_at?: string;
   expires_at?: string;
   credential_id?: string;
+  /** Identity Hub id, what deleting a credential refers to. */
+  resource_id?: string;
+  /** Older credentials of the same type, newest first. */
+  older?: CredentialRow[];
 }
 
 export interface ConnectorCredentialsState {
@@ -581,6 +585,10 @@ export function useApi() {
     return body.orders;
   }
 
+  async function deleteConnectorCredential(connectorId: string, access: IdentityHubAccess, resourceId: string): Promise<void> {
+    await connectorCredentialsCall(connectorId, "delete", { ...access, resource_id: resourceId });
+  }
+
   async function getMyVcs(): Promise<IssuedVc[]> {
     const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/mine`, {
       headers: authHeaders(),
@@ -621,6 +629,7 @@ export function useApi() {
     getConnectorCredentials,
     orderConnectorCredentials,
     getOrderStatus,
+    deleteConnectorCredential,
     getMyVcs,
   };
 }

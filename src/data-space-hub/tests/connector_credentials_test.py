@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import quote
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
@@ -11,7 +12,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from api.core.settings import OnboardingSettings
-from api.models.dto.requests import DataProcessorClaimsRequest, IdentityHubAccessRequest, OrderCredentialsRequest, OrderedCredential, OrderStatusRequest
+from api.models.dto.requests import DataProcessorClaimsRequest, DeleteCredentialRequest, IdentityHubAccessRequest, OrderCredentialsRequest, OrderedCredential, OrderStatusRequest
 from api.services.app import connector_credentials_service as service
 from api.services.app.connector_credentials_service import connector_credentials_service, identity_hub_access, newest_by_type
 from api.services.app.status_list_service import STATUS_LIST_SIZE, bit_is_set, decode_list, encode_list
@@ -250,6 +251,69 @@ async def test_an_unknown_request_is_reported_not_raised():
 
     assert result["outcome"] == "failed"
 
+@pytest.mark.asyncio
+async def test_state_keeps_the_older_credentials_of_a_type_newest_first_with_their_identity_hub_ids():
+    connector = SimpleNamespace(is_virtual=False, participant_context_id="holder", did="did:web:ih.example:holder")
+    old = entry("TrustedParticipantCredential", issued="2026-11-24T15:51:59Z", index=6)
+    mid = entry("TrustedParticipantCredential", issued="2026-12-17T10:00:00Z", index=127192)
+    new = entry("TrustedParticipantCredential", issued="2026-12-18T12:13:49Z", index=127192)
+
+    with patch.object(service.vc_saver_service, "list_identity_hub_credentials", AsyncMock(return_value=[mid, old, new])):
+        result = await connector_credentials_service.state(connector, IdentityHubAccessRequest(identity_hub_identity_url="https://ih.example/api/identity", identity_hub_api_key="k"))
+
+    row = result["credentials"][0]
+    assert row["resource_id"] == new["id"] and row["issued_at"] == "2026-12-18T12:13:49Z"
+    assert [(o["resource_id"], o["state"]) for o in row["older"]] == [(mid["id"], "valid"), (old["id"], "revoked")]
+    assert result["credentials"][1]["older"] == []
+
+
+@pytest.mark.asyncio
+async def test_a_credential_of_the_connectors_own_context_is_deleted_through_the_identity_hub():
+    connector = SimpleNamespace(is_virtual=False, participant_context_id="holder", did="did:web:ih.example:holder")
+    old = entry("TrustedParticipantCredential", index=6)
+    request = DeleteCredentialRequest(identity_hub_identity_url="https://ih.example/api/identity/", identity_hub_api_key="k", resource_id=old["id"])
+
+    with patch.object(service.vc_saver_service, "list_identity_hub_credentials", AsyncMock(return_value=[old])), \
+            patch.object(service, "_identity_hub", AsyncMock(return_value=SimpleNamespace(status_code=204, text=""))) as call:
+        result = await connector_credentials_service.delete(connector, request)
+
+    assert result == {"deleted": old["id"]}
+    call.assert_awaited_once_with("DELETE", f"https://ih.example/api/identity/v1alpha/participants/holder/credentials/{quote(old['id'], safe='')}", "k")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("resource_id, held", [
+    ("someone-elses-credential", [entry("TrustedParticipantCredential")]),
+    ("../participants/other/credentials/x", [entry("TrustedParticipantCredential")]),
+    ("ih-membership", [{**entry("MembershipCredential"), "id": "ih-membership"}]),
+])
+async def test_only_a_managed_credential_listed_in_the_connectors_context_can_be_deleted(resource_id, held):
+    connector = SimpleNamespace(is_virtual=False, participant_context_id="holder", did="did:web:ih.example:holder")
+    request = DeleteCredentialRequest(identity_hub_identity_url="https://ih.example/api/identity", identity_hub_api_key="k", resource_id=resource_id)
+
+    with patch.object(service.vc_saver_service, "list_identity_hub_credentials", AsyncMock(return_value=held)), \
+            patch.object(service, "_identity_hub", AsyncMock()) as call:
+        with pytest.raises(HTTPException) as refused:
+            await connector_credentials_service.delete(connector, request)
+
+    assert refused.value.status_code == 404
+    call.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_an_identity_hub_refusal_is_reported_not_swallowed():
+    connector = SimpleNamespace(is_virtual=False, participant_context_id="holder", did="did:web:ih.example:holder")
+    old = entry("TrustedParticipantCredential")
+    request = DeleteCredentialRequest(identity_hub_identity_url="https://ih.example/api/identity", identity_hub_api_key="k", resource_id=old["id"])
+
+    with patch.object(service.vc_saver_service, "list_identity_hub_credentials", AsyncMock(return_value=[old])), \
+            patch.object(service, "_identity_hub", AsyncMock(return_value=SimpleNamespace(status_code=403, text="no"))):
+        with pytest.raises(HTTPException) as failed:
+            await connector_credentials_service.delete(connector, request)
+
+    assert failed.value.status_code == 502
+
+
 
 # ----- routes -----
 
@@ -289,3 +353,11 @@ def test_membership_credential_is_refused_on_the_ishare_profile(client, ishare_m
         response = client.post("/api/v1/verifiable-credentials/request", json={"connector_id": str(connector.id), "credential_types": ["MembershipCredential"]})
 
     assert response.status_code == 422 and "iSHARE" in response.text
+
+
+def test_deleting_a_credential_of_another_participants_connector_is_not_found(client, ishare_mode):
+    other = SimpleNamespace(id=uuid4(), participant_id=uuid4())
+    with patch("api.routers.vc.async_postgres_service.get_connector", AsyncMock(return_value=other)):
+        response = client.post(f"/api/v1/verifiable-credentials/connectors/{other.id}/credentials/delete", json={"resource_id": "x"})
+
+    assert response.status_code == 404

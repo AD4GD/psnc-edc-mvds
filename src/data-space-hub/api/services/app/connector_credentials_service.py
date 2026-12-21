@@ -7,14 +7,14 @@ import base64
 import json
 import time
 from datetime import datetime, timezone
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 from uuid import uuid4
 
 import httpx
 from api.core.logging_config import setup_logging
 from api.core.settings import VerifiableCredentialsSettings as VCS_SETTINGS
 from api.core.settings import VirtualConnectorSettings as VCS
-from api.models.dto.requests import IdentityHubAccessRequest
+from api.models.dto.requests import DeleteCredentialRequest, IdentityHubAccessRequest
 from api.services.app.status_list_service import bit_is_set, decode_list, status_list_service, status_list_url
 from api.services.app.vc_generator_service import DATAPROCESSOR_CREDENTIAL, build_dataprocessor_claims
 from api.services.app.vc_saver_service import vc_saver_service
@@ -70,13 +70,18 @@ def _issued_at(entry: dict) -> tuple:
     return issued, entry.get("createdAt") or 0
 
 
-def newest_by_type(entries: list) -> dict[str, dict]:
-    newest: dict[str, dict] = {}
+def by_type(entries: list) -> dict[str, list[dict]]:
+    """Managed credentials grouped by type, newest first."""
+    groups: dict[str, list[dict]] = {}
     for entry in entries or []:
         for credential_type in _types(entry):
-            if credential_type in MANAGED_TYPES and (credential_type not in newest or _issued_at(entry) > _issued_at(newest[credential_type])):
-                newest[credential_type] = entry
-    return newest
+            if credential_type in MANAGED_TYPES:
+                groups.setdefault(credential_type, []).append(entry)
+    return {t: sorted(group, key=_issued_at, reverse=True) for t, group in groups.items()}
+
+
+def newest_by_type(entries: list) -> dict[str, dict]:
+    return {t: group[0] for t, group in by_type(entries).items()}
 
 
 def _allowed_status_list(url: str) -> bool:
@@ -159,6 +164,7 @@ async def credential_row(credential_type: str, entry: dict | None, now: datetime
         "issued_at": credential.get("issuanceDate") or credential.get("validFrom"),
         "expires_at": credential.get("expirationDate") or credential.get("validUntil"),
         "credential_id": credential.get("id"),
+        "resource_id": entry.get("id"),
     }
 
 
@@ -167,12 +173,26 @@ class ConnectorCredentialsService:
     async def state(self, connector, requested: IdentityHubAccessRequest) -> dict:
         url, key = identity_hub_access(connector, requested)
         entries = await vc_saver_service.list_identity_hub_credentials(connector.participant_context_id, url, key)
-        newest = newest_by_type(entries)
+        groups = by_type(entries)
         now = datetime.now(timezone.utc)
-        return {
-            "holder_did": connector.did,
-            "credentials": [await credential_row(t, newest.get(t), now) for t in MANAGED_TYPES],
-        }
+        rows = []
+        for credential_type in MANAGED_TYPES:
+            group = groups.get(credential_type, [])
+            row = await credential_row(credential_type, group[0] if group else None, now)
+            row["older"] = [await credential_row(credential_type, e, now) for e in group[1:]]
+            rows.append(row)
+        return {"holder_did": connector.did, "credentials": rows}
+
+    async def delete(self, connector, requested: DeleteCredentialRequest) -> dict:
+        """Deletes one managed credential of the connector's own Identity Hub context."""
+        url, key = identity_hub_access(connector, requested)
+        entries = await vc_saver_service.list_identity_hub_credentials(connector.participant_context_id, url, key)
+        if not any(e.get("id") == requested.resource_id and set(_types(e)) & set(MANAGED_TYPES) for e in entries):
+            raise HTTPException(status_code=404, detail="Credential not found in this connector's Identity Hub")
+        r = await _identity_hub("DELETE", f"{url.rstrip('/')}/v1alpha/participants/{connector.participant_context_id}/credentials/{quote(requested.resource_id, safe='')}", key)
+        if r.status_code not in (200, 204):
+            raise HTTPException(status_code=502, detail={"credential_delete_error": f"Identity Hub responded {r.status_code}: {r.text}"})
+        return {"deleted": requested.resource_id}
 
     async def order(self, connector, participant, requested) -> list[dict]:
         url, key = identity_hub_access(connector, requested)

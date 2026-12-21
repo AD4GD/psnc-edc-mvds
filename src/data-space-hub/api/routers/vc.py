@@ -10,6 +10,7 @@ from api.services.helper import get_onboarding_participant, get_current_particip
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from api.core.settings import OnboardingSettings
 from api.models.dto.requests import (
+    DeleteCredentialRequest,
     IdentityHubAccessRequest,
     InsertVcRequest,
     IssueVcRequest,
@@ -157,6 +158,17 @@ async def connector_credentials_state(connector_id: UUID, body: Annotated[Identi
     """The Identity Hub shows a revoked credential as ISSUED, so the hub reads the credential's status list bit itself.
     The API key is used for this request only and never stored or logged."""
     return await connector_credentials_service.state(await _own_connector(connector_id, participant), body)
+
+
+@router.post(
+    "/connectors/{connector_id}/credentials/delete",
+    status_code=status.HTTP_200_OK,
+    summary="Delete one credential from a connector's Identity Hub (iSHARE profile)",
+    dependencies=[Depends(require_ishare_onboarding)],
+)
+async def delete_connector_credential(connector_id: UUID, body: Annotated[DeleteCredentialRequest, Body()], participant=Depends(get_onboarding_participant)):
+    """Only credentials of the connector's own Identity Hub context and of a managed type can be deleted. Does not revoke."""
+    return await connector_credentials_service.delete(await _own_connector(connector_id, participant), body)
 
 
 @router.post(
