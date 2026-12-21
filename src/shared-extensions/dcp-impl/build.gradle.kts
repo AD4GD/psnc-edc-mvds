@@ -16,6 +16,9 @@ dependencies {
     implementation(libs.edc.lib.jws2020)
     implementation(libs.edc.lib.transform)
     implementation(libs.edc.spi.verifiablecredentials)
+    implementation(libs.edc.lib.verifiablecredentials)
+    implementation(libs.edc.token.spi)
+    implementation(libs.edc.spi.participant.context.config)
     implementation(libs.edc.spi)
 
     testImplementation(libs.junit.jupiter)
