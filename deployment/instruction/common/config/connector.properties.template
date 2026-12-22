@@ -2,8 +2,6 @@
 # deployment/scripts/render-service-config.
 
 edc.hostname=__CONNECTOR_HOST__
-edc.negotiation.state-machine.iteration-wait-millis=200
-edc.transfer.state-machine.iteration-wait-millis=200
 web.http.port=8080
 web.http.path=/api
 web.http.management.port=8081
@@ -12,14 +10,9 @@ web.http.protocol.port=8082
 web.http.protocol.path=/api/dsp
 web.http.control.port=8083
 web.http.control.path=/api/control
-web.http.version.port=8085
-web.http.version.path=/api/version
 web.http.public.port=11001
 web.http.public.path=/api/public
 edc.iam.did.web.use.https=__USE_HTTPS__
-edc.https.enforce=__USE_HTTPS__
-edc.iam.sts.privatekey.alias=key-1
-edc.iam.sts.publickey.id=__CONNECTOR_PUBLIC_KEY_ID__
 
 # %s is substituted with the participant context id; 0.17.0 routes DSP per context.
 edc.dsp.callback.address=__PUBLIC_SCHEME__://__CONNECTOR_HOST__/api/dsp/%s
@@ -32,28 +25,14 @@ edc.iam.sts.oauth.client.id=__PARTICIPANT_ID__
 edc.iam.sts.oauth.token.url=__IDENTITY_HUB_ADDRESS__/api/sts/token
 edc.iam.oauth2.jwks.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs
 edc.iam.oauth2.issuer=__KEYCLOAK_ADDRESS__/realms/Organizations
-edc.dataspace.profiles=__DATASPACE_PROFILE__
 # Remote JSON-LD contexts (DCP presentation messages) cannot be fetched without these.
 edc.jsonld.http.enabled=true
 edc.jsonld.https.enabled=true
-
-web.http.auth.type=__CONNECTOR_AUTH_TYPE__
-web.http.auth.includes=["tokenbased", "delegated"]
-web.http.auth.dac.key.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs
-
-web.http.management.auth.type=__CONNECTOR_AUTH_TYPE__
-web.http.management.auth.includes=["tokenbased", "delegated"]
-web.http.management.auth.dac.key.url=__KEYCLOAK_ADDRESS__/realms/Organizations/protocol/openid-connect/certs
-web.http.management.auth.audience=__MANAGEMENT_AUTH_AUDIENCE__
-web.http.management.auth.dac.audience=__MANAGEMENT_AUTH_AUDIENCE__
-
-web.http.control.auth.type=__CONNECTOR_CONTROL_AUTH_TYPE__
 
 # dataplane specific config
 edc.dataplane.api.public.baseurl=__PUBLIC_SCHEME__://__CONNECTOR_HOST__/api/public
 edc.transfer.proxy.token.verifier.publickey.alias=__CONNECTOR_PUBLIC_KEY_ID__
 edc.transfer.proxy.token.signer.privatekey.alias=key-1
-edc.dpf.selector.url=__PUBLIC_SCHEME__://__CONNECTOR_HOST__/api/control/v1/dataplanes
 
 # CORS
 edc.web.rest.cors.enabled=true

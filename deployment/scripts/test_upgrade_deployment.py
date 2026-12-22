@@ -168,6 +168,17 @@ class KubernetesUpgrade(unittest.TestCase):
             self.assertFalse([key for key in plan.report.only_in_old if "catalog" in key and "federated" not in key], variant)
         self.assertNotIn("federated_catalog_id", k8s_plan("ceads-related", "ceads").files["vars/shared_vars.yaml"])
 
+    def test_removed_connector_auth_key_is_dropped(self):
+        for variant, profile in (("ceads-related", "ceads"), ("sage-related", "sage"), ("develop", "ceads")):
+            with self.subTest(variant):
+                plan = k8s_plan(variant, profile)
+                self.assertNotIn("web_http_auth_key", plan.files["vars/secrets.yaml"])
+                self.assertNotIn("secrets.connector.web_http_auth_key", plan.report.only_in_old)
+                for key in ("web_http_management_auth_key", "web_http_control_auth_key", "web_http_management_auth_audience",
+                            "identity_hub_sts_public_key_id"):
+                    self.assertNotIn(key, plan.files["vars/secrets.yaml"] + plan.files["vars/shared_vars.yaml"])
+                    self.assertFalse([k for k in plan.report.only_in_old if key in k])
+
     def test_vault_secrets_are_copied(self):
         plan = k8s_plan("sage-related", "sage")
         self.assertEqual(plan.files["secrets/vault.secrets"], (FIXTURES / "kubernetes/sage-related/secrets/vault.secrets").read_text())
@@ -188,9 +199,143 @@ class KubernetesUpgrade(unittest.TestCase):
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_in_place_is_refused(self):
-        code = ud.main(["kubernetes", "--old", str(K8S_DIR), "--new", str(K8S_DIR), "--profile", "sage", "--dry-run"])
-        self.assertEqual(code, 2)
+    def test_secrets_prefix_of_a_deployment_with_profiles_is_kept(self):
+        for prefix in ("", "{{ application }}-"):
+            with self.subTest(prefix), tempfile.TemporaryDirectory() as tmp:
+                old = Path(tmp)
+                k8s_init(old, "ceads")
+                shared = old / "vars/shared_vars.yaml"
+                shared.write_text(shared.read_text().replace('secrets_prefix: "{{ application }}-"', f'secrets_prefix: "{prefix}"'))
+                (old / "secrets").mkdir()
+                shutil.copy(K8S_DIR / "secrets/connector.yaml", old / "secrets/connector.yaml")
+                plan = ud.plan_kubernetes(old, K8S_DIR, PROFILES, None, None, MAPPING)
+                self.assertIn(f'secrets_prefix: "{prefix}"', plan.files["vars/shared_vars.yaml"])
+
+
+@unittest.skipUnless(DOCKER_DIR.is_dir(), "needs the repository layout")
+class VariantDetection(unittest.TestCase):
+    def test_deployments_with_profiles_are_not_taken_for_legacy_layouts(self):
+        for profile in ("default", "ceads", "sage"):
+            with self.subTest(profile), tempfile.TemporaryDirectory() as tmp:
+                old = Path(tmp)
+                (old / "secrets").mkdir()
+                (old / ".env").write_text((DOCKER_DIR / ".env.example").read_text() + (PROFILES / profile / "profile.env").read_text())
+                shutil.copy(DOCKER_DIR / "secrets/values.env.example", old / "secrets/values.env")
+                (old / "vars").mkdir()
+                (old / "vars/shared_vars.yaml").write_text((K8S_DIR / "vars/shared_vars.base.yaml").read_text() + (PROFILES / profile / "shared_vars.yaml").read_text())
+                shutil.copy(K8S_DIR / "vars/secrets.yaml.example", old / "vars/secrets.yaml")
+                docker = ud.plan_docker(old, DOCKER_DIR, PROFILES, profile, None, MAPPING).report.variant
+                k8s = ud.plan_kubernetes(old, K8S_DIR, PROFILES, profile, None, MAPPING).report.variant
+                self.assertIn("instruction with profiles", docker)
+                self.assertIn("instruction with profiles", k8s)
+
+    def test_legacy_kubernetes_layouts(self):
+        for variant, expected in (("sage-related", "SAGE-related"), ("ceads-related", "CEADS-related"), ("develop", "develop")):
+            with self.subTest(variant):
+                self.assertIn(expected, k8s_plan(variant, "ceads").report.variant)
+
+
+def docker_init(directory, profile, drop=(), issuer=None):
+    """The .env that "make init PROFILE=<profile>" writes, without the keys in drop."""
+    lines = ((DOCKER_DIR / ".env.example").read_text() + (PROFILES / profile / "profile.env").read_text()).splitlines()
+    if issuer:
+        lines.append(f"ISSUER_DID={issuer}")
+    (directory / ".env").write_text("\n".join(l for l in lines if l.split("=")[0] not in drop) + "\n")
+    (directory / "secrets").mkdir(exist_ok=True)
+    for name in ("values", "vault"):
+        shutil.copy(DOCKER_DIR / f"secrets/{name}.env.example", directory / f"secrets/{name}.env")
+
+
+def k8s_init(directory, profile, drop=(), issuer=None):
+    lines = ((K8S_DIR / "vars/shared_vars.base.yaml").read_text() + (PROFILES / profile / "shared_vars.yaml").read_text()).splitlines()
+    if issuer:
+        lines = [f'issuer_did: "{issuer}"' if l.startswith("issuer_did:") else l for l in lines]
+    (directory / "vars").mkdir(exist_ok=True)
+    (directory / "vars/shared_vars.yaml").write_text("\n".join(l for l in lines if l.split(":")[0] not in drop) + "\n")
+    shutil.copy(K8S_DIR / "vars/secrets.yaml.example", directory / "vars/secrets.yaml")
+
+
+@unittest.skipUnless(DOCKER_DIR.is_dir(), "needs the repository layout")
+class ProfileSelection(unittest.TestCase):
+    def plans(self, profile, requested=None, drop=(), issuer=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp)
+            docker_init(old, profile, drop, issuer)
+            k8s_init(old, profile, drop, issuer)
+            return (ud.plan_docker(old, DOCKER_DIR, PROFILES, requested, None, MAPPING),
+                    ud.plan_kubernetes(old, K8S_DIR, PROFILES, requested, None, MAPPING))
+
+    def test_recorded_profile_is_used(self):
+        for profile in ("default", "ceads", "sage"):
+            for plan in self.plans(profile):
+                with self.subTest(profile):
+                    self.assertEqual(plan.profile, profile)
+                    self.assertIn(f"profile: {profile} (recorded in the old files)", plan.report.notes)
+
+    def test_profile_is_recognised_by_issuer_did(self):
+        for profile in ("ceads", "sage"):
+            for plan in self.plans(profile, drop=("DEPLOYMENT_PROFILE", "deployment_profile")):
+                with self.subTest(profile):
+                    self.assertEqual(plan.profile, profile)
+                    self.assertIn(f"profile: {profile} (recognised by its issuer DID)", plan.report.notes)
+
+    def test_unknown_issuer_falls_back_to_default_with_a_warning(self):
+        for issuer in (None, "did:web:data-space-hub.other.example"):
+            for plan in self.plans("default", drop=("DEPLOYMENT_PROFILE", "deployment_profile"), issuer=issuer):
+                with self.subTest(issuer):
+                    self.assertEqual(plan.profile, "default")
+                    self.assertTrue(any("cannot tell which profile" in w for w in plan.report.warnings))
+
+    def test_explicit_profile_overrides_and_is_reported(self):
+        docker, k8s = self.plans("ceads", requested="sage")
+        self.assertIn("profile changed: ceads -> sage", docker.report.warnings)
+        self.assertIn("profile changed: ceads -> sage", k8s.report.warnings)
+        self.assertEqual(ud.unquote(ud.parse_env(docker.files[".env"])["DEPLOYMENT_PROFILE"]), "sage")
+        self.assertIn('deployment_profile: "sage"', k8s.files["vars/shared_vars.yaml"])
+
+    def test_old_deployment_without_recorded_profile_gets_it(self):
+        docker, k8s = self.plans("sage", drop=("DEPLOYMENT_PROFILE", "deployment_profile"))
+        self.assertEqual(ud.unquote(ud.parse_env(docker.files[".env"])["DEPLOYMENT_PROFILE"]), "sage")
+        self.assertIn('deployment_profile: "sage"', k8s.files["vars/shared_vars.yaml"])
+
+    def test_docker_upgrades_in_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path(tmp)
+            for name in (".env.example", "secrets/values.env.example", "secrets/vault.env.example"):
+                (here / name).parent.mkdir(exist_ok=True)
+                shutil.copy(DOCKER_DIR / name, here / name)
+            docker_init(here, "ceads")
+            before = (here / ".env").read_text()
+            plan = ud.plan_docker(here, here, PROFILES, None, None, MAPPING)
+            self.assertEqual(plan.profile, "ceads")
+            self.assertEqual((here / ".env").read_text(), before)
+            self.assertFalse(plan.report.only_in_old)
+
+    def test_secrets_left_in_the_example_by_git_stash_are_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path(tmp)
+            k8s_init(here, "ceads")
+            secrets = here / "vars/secrets.yaml"
+            secrets.write_text(secrets.read_text().replace("change-me", "mine"))
+            secrets.rename(here / "vars/secrets.yaml.example")
+            with self.assertRaisesRegex(ud.UpgradeError, "git stash pop"):
+                ud.plan_kubernetes(here, here, PROFILES, None, None, MAPPING)
+
+    def test_kubernetes_upgrades_in_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path(tmp)
+            for name in ("vars/shared_vars.base.yaml", "vars/secrets.yaml.example", "secrets/connector.yaml"):
+                (here / name).parent.mkdir(exist_ok=True)
+                shutil.copy(K8S_DIR / name, here / name)
+            k8s_init(here, "ceads")
+            secrets = here / "vars/secrets.yaml"
+            secrets.write_text(secrets.read_text().replace("change-me-connector-db-password", "mine"))
+            before = secrets.read_text()
+            plan = ud.plan_kubernetes(here, here, PROFILES, None, None, MAPPING)
+            self.assertEqual(plan.profile, "ceads")
+            self.assertEqual(plan.files["vars/secrets.yaml"], before)
+            self.assertIn('secrets_prefix: "{{ application }}-"', plan.files["vars/shared_vars.yaml"])
+            self.assertFalse(plan.report.only_in_old)
 
 
 class YamlOverlay(unittest.TestCase):

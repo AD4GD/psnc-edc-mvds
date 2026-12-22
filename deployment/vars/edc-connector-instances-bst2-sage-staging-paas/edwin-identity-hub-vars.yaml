@@ -7,20 +7,15 @@ edwinidentityhub_configmap__05_defaults:
   WEB_HTTP_IDENTITY_PATH: /api/identity
   WEB_HTTP_DID_PORT: 7083
   WEB_HTTP_DID_PATH: /
-  WEB_HTTP_VERSION_PORT: 7085
-  WEB_HTTP_VERSION_PATH: /api/version
   WEB_HTTP_STS_PORT: 7086
   WEB_HTTP_STS_PATH: /api/sts
   EDC_IAM_DID_WEB_USE_HTTPS: true
-  EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
-  EDC_IAM_STS_PUBLICKEY_ID: did:web:edwin-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl:edwin#key-1
   EDC_ENCRYPTION_AES_KEY_ALIAS: ih-aes-key
-  EDC_IH_IAM_ID: did:web:edwin-identity-hub-sage-staging-data-space.apps.bst2.paas.psnc.pl:edwin
   EDC_MVD_CREDENTIALS_PATH: app
 
   # persistence
   EDC_SQL_SCHEMA_AUTOCREATE: true
-  EDC_VAULT_HASHICORP_URL: https://edwin-keyvault-sage-staging-data-space.apps.bst2.paas.psnc.pl
+  EDC_VAULT_HASHICORP_URL: "{{ edwin_keyvault_address }}"
   # 28 days, the period of the runtime token; it must be a periodic token, a root token logs itself at start
   EDC_VAULT_HASHICORP_TOKEN_TTL: 2419200
   # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.

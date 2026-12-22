@@ -278,7 +278,7 @@ are bundled and selected via `ishare.capabilities.template`:
 | Runtime | `ishare.capabilities.template` | Public services (`identifier`) |
 |---------|--------------------------------|-----------------|
 | Connector | `capabilities-template-connector.json` (default) | `get-capabilities-token`, `dashboard`, `connector-dsp`, `connector-public`, `dsp`, `identity-hub-did`, OIDC |
-| Federated Catalog | `capabilities-template-fc.json` | `get-capabilities-token`, `catalog` (`{{BASE_URL}}/api/catalog/v4/catalogs/request`), `identity-hub-did` |
+| Federated Catalog | `capabilities-template-fc.json` | `get-capabilities-token`, `catalog` (`{{BASE_URL}}/api/catalog/v4/catalogs/request`), `dsp` (`{{BASE_URL}}/api/dsp/2025-1`), `federated-catalog` (`{{BASE_URL}}/api/dsp/.well-known/federated-catalog`), `identity-hub-did` |
 
 Override either with a fully custom external file via `ishare.capabilities.file` (takes precedence
 over the bundled template). Placeholders substituted at runtime:

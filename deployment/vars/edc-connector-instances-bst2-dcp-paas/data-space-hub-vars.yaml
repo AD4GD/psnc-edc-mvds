@@ -1,37 +1,37 @@
 dataspacehub_configmap__05_defaults:
   # API
-  APP_URL: https://data-space-hub-dcp-data-space.apps.bst2.paas.psnc.pl
-  ISSUER_DID: did:web:data-space-hub-dcp-data-space.apps.bst2.paas.psnc.pl
+  APP_URL: "{{ data_space_hub_address }}"
+  ISSUER_DID: "did:web:{{ data_space_hub_address | regex_replace('^https?://', '') }}"
   API_PORT: 8000
   SERVICE_NAME: "Data Space HUB - PCSS bst2 dcp"
-  FRONTEND_URL: https://data-space-portal-dcp-data-space.apps.bst2.paas.psnc.pl
+  FRONTEND_URL: "{{ data_space_portal_address }}"
 
   # keycloak
-  KEYCLOAK_SERVER_URL: https://data-space-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl
+  KEYCLOAK_SERVER_URL: "{{ data_space_keycloak_address }}"
   KEYCLOAK_REALM: dataspace
   KEYCLOAK_CLIENT_ID: data-space-hub
 
   # vault
-  VAULT_URL: https://data-space-hub-keyvault-dcp-data-space.apps.bst2.paas.psnc.pl
-  VAULT_ROLE_ID: https://data-space-hub-keyvault-dcp-data-space.apps.bst2.paas.psnc.pl
-  VAULT_SECRET_ID: https://data-space-hub-keyvault-dcp-data-space.apps.bst2.paas.psnc.pl
+  VAULT_URL: "{{ data_space_hub_keyvault_address }}"
+  VAULT_ROLE_ID: "{{ data_space_hub_keyvault_address }}"
+  VAULT_SECRET_ID: "{{ data_space_hub_keyvault_address }}"
   VAULT_KV_MOUNT: secret
   VAULT_KEY_AUTO_ROTATE_DAYS: 180
   VAULT_NAMESPACE: admin
   KEY_NAME: test_private_key
 
   # federated catalog
-  FEDERATED_CATALOG_DID: did:web:federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:piotr
-  FEDERATED_CATALOG_DSP_URL: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl/api/dsp
+  FEDERATED_CATALOG_DID: "did:web:{{ federated_catalog_identity_hub_address | regex_replace('^https?://', '') }}:piotr"
+  FEDERATED_CATALOG_DSP_URL: "{{ federated_catalog_address }}/api/dsp"
   # 0.17.0: the FC REST API lives in the management context, exposed at /api/catalog.
-  FEDERATED_CATALOG_MANAGEMENT_URL: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl/api/catalog
-  FEDERATED_CATALOG_IDENTITY_HUB_IDENTITY_URL: https://federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl/api/identity
-  FEDERATED_CATALOG_IDENTITY_HUB_CREDENTIALS_URL: https://federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl/api/credentials
+  FEDERATED_CATALOG_MANAGEMENT_URL: "{{ federated_catalog_address }}/api/catalog"
+  FEDERATED_CATALOG_IDENTITY_HUB_IDENTITY_URL: "{{ federated_catalog_identity_hub_address }}/api/identity"
+  FEDERATED_CATALOG_IDENTITY_HUB_CREDENTIALS_URL: "{{ federated_catalog_identity_hub_address }}/api/credentials"
   FEDERATED_CATALOG_STS_PUBLIC_KEY_PEM: -----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1l0Lof0a1yBc8KXhesAnoBvxZw5r\noYnkAXuqCYfNK3ex+hMWFuiXGUxHlzShAehR6wvwzV23bbC0tcFcVgW//A==\n-----END PUBLIC KEY-----\n
-  FEDERATED_CATALOG_TARGETS_URL: https://federated-catalog-dcp-data-space.apps.bst2.paas.psnc.pl/api/targets
+  FEDERATED_CATALOG_TARGETS_URL: "{{ federated_catalog_address }}/api/targets"
   # must match the last segment of FEDERATED_CATALOG_DID - the hub addresses the
   # catalog's participant context in its Identity Hub by this id
   FEDERATED_CATALOG_PARTICIPANT_CONTEXT_ID: piotr
-  FEDERATED_CATALOG_IDENTITY_HUB_BASE_URL: https://federated-catalog-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl
-  FEDERATED_CATALOG_VAULT_URL: https://federated-catalog-keyvault-dcp-data-space.apps.bst2.paas.psnc.pl
+  FEDERATED_CATALOG_IDENTITY_HUB_BASE_URL: "{{ federated_catalog_identity_hub_address }}"
+  FEDERATED_CATALOG_VAULT_URL: "{{ federated_catalog_keyvault_address }}"
   FEDERATED_CATALOG_STS_CLIENT_SECRET_ALIAS: fc-sts-client-secret

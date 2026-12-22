@@ -11,7 +11,8 @@
     ],
     "forced": [
       "IMAGE_TAG",
-      "KEYCLOAK_IMAGE_NAME"
+      "KEYCLOAK_IMAGE_NAME",
+      "DEPLOYMENT_PROFILE"
     ],
     "dropped": [
       "COMMON_DB_PASSWORD",
@@ -22,7 +23,9 @@
       "CONNECTOR_CATALOG_PATH",
       "CONNECTOR_CATALOG_PROXY_PATH",
       "EDC_CATALOG_PROXY_HTTP_APIKEY",
-      "WEB_HTTP_CATALOGPROXY_AUTH_KEY"
+      "WEB_HTTP_AUTH_KEY",
+      "WEB_HTTP_CATALOGPROXY_AUTH_KEY",
+      "IDENTITY_HUB_STS_PUBLIC_KEY_ID"
     ],
     "renames": {}
   },
@@ -34,7 +37,8 @@
     "forced": [
       "image_tag",
       "keycloak_image",
-      "secrets_prefix"
+      "secrets_prefix",
+      "deployment_profile"
     ],
     "dropped": [
       "expose_with",
@@ -43,7 +47,13 @@
       "catalog_dsp_id",
       "web_http_catalogproxy_auth_audience",
       "web_http_catalogproxy_auth_roles",
-      "secrets.connector.web_http_catalogproxy_auth_key"
+      "secrets.connector.web_http_auth_key",
+      "secrets.connector.web_http_catalogproxy_auth_key",
+      "web_http_management_auth_audience",
+      "web_http_management_auth_roles",
+      "secrets.connector.web_http_management_auth_key",
+      "secrets.connector.web_http_control_auth_key",
+      "identity_hub_sts_public_key_id"
     ],
     "renames": {
       "connector_api_key": [

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Upgrades a deployment made with an older instruction to the current one.
 
-  upgrade-deployment docker     --old <old instruction dir> --profile <name> [--dry-run] ...
-  upgrade-deployment kubernetes --old <old instruction dir> --profile <name> [--dry-run] ...
+  upgrade-deployment docker|kubernetes [--old <old instruction dir>] [--profile <name>] [--dry-run] ...
 
-Run it from the NEW instruction directory (make upgrade does). The old directory is only read.
+Without --profile the profile the old deployment was made from is used (see choose_profile).
+
+Run it from the NEW instruction directory (make upgrade does). Without --old it upgrades that directory
+in place, after copying the files it replaces into upgrade-backup-<time>/; another --old is only read.
 See README.md, "Upgrading an existing deployment".
 """
 import argparse
@@ -61,6 +63,7 @@ class Plan:
     extra_files: dict = field(default_factory=dict)
     report: Report = field(default_factory=Report)
     project: str = ""
+    profile: str = ""
 
 
 ANGLE_PLACEHOLDER = re.compile(r"^\s*[\"']?<[^<>]+>[\"']?\s*$")
@@ -174,6 +177,8 @@ def normalize_project(name):
 def detect_docker_variant(old_dir, old):
     has_values = (Path(old_dir) / "secrets/values.env").is_file()
     tag = unquote(old.get("IMAGE_TAG", ""))
+    if "ISHARE_ENABLED" in old:
+        return f"instruction with profiles (tag {tag})"
     if not has_values and "CATALOG_API_KEY" in old:
         return f"CEADS-related (secrets in .env, tag {tag})"
     if tag.startswith("sage") or any(key.startswith("ISHARE_") for key in old):
@@ -183,16 +188,44 @@ def detect_docker_variant(old_dir, old):
     return f"unknown layout (tag {tag})"
 
 
+def yaml_scalar(text, key):
+    match = re.search(rf'^{key}:\s*"?([^"\n#]*?)"?\s*(#.*)?$', text, re.MULTILINE)
+    return match.group(1).strip() if match else None
+
+
+def choose_profile(profile_dir, requested, recorded, issuer_did, issuer_of, report):
+    """The requested profile, else the one recorded in the old files, else the one with the old issuer DID, else default."""
+    names = sorted(d.name for d in Path(profile_dir).iterdir() if d.is_dir())
+    if recorded in names:
+        recognised, how = recorded, "recorded in the old files"
+    else:
+        usable = issuer_did and not is_placeholder(issuer_did) and not ANGLE_PLACEHOLDER.match(issuer_did)
+        matches = [name for name in names if usable and issuer_of(name) == issuer_did]
+        recognised, how = (matches[0], "recognised by its issuer DID") if len(matches) == 1 else (None, None)
+    if requested:
+        if recognised and requested != recognised:
+            report.warnings.append(f"profile changed: {recognised} -> {requested}")
+        report.notes.append(f"profile: {requested} (given)")
+        return requested
+    if recognised:
+        report.notes.append(f"profile: {recognised} ({how})")
+        return recognised
+    report.warnings.append("cannot tell which profile the old deployment was made from: using 'default'; pass PROFILE=<name> if it is another one")
+    return "default"
+
+
 def plan_docker(old_dir, new_dir, profile_dir, profile, image_tag, mapping, old_project=None):
     report = Report()
     docker_map = mapping["docker"]
     obsolete = mapping.get("obsolete_values", {})
     old, found = read_old_env(old_dir, docker_map["old_files"])
     if not old:
-        raise UpgradeError(f"no .env found in {old_dir}: is this an instruction directory of the docker deployment?")
+        raise UpgradeError(f"no .env found in {old_dir}: in a fresh checkout pass the deployment's directory as OLD=<path>")
     report.variant = detect_docker_variant(old_dir, old)
     report.notes.append(f"old files read: {', '.join(found)}")
 
+    profile = choose_profile(profile_dir, profile, unquote(old.get("DEPLOYMENT_PROFILE", "")), unquote(old.get("ISSUER_DID", "")),
+                             lambda name: unquote(last_value((Path(profile_dir) / name / "profile.env").read_text(), "ISSUER_DID") or ""), report)
     profile_file = Path(profile_dir) / profile / "profile.env"
     if not profile_file.is_file():
         raise UpgradeError(f"unknown profile '{profile}' (no {profile_file})")
@@ -206,7 +239,7 @@ def plan_docker(old_dir, new_dir, profile_dir, profile, image_tag, mapping, old_
     if image_tag:
         forced["IMAGE_TAG"] = image_tag
 
-    plan = Plan(report=report)
+    plan = Plan(report=report, profile=profile)
     consumed = set()
     for name, template in templates.items():
         plan.files[name] = merge_env(template, old, forced, docker_map["dropped"], obsolete, report, consumed, name)
@@ -441,8 +474,9 @@ def overlay_yaml(new_items, old_index, renames, forced_paths, sets, obsolete, re
             continue
         source = dotted if dotted in old_index and entry_value_usable(old_index[dotted]) else None
         if source is None:
+            # A "{{ ... }}" at the old path is the current layout pointing back at this key, not a value to carry over.
             source = next((candidate for candidate in renames.get(dotted, [])
-                           if candidate in old_index and entry_value_usable(old_index[candidate])), None)
+                           if candidate in old_index and entry_value_usable(old_index[candidate]) and "{{" not in old_index[candidate].head), None)
         if source is None:
             out.append(item.line)
             out.extend(item.rest)
@@ -478,13 +512,15 @@ def top_level(path):
 
 def detect_k8s_variant(old_shared, old_secrets):
     secrets_text = old_secrets
+    tag = re.search(r'^image_tag:\s*"?([^"\n]+)', old_shared, re.MULTILINE)
+    tag = tag.group(1) if tag else "?"
+    if re.search(r"^ishare_enabled:", old_shared, re.MULTILINE):
+        return f"instruction with profiles (tag {tag})"
     if "api_auth_key" in secrets_text and "connector_api_key" not in secrets_text:
         return "CEADS-related (older secrets.yaml, shared_vars.yaml without profile keys)"
     if re.search(r"^ishare_", old_shared, re.MULTILINE) is None and "image_tag" in old_shared:
-        tag = re.search(r'^image_tag:\s*"?([^"\n]+)', old_shared, re.MULTILINE)
-        return f"develop (tag {tag.group(1) if tag else '?'})"
-    tag = re.search(r'^image_tag:\s*"?([^"\n]+)', old_shared, re.MULTILINE)
-    return f"SAGE-related (tag {tag.group(1) if tag else '?'})"
+        return f"develop (tag {tag})"
+    return f"SAGE-related (tag {tag})"
 
 
 def detect_secrets_prefix(old_dir):
@@ -502,34 +538,43 @@ def plan_kubernetes(old_dir, new_dir, profile_dir, profile, image_tag, mapping):
     k8s_map = mapping["kubernetes"]
     obsolete = mapping.get("obsolete_values", {})
     old_shared_path, old_secrets_path = (Path(old_dir) / name for name in k8s_map["old_files"])
+    example = Path(old_dir) / "vars/secrets.yaml.example"
+    if not old_secrets_path.is_file() and example.is_file() and (
+            "change-me" not in example.read_text()
+            or run(["git", "diff", "--quiet", "--", "vars/secrets.yaml.example"], cwd=old_dir).returncode == 1):
+        raise UpgradeError("vars/secrets.yaml is missing and vars/secrets.yaml.example holds your values "
+                           "(git stash pop puts them there): mv vars/secrets.yaml.example vars/secrets.yaml && git checkout vars/secrets.yaml.example")
     if not old_shared_path.is_file() or not old_secrets_path.is_file():
-        raise UpgradeError(f"{old_dir} has no vars/shared_vars.yaml and vars/secrets.yaml: is it an instruction directory of the kubernetes deployment?")
+        raise UpgradeError(f"{old_dir} has no vars/shared_vars.yaml and vars/secrets.yaml: in a fresh checkout pass the deployment's directory as OLD=<path>")
     old_shared, old_secrets = old_shared_path.read_text(), old_secrets_path.read_text()
     report.variant = detect_k8s_variant(old_shared, old_secrets)
 
+    profile = choose_profile(profile_dir, profile, yaml_scalar(old_shared, "deployment_profile"), yaml_scalar(old_shared, "issuer_did"),
+                             lambda name: yaml_scalar((Path(profile_dir) / name / "shared_vars.yaml").read_text(), "issuer_did"), report)
     profile_file = Path(profile_dir) / profile / "shared_vars.yaml"
     if not profile_file.is_file():
         raise UpgradeError(f"unknown profile '{profile}' (no {profile_file})")
     shared_template = (Path(new_dir) / "vars/shared_vars.base.yaml").read_text() + "\n" + profile_file.read_text()
-    secrets_template = (Path(new_dir) / "vars/secrets.yaml").read_text()
-    if "change-me" not in secrets_template and "secrets:" in secrets_template:
-        report.warnings.append("vars/secrets.yaml of the new directory holds no change-me placeholders: it may already contain values; make sure it is a fresh checkout")
+    secrets_template = (Path(new_dir) / "vars/secrets.yaml.example").read_text()
 
     old_index = {}
     for text in (old_shared, old_secrets):
         old_index.update(dict(flatten(parse_yaml(text.splitlines()))))
 
     sets = dict(k8s_map.get("set", {}))
-    prefix = detect_secrets_prefix(old_dir)
-    if prefix is None:
-        report.warnings.append("cannot tell how the old Secrets were named (no secrets/connector.yaml): secrets_prefix is set to \"\"; check the Secret names in the cluster")
-        prefix = ""
-    sets["secrets_prefix"] = f'"{prefix}"'
+    if "secrets_prefix" in old_index:
+        sets["secrets_prefix"] = old_index["secrets_prefix"].head
+    else:
+        prefix = detect_secrets_prefix(old_dir)
+        if prefix is None:
+            report.warnings.append("cannot tell how the old Secrets were named (no secrets/connector.yaml): secrets_prefix is set to \"\"; check the Secret names in the cluster")
+            prefix = ""
+        sets["secrets_prefix"] = f'"{prefix}"'
     if (Path(old_dir) / "templates/dashboard/dashboard-route.yaml.j2").is_file() or "route_ip_whitelist" in old_index:
         report.warnings.append("the old deployment published OpenShift Routes; this instruction creates Ingresses only. The Routes stay and claim the same hosts and paths: delete them once the Ingresses are in place (kubernetes README, Publishing the services). A route_ip_whitelist moves to ingress_annotations")
     if image_tag:
         sets["image_tag"] = f'"{image_tag}"'
-    plan = Plan(report=report)
+    plan = Plan(report=report, profile=profile)
     consumed = set()
     plan.files["vars/shared_vars.yaml"] = merge_yaml(shared_template, old_index, k8s_map, obsolete, report, consumed, "shared_vars", sets)
     plan.files["vars/secrets.yaml"] = merge_yaml(secrets_template, old_index, k8s_map, obsolete, report, consumed, "secrets", {})
@@ -545,7 +590,7 @@ def plan_kubernetes(old_dir, new_dir, profile_dir, profile, image_tag, mapping):
         report.kept.append("secrets/vault.secrets (copied as is)")
     else:
         report.warnings.append("the old directory has no secrets/vault.secrets: the Vault tokens cannot be carried over, run make init-vault only if Vault is NOT initialized yet")
-    report.notes.append(f"secrets_prefix is set to \"{prefix}\" like the old manifests: the existing Secret names stay in use and nothing is renamed")
+    report.notes.append(f"secrets_prefix is set to {sets['secrets_prefix']} like the old deployment: the existing Secret names stay in use and nothing is renamed")
     return plan
 
 
@@ -887,10 +932,10 @@ def apply_plan(kind, plan, args, new_dir):
     if any(item.partition(": ")[0].startswith(("secrets", "vars/secrets")) for item in plan.report.needs_value):
         steps.insert(0, ("generate-secrets", []))
     if args.no_run:
-        print("==> --no-run: files written, nothing deployed. Next: " + " && ".join(f"make {s}" for s, _ in steps))
+        print("==> --no-run: files written, nothing deployed. Next: " + " && ".join(f"make {s}" for s, _ in steps if not s.startswith("@")))
         return True
     if not confirm("Deploy the new version now?", args.yes):
-        print("Stopped before deploying. Files are written; run: " + " && ".join(f"make {s}" for s, _ in steps))
+        print("Stopped before deploying. Files are written; run: " + " && ".join(f"make {s}" for s, _ in steps if not s.startswith("@")))
         return True
     for target, extra in steps:
         if target == "@wait-vault":
@@ -935,6 +980,11 @@ def post_checks(kind, plan, args, new_dir, baseline=None):
     return ok and verified
 
 
+ROLLBACK_IN_PLACE = """Rollback:
+  - the replaced files are in upgrade-backup-<time>/ of this directory; the data stays in the {data}, which the upgrade did not recreate.
+  - go back: `git checkout <your old version>` here, copy the files from upgrade-backup-<time>/ back, then {redeploy}.
+  - `make upgrade-cleanup` removes the backups and the report once the new version works."""
+
 ROLLBACK_DOCKER = """Rollback:
   - the old directory {old} is untouched; the data lives in the Docker volumes of project '{project}', which the upgrade did not recreate.
   - go back to the previous images: set IMAGE_TAG to your old tag in the old .env and run `docker compose up -d` there
@@ -942,7 +992,7 @@ ROLLBACK_DOCKER = """Rollback:
   - never run `make clean` / `docker compose down -v`: it deletes the volumes."""
 
 ROLLBACK_K8S = """Rollback:
-  - the old directory {old} is untouched and the Secrets keep their names (secrets_prefix is "").
+  - the old directory {old} is untouched and the Secrets keep their names.
   - go back to the previous images: run `make deploy` in the old directory (it applies the old manifests and image tags),
     or `kubectl -n <namespace> rollout undo deploy/<name>` for a single deployment."""
 
@@ -950,14 +1000,14 @@ ROLLBACK_K8S = """Rollback:
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("kind", choices=["docker", "kubernetes"])
-    parser.add_argument("--old", required=True, help="old instruction directory (read only)")
+    parser.add_argument("--old", default=".", help="old instruction directory (default: the current one, upgraded in place)")
     parser.add_argument("--new", default=".", help="new instruction directory (default: current)")
-    parser.add_argument("--profile", required=True)
+    parser.add_argument("--profile", default=None, help="profile to upgrade to (default: the one the old deployment was made from)")
     parser.add_argument("--profiles-dir", default=None)
     parser.add_argument("--image-tag", default=None, help="image tag to deploy (default: the one of the profile)")
     parser.add_argument("--dry-run", action="store_true", help="check everything, change nothing")
     parser.add_argument("--yes", action="store_true", help="do not ask for confirmation")
-    parser.add_argument("--backup", action="store_true", help="dump the databases before deploying (docker)")
+    parser.add_argument("--backup", action="store_true", help="dump the databases into backup/ before deploying")
     parser.add_argument("--no-run", action="store_true", help="write the new files but do not deploy")
     parser.add_argument("--offline", action="store_true", help="do not look images up in the registry")
     parser.add_argument("--skip-pull", action="store_true", help="docker: use the images already present locally")
@@ -975,16 +1025,16 @@ def main(argv=None):
     try:
         if not old_dir.is_dir():
             raise UpgradeError(f"old directory {old_dir} does not exist")
-        if old_dir == new_dir and args.kind == "kubernetes":
-            raise UpgradeError("check the new version out into a new directory: in place, vars/secrets.yaml would be both the old values and the new template")
         if args.kind == "docker":
             plan = plan_docker(old_dir, new_dir, profile_dir, args.profile, args.image_tag, mapping, args.old_project)
-            check_docker(plan, new_dir, old_dir, args.profile, args.offline)
-            rollback = ROLLBACK_DOCKER.format(old=old_dir, project=plan.project)
+            check_docker(plan, new_dir, old_dir, plan.profile, args.offline)
+            rollback = (ROLLBACK_IN_PLACE.format(data=f"Docker volumes of project '{plan.project}'", redeploy="`make up`") if old_dir == new_dir
+                        else ROLLBACK_DOCKER.format(old=old_dir, project=plan.project))
         else:
             plan = plan_kubernetes(old_dir, new_dir, profile_dir, args.profile, args.image_tag, mapping)
             check_kubernetes(plan, new_dir, old_dir, args)
-            rollback = ROLLBACK_K8S.format(old=old_dir)
+            rollback = (ROLLBACK_IN_PLACE.format(data="PersistentVolumeClaims", redeploy="`make deploy`") if old_dir == new_dir
+                        else ROLLBACK_K8S.format(old=old_dir))
     except UpgradeError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

@@ -119,21 +119,28 @@ Two important notes:
 
 #### Upgrading a deployment made with an older instruction
 
-For a deployment made from the `SAGE-related` or `CEADS-related` instruction, or from the
-`develop` instruction before the profiles (images tagged `sage-latest`, `ceads-latest`,
-`main-latest`). All data spaces now run one image set (`vX.Y.Z` and `latest`) and differ only in
-profile. Your values, secrets, Vault, databases and Keycloak data stay: the upgrade reads your
-old directory, builds the new `.env` and `secrets/*.env` from the new templates with your values,
+For a deployment made with an earlier version of this instruction, and for one made from the
+`SAGE-related` or `CEADS-related` instruction or from the `develop` instruction before the profiles
+(images tagged `sage-latest`, `ceads-latest`, `main-latest`). All data spaces now run one image
+set (`vX.Y.Z` and `latest`) and differ only in profile. Your values, secrets, Vault, databases and
+Keycloak data stay: the upgrade reads your old files, builds the new `.env` and `secrets/*.env` from the new templates with your values,
 and recreates the containers on the same volumes. Connector nodes use the plain
 `identity-provider` Keycloak image in every profile.
 
-1. Keep your old instruction directory as it is. Check out this version into another directory
-   (in place also works for docker, but then the old files are overwritten, with a backup).
+1. Update this directory to the new version (`git pull`, or unpack the new release over it); the
+   upgrade then works in place, and the files it replaces are saved in `upgrade-backup-<time>/`.
+   You can also check the new version out into another directory and pass the old one as
+   `OLD=/path/to/old/docker`.
 2. Check what would happen. Nothing is changed:
 
    ```bash
-   make upgrade OLD=/path/to/old/docker PROFILE=<sage|ceads|default> DRY_RUN=true
+   make upgrade DRY_RUN=true
    ```
+
+   Without `PROFILE` the upgrade keeps the profile the deployment was made from: the one
+   `make init` recorded (`DEPLOYMENT_PROFILE` in `.env`) or, for a deployment made before that,
+   the profile with the same `ISSUER_DID`. If neither matches, it uses `default` and says so in
+   the report. `PROFILE=<name>` picks another profile, and the report shows the change.
 
    The report names the layout it recognised, every value it keeps, forces or finds new, values
    that exist only in your old files (custom edits), whether the volumes of the old stack exist,
@@ -143,7 +150,7 @@ and recreates the containers on the same volumes. Connector nodes use the plain
 3. Upgrade:
 
    ```bash
-   make upgrade OLD=/path/to/old/docker PROFILE=<sage|ceads|default> IMAGE_TAG=v0.11.0 BACKUP=true
+   make upgrade IMAGE_TAG=v0.11.0 BACKUP=true
    ```
 
    It asks before it deploys. `BACKUP=true` first dumps the three databases to `./backup`. Then it
@@ -155,6 +162,9 @@ and recreates the containers on the same volumes. Connector nodes use the plain
 4. Read `upgrade-report.md`. Values that are new and secret (nothing existed before) are generated
    by `make generate-secrets`; for a database credential of an existing volume set the existing
    value instead. Keys only your old files had are saved in `.env.old-only` and are not used.
+5. Once the new version works, `make upgrade-cleanup` removes `upgrade-backup-*/`,
+   `upgrade-report.md` and `.env.old-only`. The database dumps in `./backup` stay unless you add
+   `DUMPS=true`.
 
 Notes: the new `.env` gets `COMPOSE_PROJECT_NAME` of the old stack when the directory name differs,
 so the volumes are reused; never run `make clean` or `docker compose down -v`, which delete them.
@@ -165,9 +175,9 @@ The Vault service token is carried over unchanged. It has no period and expires 
 made: after the upgrade run `make vault-init` and `make up` once, see
 [7.3](#73-service-token-renewal).
 
-Rollback: the old directory is untouched. Run `make up` there with the old `IMAGE_TAG`, or
-`docker compose up -d` after setting it back: the data is in the same volumes and the images did
-not migrate it.
+Rollback: the data is in the same volumes and the images did not migrate it. In place:
+`git checkout <your old version>`, copy the files from `upgrade-backup-<time>/` back and run
+`make up`. With `OLD=` the old directory is untouched: run `make up` there with the old `IMAGE_TAG`.
 
 Deployments that were not made from this instruction: change the image names and tags to
 `psncedcmvds/<image>:v0.11.0` (the Keycloak image is `identity-provider`), add the new settings
@@ -352,7 +362,6 @@ To use it, change these in `.env` - everything else stays as it is:
 | `PARTICIPANT_CONTEXT_ID` | a seed context id, e.g. `anonymous` |
 | `PARTICIPANT_ID` | `"did:web:${IDENTITY_HUB_HOST}:anonymous"` |
 | `IDENTITY_HUB_ID` | `"did:web:${IDENTITY_HUB_HOST}"` - no participant suffix, the hub serves many |
-| `IDENTITY_HUB_STS_PUBLIC_KEY_ID` | `"did:web:${IDENTITY_HUB_HOST}#key-1"` |
 | `CONNECTOR_STS_CLIENT_SECRET_ALIAS` | the seed context's alias, e.g. `anonymous-sts-secret` |
 | `COMPOSE_PROFILES` | must include `keycloak` and `identity` |
 
@@ -573,9 +582,9 @@ deployment, the Kubernetes one, and the private inventory repository. It lists e
 credential with the EDC property it maps to, and carries placeholders only.
 
 Settings whose names contain a hyphen, such as
-`edc.negotiation.state-machine.iteration-wait-millis`, can only be expressed in the
-properties file; environment variables cannot represent them. They used to be smuggled in
-through `JAVA_TOOL_OPTIONS`, which is no longer needed.
+`edc.vault.hashicorp.token.renew-buffer`, can only be expressed in the properties file;
+environment variables cannot represent them. They used to be smuggled in through
+`JAVA_TOOL_OPTIONS`, which is no longer needed.
 
 ## 8.2 Bootstrap and verify full dataspace
 
@@ -679,9 +688,9 @@ deployment) and start again.
 ### The participant's signing key
 
 `init-identity-hub` generates a P-256 signing key pair on its first run and stores both
-halves in your Vault, under the alias the connector and the Identity Hub are configured
-with (`edc.iam.sts.privatekey.alias`, `key-1` by default). The public half goes into the
-DID document. There is nothing to prepare and no key material in this repository.
+halves in your Vault, under the alias `key-1` (`identity_hub.private_key_alias`), and
+registers it as the participant's key pair. The public half goes into the DID document. There is nothing to
+prepare and no key material in this repository.
 
 Re-runs reuse whatever is already in the Vault, so the key survives a repeated
 `make init-identity-hub`.

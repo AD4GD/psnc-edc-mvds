@@ -1,5 +1,8 @@
 # Profile: default - Default image tag (latest), no iSHARE. Fill in the three data space addresses.
 # Merged with vars/shared_vars.base.yaml into vars/shared_vars.yaml by "make init PROFILE=default".
+# Lets "make upgrade" pick this profile again.
+deployment_profile: "default"
+
 # Every build is published as sha-<short-commit-sha>; a release adds vX.Y.Z and moves latest.
 # Pin a version here to freeze a deployment.
 image_tag: "latest"

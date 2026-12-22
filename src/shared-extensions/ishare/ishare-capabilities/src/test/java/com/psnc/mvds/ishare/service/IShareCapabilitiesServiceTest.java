@@ -73,6 +73,24 @@ class IShareCapabilitiesServiceTest {
     }
 
     @Test
+    void federatedCatalogTemplateAdvertisesItsDspAndDiscoveryEndpoints() throws Exception {
+        var svc = new IShareCapabilitiesService(null, "capabilities-template-fc.json", 30,
+                null, null, "https://ih.example.org", NOOP_MONITOR, new ObjectMapper());
+        var payload = new ObjectMapper().readTree(svc.render(svc.template().getContent(), "https://fc.example.org",
+                new IShareContextIdentity(null, "EU.EORI.PL0000000002", "did:web:ih.example.org:authority")));
+        var resolver = new CapabilitiesFeatureResolver(null, new ObjectMapper(), NOOP_MONITOR);
+
+        assertThat(resolver.findFeatureUrl(payload, Set.of("catalog")))
+                .contains("https://fc.example.org/api/catalog/v4/catalogs/request");
+        assertThat(resolver.findFeatureUrl(payload, Set.of("dsp")))
+                .contains("https://fc.example.org/api/dsp/2025-1");
+        assertThat(resolver.findFeatureUrl(payload, Set.of("federated-catalog")))
+                .contains("https://fc.example.org/api/dsp/.well-known/federated-catalog");
+        assertThat(resolver.findFeatureUrl(payload, Set.of("identity-hub-did")))
+                .contains("https://ih.example.org/authority/did.json");
+    }
+
+    @Test
     void dspUrlCarriesTheParticipantContextAndProtocolVersion() {
         var svc = service();
         var rendered = svc.render(svc.template().getContent(), "https://connector.example.org",

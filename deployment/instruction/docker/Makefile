@@ -1,6 +1,6 @@
 %:
 	@:
-.PHONY: upgrade help init generate-secrets check-env check-profile check-secrets check-shared-scripts bundle-shared-scripts render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-management-claims configure-keycloak-full init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 pull clean
+.PHONY: upgrade upgrade-cleanup help init generate-secrets check-env check-profile check-secrets check-shared-scripts bundle-shared-scripts render render-dataspace-config vault-init vault-unseal up down restart logs ps config validate python-venv python-deps configure-participant ensure-connector configure-management-claims configure-keycloak-full init-identity-hub verify-identity-hub set-participant-key register-virtual-participant upload-ishare-identity migrate-edc-v0.14.0-to-v0.17.0 pull clean
 
 PROFILES ?=
 # Data space profile (profiles/<name>/): default, ceads or sage. Picked by "make init".
@@ -14,6 +14,7 @@ CONFIRM ?=
 OLD ?=
 SKIP_PULL ?=
 BACKUP ?=
+DUMPS ?=
 YES ?=
 OFFLINE ?=
 OLD_PROJECT ?=
@@ -295,10 +296,14 @@ upload-ishare-identity: check-env check-shared-scripts ## Validate this runtime'
 	if [ "$(DRY_RUN)" = "true" ] || [ "$(DRY_RUN)" = "1" ]; then args="$$args --dry-run"; fi; \
 	bash $(SHARED_SCRIPTS_DIR)/upload-ishare-identity $$args
 
-upgrade: check-shared-scripts ## Upgrade a deployment made with an older instruction (OLD=<its directory> PROFILE=<name>; DRY_RUN=true only checks; BACKUP=true dumps the databases first)
-	@test -n "$(OLD)" || { echo "❌ Pass the old instruction directory: make upgrade OLD=<path> PROFILE=<default|ceads|sage> DRY_RUN=true"; exit 1; }
-	@python3 $(SHARED_SCRIPTS_DIR)/upgrade-deployment docker --old "$(OLD)" --profile "$(or $(PROFILE),default)" --profiles-dir "$(PROFILES_DIR)" \
+upgrade: check-shared-scripts ## Upgrade this deployment, or OLD=<directory> made with an older instruction, to this version (PROFILE=<name> to change the profile; DRY_RUN=true only checks; BACKUP=true dumps the databases first)
+	@python3 $(SHARED_SCRIPTS_DIR)/upgrade-deployment docker --old "$(or $(OLD),.)" $(if $(PROFILE),--profile "$(PROFILE)") --profiles-dir "$(PROFILES_DIR)" \
 		$(if $(IMAGE_TAG),--image-tag "$(IMAGE_TAG)") $(if $(filter true,$(DRY_RUN_REQUESTED)),--dry-run) $(if $(filter true,$(YES)),--yes) $(if $(filter true,$(OFFLINE)),--offline) $(if $(filter true,$(BACKUP)),--backup) $(if $(filter true,$(SKIP_PULL)),--skip-pull) $(if $(OLD_PROJECT),--old-project "$(OLD_PROJECT)")
+
+upgrade-cleanup: ## Remove what make upgrade left behind: upgrade-backup-*/, upgrade-report.md, .env.old-only (DUMPS=true also the database dumps in backup/)
+	@for p in upgrade-backup-*/ upgrade-report.md .env.old-only $(if $(filter true,$(DUMPS)),backup/); do \
+		if [ -e "$$p" ]; then rm -rf "$$p" && echo "✓ Removed $$p"; fi; \
+	done
 
 migrate-edc-v0.14.0-to-v0.17.0: ## Migrate a deployed EDC 0.14.0 stack to 0.17.0 (DESTRUCTIVE; DRY_RUN=true to preview)
 	@args=""; \

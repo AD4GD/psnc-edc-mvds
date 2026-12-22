@@ -116,7 +116,6 @@ MIGRATED_KEYS=(
     "PARTICIPANT_CONTEXT_ID"
     "DATASPACE_PROFILE"
     "IDENTITY_HUB_ID"
-    "IDENTITY_HUB_STS_PUBLIC_KEY_ID"
     "IDENTITY_HUB_AES_KEY_ALIAS"
     "IS_VIRTUAL_CONNECTOR"
     "VAULT_KEY_SHARES"
@@ -230,8 +229,6 @@ phase_patch_env() {
                 IDENTITY_HUB_ID)
                     echo "# Identity of the hub itself."
                     echo "IDENTITY_HUB_ID=\${PARTICIPANT_ID}" ;;
-                IDENTITY_HUB_STS_PUBLIC_KEY_ID)
-                    echo "IDENTITY_HUB_STS_PUBLIC_KEY_ID=\"\${PARTICIPANT_ID}#key-1\"" ;;
                 IDENTITY_HUB_AES_KEY_ALIAS)
                     echo "IDENTITY_HUB_AES_KEY_ALIAS=ih-aes-key" ;;
                 IS_VIRTUAL_CONNECTOR)

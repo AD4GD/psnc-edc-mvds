@@ -8,40 +8,23 @@
   WEB_HTTP_PROTOCOL_PATH: /api/dsp
   WEB_HTTP_CONTROL_PORT: 8083
   WEB_HTTP_CONTROL_PATH: /api/control
-  WEB_HTTP_VERSION_PORT: 8085
-  WEB_HTTP_VERSION_PATH: /api/version
   EDC_IAM_DID_WEB_USE_HTTPS: true
-  EDC_IAM_STS_PRIVATEKEY_ALIAS: key-1
-  EDC_IAM_STS_PUBLICKEY_ID: did:web:consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:alice#key-1
-  EDC_DSP_CALLBACK_ADDRESS: https://consumer-connector-dcp-data-space.apps.bst2.paas.psnc.pl/api/dsp/%s
-  EDC_PARTICIPANT_ID: did:web:consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:alice
+  EDC_DSP_CALLBACK_ADDRESS: "{{ consumer_connector_address }}/api/dsp/%s"
+  EDC_PARTICIPANT_ID: "did:web:{{ consumer_identity_hub_address | regex_replace('^https?://', '') }}:alice"
   EDC_FEDERATEDCATALOG_ADDRESS: "{{ federated_catalog_address }}/api/dsp/2025-1"
   EDC_FEDERATEDCATALOG_ID: "{{ federated_catalog_id }}"
   EDC_PARTICIPANT_CONTEXT_ID: alice
   EDC_MANAGEMENT_CONTEXT_ENABLED: true
   EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: consumer-sts-secret
-  EDC_IAM_STS_OAUTH_CLIENT_ID: did:web:consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:alice
-  EDC_IAM_STS_OAUTH_TOKEN_URL: https://consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl/api/sts/token
-  EDC_IAM_OAUTH2_JWKS_URL: https://consumer-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
-  EDC_IAM_OAUTH2_ISSUER: https://consumer-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl/realms/Organizations
-
-  # control plane AUTH (tokenbased, delegated, composite, none)
-  WEB_HTTP_AUTH_TYPE: composite
-  WEB_HTTP_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
-  WEB_HTTP_AUTH_DAC_KEY_URL: https://consumer-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
-
-  WEB_HTTP_MANAGEMENT_AUTH_TYPE: composite
-  WEB_HTTP_MANAGEMENT_AUTH_INCLUDES: "{{ ['tokenbased', 'delegated'] | to_json }}"
-  
-  WEB_HTTP_MANAGEMENT_AUTH_DAC_KEY_URL: https://consumer-keycloak-dcp-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/certs
-
-  WEB_HTTP_CONTROL_AUTH_TYPE: tokenbased
+  EDC_IAM_STS_OAUTH_CLIENT_ID: "did:web:{{ consumer_identity_hub_address | regex_replace('^https?://', '') }}:alice"
+  EDC_IAM_STS_OAUTH_TOKEN_URL: "{{ consumer_identity_hub_address }}/api/sts/token"
+  EDC_IAM_OAUTH2_JWKS_URL: "{{ consumer_keycloak_address }}/realms/Organizations/protocol/openid-connect/certs"
+  EDC_IAM_OAUTH2_ISSUER: "{{ consumer_keycloak_address }}/realms/Organizations"
 
   # dataplane specific config
-  EDC_DATAPLANE_API_PUBLIC_BASEURL: "https://consumer-connector-dcp-data-space.apps.bst2.paas.psnc.pl/api/public"
-  EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS: did:web:consumer-identity-hub-dcp-data-space.apps.bst2.paas.psnc.pl:alice#key-1
+  EDC_DATAPLANE_API_PUBLIC_BASEURL: "{{ consumer_connector_address }}/api/public"
+  EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS: "did:web:{{ consumer_identity_hub_address | regex_replace('^https?://', '') }}:alice#key-1"
   EDC_TRANSFER_PROXY_TOKEN_SIGNER_PRIVATEKEY_ALIAS: key-1
-  EDC_DPF_SELECTOR_URL: https://consumer-connector-dcp-data-space.apps.bst2.paas.psnc.pl/api/control/v1/dataplanes
   WEB_HTTP_PUBLIC_PORT: 11001
   WEB_HTTP_PUBLIC_PATH: /api/public
 
@@ -51,22 +34,14 @@
 
   # persistence
   EDC_SQL_SCHEMA_AUTOCREATE: true
-  EDC_VAULT_HASHICORP_URL: https://consumer-keyvault-dcp-data-space.apps.bst2.paas.psnc.pl
+  EDC_VAULT_HASHICORP_URL: "{{ consumer_keyvault_address }}"
   EDC_VAULT_HASHICORP_TOKEN_TTL: 0
   # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.
   JAVA_TOOL_OPTIONS: >-
     -Dedc.vault.hashicorp.token.scheduled-renew-enabled=false
-    -Dedc.negotiation.state-machine.iteration-wait-millis=200
-    -Dedc.transfer.state-machine.iteration-wait-millis=200
-
-  # tokenbased - api-key, delegated - oauth2/daps
-
-  #aud
-  WEB_HTTP_MANAGEMENT_AUTH_AUDIENCE: consumer-connector
-  WEB_HTTP_MANAGEMENT_AUTH_DAC_AUDIENCE: consumer-connector
 
   # trusted issuers (JSON array of DIDs)
-  EDC_TRUSTED_ISSUERS: "{{ ['did:web:data-space-hub-dcp-data-space.apps.bst2.paas.psnc.pl'] | to_json }}"
+  EDC_TRUSTED_ISSUERS: "{{ ['did:web:' ~ (data_space_hub_address | regex_replace('^https?://', ''))] | to_json }}"
 
   # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
   # and a token that does not authorize it is refused with 403 by the holder.

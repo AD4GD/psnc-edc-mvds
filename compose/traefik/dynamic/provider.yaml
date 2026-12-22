@@ -13,8 +13,6 @@ http:
     provider-connector:              { rule: "Host(`provider.connector.localhost`)",                                     middlewares: [cors], service: provider-connector-api }
     provider-connector-mgmt:         { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/management`)",    middlewares: [cors], service: provider-connector-mgmt }
     provider-connector-protocol:     { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/dsp`)",           middlewares: [cors], service: provider-connector-protocol }
-    provider-connector-control:      { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/control`)",       middlewares: [cors], service: provider-connector-control }
-    provider-connector-version:      { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/version`)",       middlewares: [cors], service: provider-connector-version }
     provider-connector-public:       { rule: "Host(`provider.connector.localhost`) && PathPrefix(`/api/public`)",        middlewares: [cors], service: provider-connector-public }
 
     # ── Identity Hub ──────────────────────────────────────────────────────
@@ -23,7 +21,6 @@ http:
     provider-ih-api:         { rule: "Host(`provider.ih.localhost`) && PathPrefix(`/api`)", service: provider-ih-api }
     provider-ih-credentials: { rule: "Host(`provider.ih.localhost`) && PathPrefix(`/api/credentials`)", service: provider-ih-credentials }
     provider-ih-identity:    { rule: "Host(`provider.ih.localhost`) && PathPrefix(`/api/identity`)", service: provider-ih-identity }
-    provider-ih-version:     { rule: "Host(`provider.ih.localhost`) && PathPrefix(`/api/version`)", service: provider-ih-version }
     provider-ih-sts:         { rule: "Host(`provider.ih.localhost`) && PathPrefix(`/api/sts`)", service: provider-ih-sts }
 
     # ── Dashboard / Keycloak / Vault ──────────────────────────────────────
@@ -35,15 +32,12 @@ http:
     provider-connector-api:          { loadBalancer: { servers: [{ url: "http://provider-connector:8080" }] } }
     provider-connector-mgmt:         { loadBalancer: { servers: [{ url: "http://provider-connector:8081" }] } }
     provider-connector-protocol:     { loadBalancer: { servers: [{ url: "http://provider-connector:8082" }] } }
-    provider-connector-control:      { loadBalancer: { servers: [{ url: "http://provider-connector:8083" }] } }
-    provider-connector-version:      { loadBalancer: { servers: [{ url: "http://provider-connector:8085" }] } }
     provider-connector-public:       { loadBalancer: { servers: [{ url: "http://provider-connector:11001" }] } }
 
     provider-ih-api:         { loadBalancer: { servers: [{ url: "http://provider-ih:7080" }] } }
     provider-ih-credentials: { loadBalancer: { servers: [{ url: "http://provider-ih:7081" }] } }
     provider-ih-identity:    { loadBalancer: { servers: [{ url: "http://provider-ih:7082" }] } }
     provider-ih-did:         { loadBalancer: { servers: [{ url: "http://provider-ih:7083" }] } }
-    provider-ih-version:     { loadBalancer: { servers: [{ url: "http://provider-ih:7085" }] } }
     provider-ih-sts:         { loadBalancer: { servers: [{ url: "http://provider-ih:7086" }] } }
 
     provider-dashboard: { loadBalancer: { servers: [{ url: "http://provider-dashboard:80" }] } }

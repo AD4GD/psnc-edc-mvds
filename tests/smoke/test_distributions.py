@@ -110,7 +110,7 @@ def test_catalog_entries_follow_the_flags(participants, offers, name, generic):
 
 
 def federated_datasets(federated_catalog, prefix) -> list:
-    response = requests.post(federated_catalog.url, timeout=30, headers={"Content-Type": "application/json"}, data=json.dumps({
+    response = requests.post(federated_catalog.url, timeout=30, headers=federated_catalog.headers, data=json.dumps({
         "@context": ["https://w3id.org/edc/connector/management/v2"], "@type": "QuerySpec", "limit": 1000,
         "filterExpression": [{"@type": "Criterion", "operandLeft": "*", "operator": "text:contains", "operandRight": prefix}]}))
     response.raise_for_status()

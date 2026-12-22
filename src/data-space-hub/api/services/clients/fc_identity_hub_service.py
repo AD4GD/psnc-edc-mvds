@@ -24,7 +24,7 @@ logger = setup_logging()
 
 _TIMEOUT = 15
 _AES_KEY_BYTES = 32
-# The vault name the catalog's Identity Hub signs its tokens with (edc.iam.sts.privatekey.alias).
+# Vault alias of the catalog's signing key; its key pair resource points at it.
 _SIGNING_KEY_ALIAS = "key-1"
 
 

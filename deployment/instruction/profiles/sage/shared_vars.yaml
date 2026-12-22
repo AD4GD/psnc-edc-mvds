@@ -1,5 +1,8 @@
 # Profile: sage - The SAGE data space (production). Connectors are discovered and admitted through the iSHARE Participant Registry.
 # Merged with vars/shared_vars.base.yaml into vars/shared_vars.yaml by "make init PROFILE=sage".
+# Lets "make upgrade" pick this profile again.
+deployment_profile: "sage"
+
 # Every build is published as sha-<short-commit-sha>; a release adds vX.Y.Z and moves latest.
 # Pin a version here to freeze a deployment.
 image_tag: "latest"

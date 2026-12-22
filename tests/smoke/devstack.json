@@ -1,5 +1,6 @@
 {
   "federated_catalog_url": "http://fc.localhost/api/catalog",
+  "federated_catalog_api_key": "password",
   "asset_base_url": "http://data-source:5000/data",
   "formats_base_url": "http://data-source:5000/formats",
   "sink_url": "http://data-source:5000/sink",

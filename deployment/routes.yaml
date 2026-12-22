@@ -22,23 +22,6 @@ spec:
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
-  name: consumer-connector-control
-spec:
-  host: consumer-connector-edc-connector.apps.bst2.paas.psnc.pl
-  path: /control
-  to:
-    kind: Service
-    name: edc-connector-connectorconsumer
-  port:
-    targetPort: control
-  tls:
-    termination: edge
-    insecureEdgeTerminationPolicy: Allow
-
----
-apiVersion: route.openshift.io/v1
-kind: Route
-metadata:
   name: consumer-connector-management
 spec:
   host: consumer-connector-edc-connector.apps.bst2.paas.psnc.pl
@@ -117,23 +100,6 @@ spec:
     name: edc-connector-connectorprovider
   port:
     targetPort: api
-  tls:
-    termination: edge
-    insecureEdgeTerminationPolicy: Allow
-
----
-apiVersion: route.openshift.io/v1
-kind: Route
-metadata:
-  name: provider-connector-control
-spec:
-  host: provider-connector-edc-connector.apps.bst2.paas.psnc.pl
-  path: /control
-  to:
-    kind: Service
-    name: edc-connector-connectorprovider
-  port:
-    targetPort: control
   tls:
     termination: edge
     insecureEdgeTerminationPolicy: Allow
