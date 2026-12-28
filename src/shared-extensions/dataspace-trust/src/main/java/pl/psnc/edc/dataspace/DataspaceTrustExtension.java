@@ -17,9 +17,11 @@ import org.eclipse.edc.web.spi.exception.AuthenticationFailedException;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /** Lets an admin change the data space a runtime trusts without a restart. See the README. */
 @Extension(DataspaceTrustExtension.NAME)
@@ -27,6 +29,8 @@ public class DataspaceTrustExtension implements ServiceExtension {
 
     public static final String NAME = "PSNC Data Space Trust";
     private static final String MANAGEMENT_AUTH = "web.http.management.auth";
+    private static final String DCP_SCOPES = "edc.iam.dcp.scopes";
+    private static final String CREDENTIAL_SCOPE = "org.eclipse.dspace.dcp.vc.type:";
     private static final String API_KEY_AUTH = "tokenbased";
 
     @Setting(key = "psnc.policy.dataspace.id", description = "Id of the data space in credentials, until an admin sets one at runtime", required = false)
@@ -59,9 +63,10 @@ public class DataspaceTrustExtension implements ServiceExtension {
     @Override
     public void initialize(ServiceExtensionContext context) {
         var monitor = context.getMonitor().withPrefix(NAME);
-        var client = new DataspaceDescriptionClient(!httpsOnly);
+        var client = new PublishedDocumentClient(!httpsOnly);
         sourceCheck = new SourceCheck(dataspaceTrust(), client::fetch, clock, monitor);
         webService.registerResource(ApiContext.MANAGEMENT, new DataspaceController(dataspaceTrust(), client, sourceCheck,
+                new ClaimVocabulary(dataspaceTrust(), requestedTypes(context), client::read, clock),
                 headers -> hasApiKey(context, headers), monitor));
     }
 
@@ -89,6 +94,15 @@ public class DataspaceTrustExtension implements ServiceExtension {
     @Provider
     public TrustedIssuerRegistry trustedIssuerRegistry() {
         return dataspaceTrust();
+    }
+
+    private static Set<String> requestedTypes(ServiceExtensionContext context) {
+        return context.getConfig(DCP_SCOPES).partition()
+                .filter(scope -> "default".equals(scope.getString("type", null)))
+                .map(scope -> scope.getString("value", ""))
+                .filter(value -> value.startsWith(CREDENTIAL_SCOPE) && value.endsWith(":read"))
+                .map(value -> value.substring(CREDENTIAL_SCOPE.length(), value.length() - ":read".length()))
+                .collect(Collectors.toSet());
     }
 
     // The management API may accept other callers besides the key's holder (the composite type), so ask for the key itself.

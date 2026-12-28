@@ -38,7 +38,7 @@ import static org.eclipse.edc.policy.model.Operator.NEQ;
 public class CredentialClaimConstraintFunction<R extends Rule, C extends ParticipantAgentPolicyContext>
         implements AtomicConstraintRuleFunction<R, C> {
 
-    private static final Set<Operator> SUPPORTED_OPERATORS = Set.of(EQ, NEQ, IN, IS_ANY_OF, IS_NONE_OF);
+    static final Set<Operator> SUPPORTED_OPERATORS = Set.of(EQ, NEQ, IN, IS_ANY_OF, IS_NONE_OF);
 
     private final String credentialType;
     private final String claimNamespace;
@@ -87,14 +87,7 @@ public class CredentialClaimConstraintFunction<R extends Rule, C extends Partici
         }
 
         var rightValues = values(rightValue).collect(Collectors.toSet());
-        var satisfied = switch (operator) {
-            case EQ -> claimValues.equals(rightValues);
-            case NEQ -> !claimValues.equals(rightValues);
-            case IN -> rightValues.containsAll(claimValues);
-            case IS_ANY_OF -> claimValues.stream().anyMatch(rightValues::contains);
-            case IS_NONE_OF -> claimValues.stream().noneMatch(rightValues::contains);
-            default -> false;
-        };
+        var satisfied = compare(operator, claimValues, rightValues);
         if (logEvaluations) {
             monitor.debug(() -> "Constraint '%s': %s %s %s -> %s".formatted(claimName, claimValues, operator, rightValues, satisfied));
         }
@@ -115,6 +108,17 @@ public class CredentialClaimConstraintFunction<R extends Rule, C extends Partici
 
     public String name() {
         return "CredentialClaim(%s#%s)".formatted(credentialType, claimName);
+    }
+
+    static boolean compare(Operator operator, Set<String> claimValues, Set<String> rightValues) {
+        return switch (operator) {
+            case EQ -> claimValues.equals(rightValues);
+            case NEQ -> !claimValues.equals(rightValues);
+            case IN -> rightValues.containsAll(claimValues);
+            case IS_ANY_OF -> claimValues.stream().anyMatch(rightValues::contains);
+            case IS_NONE_OF -> claimValues.stream().noneMatch(rightValues::contains);
+            default -> false;
+        };
     }
 
     private static Stream<String> values(Object value) {

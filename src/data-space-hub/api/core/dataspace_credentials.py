@@ -3,7 +3,7 @@ only list: the hub decides by it what it issues and shows, the portal renders it
 """
 from typing import Literal, Optional
 
-from api.core.settings import OnboardingSettings, VerifiableCredentialsSettings
+from api.core.settings import OnboardingSettings, ProjectSettings, VerifiableCredentialsSettings
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 MEMBERSHIP_CREDENTIAL = "MembershipCredential"
@@ -35,6 +35,10 @@ DEFAULT_PURPOSE = PURPOSES[0]
 HUB_CREDENTIALS = (MEMBERSHIP_CREDENTIAL, DATAPROCESSOR_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL)
 DID = r"^did:[a-z0-9]+:\S+$"
 IRI = r"^[a-z][a-z0-9+.-]*:\S+$"
+
+
+def hub_schema_url(credential_type: str) -> str:
+    return f"{ProjectSettings.app_url.rstrip('/')}/api/v1/schemas/{credential_type}"
 
 
 class DataspaceCredential(BaseModel):
@@ -91,10 +95,13 @@ class DataspaceDescription(BaseModel):
         return {c.type: c for c in self.credentials if c.holder == "participant"}
 
     def trusted_issuers(self) -> list[dict]:
-        types: dict[str, list[str]] = {}
-        for credential in self.credentials:
-            types.setdefault(credential.issuer, []).append(credential.type)
-        return [{"id": issuer, "supportedTypes": supported} for issuer, supported in types.items()]
+        issuers: dict[str, dict] = {}
+        for c in self.credentials:
+            issuer = issuers.setdefault(c.issuer, {"id": c.issuer, "supportedTypes": [], "schemaUrls": {}})
+            issuer["supportedTypes"].append(c.type)
+            if schema_url := c.schema_url or (hub_schema_url(c.type) if c.issued_by_hub else None):
+                issuer["schemaUrls"][c.type] = schema_url
+        return list(issuers.values())
 
     def to_public(self) -> dict:
         """The connectors' import reads dataspaceId, catalogRole and trustedIssuers, the portal the credentials."""

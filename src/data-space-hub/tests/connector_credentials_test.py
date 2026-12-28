@@ -11,13 +11,14 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from api.core.dataspace_credentials import DataspaceDescription
+from api.core.dataspace_credentials import DATAPROCESSOR_CREDENTIAL, MEMBERSHIP_CREDENTIAL, DataspaceDescription, hub_schema_url
 from api.core.settings import OnboardingSettings, VerifiableCredentialsSettings
 from api.models.dto.requests import DataProcessorClaimsRequest, DeleteCredentialRequest, IdentityHubAccessRequest, OrderCredentialsRequest, OrderedCredential, OrderStatusRequest
 from api.services.app import connector_credentials_service as service
 from api.services.app.connector_credentials_service import by_type, connector_credentials_service, identity_hub_access
 from api.services.app.dataspace_service import dataspace_service
 from api.services.app.status_list_service import STATUS_LIST_SIZE, bit_is_set, decode_list, encode_list
+from api.services.app.vc_generator_service import build_dataprocessor_claims, build_membership_claims
 from api.services.helper import get_onboarding_participant, require_admin_token
 
 # The revocation list of vc-issuer.gdds.eu as served on 2026-12-18: the Identity Hub still held the credential at index 6
@@ -471,11 +472,27 @@ def test_only_the_admin_changes_the_description_and_connectors_read_it():
         assert public["default"] is False
         assert (public["dataspaceId"], public["catalogRole"]) == ("https://ds.example/id", None)
         assert public["trustedIssuers"] == [
-            {"id": HUB_DID, "supportedTypes": ["DataProcessorCredential", "MembershipCredential"]},
-            {"id": "did:web:soil.example", "supportedTypes": ["SoilCredential"]}]
+            {"id": HUB_DID, "supportedTypes": ["DataProcessorCredential", "MembershipCredential"],
+             "schemaUrls": {t: hub_schema_url(t) for t in ("DataProcessorCredential", "MembershipCredential")}},
+            {"id": "did:web:soil.example", "supportedTypes": ["SoilCredential"], "schemaUrls": {"SoilCredential": EXTERNAL["schemaUrl"]}}]
         assert client.delete(url).json()["default"] is True
     finally:
         app.dependency_overrides.clear()
+
+
+def test_the_schemas_describe_what_the_hub_issues():
+    from api.main import app
+    client = TestClient(app)
+    participant = SimpleNamespace(name="PSNC", full_name="PSNC Poznan", VAT_number="PL1", email="a@b.pl", created_at=NOW,
+                                  location=SimpleNamespace(country="PL"))
+    issued = {MEMBERSHIP_CREDENTIAL: build_membership_claims(participant), DATAPROCESSOR_CREDENTIAL: build_dataprocessor_claims("PL", RESEARCH)}
+
+    for credential_type, claims in issued.items():
+        subject = client.get(f"/api/v1/schemas/{credential_type}").json()["properties"]["credentialSubject"]
+        assert claims.keys() == subject["properties"].keys() - {"id"}
+        assert set(subject["required"]) <= claims.keys() | {"id"}
+        assert all(value in subject["properties"][name].get("enum", [value]) for name, value in claims.items())
+    assert client.get("/api/v1/schemas/SoilCredential").status_code == 404
 
 
 @pytest.mark.parametrize("credentials, reason", [

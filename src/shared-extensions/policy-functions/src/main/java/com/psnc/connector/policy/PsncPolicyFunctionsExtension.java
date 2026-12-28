@@ -1,5 +1,6 @@
 package com.psnc.connector.policy;
 
+import com.psnc.connector.policy.functions.ClaimConstraintFunction;
 import com.psnc.connector.policy.functions.CredentialClaimConstraintFunction;
 import com.psnc.connector.policy.functions.CredentialTypeConstraintFunction;
 import com.psnc.connector.policy.functions.LegalAdherenceConstraintFunction;
@@ -9,12 +10,14 @@ import com.psnc.connector.policy.functions.RoleConstraintFunction;
 import com.psnc.connector.policy.functions.TimeIntervalConstraintFunction;
 import com.psnc.connector.policy.functions.UnavailableConstraintFunction;
 import com.psnc.connector.policy.party.AssigneeValidator;
+import com.psnc.connector.policy.vc.ClaimReference;
 import org.eclipse.edc.connector.controlplane.catalog.spi.policy.CatalogPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.spi.policy.ContractNegotiationPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.spi.policy.TransferProcessPolicyContext;
 import org.eclipse.edc.connector.policy.monitor.spi.PolicyMonitorContext;
 import org.eclipse.edc.participant.spi.ParticipantAgentPolicyContext;
 import org.eclipse.edc.policy.engine.spi.AtomicConstraintRuleFunction;
+import org.eclipse.edc.policy.engine.spi.DynamicAtomicConstraintRuleFunction;
 import org.eclipse.edc.policy.engine.spi.PolicyContext;
 import org.eclipse.edc.policy.engine.spi.PolicyEngine;
 import org.eclipse.edc.policy.engine.spi.RuleBindingRegistry;
@@ -30,6 +33,7 @@ import pl.psnc.edc.dataspace.DataspaceTrust;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static com.psnc.connector.policy.PolicyVocabulary.CREDENTIAL_KEYS;
@@ -122,6 +126,7 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
                     .flatMap(List::stream)
                     .forEach(key -> ruleBindingRegistry.bind(key, scope));
         });
+        ruleBindingRegistry.dynamicBind(key -> ClaimReference.isClaim(key) ? Set.copyOf(PARTICIPANT_SCOPES) : Set.of());
         ruleBindingRegistry.bind(ODRL_USE_ACTION, POLICY_MONITOR_SCOPE);
         TIME_INTERVAL_KEYS.forEach(key -> ruleBindingRegistry.bind(key, POLICY_MONITOR_SCOPE));
 
@@ -141,6 +146,11 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
         MEMBERSHIP_KEYS.forEach(key -> register(contextType, key, new MembershipConstraintFunction<>(profile.membershipCredentialType(), profile.inDataspace(dataspaceTrust::dataspaceId), monitor, logEvaluations)));
         PARTICIPANT_KEYS.forEach(key -> register(contextType, key, new ParticipantConstraintFunction<>(monitor, logEvaluations)));
         CREDENTIAL_KEYS.forEach(key -> register(contextType, key, new CredentialTypeConstraintFunction<>(monitor, logEvaluations)));
+
+        var claims = new ClaimConstraintFunction<Permission, C>(profile.inDataspace(dataspaceTrust::dataspaceId), monitor, logEvaluations);
+        registerDynamicFunction(contextType, Permission.class, claims);
+        registerDynamicFunction(contextType, Prohibition.class, claims);
+        registerDynamicFunction(contextType, Duty.class, claims);
 
         if (profile.supportsPurposeAndLocation()) {
             PURPOSE_KEYS.forEach(key -> register(contextType, key, new CredentialClaimConstraintFunction<>(
@@ -182,6 +192,12 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
     private <R extends org.eclipse.edc.policy.model.Rule, C extends ParticipantAgentPolicyContext> void registerFunction(
             Class<C> contextType, Class<R> ruleType, String key, AtomicConstraintRuleFunction<?, C> function) {
         policyEngine.registerFunction(contextType, ruleType, key, (AtomicConstraintRuleFunction<R, C>) function);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <R extends org.eclipse.edc.policy.model.Rule, C extends ParticipantAgentPolicyContext> void registerDynamicFunction(
+            Class<C> contextType, Class<R> ruleType, DynamicAtomicConstraintRuleFunction<?, C> function) {
+        policyEngine.registerFunction(contextType, ruleType, (DynamicAtomicConstraintRuleFunction<R, C>) function);
     }
 
     private <C extends PolicyContext> void registerTimeInterval(Class<C> contextType, String key, Clock clock) {

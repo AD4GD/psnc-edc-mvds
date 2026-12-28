@@ -23,8 +23,8 @@ class DataspaceControllerTest {
 
     private final DataspaceTrust trust = new DataspaceTrust(null, null, new InMemoryDataspaceDescriptionStore(), Clock.systemUTC());
     private boolean hasApiKey;
-    private final DataspaceController controller = new DataspaceController(trust, new DataspaceDescriptionClient(false),
-            new SourceCheck(trust, url -> null, Clock.systemUTC(), mock(Monitor.class)), headers -> hasApiKey, mock(Monitor.class));
+    private final DataspaceController controller = new DataspaceController(trust, new PublishedDocumentClient(false),
+            new SourceCheck(trust, url -> null, Clock.systemUTC(), mock(Monitor.class)), mock(ClaimVocabulary.class), headers -> hasApiKey, mock(Monitor.class));
 
     @Test
     void onlyAnAdminOrTheApiKeyChangesTrust() throws Exception {

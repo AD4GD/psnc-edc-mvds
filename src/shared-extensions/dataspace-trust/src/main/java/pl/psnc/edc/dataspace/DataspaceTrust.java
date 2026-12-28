@@ -23,6 +23,7 @@ public class DataspaceTrust implements TrustedIssuerRegistry {
     private static final Duration CACHE_VALIDITY = Duration.ofSeconds(5);
 
     private final Map<String, Set<String>> configuredIssuers = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, String>> configuredSchemas = new ConcurrentHashMap<>();
     private final String configuredDataspaceId;
     private final String configuredCatalogRole;
     private final DataspaceDescriptionStore store;
@@ -40,6 +41,10 @@ public class DataspaceTrust implements TrustedIssuerRegistry {
     @Override
     public void register(Issuer issuer, String credentialType) {
         configuredIssuers.computeIfAbsent(issuer.id(), id -> ConcurrentHashMap.newKeySet()).add(credentialType);
+        if (issuer.additionalProperties() != null && issuer.additionalProperties().get("schemaUrls") instanceof Map<?, ?> urls
+                && urls.get(credentialType) instanceof String url) {
+            configuredSchemas.computeIfAbsent(issuer.id(), id -> new ConcurrentHashMap<>()).put(credentialType, url);
+        }
     }
 
     @Override
@@ -63,7 +68,8 @@ public class DataspaceTrust implements TrustedIssuerRegistry {
 
     public DataspaceDescription configuration() {
         var issuers = configuredIssuers.entrySet().stream()
-                .map(entry -> new TrustedIssuer(entry.getKey(), entry.getValue().stream().sorted().toList()))
+                .map(entry -> new TrustedIssuer(entry.getKey(), entry.getValue().stream().sorted().toList(),
+                        configuredSchemas.get(entry.getKey())))
                 .sorted(Comparator.comparing(TrustedIssuer::id))
                 .toList();
         return new DataspaceDescription(configuredDataspaceId, configuredCatalogRole, issuers, null);

@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ishare.eu/v3/trusted-participant/schema.json",
+  "title": "Verifiable Credential: Trusted Participant Credential",
+  "description": "Verifiable Credential envelope for an iSHARE participant (model 3, consolidated), combining identity, framework compliance and dataspace participation under one credentialSubject. The credential is issued as a whole by one issuer: any change to any claim inside it, including a change of status, means the whole credential is reissued. Only active claims are included. Items keep their claim id, the join to the registry's claims endpoint, but carry no registrarId; the compliance and membership claims have no id of their own, since the framework and dataspace entries are identified by their URL. Facts the issuer relied on from other issuers are referenced through evidence instead of being repeated. The credential's validUntil should not be later than the earliest validUntil of any item it contains, and verifiers check validUntil on each item as well as on the credential. credentialStatus carries both a revocation and a suspension entry; the schema enforces this. This schema describes the unsigned VC payload that can be secured and carried as a W3C EnvelopedVerifiableCredential.",
+  "type": "object",
+  "properties": {
+    "@context": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        {
+          "const": "https://www.w3.org/ns/credentials/v2"
+        },
+        {
+          "const": "https://schemas.ishare.eu/v3/trusted-participant/context.jsonld"
+        }
+      ]
+    },
+    "id": {
+      "type": "string",
+      "format": "uri"
+    },
+    "type": {
+      "type": "array",
+      "contains": {
+        "const": "VerifiableCredential"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "const": "TrustedParticipantCredential"
+          }
+        }
+      ],
+      "minItems": 2,
+      "uniqueItems": true
+    },
+    "issuer": {
+      "$ref": "https://schemas.ishare.eu/v3/framework-compliance/schema.json#/$defs/Issuer"
+    },
+    "validFrom": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "validUntil": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "credentialStatus": {
+      "description": "Both a revocation and a suspension entry are required in the Trusted Participant credential.",
+      "allOf": [
+        {
+          "$ref": "https://schemas.ishare.eu/v3/common/credential-status.json#/$defs/CredentialStatus"
+        },
+        {
+          "type": "array",
+          "allOf": [
+            {
+              "contains": {
+                "properties": {
+                  "statusPurpose": {
+                    "const": "revocation"
+                  }
+                },
+                "required": [
+                  "statusPurpose"
+                ]
+              }
+            },
+            {
+              "contains": {
+                "properties": {
+                  "statusPurpose": {
+                    "const": "suspension"
+                  }
+                },
+                "required": [
+                  "statusPurpose"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "relatedResource": {
+      "description": "Required in iSHARE credentials. Lists every @context URL with its digest, plus every machine-readable, version-frozen definition the credential relies on (see related-resource.json).",
+      "allOf": [
+        {
+          "$ref": "https://schemas.ishare.eu/v3/common/related-resource.json#/$defs/RelatedResource"
+        },
+        {
+          "type": "array",
+          "allOf": [
+            {
+              "contains": {
+                "properties": {
+                  "id": {
+                    "const": "https://www.w3.org/ns/credentials/v2"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            },
+            {
+              "contains": {
+                "properties": {
+                  "id": {
+                    "const": "https://schemas.ishare.eu/v3/trusted-participant/context.jsonld"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "credentialSubject": {
+      "$ref": "#/$defs/TrustedParticipantSubject"
+    },
+    "evidence": {
+      "$ref": "https://schemas.ishare.eu/v3/common/evidence.json#/$defs/Evidence"
+    }
+  },
+  "required": [
+    "@context",
+    "type",
+    "issuer",
+    "credentialStatus",
+    "credentialSubject",
+    "relatedResource"
+  ],
+  "additionalProperties": true,
+  "$defs": {
+    "PartyAuthRegistry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "serviceProviderPartyId": {
+          "type": "string"
+        },
+        "authRegistryId": {
+          "type": "string"
+        },
+        "authUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "name": {
+          "type": "string"
+        },
+        "validFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "authRegistryId",
+        "authUrl",
+        "name"
+      ],
+      "additionalProperties": true
+    },
+    "TrustedParticipantSubject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "name": {
+          "type": "string"
+        },
+        "alsoKnownAs": {
+          "type": "array",
+          "items": {
+            "$ref": "https://schemas.ishare.eu/v3/framework-compliance/schema.json#/$defs/IdentifierAlias"
+          },
+          "minItems": 1
+        },
+        "x509Certificates": {
+          "type": "array",
+          "items": {
+            "$ref": "https://schemas.ishare.eu/v3/framework-compliance/schema.json#/$defs/X509Certificate"
+          },
+          "minItems": 1
+        },
+        "idpAssertions": {
+          "type": "array",
+          "items": {
+            "$ref": "https://schemas.ishare.eu/v3/framework-compliance/schema.json#/$defs/IdpAssertion"
+          },
+          "minItems": 1
+        },
+        "authRegistries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PartyAuthRegistry"
+          },
+          "minItems": 1
+        },
+        "frameworks": {
+          "type": "array",
+          "items": {
+            "$ref": "https://schemas.ishare.eu/v3/framework-compliance/schema.json#/$defs/Framework"
+          },
+          "minItems": 1
+        },
+        "dataspaces": {
+          "type": "array",
+          "items": {
+            "$ref": "https://schemas.ishare.eu/v3/dataspace-participant/schema.json#/$defs/Dataspace"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": true
+    }
+  }
+}

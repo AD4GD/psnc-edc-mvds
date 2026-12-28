@@ -37,6 +37,9 @@ public final class PolicyVocabulary {
             PSNC_POLICY_NAMESPACE + "role");
     public static final List<String> LEGAL_ADHERENCE_KEYS = List.of(
             PSNC_POLICY_NAMESPACE + "legalAdherence");
+    /** A claim of a credential: this prefix, the credential type, "/" and the claim's path with dots (see {@code ClaimReference}). */
+    public static final String CLAIM_PREFIX = PSNC_POLICY_NAMESPACE + "claim/";
+
     // Demo-era duty from dcp-impl, kept bound: EDC drops an unbound constraint instead of failing it.
     public static final List<String> DATA_ACCESS_LEVEL_KEYS = List.of(
             "DataAccess.level", EDC_NAMESPACE + "DataAccess.level");

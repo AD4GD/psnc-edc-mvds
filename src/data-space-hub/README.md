@@ -80,6 +80,8 @@ credentials screen shows and what can be ordered.
 - Everyone reads it at `GET /api/v1/dataspace/credentials` (public). Connectors and catalogs import `trustedIssuers`,
   `dataspaceId` and `catalogRole` from there ([dataspace-trust](../shared-extensions/dataspace-trust/README.md)); a change
   reaches them only when their admin imports it again.
+- `GET /api/v1/schemas/<type>` (public) is the JSON Schema of a credential the hub issues; the description names it, and
+  providers build policies from its claims.
 - A credential of another issuer is ordered from it by the connector's Identity Hub, `schemaUrl` being its id in the
   issuer's metadata. A new type the hub issues itself also needs its claims in `connector_credentials_service.py`.
 

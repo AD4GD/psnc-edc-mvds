@@ -68,6 +68,9 @@ public record DataspaceDescription(String dataspaceId, String catalogRole, List<
             if (types.contains(WILDCARD)) {
                 return "issuer '%s' cannot be trusted for every type, name them".formatted(issuer.id());
             }
+            if (issuer.schemaUrls().values().stream().anyMatch(url -> url == null || !url.matches("https?://\\S+"))) {
+                return "the 'schemaUrls' of issuer '%s' must be http(s) URLs".formatted(issuer.id());
+            }
         }
         return null;
     }

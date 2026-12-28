@@ -32,6 +32,7 @@ remain registered as aliases so already-stored policies keep working.
 | Credential | `https://w3id.org/psnc/policy/v1/credential` (alias: `iSHARE.credential`, its EDC-namespace IRI) | `eq, neq` | a credential type |
 | Role | `https://w3id.org/psnc/policy/v1/role` | `eq, isAnyOf` | an iSHARE role (`ServiceProvider`, ...), or several separated by commas |
 | Legal adherence | `https://w3id.org/psnc/policy/v1/legalAdherence` | `eq` | `true` / `false` (iSHARE stores `yes` / `no`) |
+| Any claim | `https://w3id.org/psnc/policy/v1/claim/<credential type>/<path>` | `eq, neq, in, isAnyOf, isNoneOf` | a value, or several separated by commas (see [below](#any-claim-of-any-credential)) |
 | Data access level (legacy, do not use in new policies) | `DataAccess.level` / its EDC-namespace IRI | `eq` | the `level` claim of the `DataProcessorCredential` (`processing`, ...); `dsh` profile only |
 
 `purpose`, `location` and `membership` are evaluated against the **verified Verifiable Credentials** presented
@@ -256,18 +257,29 @@ Membership gate (typical access policy for contract definitions):
 }
 ```
 
-## Adding a new claim-based constraint
+## Any claim of any credential
 
-Register another alias of the generic function in `PsncPolicyFunctionsExtension` — no new class needed:
+`https://w3id.org/psnc/policy/v1/claim/<credential type>/<path>` compares a claim without a concept of its own. The path
+joins the names below the credential subject with dots and walks through lists:
 
-```java
-policyEngine.registerFunction(contextType, Permission.class, PSNC_POLICY_NAMESPACE + "sector",
-        new CredentialClaimConstraintFunction<>(MEMBERSHIP_CREDENTIAL_TYPE, claimsNamespace, "sector", monitor));
+```json
+{
+  "leftOperand": "https://w3id.org/psnc/policy/v1/claim/TrustedParticipantCredential/dataspaces.roles.type",
+  "operator": "isAnyOf",
+  "rightOperand": "ServiceProvider,ServiceConsumer"
+}
 ```
 
-(and bind the new key to the desired scopes via `ruleBindingRegistry.bind(...)`). A concept that only one
-profile can evaluate must also be registered as `UnavailableConstraintFunction` on the other profile, so a
-policy using it is rejected at save and fails closed at evaluation.
+- `eq` and `neq` compare the whole text; `isAnyOf`, `isNoneOf` and `in` take several values separated by commas. A claim
+  with several values is compared as a set, so use `isAnyOf` for lists.
+- On the `ishare` profile, entries of `dataspaces[]` about another data space do not count (except their `dataspaces.id`).
+- When nobody presents the claim a permission is not given and a prohibition applies.
+- Which claims exist: `GET /v5beta/dataspace/claims` ([dataspace-trust](../../../shared-extensions/dataspace-trust/README.md)),
+  read from the schemas of the trusted credentials. The dashboard builds the constraint from it.
+- The connector asks for the credential when it negotiates or transfers under such a policy. A catalog request names no
+  policy, so an access policy on a credential that is not asked of everyone (`EDC_IAM_DCP_SCOPES_*`) hides the offer.
+- Every connector and the catalog of a data space need this version before someone uses it: an older one drops a constraint
+  it does not know.
 
 ## Module layout
 
@@ -279,6 +291,7 @@ Catalog evaluates access policies with them too:
 - `CredentialProfile` — per-dataspace mapping of concepts to credentials
 - `vc/IShareClaims` — reads iSHARE roles and legal adherence from the credential subject
 - `functions/CredentialClaimConstraintFunction` — generic VC-claim predicate (purpose, location, ...)
+- `functions/ClaimConstraintFunction`, `vc/ClaimReference` — any claim, named in the leftOperand
 - `functions/CredentialTypeConstraintFunction` — `credential EQ <type>` (also the `iSHARE.credential` alias)
 - `functions/RoleConstraintFunction` — iSHARE roles (`dataspaces`/`frameworks`)
 - `functions/LegalAdherenceConstraintFunction` — iSHARE `legalAdherence`

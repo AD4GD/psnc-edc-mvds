@@ -36,15 +36,18 @@ public class DataspaceController {
     private static final List<String> ADMIN_ROLES = List.of("admin", "provisioner");
 
     private final DataspaceTrust trust;
-    private final DataspaceDescriptionClient client;
+    private final PublishedDocumentClient client;
     private final SourceCheck sourceCheck;
+    private final ClaimVocabulary vocabulary;
     private final Predicate<Map<String, List<String>>> hasApiKey;
     private final Monitor monitor;
 
-    DataspaceController(DataspaceTrust trust, DataspaceDescriptionClient client, SourceCheck sourceCheck, Predicate<Map<String, List<String>>> hasApiKey, Monitor monitor) {
+    DataspaceController(DataspaceTrust trust, PublishedDocumentClient client, SourceCheck sourceCheck, ClaimVocabulary vocabulary,
+                        Predicate<Map<String, List<String>>> hasApiKey, Monitor monitor) {
         this.trust = trust;
         this.client = client;
         this.sourceCheck = sourceCheck;
+        this.vocabulary = vocabulary;
         this.hasApiKey = hasApiKey;
         this.monitor = monitor;
     }
@@ -55,6 +58,15 @@ public class DataspaceController {
     public DataspaceView get() {
         var runtime = trust.runtime().orElse(null);
         return new DataspaceView(trust.configuration(), runtime, runtime == null ? null : sourceCheck.outcomeFor(runtime));
+    }
+
+    /** What policies can say about the credentials this runtime trusts. */
+    @GET
+    @Path("/claims")
+    @RolesAllowed({"admin", "provisioner", "participant"})
+    @RequiredScope("management-api:read")
+    public List<ClaimVocabulary.CredentialClaims> claims() {
+        return vocabulary.credentials();
     }
 
     @PUT

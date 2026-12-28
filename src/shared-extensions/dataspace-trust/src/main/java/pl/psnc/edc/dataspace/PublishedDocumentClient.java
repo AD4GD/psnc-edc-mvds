@@ -10,8 +10,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
-/** Reads a data space description published at a URL, usually by the Data Space Hub. */
-class DataspaceDescriptionClient {
+/** Reads what a data space publishes: its description, usually from the Data Space Hub, and its credential schemas. */
+class PublishedDocumentClient {
 
     private static final int MAX_BYTES = 1024 * 1024;
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
@@ -20,11 +20,16 @@ class DataspaceDescriptionClient {
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
     private final boolean httpAllowed;
 
-    DataspaceDescriptionClient(boolean httpAllowed) {
+    PublishedDocumentClient(boolean httpAllowed) {
         this.httpAllowed = httpAllowed;
     }
 
     Result<DataspaceDescription> fetch(String url) {
+        return read(url).compose(DataspaceDescription::parse).map(description -> new DataspaceDescription(description.dataspaceId(),
+                description.catalogRole(), description.trustedIssuers(), url.trim()));
+    }
+
+    Result<String> read(String url) {
         URI uri;
         try {
             uri = URI.create(url == null ? "" : url.trim());
@@ -42,12 +47,8 @@ class DataspaceDescriptionClient {
                     return Result.failure("the address answered %d".formatted(response.statusCode()));
                 }
                 var bytes = body.readNBytes(MAX_BYTES + 1);
-                if (bytes.length > MAX_BYTES) {
-                    return Result.failure("the answer is too long");
-                }
-                return DataspaceDescription.parse(new String(bytes, StandardCharsets.UTF_8))
-                        .map(description -> new DataspaceDescription(description.dataspaceId(), description.catalogRole(),
-                                description.trustedIssuers(), uri.toString()));
+                return bytes.length > MAX_BYTES ? Result.failure("the answer is too long")
+                        : Result.success(new String(bytes, StandardCharsets.UTF_8));
             }
         } catch (IOException e) {
             return Result.failure("the address does not answer");

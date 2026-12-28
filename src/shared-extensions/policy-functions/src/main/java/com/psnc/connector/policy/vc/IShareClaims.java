@@ -78,7 +78,7 @@ public final class IShareClaims {
         return values;
     }
 
-    private static List<String> idOf(Map<String, Object> node) {
+    static List<String> idOf(Map<String, Object> node) {
         var ids = new ArrayList<String>();
         addStrings(ids, claim(node, ID));
         addStrings(ids, node.get("@id"));
@@ -120,7 +120,7 @@ public final class IShareClaims {
     }
 
     // Nested claim maps keep the compact names from the credential's JSON-LD context; expanded keys also occur.
-    private static Object claim(Map<String, Object> map, String name) {
+    static Object claim(Map<String, Object> map, String name) {
         for (var entry : map.entrySet()) {
             var key = entry.getKey();
             if (key.equals(name) || key.endsWith("#" + name) || key.endsWith("/" + name) || key.endsWith(":" + name)) {

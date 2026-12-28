@@ -1,12 +1,14 @@
 from typing import Annotated
 
+from api.core.credential_schemas import credential_schema
 from api.core.dataspace_credentials import DataspaceDescription
 from api.core.settings import OnboardingSettings
 from api.services.app.dataspace_service import dataspace_service
 from api.services.helper import require_admin_token
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, HTTPException
 
 router = APIRouter(prefix="/dataspace", tags=["Dataspace"])
+schemas_router = APIRouter(prefix="/schemas", tags=["Dataspace"])
 
 
 @router.get("/credentials", summary="The data space: its credentials, trusted issuers, id and catalog role (public)")
@@ -27,3 +29,11 @@ async def update_dataspace(body: Annotated[DataspaceDescription, Body()]):
 async def reset_dataspace():
     await dataspace_service.reset()
     return await get_dataspace()
+
+
+@schemas_router.get("/{credential_type}", summary="JSON Schema of a credential the hub issues (public)")
+def get_credential_schema(credential_type: str):
+    schema = credential_schema(credential_type)
+    if schema is None:
+        raise HTTPException(status_code=404, detail="The hub does not issue this credential")
+    return schema

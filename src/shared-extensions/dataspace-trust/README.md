@@ -32,22 +32,32 @@ On the management port, `/v5beta/dataspace`:
 | `GET` | `{"configuration": {...}, "runtime": {...} or null, "source": {"state", "checkedAt"} or null}` |
 | `PUT` | replaces the runtime description |
 | `DELETE` | removes it, the configuration applies alone |
+| `GET /claims` | the claims of the trusted credentials, for building policies |
 | `POST /fetch` `{"url": "..."}` | returns what a URL publishes, changes nothing; compare it and `PUT` it |
 
 ```json
 {
   "dataspaceId": "https://schemas.example/dataspaces/soil",
   "catalogRole": "https://schemas.example/roles/FederatedCatalog",
-  "trustedIssuers": [{"id": "did:web:dsh.example", "supportedTypes": ["DataProcessorCredential"]}],
+  "trustedIssuers": [{"id": "did:web:dsh.example", "supportedTypes": ["DataProcessorCredential"],
+                      "schemaUrls": {"DataProcessorCredential": "https://dsh.example/api/v1/schemas/DataProcessorCredential"}}],
   "sourceUrl": "https://dsh.example/api/v1/dataspace/credentials"
 }
 ```
 
-Only `trustedIssuers` is required. An issuer without types, or with `*`, is rejected. The Data Space Hub publishes this
+Only `trustedIssuers` is required, its `schemaUrls` are optional. An issuer without types, or with `*`, is rejected. The Data Space Hub publishes this
 shape at `GET /api/v1/dataspace/credentials`; any other server can too.
 
 Changing it takes the role `admin` or `provisioner` in the connector and the management API key in the catalog, where a
 user's token is not enough: the catalog's API lets every user of the data space in to read offers.
+
+## Claims
+
+`GET /claims` lists every trusted credential type with its issuers, whether everyone is asked for it (`requested`) and the
+claims its JSON Schema describes: `path`, `type`, `list`, and `values` when the schema allows only those. Schemas come from
+`schemaUrls`, may refer to others on the same server and are kept for an hour. For issuers in the configuration name them in
+`edc.iam.trustedissuer.<alias>.properties={"schemaUrls":{"<type>":"<url>"}}`. Without a schema `problem` says why the claims
+are unknown; a policy can still name them.
 
 ## Comparing with the source
 

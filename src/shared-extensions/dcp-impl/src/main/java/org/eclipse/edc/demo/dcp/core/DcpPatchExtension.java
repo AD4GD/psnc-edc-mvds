@@ -73,6 +73,7 @@ public class DcpPatchExtension implements ServiceExtension {
         // register scope extractors
         scopeExtractorRegistry.registerScopeExtractor(new DataAccessCredentialScopeExtractor());
         scopeExtractorRegistry.registerScopeExtractor(new IShareCredentialScopeExtractor());
+        scopeExtractorRegistry.registerScopeExtractor(new ClaimCredentialScopeExtractor());
 
 
         typeTransformerRegistry.register(new JsonValueToGenericTypeTransformer(typeManager, JSON_LD));

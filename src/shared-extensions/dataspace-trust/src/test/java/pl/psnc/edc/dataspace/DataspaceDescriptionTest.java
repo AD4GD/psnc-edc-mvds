@@ -12,7 +12,7 @@ class DataspaceDescriptionTest {
     void readsWhatItKnows_andSurvivesARoundTrip() {
         var json = """
                 {"dataspaceId": " https://ds ", "catalogRole": "", "later": 1,
-                 "trustedIssuers": [{"id": "did:web:hub%3A8080:a", "supportedTypes": ["A"], "schemaUrls": {}}]}""";
+                 "trustedIssuers": [{"id": "did:web:hub%3A8080:a", "supportedTypes": ["A"], "schemaUrls": {"A": "https://hub/a"}}]}""";
 
         var description = DataspaceDescription.parse(json).getContent();
 
@@ -30,6 +30,7 @@ class DataspaceDescriptionTest {
             "{\"trustedIssuers\": [{\"id\": \"did:web:hub\", \"supportedTypes\": []}]}",
             "{\"trustedIssuers\": [{\"id\": \"did:web:hub\", \"supportedTypes\": [\" \"]}]}",
             "{\"trustedIssuers\": [{\"id\": \"did:web:hub\", \"supportedTypes\": [\"*\"]}]}",
+            "{\"trustedIssuers\": [{\"id\": \"did:web:hub\", \"supportedTypes\": [\"A\"], \"schemaUrls\": {\"A\": \"file:///a\"}}]}",
             "{\"trustedIssuers\": [{\"id\": \"did:web:hub\", \"supportedTypes\": [\"A\"]}, {\"id\": \"did:web:hub\", \"supportedTypes\": [\"B\"]}]}"})
     void rejectsAnIncompleteList(String json) {
         assertThat(DataspaceDescription.parse(json).failed()).isTrue();

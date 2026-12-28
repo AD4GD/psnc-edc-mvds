@@ -58,7 +58,7 @@ class SourceCheck implements Runnable {
     // the order of issuers and types means nothing
     private static Agreement agreement(DataspaceDescription description) {
         return new Agreement(description.dataspaceId(), description.catalogRole(), description.trustedIssuers().stream()
-                .collect(toMap(TrustedIssuer::id, issuer -> new HashSet<>(issuer.supportedTypes()))));
+                .collect(toMap(TrustedIssuer::id, issuer -> new Trusted(new HashSet<>(issuer.supportedTypes()), issuer.schemaUrls()))));
     }
 
     enum State { SAME, CHANGED, UNREACHABLE }
@@ -66,6 +66,9 @@ class SourceCheck implements Runnable {
     record Outcome(State state, String checkedAt, @JsonIgnore DataspaceDescription compared) {
     }
 
-    private record Agreement(String dataspaceId, String catalogRole, Map<String, Set<String>> issuers) {
+    private record Agreement(String dataspaceId, String catalogRole, Map<String, Trusted> issuers) {
+    }
+
+    private record Trusted(Set<String> types, Map<String, String> schemaUrls) {
     }
 }
