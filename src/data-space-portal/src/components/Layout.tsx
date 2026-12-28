@@ -102,6 +102,10 @@ export function Layout() {
                     <NavIcon name="travel_explore" />
                     Federated Catalog
                   </NavLink>
+                  <NavLink to="/admin/dataspace" className={navClass}>
+                    <NavIcon name="policy" />
+                    Data space
+                  </NavLink>
                 </>
               )}
             </>

@@ -11,12 +11,14 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from api.core.settings import OnboardingSettings
+from api.core.dataspace_credentials import DataspaceDescription
+from api.core.settings import OnboardingSettings, VerifiableCredentialsSettings
 from api.models.dto.requests import DataProcessorClaimsRequest, DeleteCredentialRequest, IdentityHubAccessRequest, OrderCredentialsRequest, OrderedCredential, OrderStatusRequest
 from api.services.app import connector_credentials_service as service
-from api.services.app.connector_credentials_service import connector_credentials_service, identity_hub_access, newest_by_type
+from api.services.app.connector_credentials_service import by_type, connector_credentials_service, identity_hub_access
+from api.services.app.dataspace_service import dataspace_service
 from api.services.app.status_list_service import STATUS_LIST_SIZE, bit_is_set, decode_list, encode_list
-from api.services.helper import get_onboarding_participant
+from api.services.helper import get_onboarding_participant, require_admin_token
 
 # The revocation list of vc-issuer.gdds.eu as served on 2026-12-18: the Identity Hub still held the credential at index 6
 # as ISSUED while this list had its bit set; index 127192 belonged to the credential issued the same day.
@@ -55,6 +57,23 @@ def issuer(monkeypatch):
 @pytest.fixture(autouse=True)
 def ishare_mode(monkeypatch):
     monkeypatch.setattr(OnboardingSettings, "mode", "ishare")
+
+
+@pytest.fixture(autouse=True)
+def stored(monkeypatch):
+    """The description in the database; None, the profile's default, unless a test stores one."""
+    row = SimpleNamespace(description=None)
+
+    async def save(description):
+        row.description = description.model_dump(by_alias=True)
+
+    async def reset():
+        row.description = None
+
+    monkeypatch.setattr(dataspace_service, "_stored", AsyncMock(side_effect=lambda: row.description))
+    monkeypatch.setattr(dataspace_service, "save", save)
+    monkeypatch.setattr(dataspace_service, "reset", reset)
+    return row
 
 
 @pytest.fixture
@@ -125,10 +144,10 @@ def test_the_newest_credential_of_a_type_is_shown():
     new = entry("TrustedParticipantCredential", issued="2026-12-18T12:13:49Z", created_at=1797596029461)
     other = entry("PartyIdCredential", issued="2026-12-01T00:00:00Z")
 
-    newest = newest_by_type([new, old, other, entry("MembershipCredential")])
+    groups = by_type([new, old, other, entry("MembershipCredential")], ["TrustedParticipantCredential", "PartyIdCredential"])
 
-    assert newest["TrustedParticipantCredential"] is new
-    assert set(newest) == {"TrustedParticipantCredential", "PartyIdCredential"}
+    assert groups["TrustedParticipantCredential"][0] is new
+    assert set(groups) == {"TrustedParticipantCredential", "PartyIdCredential"}
 
 
 @pytest.mark.asyncio
@@ -259,11 +278,12 @@ async def test_the_old_credential_stays_when_the_new_one_cannot_be_stored(defaul
 @pytest.mark.parametrize("mode, credential_type", [
     ("default", "TrustedParticipantCredential"), ("ishare", "MembershipCredential"),
     ("default", "FederatedCatalogCredential"), ("ishare", "FederatedCatalogCredential")])
-def test_only_types_a_participant_can_hold_in_this_dataspace_can_be_ordered(monkeypatch, mode, credential_type):
+@pytest.mark.asyncio
+async def test_only_types_a_participant_can_hold_in_this_dataspace_can_be_ordered(monkeypatch, mode, credential_type):
     monkeypatch.setattr(OnboardingSettings, "mode", mode)
 
-    with pytest.raises(ValueError, match="not used in this data space"):
-        OrderCredentialsRequest(credential_types=[credential_type])
+    with pytest.raises(HTTPException, match="Not used in this data space"):
+        await connector_credentials_service.order(CONNECTOR, None, OrderCredentialsRequest(credential_types=[credential_type], **OWN.model_dump()))
 
 
 @pytest.mark.parametrize("region, purpose", [("eu", RESEARCH), ("XX", RESEARCH), ("PL", "research"), ("PL", "https://w3id.org/dpv#EducationalTraining")])
@@ -426,9 +446,62 @@ def test_the_credentials_of_the_dataspace_are_public(monkeypatch, mode, particip
     assert body["profile"] == mode
     assert [c["type"] for c in body["credentials"] if c["holder"] == "participant"] == participant_types
     assert [c["type"] for c in body["credentials"] if c["holder"] == "federated-catalog"] == ["FederatedCatalogCredential"]
-    assert {c["issuer"] for c in body["credentials"] if c["issued_by"] == "ishare"} <= {ISSUER}
+    assert {c["issuer"] for c in body["credentials"] if c["issued_by"] == "issuer"} <= {ISSUER}
     declared = next(c["claims"] for c in body["credentials"] if c["type"] == "DataProcessorCredential")
     assert {"EU", "PL"} <= set(declared["region"]) and RESEARCH in declared["purpose"]
+
+
+EXTERNAL = {"type": "SoilCredential", "issuer": "did:web:soil.example", "schemaUrl": "https://soil.example/schema.json"}
+HUB_DID = VerifiableCredentialsSettings.vc_issuer_did
+
+
+def test_only_the_admin_changes_the_description_and_connectors_read_it():
+    from api.main import app
+    client = TestClient(app)
+    url = "/api/v1/dataspace/credentials"
+    body = {"dataspaceId": "https://ds.example/id", "catalogRole": " ", "credentials": [
+        {"type": "DataProcessorCredential", "issuer": HUB_DID}, {"type": "MembershipCredential", "issuer": HUB_DID}, EXTERNAL]}
+
+    assert client.put(url, json=body).status_code in (401, 403)
+    assert client.delete(url).status_code in (401, 403)
+    app.dependency_overrides[require_admin_token] = lambda: "token"
+    try:
+        assert client.put(url, json=body).status_code == 200
+        public = client.get(url).json()
+        assert public["default"] is False
+        assert (public["dataspaceId"], public["catalogRole"]) == ("https://ds.example/id", None)
+        assert public["trustedIssuers"] == [
+            {"id": HUB_DID, "supportedTypes": ["DataProcessorCredential", "MembershipCredential"]},
+            {"id": "did:web:soil.example", "supportedTypes": ["SoilCredential"]}]
+        assert client.delete(url).json()["default"] is True
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("credentials, reason", [
+    ([], "at least 1"),
+    ([EXTERNAL, EXTERNAL], "listed twice"),
+    ([{**EXTERNAL, "schemaUrl": None}], "needs schemaUrl"),
+    ([{**EXTERNAL, "issuer": "https://soil.example"}], "match pattern"),
+    ([{"type": "SoilCredential", "issuer": HUB_DID}], "does not issue")])
+def test_a_description_nobody_could_follow_is_refused(credentials, reason):
+    with pytest.raises(ValueError, match=reason):
+        DataspaceDescription.model_validate({"credentials": credentials})
+
+
+@pytest.mark.asyncio
+async def test_a_credential_the_admin_added_is_ordered_from_its_issuer(stored):
+    stored.description = {"credentials": [EXTERNAL]}
+    body = OrderCredentialsRequest(credential_types=["SoilCredential"], **OWN.model_dump())
+
+    with patch.object(service.vc_saver_service, "list_identity_hub_credentials", AsyncMock(return_value=[])), \
+            patch.object(service, "_identity_hub", AsyncMock(return_value=ih_response(201))) as call:
+        orders = await connector_credentials_service.order(CONNECTOR, SimpleNamespace(id=uuid4()), body)
+
+    assert orders[0]["outcome"] == "requested"
+    sent = call.await_args.kwargs["json"]
+    assert sent["issuerDid"] == "did:web:soil.example"
+    assert sent["credentials"] == [{"format": "VC2_0_JOSE", "type": "SoilCredential", "id": EXTERNAL["schemaUrl"]}]
 
 
 @pytest.mark.parametrize("mode", ["default", "ishare"])

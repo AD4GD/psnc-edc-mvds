@@ -70,11 +70,18 @@ curl -X POST "$HUB_URL/api/v1/fc/credentials" -H "Authorization: Bearer $ADMIN_T
 
 ## Credentials of the data space
 
-`api/core/dataspace_credentials.py` lists the credentials of each onboarding profile (`ONBOARDING_MODE`): type, issuer,
-holder and the values a holder may declare. One hub serves one data space, so this is the data space's only list. The hub
-decides by it what a connector's credentials screen shows and what can be ordered; everyone else reads it at
-`GET /api/v1/dataspace/credentials` (public). A new credential type is one entry there, plus its claims in
-`connector_credentials_service.py` when the hub issues it.
+One hub serves one data space, so its description is the data space's only one: the credentials (type, issuer, holder,
+schema), the data space's id in credentials and the role of its catalog. The hub decides by it what a connector's
+credentials screen shows and what can be ordered.
+
+- The admin edits it in the portal under Data space (`PUT` and `DELETE /api/v1/dataspace/credentials`, admin token). It is
+  kept in table `dataspace_description`; until then the default of the onboarding profile (`ONBOARDING_MODE`,
+  `default_description()` in `api/core/dataspace_credentials.py`) applies.
+- Everyone reads it at `GET /api/v1/dataspace/credentials` (public). Connectors and catalogs import `trustedIssuers`,
+  `dataspaceId` and `catalogRole` from there ([dataspace-trust](../shared-extensions/dataspace-trust/README.md)); a change
+  reaches them only when their admin imports it again.
+- A credential of another issuer is ordered from it by the connector's Identity Hub, `schemaUrl` being its id in the
+  issuer's metadata. A new type the hub issues itself also needs its claims in `connector_credentials_service.py`.
 
 `region` is an ISO 3166-1 alpha-2 code or `EU`, `purpose` a W3C DPV IRI. Policies compare them literally. Credentials
 issued earlier with `eu` or `research` keep those values, also when renewed, until the holder requests a new one.

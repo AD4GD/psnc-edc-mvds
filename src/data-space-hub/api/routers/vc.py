@@ -175,15 +175,15 @@ async def delete_connector_credential(connector_id: UUID, body: Annotated[Delete
     summary="Order credentials for a connector",
 )
 async def order_connector_credentials(connector_id: UUID, body: Annotated[OrderCredentialsRequest, Body()], participant=Depends(get_onboarding_participant)):
-    """iSHARE types: one request per type through the connector's Identity Hub, answered later (see order-status).
-    Other types: issued by the hub and written to the Identity Hub at once."""
+    """Types of other issuers: one request per type through the connector's Identity Hub, answered later (see order-status).
+    The hub's own types: issued and written to the Identity Hub at once."""
     return {"orders": await connector_credentials_service.order(await _own_connector(connector_id, participant), participant, body)}
 
 
 @router.post(
     "/connectors/{connector_id}/credentials/order-status",
     status_code=status.HTTP_200_OK,
-    summary="Outcome of ordered iSHARE credentials",
+    summary="Outcome of credentials ordered from their issuers",
 )
 async def connector_credentials_order_status(connector_id: UUID, body: Annotated[OrderStatusRequest, Body()], participant=Depends(get_onboarding_participant)):
     return {"orders": await connector_credentials_service.order_status(await _own_connector(connector_id, participant), body)}

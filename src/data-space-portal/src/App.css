@@ -339,6 +339,15 @@
   border-color: #346bea;
 }
 
+.form-field :is(input, select):user-invalid {
+  border-color: #e57373;
+}
+
+.form-hint {
+  font-size: 12px;
+  color: #888;
+}
+
 /* ── Banners ────────────────────────────────────────── */
 .success-banner {
   background: #0d3320;

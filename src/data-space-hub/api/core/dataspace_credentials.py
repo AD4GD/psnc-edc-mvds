@@ -1,17 +1,17 @@
-"""The credentials that exist in this data space, per onboarding profile. One hub serves one data space, so this is its
+"""The credentials that exist in this data space and who issues them. One hub serves one data space, so this is its
 only list: the hub decides by it what it issues and shows, the portal renders it, others read GET /dataspace/credentials.
 """
-from dataclasses import dataclass
 from typing import Literal, Optional
 
 from api.core.settings import OnboardingSettings, VerifiableCredentialsSettings
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 MEMBERSHIP_CREDENTIAL = "MembershipCredential"
 DATAPROCESSOR_CREDENTIAL = "DataProcessorCredential"
 FEDERATED_CATALOG_CREDENTIAL = "FederatedCatalogCredential"
 
 HUB_FORMAT = "VC1_0_JWT"
-ISHARE_FORMAT = "VC2_0_JOSE"
+ISSUER_FORMAT = "VC2_0_JOSE"
 
 # ISO 3166-1 alpha-2; EU is its exceptionally reserved code for the European Union.
 REGIONS = ["EU", *(
@@ -32,52 +32,94 @@ DEFAULT_REGION = REGIONS[0]
 DEFAULT_PURPOSE = PURPOSES[0]
 
 
-@dataclass(frozen=True)
-class DataspaceCredential:
-    type: str
-    issued_by: Literal["hub", "ishare"]
+HUB_CREDENTIALS = (MEMBERSHIP_CREDENTIAL, DATAPROCESSOR_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL)
+DID = r"^did:[a-z0-9]+:\S+$"
+IRI = r"^[a-z][a-z0-9+.-]*:\S+$"
+
+
+class DataspaceCredential(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    type: str = Field(..., pattern=r"^[A-Za-z][A-Za-z0-9]*$", max_length=100)
+    issuer: str = Field(..., pattern=DID, max_length=500)
     holder: Literal["participant", "federated-catalog"] = "participant"
-    # iSHARE only: the credential object id in the issuer's /dcp/metadata.
-    schema: Optional[str] = None
+    # also the credential's id in the issuer's metadata, by which the Identity Hub orders it
+    schema_url: Optional[str] = Field(None, alias="schemaUrl", pattern=IRI, max_length=500)
 
     @property
-    def issuer(self) -> str:
-        settings = VerifiableCredentialsSettings
-        return settings.vc_issuer_did if self.issued_by == "hub" else settings.ishare_issuer_did
+    def issued_by_hub(self) -> bool:
+        return self.issuer == VerifiableCredentialsSettings.vc_issuer_did
 
     def to_dict(self) -> dict:
         return {
-            "type": self.type,
-            "issuer": self.issuer,
-            "issued_by": self.issued_by,
-            "holder": self.holder,
-            "format": HUB_FORMAT if self.issued_by == "hub" else ISHARE_FORMAT,
-            "schema": self.schema,
+            **self.model_dump(by_alias=True),
+            "issued_by": "hub" if self.issued_by_hub else "issuer",
+            "format": HUB_FORMAT if self.issued_by_hub else ISSUER_FORMAT,
             # values the holder declares when requesting it
             "claims": {"region": REGIONS, "purpose": PURPOSES} if self.type == DATAPROCESSOR_CREDENTIAL else {},
         }
 
 
-CREDENTIALS_BY_PROFILE: dict[str, list[DataspaceCredential]] = {
-    "default": [
-        DataspaceCredential(MEMBERSHIP_CREDENTIAL, "hub"),
-        DataspaceCredential(DATAPROCESSOR_CREDENTIAL, "hub"),
-        DataspaceCredential(FEDERATED_CATALOG_CREDENTIAL, "hub", holder="federated-catalog"),
-    ],
-    "ishare": [
-        DataspaceCredential("TrustedParticipantCredential", "ishare", schema="https://schemas.ishare.eu/v3/trusted-participant/schema.json"),
-        DataspaceCredential("PartyIdCredential", "ishare", schema="https://schemas.ishare.eu/v3/party-id/schema.json"),
-        DataspaceCredential("FrameworkComplianceCredential", "ishare", schema="https://schemas.ishare.eu/v3/framework-compliance/schema.json"),
-        DataspaceCredential(DATAPROCESSOR_CREDENTIAL, "hub"),
-        DataspaceCredential(FEDERATED_CATALOG_CREDENTIAL, "hub", holder="federated-catalog"),
-    ],
-}
+class DataspaceDescription(BaseModel):
+    """What the members of the data space agree on. The admin edits it; connectors import it."""
+    model_config = ConfigDict(populate_by_name=True)
+
+    dataspace_id: Optional[str] = Field(None, alias="dataspaceId", pattern=IRI, max_length=500, description="Id of the data space in credentials")
+    catalog_role: Optional[str] = Field(None, alias="catalogRole", pattern=IRI, max_length=500, description="Role type that makes a participant the Federated Catalog")
+    credentials: list[DataspaceCredential] = Field(..., min_length=1, max_length=50)
+
+    @field_validator("dataspace_id", "catalog_role", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, v):
+        return (v.strip() or None) if isinstance(v, str) else v
+
+    @model_validator(mode="after")
+    def _credentials_can_be_issued(self):
+        types = [c.type for c in self.credentials]
+        twice = sorted({t for t in types if types.count(t) > 1})
+        if twice:
+            raise ValueError(f"listed twice: {', '.join(twice)}")
+        for credential in self.credentials:
+            if credential.issued_by_hub and credential.type not in HUB_CREDENTIALS:
+                raise ValueError(f"the hub does not issue {credential.type}, name its issuer")
+            if not credential.issued_by_hub and credential.holder == "participant" and not credential.schema_url:
+                raise ValueError(f"{credential.type} needs schemaUrl: the credential's id at its issuer")
+        return self
+
+    def participant_credentials(self) -> dict[str, DataspaceCredential]:
+        """What a participant can hold here, by type, in display order."""
+        return {c.type: c for c in self.credentials if c.holder == "participant"}
+
+    def trusted_issuers(self) -> list[dict]:
+        types: dict[str, list[str]] = {}
+        for credential in self.credentials:
+            types.setdefault(credential.issuer, []).append(credential.type)
+        return [{"id": issuer, "supportedTypes": supported} for issuer, supported in types.items()]
+
+    def to_public(self) -> dict:
+        """The connectors' import reads dataspaceId, catalogRole and trustedIssuers, the portal the credentials."""
+        return {
+            "dataspaceId": self.dataspace_id,
+            "catalogRole": self.catalog_role,
+            "trustedIssuers": self.trusted_issuers(),
+            "credentials": [c.to_dict() for c in self.credentials],
+        }
 
 
-def dataspace_credentials() -> list[DataspaceCredential]:
-    return CREDENTIALS_BY_PROFILE[OnboardingSettings.mode]
+def default_description() -> DataspaceDescription:
+    """The description until the admin changes it."""
+    hub, ishare = VerifiableCredentialsSettings.vc_issuer_did, VerifiableCredentialsSettings.ishare_issuer_did
 
+    def ishare_credential(credential_type: str, schema: str) -> DataspaceCredential:
+        return DataspaceCredential(type=credential_type, issuer=ishare, schema_url=f"https://schemas.ishare.eu/v3/{schema}/schema.json")
 
-def participant_credentials() -> dict[str, DataspaceCredential]:
-    """What a participant can hold here, by type, in display order."""
-    return {c.type: c for c in dataspace_credentials() if c.holder == "participant"}
+    membership = [
+        ishare_credential("TrustedParticipantCredential", "trusted-participant"),
+        ishare_credential("PartyIdCredential", "party-id"),
+        ishare_credential("FrameworkComplianceCredential", "framework-compliance"),
+    ] if OnboardingSettings.ishare else [DataspaceCredential(type=MEMBERSHIP_CREDENTIAL, issuer=hub)]
+    return DataspaceDescription(credentials=[
+        *membership,
+        DataspaceCredential(type=DATAPROCESSOR_CREDENTIAL, issuer=hub),
+        DataspaceCredential(type=FEDERATED_CATALOG_CREDENTIAL, issuer=hub, holder="federated-catalog"),
+    ])

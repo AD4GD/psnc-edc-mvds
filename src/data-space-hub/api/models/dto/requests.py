@@ -2,7 +2,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 import re
 
-from api.core.dataspace_credentials import PURPOSES, REGIONS, participant_credentials
+from api.core.dataspace_credentials import PURPOSES, REGIONS
 from pydantic import AnyHttpUrl, BaseModel, EmailStr, Field, field_validator, model_validator
 
 CredentialType = Literal["MembershipCredential", "DataProcessorCredential"]
@@ -213,21 +213,10 @@ class DeleteCredentialRequest(IdentityHubAccessRequest):
     resource_id: str = Field(..., min_length=1, max_length=200, description="Identity Hub id of the credential to delete")
 
 
-IshareCredentialType = Literal["TrustedParticipantCredential", "PartyIdCredential", "FrameworkComplianceCredential"]
-
-
 class OrderCredentialsRequest(IdentityHubAccessRequest):
-    """Order credentials of this data space for a connector: iSHARE types through its Identity Hub, the others from the hub."""
+    """Order credentials of this data space for a connector: the hub issues its own, the Identity Hub requests the others from their issuers."""
     credential_types: List[str] = Field(..., min_length=1)
     claims: Optional[DataProcessorClaimsRequest] = Field(None, description="Required when DataProcessorCredential is ordered")
-
-    @field_validator("credential_types")
-    @classmethod
-    def _used_in_this_dataspace(cls, v: List[str]) -> List[str]:
-        unknown = [t for t in v if t not in participant_credentials()]
-        if unknown:
-            raise ValueError(f"not used in this data space: {', '.join(unknown)}")
-        return v
 
     @model_validator(mode="after")
     def _claims_required_for_dataprocessor(self):
@@ -237,7 +226,7 @@ class OrderCredentialsRequest(IdentityHubAccessRequest):
 
 
 class OrderedCredential(BaseModel):
-    type: IshareCredentialType
+    type: str = Field(..., max_length=100)
     holder_pid: str
     known_credential_ids: List[str] = Field(default_factory=list, description="Ids of the credentials of this type held before the order")
 

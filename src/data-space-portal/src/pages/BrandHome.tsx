@@ -21,6 +21,7 @@ const ADMIN_CAPABILITIES: Capability[] = [
   { icon: "assignment_turned_in", label: "Review and approve registration requests", to: "/admin/registrations" },
   { icon: "groups", label: "Manage onboarded participants", to: "/admin/participants" },
   { icon: "travel_explore", label: "Inspect the federated catalog", to: "/admin/federated-catalog" },
+  { icon: "policy", label: "Set the data space's credentials and trusted issuers", to: "/admin/dataspace" },
   { icon: "verified_user", label: "Check participant credentials and identities", to: "/dashboard" },
 ];
 

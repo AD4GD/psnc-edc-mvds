@@ -9,6 +9,7 @@ import { ConnectorsPage } from "./pages/ConnectorsPage";
 import { ConnectorCredentialsPage } from "./pages/ConnectorCredentialsPage";
 import { AdminRegistrationsPage } from "./pages/AdminRegistrationsPage";
 import { AdminParticipantsPage } from "./pages/AdminParticipantsPage";
+import { AdminDataspacePage } from "./pages/AdminDataspacePage";
 import { FederatedCatalogPage } from "./pages/FederatedCatalogPage";
 import { EmailConfirmedPage } from "./pages/EmailConfirmedPage";
 import "./App.css";
@@ -74,6 +75,14 @@ function App() {
             element={
               <ProtectedRoute requireAdmin>
                 <FederatedCatalogPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/dataspace"
+            element={
+              <ProtectedRoute requireAdmin>
+                <AdminDataspacePage />
               </ProtectedRoute>
             }
           />

@@ -26,15 +26,29 @@ export interface RegistrationRequest {
   updated_at: string;
 }
 
-/** A credential used in this data space, as the hub lists it for the active profile. */
+/** A credential used in this data space. */
 export interface DataspaceCredential {
   type: string;
   issuer: string;
-  issued_by: "hub" | "ishare";
+  issued_by: "hub" | "issuer";
   holder: "participant" | "federated-catalog";
+  schemaUrl: string | null;
   /** Allowed values of the claims the holder declares when requesting it. */
   claims: { region?: string[]; purpose?: string[] };
 }
+
+/** What the data space's members agree on: the admin edits it, connectors import it. */
+export interface DataspaceDescription {
+  /** True until an admin saved one. */
+  default: boolean;
+  dataspaceId: string | null;
+  catalogRole: string | null;
+  credentials: DataspaceCredential[];
+}
+
+export type DataspaceDescriptionUpdate = Pick<DataspaceDescription, "dataspaceId" | "catalogRole"> & {
+  credentials: Pick<DataspaceCredential, "type" | "issuer" | "holder" | "schemaUrl">[];
+};
 
 /** Identity Hub of an own connector; managed connectors need none (the hub uses its own access). */
 export interface IdentityHubAccess {
@@ -536,10 +550,22 @@ export function useApi() {
     return res.json();
   }
 
-  async function getDataspaceCredentials(): Promise<DataspaceCredential[]> {
-    const res = await fetch(`${apiBaseUrl}/v1/dataspace/credentials`);
+  const dataspaceUrl = new URL(`${apiBaseUrl}/v1/dataspace/credentials`, window.location.href).href;
+
+  async function getDataspace(): Promise<DataspaceDescription> {
+    const res = await fetch(dataspaceUrl);
     if (!res.ok) throw new Error(await res.text());
-    return (await res.json()).credentials;
+    return res.json();
+  }
+
+  async function changeDataspace(method: "PUT" | "DELETE", body?: DataspaceDescriptionUpdate): Promise<DataspaceDescription> {
+    const res = await fetch(dataspaceUrl, { method, headers: authHeaders(), body: body && JSON.stringify(body) });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function getDataspaceCredentials(): Promise<DataspaceCredential[]> {
+    return (await getDataspace()).credentials;
   }
 
   function getConnectorCredentials(connectorId: string, access: IdentityHubAccess): Promise<ConnectorCredentialsState> {
@@ -598,6 +624,10 @@ export function useApi() {
     updateConnector,
     deleteConnector,
     requestVc,
+    dataspaceUrl,
+    getDataspace,
+    updateDataspace: (description: DataspaceDescriptionUpdate) => changeDataspace("PUT", description),
+    resetDataspace: () => changeDataspace("DELETE"),
     getDataspaceCredentials,
     getConnectorCredentials,
     orderConnectorCredentials,

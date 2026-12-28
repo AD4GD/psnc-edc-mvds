@@ -1,21 +1,23 @@
 """What a connector's Identity Hub holds, and ordering credentials into it, for the portal's connector screen.
 
-iSHARE credentials are ordered by the Identity Hub from the iSHARE issuer; the hub issues the others itself and writes them
-to the Identity Hub. Nothing is stored here: the portal keeps the order between calls.
+The hub issues its own credentials and writes them to the Identity Hub; the Identity Hub orders the others from their
+issuers. Nothing is stored here: the portal keeps the order between calls.
 """
 import base64
 import json
 import time
 from datetime import datetime, timezone
+from typing import Iterable
 from urllib.parse import quote, unquote, urlparse
 from uuid import uuid4
 
 import httpx
-from api.core.dataspace_credentials import DATAPROCESSOR_CREDENTIAL, ISHARE_FORMAT, MEMBERSHIP_CREDENTIAL, participant_credentials
+from api.core.dataspace_credentials import DATAPROCESSOR_CREDENTIAL, ISSUER_FORMAT, MEMBERSHIP_CREDENTIAL, DataspaceCredential
 from api.core.logging_config import setup_logging
 from api.core.settings import VerifiableCredentialsSettings as VCS_SETTINGS
 from api.core.settings import VirtualConnectorSettings as VCS
 from api.models.dto.requests import DeleteCredentialRequest, IdentityHubAccessRequest
+from api.services.app.dataspace_service import dataspace_service
 from api.services.app.status_list_service import bit_is_set, decode_list, status_list_service, status_list_url
 from api.services.app.vc_generator_service import build_dataprocessor_claims, build_membership_claims
 from api.services.app.vc_saver_service import vc_saver_service
@@ -62,9 +64,8 @@ def _issued_at(entry: dict) -> tuple:
     return issued, entry.get("createdAt") or 0
 
 
-def by_type(entries: list) -> dict[str, list[dict]]:
-    """Credentials of this data space grouped by type, newest first."""
-    managed = participant_credentials()
+def by_type(entries: list, managed: Iterable[str]) -> dict[str, list[dict]]:
+    """Credentials of the managed types grouped by type, newest first."""
     groups: dict[str, list[dict]] = {}
     for entry in entries or []:
         for credential_type in _types(entry):
@@ -73,15 +74,11 @@ def by_type(entries: list) -> dict[str, list[dict]]:
     return {t: sorted(group, key=_issued_at, reverse=True) for t, group in groups.items()}
 
 
-def newest_by_type(entries: list) -> dict[str, dict]:
-    return {t: group[0] for t, group in by_type(entries).items()}
-
-
-def _allowed_status_list(url: str) -> bool:
-    """Only lists of the issuers we trust are fetched: the URL comes from a credential the holder controls."""
-    issuer = VCS_SETTINGS.ishare_issuer_did
-    host = unquote(issuer.removeprefix("did:web:").split(":")[0]) if issuer.startswith("did:web:") else None
-    return bool(host) and urlparse(url).scheme == "https" and urlparse(url).netloc == host
+async def _allowed_status_list(url: str) -> bool:
+    """Only lists of the data space's issuers are fetched: the URL comes from a credential the holder controls."""
+    issuers = {c.issuer for c in (await dataspace_service.description()).credentials}
+    hosts = {unquote(i.removeprefix("did:web:").split(":")[0]) for i in issuers if i.startswith("did:web:")}
+    return urlparse(url).scheme == "https" and urlparse(url).netloc in hosts
 
 
 async def _status_list_bits(url: str) -> bytes | None:
@@ -92,7 +89,7 @@ async def _status_list_bits(url: str) -> bytes | None:
     cached = _status_lists.get(url)
     if cached and time.monotonic() - cached[0] < STATUS_LIST_CACHE_SECONDS:
         return cached[1]
-    if not _allowed_status_list(url):
+    if not await _allowed_status_list(url):
         return None
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
@@ -166,10 +163,11 @@ class ConnectorCredentialsService:
     async def state(self, connector, requested: IdentityHubAccessRequest) -> dict:
         url, key = identity_hub_access(connector, requested)
         entries = await vc_saver_service.list_identity_hub_credentials(connector.participant_context_id, url, key)
-        groups = by_type(entries)
+        managed = (await dataspace_service.description()).participant_credentials()
+        groups = by_type(entries, managed)
         now = datetime.now(timezone.utc)
         rows = []
-        for credential_type in participant_credentials():
+        for credential_type in managed:
             group = groups.get(credential_type, [])
             row = await credential_row(credential_type, group[0] if group else None, now)
             row["older"] = [await credential_row(credential_type, e, now) for e in group[1:]]
@@ -180,7 +178,8 @@ class ConnectorCredentialsService:
         """Deletes one managed credential of the connector's own Identity Hub context."""
         url, key = identity_hub_access(connector, requested)
         entries = await vc_saver_service.list_identity_hub_credentials(connector.participant_context_id, url, key)
-        if not any(e.get("id") == requested.resource_id and participant_credentials().keys() & set(_types(e)) for e in entries):
+        managed = (await dataspace_service.description()).participant_credentials()
+        if not any(e.get("id") == requested.resource_id and managed.keys() & set(_types(e)) for e in entries):
             raise HTTPException(status_code=404, detail="Credential not found in this connector's Identity Hub")
         await self._delete_from_identity_hub(connector.participant_context_id, requested.resource_id, url, key)
         return {"deleted": requested.resource_id}
@@ -192,17 +191,21 @@ class ConnectorCredentialsService:
             raise HTTPException(status_code=502, detail={"credential_delete_error": f"Identity Hub responded {r.status_code}: {r.text}"})
 
     async def order(self, connector, participant, requested) -> list[dict]:
+        managed = (await dataspace_service.description()).participant_credentials()
+        unknown = [t for t in requested.credential_types if t not in managed]
+        if unknown:
+            raise HTTPException(status_code=422, detail=f"Not used in this data space: {', '.join(unknown)}")
         url, key = identity_hub_access(connector, requested)
         entries = await vc_saver_service.list_identity_hub_credentials(connector.participant_context_id, url, key)
         results = []
         for credential_type in dict.fromkeys(requested.credential_types):
             try:
-                if participant_credentials()[credential_type].issued_by == "hub":
+                if managed[credential_type].issued_by_hub:
                     await self._issue_from_hub(credential_type, connector, participant, requested.claims, url, key)
-                    await self._remove_replaced(connector, by_type(entries).get(credential_type, []), url, key)
+                    await self._remove_replaced(connector, by_type(entries, managed).get(credential_type, []), url, key)
                     results.append({"type": credential_type, "outcome": "issued"})
                 else:
-                    holder_pid = await self._request_from_issuer(connector.participant_context_id, credential_type, url, key)
+                    holder_pid = await self._request_from_issuer(connector.participant_context_id, managed[credential_type], url, key)
                     known = [_credential(e).get("id") for e in entries if credential_type in _types(e)]
                     results.append({"type": credential_type, "outcome": "requested", "holder_pid": holder_pid, "known_credential_ids": known})
             except HTTPException as exc:
@@ -232,12 +235,12 @@ class ConnectorCredentialsService:
         await vc_saver_service.push_to_identity_hub(records[0]["credential_metadata"]["raw_vc"], connector.participant_context_id, url, key)
 
     @staticmethod
-    async def _request_from_issuer(participant_context_id: str, credential_type: str, url: str, key: str) -> str:
+    async def _request_from_issuer(participant_context_id: str, credential: DataspaceCredential, url: str, key: str) -> str:
         holder_pid = str(uuid4())
         body = {
-            "issuerDid": VCS_SETTINGS.ishare_issuer_did,
+            "issuerDid": credential.issuer,
             "holderPid": holder_pid,
-            "credentials": [{"format": ISHARE_FORMAT, "type": credential_type, "id": participant_credentials()[credential_type].schema}],
+            "credentials": [{"format": ISSUER_FORMAT, "type": credential.type, "id": credential.schema_url}],
         }
         # The Location header of the answer points at http and drops /api/identity: the status is built from holderPid.
         r = await _identity_hub("POST", f"{url.rstrip('/')}/v1alpha/participants/{participant_context_id}/credentials/request", key, json=body)
@@ -257,7 +260,7 @@ class ConnectorCredentialsService:
         known = set(order.known_credential_ids)
         arrived = [e for e in entries if order.type in _types(e) and _credential(e).get("id") not in known and e.get("state") == IH_CREDENTIAL_ISSUED]
         if arrived:
-            return {**result, "outcome": "issued", **await credential_row(order.type, newest_by_type(arrived)[order.type], datetime.now(timezone.utc))}
+            return {**result, "outcome": "issued", **await credential_row(order.type, max(arrived, key=_issued_at), datetime.now(timezone.utc))}
         try:
             r = await _identity_hub("GET", f"{url.rstrip('/')}/v1alpha/participants/{connector.participant_context_id}/credentials/request/{order.holder_pid}", key)
         except HTTPException as exc:
