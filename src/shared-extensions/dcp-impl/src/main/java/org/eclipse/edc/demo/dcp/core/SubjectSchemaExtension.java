@@ -34,7 +34,7 @@ import java.time.Clock;
 
 /**
  * Replaces EDC's DCP identity service with one built the same way (see DcpCoreExtension.createIdentityService) around
- * {@link SchemaAwareCredentialValidationService}. Injecting the presentation verifier orders this after DcpCoreExtension,
+ * {@link SchemaAwareCredentialValidationService}, wrapped in {@link CatalogTypeOptionalIdentityService}. Injecting the presentation verifier orders this after DcpCoreExtension,
  * so this registration wins.
  */
 public class SubjectSchemaExtension implements ServiceExtension {
@@ -70,6 +70,7 @@ public class SubjectSchemaExtension implements ServiceExtension {
         var validationAction = new SelfIssueIdTokenValidationAction(tokenValidationService, rulesRegistry, didPublicKeyResolver, didConfigProvider);
         var validationService = new SchemaAwareCredentialValidationService(presentationVerifier, trustedIssuerRegistry,
                 revocationServiceRegistry, clock, typeManager.getMapper());
-        return new DcpIdentityService(secureTokenService, didConfigProvider, validationAction, presentationRequestService, claimTokenFunction, validationService);
+        return new CatalogTypeOptionalIdentityService(new DcpIdentityService(secureTokenService, didConfigProvider, validationAction,
+                presentationRequestService, claimTokenFunction, validationService));
     }
 }

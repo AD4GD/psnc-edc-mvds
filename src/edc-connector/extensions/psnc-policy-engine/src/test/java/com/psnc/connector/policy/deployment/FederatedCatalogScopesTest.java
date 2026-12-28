@@ -19,8 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The catalog must declare the credential types its dataspace's connectors request by default. Where providers
  * cannot recognise it by its role (the dsh profile) it also declares its own type. The same registry feeds
- * {@code DefaultScopeMappingFunction}, so a connector carrying the catalog type would request it from everyone
- * (contract, section 3), and so would the catalog itself when it verifies a consumer: on iSHARE it must not carry it.
+ * {@code DefaultScopeMappingFunction}, so no connector may carry the catalog type. The catalog itself does not demand it
+ * from consumers ({@code CatalogTypeOptionalIdentityService}).
  */
 class FederatedCatalogScopesTest {
 
@@ -35,12 +35,13 @@ class FederatedCatalogScopesTest {
             "edc-connector-instances-bst2-sage-staging-paas, false",
             "edc-connector-instances-bst2-sage-paas, false",
             "edc-connector-instances-bst2-ceads-staging-paas, true",
-            "edc-connector-instances-bst2-ceads-paas, true"})
+            "edc-connector-instances-bst2-ceads-paas, true",
+            "edc-connector-instances-bst2-dcp-paas, true"})
     void catalogDeclaresTheConnectorDefaultsAndItsOwnTypeOnlyWithoutARole(String environment, boolean declaresOwnType) throws IOException {
         var dir = varsDir().resolve(environment);
         var expected = new HashSet<String>();
         try (var files = Files.list(dir)) {
-            for (var file : files.filter(f -> f.getFileName().toString().endsWith("-connector-vars.yaml")).toList()) {
+            for (var file : files.filter(f -> f.getFileName().toString().matches(".*connector.*-vars\\.yaml")).toList()) {
                 expected.addAll(defaultScopes(file));
             }
         }

@@ -59,3 +59,7 @@ federatedcatalog_configmap__05_defaults:
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
+  # The catalog asks for its own credential; the resolver accepts an issuer trusted for this type.
+  EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_ID: federatedcatalog
+  EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_TYPE: default
+  EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_VALUE: org.eclipse.dspace.dcp.vc.type:FederatedCatalogCredential:read

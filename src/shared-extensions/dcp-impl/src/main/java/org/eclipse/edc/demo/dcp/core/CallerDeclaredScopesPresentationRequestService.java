@@ -62,6 +62,10 @@ public class CallerDeclaredScopesPresentationRequestService implements Presentat
                 withDeclaredTypes(counterPartyDid, counterPartyToken, scopes));
     }
 
+    static boolean isDeclarable(String scope) {
+        return DECLARABLE_CREDENTIAL_TYPES.stream().anyMatch(type -> scope.equals(SCOPE_PREFIX + type + SCOPE_SUFFIX));
+    }
+
     private List<String> withDeclaredTypes(String counterPartyDid, String accessToken, List<String> scopes) {
         var declared = declaredScopes(accessToken);
         if (declared.isEmpty()) {

@@ -158,10 +158,10 @@ chooses them in its vars — a DSH dataspace asks for `MembershipCredential`, an
 asks for them; the DCP scope extractor in `dcp-impl` derives the request scope from the constraint. The catalog's
 credential is typed `["VerifiableCredential", "FederatedCatalogCredential"]`; the Federated Catalog declares that
 type in its own `default` DCP scope (`edc.iam.dcp.scopes.federatedcatalog`; not on the `ishare` profile, where the role
-above replaces it, because the same scope makes the catalog demand that credential from every consumer), and a provider appends it to its
-presentation request only when the caller declared it (invariant 9, `CallerDeclaredScopesPresentationRequestService`
-in `dcp-impl`). Connectors and tenants never carry the catalog type in their `default` scopes: the same registry
-feeds the presentation request, so they would start demanding it from everyone.
+above replaces it), and a provider appends it to its presentation request only when the caller declared it (invariant 9,
+`CallerDeclaredScopesPresentationRequestService` in `dcp-impl`). EDC 0.17 also demands the `default` scopes from the
+counter-party; `CatalogTypeOptionalIdentityService` leaves the catalog type out of that, so the catalog still serves
+participants without it. Connectors and tenants never carry the catalog type in their `default` scopes.
 
 **How it hooks in.** EDC 0.17 builds its `DatasetResolver` inline in the Catalog Core extension. This extension
 provides a second one that wraps it: injecting the type it also provides makes Catalog Core boot first, and EDC keeps
