@@ -29,7 +29,7 @@ On the management port, `/v5beta/dataspace`:
 
 | Call | Does |
 |---|---|
-| `GET` | `{"configuration": {...}, "runtime": {...} or null}` |
+| `GET` | `{"configuration": {...}, "runtime": {...} or null, "source": {"state", "checkedAt"} or null}` |
 | `PUT` | replaces the runtime description |
 | `DELETE` | removes it, the configuration applies alone |
 | `POST /fetch` `{"url": "..."}` | returns what a URL publishes, changes nothing; compare it and `PUT` it |
@@ -48,6 +48,12 @@ shape at `GET /api/v1/dataspace/credentials`; any other server can too.
 
 Changing it takes the role `admin` or `provisioner` in the connector and the management API key in the catalog, where a
 user's token is not enough: the catalog's API lets every user of the data space in to read offers.
+
+## Comparing with the source
+
+A description with a `sourceUrl` is compared with what that address publishes a minute after start and then every
+`psnc.dataspace.source.check.seconds` (a day). The outcome is `SAME`, `CHANGED` or `UNREACHABLE` in `GET` and a warning in
+the log. Nothing changes by itself: the list decides whom the runtime trusts, so an admin imports the new one.
 
 ## Storage
 

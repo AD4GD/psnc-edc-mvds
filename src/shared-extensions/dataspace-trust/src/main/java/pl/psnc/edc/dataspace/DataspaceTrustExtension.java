@@ -17,6 +17,9 @@ import org.eclipse.edc.web.spi.exception.AuthenticationFailedException;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /** Lets an admin change the data space a runtime trusts without a restart. See the README. */
 @Extension(DataspaceTrustExtension.NAME)
@@ -32,6 +35,8 @@ public class DataspaceTrustExtension implements ServiceExtension {
     private String catalogRole;
     @Setting(key = "edc.iam.did.web.use.https", description = "Without https for DIDs a data space description may come over http too", defaultValue = "true")
     private boolean httpsOnly;
+    @Setting(key = "psnc.dataspace.source.check.seconds", description = "How often an imported data space description is compared with its source", defaultValue = "86400")
+    private long sourceCheckSeconds;
 
     @Inject
     private DataspaceDescriptionStore store;
@@ -43,6 +48,8 @@ public class DataspaceTrustExtension implements ServiceExtension {
     private ApiAuthenticationProviderRegistry authenticationProviders;
 
     private DataspaceTrust trust;
+    private SourceCheck sourceCheck;
+    private ScheduledExecutorService scheduler;
 
     @Override
     public String name() {
@@ -51,8 +58,24 @@ public class DataspaceTrustExtension implements ServiceExtension {
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-        webService.registerResource(ApiContext.MANAGEMENT, new DataspaceController(dataspaceTrust(),
-                new DataspaceDescriptionClient(!httpsOnly), headers -> hasApiKey(context, headers), context.getMonitor().withPrefix(NAME)));
+        var monitor = context.getMonitor().withPrefix(NAME);
+        var client = new DataspaceDescriptionClient(!httpsOnly);
+        sourceCheck = new SourceCheck(dataspaceTrust(), client::fetch, clock, monitor);
+        webService.registerResource(ApiContext.MANAGEMENT, new DataspaceController(dataspaceTrust(), client, sourceCheck,
+                headers -> hasApiKey(context, headers), monitor));
+    }
+
+    @Override
+    public void start() {
+        scheduler = Executors.newSingleThreadScheduledExecutor();
+        scheduler.scheduleWithFixedDelay(sourceCheck, 60, sourceCheckSeconds, TimeUnit.SECONDS);
+    }
+
+    @Override
+    public void shutdown() {
+        if (scheduler != null) {
+            scheduler.shutdownNow();
+        }
     }
 
     @Provider

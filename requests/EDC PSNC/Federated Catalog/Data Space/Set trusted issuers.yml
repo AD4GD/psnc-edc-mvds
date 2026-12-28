@@ -1,0 +1,37 @@
+info:
+  name: Set trusted issuers
+  type: http
+  seq: 3
+
+http:
+  method: PUT
+  url: "{{FEDERATED_CATALOG_URL}}/api/catalog/v5beta/dataspace"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "dataspaceId": null,
+        "catalogRole": null,
+        "trustedIssuers": [
+          {
+            "id": "did:web:issuer.example",
+            "supportedTypes": [
+              "ExampleCredential"
+            ]
+          }
+        ],
+        "sourceUrl": null
+      }
+  auth: inherit
+
+docs: |-
+  Replaces the runtime list, applies at once without a restart. Issuers from the configuration stay trusted.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

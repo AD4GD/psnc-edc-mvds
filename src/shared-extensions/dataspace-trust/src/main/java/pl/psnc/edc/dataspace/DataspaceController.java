@@ -37,12 +37,14 @@ public class DataspaceController {
 
     private final DataspaceTrust trust;
     private final DataspaceDescriptionClient client;
+    private final SourceCheck sourceCheck;
     private final Predicate<Map<String, List<String>>> hasApiKey;
     private final Monitor monitor;
 
-    DataspaceController(DataspaceTrust trust, DataspaceDescriptionClient client, Predicate<Map<String, List<String>>> hasApiKey, Monitor monitor) {
+    DataspaceController(DataspaceTrust trust, DataspaceDescriptionClient client, SourceCheck sourceCheck, Predicate<Map<String, List<String>>> hasApiKey, Monitor monitor) {
         this.trust = trust;
         this.client = client;
+        this.sourceCheck = sourceCheck;
         this.hasApiKey = hasApiKey;
         this.monitor = monitor;
     }
@@ -51,7 +53,8 @@ public class DataspaceController {
     @RolesAllowed({"admin", "provisioner", "participant"})
     @RequiredScope("management-api:read")
     public DataspaceView get() {
-        return new DataspaceView(trust.configuration(), trust.runtime().orElse(null));
+        var runtime = trust.runtime().orElse(null);
+        return new DataspaceView(trust.configuration(), runtime, runtime == null ? null : sourceCheck.outcomeFor(runtime));
     }
 
     @PUT
@@ -96,7 +99,7 @@ public class DataspaceController {
         return description.orElseThrow(failure -> new InvalidRequestException(failure.getFailureDetail()));
     }
 
-    /** {@code runtime} is null while only the configuration applies. */
-    public record DataspaceView(DataspaceDescription configuration, DataspaceDescription runtime) {
+    /** {@code runtime} is null while only the configuration applies, {@code source} until it was compared with its source. */
+    public record DataspaceView(DataspaceDescription configuration, DataspaceDescription runtime, SourceCheck.Outcome source) {
     }
 }
