@@ -51,8 +51,11 @@
   JAVA_TOOL_OPTIONS: >-
     -Dedc.vault.hashicorp.token.scheduled-renew-enabled=true -Dedc.vault.hashicorp.token.renew-buffer=86400
 
-  # trusted issuers: a DID trusts every credential type, {id, supportedTypes} only those types
-  EDC_TRUSTED_ISSUERS: "{{ [{'id': 'did:web:' ~ (data_space_hub_address | regex_replace('^https?://', '')), 'supportedTypes': ['FederatedCatalogCredential', 'DataProcessorCredential']}, {'id': 'did:web:vc-issuer.gdds.eu', 'supportedTypes': ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential']}] | to_json }}"
+  # issuers always trusted, each for these types; an admin adds others at runtime (dataspace-trust)
+  EDC_IAM_TRUSTEDISSUER_HUB_ID: "did:web:{{ data_space_hub_address | regex_replace('^https?://', '') }}"
+  EDC_IAM_TRUSTEDISSUER_HUB_SUPPORTEDTYPES: "{{ ['FederatedCatalogCredential', 'DataProcessorCredential'] | to_json }}"
+  EDC_IAM_TRUSTEDISSUER_ISHARE_ID: did:web:vc-issuer.gdds.eu
+  EDC_IAM_TRUSTEDISSUER_ISHARE_SUPPORTEDTYPES: "{{ ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential'] | to_json }}"
 
   # Base credential types requested on every DSP call. They are configuration, not code:
   # the iSHARE dataspace asks vc-issuer for its membership type, DSH dataspaces for MembershipCredential.

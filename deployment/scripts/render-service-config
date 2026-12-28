@@ -82,10 +82,12 @@ ISHARE_VAULT_KEY_SECRET="${ISHARE_VAULT_KEY_SECRET:-ishare-private-key}"
 ISHARE_VAULT_CERT_SECRET="${ISHARE_VAULT_CERT_SECRET:-ishare-certificate-chain}"
 # Optional iSHARE VC issuer (SAGE profile sets it), trusted only for the iSHARE credential types.
 ISHARE_VC_ISSUER_DID="${ISHARE_VC_ISSUER_DID:-}"
-ISHARE_VC_TYPES='["PartyIdCredential", "FrameworkComplianceCredential", "TrustedParticipantCredential", "DataspaceParticipantCredential"]'
-TRUSTED_ISSUERS="[\"$ISSUER_DID\"]"
+TRUSTED_ISSUERS="edc.iam.trustedissuer.hub.id=$ISSUER_DID
+edc.iam.trustedissuer.hub.supportedtypes=[\"MembershipCredential\", \"DataProcessorCredential\", \"FederatedCatalogCredential\"]"
 if [[ -n "$ISHARE_VC_ISSUER_DID" ]]; then
-  TRUSTED_ISSUERS="[\"$ISSUER_DID\", {\"id\": \"$ISHARE_VC_ISSUER_DID\", \"supportedTypes\": $ISHARE_VC_TYPES}]"
+  TRUSTED_ISSUERS+="
+edc.iam.trustedissuer.ishare.id=$ISHARE_VC_ISSUER_DID
+edc.iam.trustedissuer.ishare.supportedtypes=[\"PartyIdCredential\", \"FrameworkComplianceCredential\", \"TrustedParticipantCredential\", \"DataspaceParticipantCredential\"]"
 fi
 export TRUSTED_ISSUERS
 ISHARE_GUARD_ENABLED="${ISHARE_GUARD_ENABLED:-false}"
