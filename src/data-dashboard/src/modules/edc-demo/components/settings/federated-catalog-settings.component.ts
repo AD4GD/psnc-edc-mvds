@@ -135,7 +135,7 @@ export class FederatedCatalogSettingsComponent {
 }
 
 // the connector answers a rejected change with an array of EDC errors, each with a message
-function errorMessages(err: HttpErrorResponse): string[] {
+export function errorMessages(err: HttpErrorResponse): string[] {
   const messages = Array.isArray(err.error)
     ? err.error.map((e: any) => e?.message).filter((m: unknown): m is string => typeof m === 'string')
     : [];

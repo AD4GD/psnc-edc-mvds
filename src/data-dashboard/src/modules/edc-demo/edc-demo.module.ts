@@ -55,6 +55,7 @@ import { MetadataDisplayComponent } from './components/common/metadata-display/m
 import { AccessDeniedBannerComponent } from './components/common/access-denied-banner/access-denied-banner.component';
 import { OfferDetailsComponent } from './components/offer-details/offer-details.component';
 import { SettingsComponent } from './components/settings/settings.component';
+import { DataspaceSettingsComponent } from './components/settings/dataspace-settings.component';
 import { FederatedCatalogSettingsComponent } from './components/settings/federated-catalog-settings.component';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
@@ -127,6 +128,7 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
     OfferDetailsComponent,
     SettingsComponent,
     FederatedCatalogSettingsComponent,
+    DataspaceSettingsComponent,
   ],
   exports: [
     CatalogBrowserComponent,
