@@ -78,10 +78,16 @@ organisation that asks for the data of his holding.
 
 1. The consumer sends a request through the access request service of the data space.
 2. The provider approves or rejects the request.
-3. Upon approval, an issuer issues an AccessAuthorizationCredential into the consumer's wallet. The
-   provider can withdraw it at any time.
-4. The consumer presents the credential when it negotiates a contract, and the provider's policy
-   accepts it through the `authorization` constraint.
+3. Upon approval, the decision takes effect through the mechanism the provider uses: an offer in the
+   provider's connector that only the consumer can see, an entry in the provider's authorization
+   registry, or an AccessAuthorizationCredential that an issuer issues into the consumer's wallet.
+   The provider can withdraw it at any time.
+4. The consumer negotiates a contract, and the provider's connector checks the authorization through
+   the `authorization` constraint.
+
+Where the provider allows it, the consumer can pass its authorization on to another participant,
+for example a machine owner to its auditor. The grant is checked against the original authorization
+and takes effect as an authorization of its own, which ends together with the original.
 
 The complete rules are set out in the [access authorization module](modules/access-authorization.md).
 

@@ -21,7 +21,8 @@ Issuance, and the presentation, verification and policy decision (3 to 5) under 
 
 A participant that obtains data in its own name after the provider approved its request needs no
 delegation, as that case is covered by the [access authorization module](access-authorization.md).
-Delegation also does not allow a participant to pass its own access on to others.
+Delegation also does not allow a participant to pass its own access on to others, which that module
+covers under [passing on](access-authorization.md#passing-on).
 
 Delegation does not constitute consent. A DelegationCredential states who may act on behalf of
 whom. Whether a natural person has consented to a specific use of their data is a separate matter

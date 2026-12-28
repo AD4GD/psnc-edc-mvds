@@ -86,7 +86,7 @@ this profile permits all of them until CEADS reaches a decision (open decision 3
 | P22 | Use cases | See [Use cases](#use-cases). |
 | P23 | Delegation | Not enabled (default). No CEADS scenario requires a consumer to obtain data on behalf of another party, as rights holders take part through registration (core 3.4) or through a provider that holds their authorization (core 12.9). Delegation can be enabled through this parameter if a scenario requires it and the CEADS rules permit it (open decision 6). |
 | P24 | Additional DID methods | None (default). |
-| P28 | Access authorization | Enabled. The Data Space Hub operated by PCSS receives access requests, and the central CEADS issuer issues the AccessAuthorizationCredentials with the default maximum validity. |
+| P28 | Access authorization | Enabled. Providers may use the policy, registry or credential mechanism, so that data sharing initiatives can keep their existing permission systems, and authorizations may be passed on. The Data Space Hub operated by PCSS receives access requests and grants, and the central CEADS issuer issues the AccessAuthorizationCredentials with the default maximum validity. |
 
 ## Accepted credentials
 

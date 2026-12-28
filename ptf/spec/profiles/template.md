@@ -63,7 +63,7 @@ its governing documents, such as a rulebook, a code of conduct or a consortium a
 | P22 | Use cases, mapped to the cases in the core (Supported use cases) | |
 | P23 | Delegation: enabled or not, and if enabled, its issuers and maximum validity | |
 | P24 | Additional DID methods, each meeting the requirements in core 9.1 | |
-| P28 | Access authorization: enabled or not, and if enabled, the access request service, its issuers and maximum validity | |
+| P28 | Access authorization: enabled or not, and if enabled, the permitted mechanisms, the access request service, its issuers, whether authorizations may be passed on and maximum validity | |
 
 ## Stricter values
 

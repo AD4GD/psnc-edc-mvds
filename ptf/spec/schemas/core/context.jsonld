@@ -45,6 +45,18 @@
       "@id": "psnc:provider",
       "@type": "@id"
     },
-    "purpose": "psnc:purpose"
+    "purpose": "psnc:purpose",
+    "mayPassOn": {
+      "@id": "psnc:mayPassOn",
+      "@type": "xsd:boolean"
+    },
+    "passedOnBy": {
+      "@id": "psnc:passedOnBy",
+      "@type": "@id"
+    },
+    "passedOnFrom": {
+      "@id": "psnc:passedOnFrom",
+      "@type": "@id"
+    }
   }
 }

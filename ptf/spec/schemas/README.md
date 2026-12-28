@@ -99,24 +99,31 @@ claims:
 
 ## Access authorization module
 
-This credential is used only where a profile enables access authorization, and it shares the core
-context.
+This credential is used only where a profile enables access authorization and the provider uses the
+credential mechanism, and it shares the core context.
 
 ### AccessAuthorizationCredential
 
 The AccessAuthorizationCredential confirms that the provider approved the holder's request for
-access ([access authorization module](../modules/access-authorization.md#the-accessauthorizationcredential)).
+access, or that the holder of such an approval passed it on to the holder
+([access authorization module](../modules/access-authorization.md#the-accessauthorizationcredential)).
 It contains the following claims:
 
 | Claim | Description |
 | --- | --- |
-| `id` | the consumer's DID (the holder) |
-| `provider` | the DID of the provider that approved the request |
+| `id` | the holder's DID |
+| `provider` | the DID of the provider whose offerings it covers |
 | `data` | the data covered: a list of `offerings`, or `allOfferings` for all offerings of the provider that are available on request |
 | `purpose` | optional: the purpose of use stated by the provider |
+| `mayPassOn` | optional: `true` if the holder may pass the authorization on |
+| `passedOnBy` | optional, for an authorization passed on: the DID of the participant that passed it on |
+| `passedOnFrom` | optional, for an authorization passed on: the `id` of the AccessAuthorizationCredential from which it was passed on |
 
 **Schema:** [AccessAuthorizationCredential.schema.json](core/AccessAuthorizationCredential.schema.json) ·
-**Example:** [access-authorization-credential.json](core/examples/access-authorization-credential.json)
+**Examples:** [access-authorization-credential.json](core/examples/access-authorization-credential.json)
+(an approval that may be passed on),
+[access-authorization-credential-passed-on.json](core/examples/access-authorization-credential-passed-on.json)
+(the same authorization passed on)
 
 ## CEADS profile
 
@@ -153,8 +160,9 @@ initiative. It contains the following claims:
 - A delegation always includes `read`, names either a list of offerings or all offerings of its
   providers, and contains no claim permitting further delegation ([delegation module](../modules/delegation.md)).
 - An access authorization names its provider and either a list of offerings or all its offerings
-  available on request, represents no other party and contains no claim permitting it to be passed
-  on ([access authorization module](../modules/access-authorization.md)).
+  available on request, and represents no other party. An authorization passed on names both the
+  participant that passed it on and the authorization it comes from, and cannot permit passing on
+  again ([access authorization module](../modules/access-authorization.md#passing-on)).
 
 ## Adding a credential to a profile
 

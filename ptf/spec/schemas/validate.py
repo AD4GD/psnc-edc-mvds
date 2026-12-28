@@ -16,10 +16,32 @@ PAIRS = [
     ("core/DelegationCredential.schema.json", "core/examples/delegation-credential.json"),
     ("core/AccessAuthorizationCredential.schema.json", "core/examples/access-authorization-credential.json"),
     (
+        "core/AccessAuthorizationCredential.schema.json",
+        "core/examples/access-authorization-credential-passed-on.json",
+    ),
+    (
         "ceads/DataSharingInitiativeCredential.schema.json",
         "ceads/examples/data-sharing-initiative-credential.json",
     ),
 ]
+
+PASSER = "did:web:connector.passer.example"
+ORIGIN = "urn:uuid:00000000-0000-4000-8000-000000000000"
+
+
+def passed_on_without_origin(credential):
+    credential["credentialSubject"].update(passedOnBy=PASSER)
+    credential["credentialSubject"].pop("passedOnFrom", None)
+
+
+def origin_without_passer(credential):
+    credential["credentialSubject"].update(passedOnFrom=ORIGIN)
+    credential["credentialSubject"].pop("passedOnBy", None)
+
+
+def passed_on_again(credential):
+    credential["credentialSubject"].update(passedOnBy=PASSER, passedOnFrom=ORIGIN, mayPassOn=True)
+
 
 # Each mutation must make the matching example invalid; a schema that accepts one is too loose.
 MUTATIONS = {
@@ -58,7 +80,11 @@ MUTATIONS = {
         ("listed and all offerings", lambda c: c["credentialSubject"]["data"].update(allOfferings=True)),
         ("all offerings false", lambda c: c["credentialSubject"].update(data={"allOfferings": False})),
         ("acting on behalf", lambda c: c["credentialSubject"].update(onBehalfOf="member-7f3a91")),
-        ("passing on permitted", lambda c: c["credentialSubject"].update(maxDelegationDepth=1)),
+        ("passing on depth", lambda c: c["credentialSubject"].update(maxDelegationDepth=1)),
+        ("may pass on false", lambda c: c["credentialSubject"].update(mayPassOn=False)),
+        ("passed on without origin", passed_on_without_origin),
+        ("origin without passer", origin_without_passer),
+        ("passed on again", passed_on_again),
         ("no validity end", lambda c: c.pop("validUntil")),
     ],
     "ceads/DataSharingInitiativeCredential.schema.json": [

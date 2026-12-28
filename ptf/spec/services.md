@@ -35,8 +35,9 @@ the review of its application. Administrators of the admission function review a
 approve or reject them (core 3.3). After admission, a participant uses the portal to register its
 connectors, request its credentials and keep its registered data up to date. Where access
 authorization is enabled (core 12.7), participants also use the portal to request access to
-offerings available on request and to decide on requests for their own offerings, unless they decide
-in the platform of their community.
+offerings available on request, to decide on requests for their own offerings, unless they decide
+in the platform of their community, and to pass on the authorizations they hold where the provider
+allows it.
 
 The portal is the front end of the Data Space Hub and holds no data of its own. A data space MAY
 run several portals, for example one per community (core 11.1). People sign in to the portal through
@@ -56,8 +57,10 @@ The Data Space Hub is the central back end of the data space. It provides the fo
   DID document and status lists (core 10.2, 10.4, 10.6). Its signing keys are kept in a key store
   that does not release them (core 9.4).
 - **Access requests.** It receives requests for offerings available on request, forwards them to the
-  provider or to the platform of the provider's community, and passes each approval to the issuer
-  service, which issues the AccessAuthorizationCredential to the consumer (core 11.1, 12.7).
+  provider or to the platform of the provider's community, and passes each approval on according to
+  the provider's mechanism: to the provider's policy management, to its authorization registry, or
+  to the issuer service, which issues the AccessAuthorizationCredential to the consumer. It also
+  receives the grants with which a holder passes an authorization on (core 11.1, 12.7).
 - **Participant directory.** It keeps the list of participants with their DID, name, country and
   connector endpoints (core 11.1), and makes it available to recognised data spaces through a read
   interface (core 7.4).

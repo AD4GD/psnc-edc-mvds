@@ -88,8 +88,8 @@ governing authority decides in accordance with them.
 | Visibility policy | The policy of an offering that defines which participants can see it. | the access policy of a contract definition |
 | Contract policy | The policy of an offering that defines which participants can conclude an agreement for it. | the contract policy of a contract definition |
 | Agreement | The result of a successful contract negotiation between two participants. | a contract agreement |
-| Access authorization | A provider's decision on an individual request that lets a participant conclude agreements for some of its offerings, issued as an AccessAuthorizationCredential (12.7). | |
-| Delegation | Acting on behalf of another party under a DelegationCredential (12.5). It does not cover passing one's own access on to others. | |
+| Access authorization | A provider's decision on an individual request that lets a participant conclude agreements for some of its offerings. It takes effect through the policies of the provider's connector, an authorization registry or an AccessAuthorizationCredential, and its holder can pass it on where the provider allows it (12.7). | |
+| Delegation | Acting on behalf of another party under a DelegationCredential (12.5). It does not cover passing one's own access on to others, which is part of access authorization (12.7). | |
 | Profile | The values a data space sets for the variable parts of PTF (section 14). | |
 
 The third column gives the name of the corresponding element in Eclipse EDC, on which the reference
@@ -120,6 +120,7 @@ the framework that covers them.
 | Who may obtain the data | any participant | the Members policy (12.3) |
 | Who may obtain the data | participants with a verified attribute or a given identity | the policy constraints and standard policies (12.2, 12.3) |
 | Who may obtain the data | participants that the provider approves on each request | the [access authorization module](modules/access-authorization.md) (12.7) |
+| Who may obtain the data | participants to which an approved participant passes its access on, where the provider allows it | the [access authorization module](modules/access-authorization.md) (12.7) |
 | On whose behalf | the provider holds the rights itself | agreements (12.4) |
 | On whose behalf | the provider offers data of another rights holder | registration of the rights holder (3.4), otherwise 12.9 |
 | On whose behalf | the consumer obtains data on behalf of another party | the [delegation module](modules/delegation.md) (12.5) |
@@ -792,17 +793,18 @@ governing authority removes it from the trusted issuer list for the affected cre
 An attribute credential, whether profile-defined or external, MUST NOT replace the
 MembershipCredential, the DelegationCredential or the AccessAuthorizationCredential. Membership is
 proven exclusively with a MembershipCredential, acting on behalf of another party exclusively with a
-DelegationCredential, and a provider's approval of an individual request exclusively with an
-AccessAuthorizationCredential.
+DelegationCredential, and a provider's approval of an individual request, where a credential proves
+it, exclusively with an AccessAuthorizationCredential.
 
 **DelegationCredential.** The DelegationCredential confirms that the holder may act on behalf of
 another party. It is specified in the [delegation module](modules/delegation.md) and is used only
 where the profile enables delegation (P23).
 
 **AccessAuthorizationCredential.** The AccessAuthorizationCredential confirms that a provider
-approved the holder's request for access to some of its offerings. It is specified in the
+approved the holder's request for access to some of its offerings, or that a participant holding
+such an approval passed it on to the holder. It is specified in the
 [access authorization module](modules/access-authorization.md) and is used only where the profile
-enables access authorization (P28).
+enables access authorization (P28) and the provider uses the credential mechanism.
 
 **FederatedCatalogCredential.** The FederatedCatalogCredential confirms that the holder is the
 catalogue service of the data space (11.1), operated by the operator appointed under 11.2. It is
@@ -822,8 +824,9 @@ therefore takes effect only where the provider's policy contains the correspondi
 
 An issuer MUST NOT include a claim in a credential that it has not verified. Values declared only by
 the holder, such as an intended purpose of use, are not included in credentials. Delegations and
-access authorizations are the only exceptions, as their terms are defined by the delegator or by the
-provider and the issuer verifies that they come from that party.
+access authorizations are the only exceptions, as their terms are defined by the delegator, by the
+provider or by the participant that passes an access authorization on within its own, and the issuer
+verifies that they come from that party.
 
 #### 10.2 Issuers per credential
 
@@ -837,7 +840,8 @@ Credentials are issued as follows:
 - A DelegationCredential is issued by an issuer appointed for delegation, and only on a request
   signed by the delegator ([delegation module](modules/delegation.md)).
 - An AccessAuthorizationCredential is issued by an issuer appointed for this type, and only on a
-  decision of the provider ([access authorization module](modules/access-authorization.md)).
+  decision of the provider or on a grant passing on an authorization that the same issuer issued
+  ([access authorization module](modules/access-authorization.md)).
 - The FederatedCatalogCredential is issued by the governing authority or by an issuer it has
   appointed for this type, and only to the appointed operator of the catalogue service.
 
@@ -925,7 +929,7 @@ The following services are operated for the data space as a whole:
 | Trusted issuer list | as defined in 9.3 | yes |
 | Participant directory | lists participants with their DID, name, country and connector endpoint | yes |
 | Onboarding portal | handles applications, their review and their status | yes |
-| Access requests | receives requests for offerings available on request and forwards them to the provider (12.7) | no (P28) |
+| Access requests | receives requests for offerings available on request and grants that pass an access authorization on, and forwards them to the provider or the issuer (12.7) | no (P28) |
 | Catalogue | aggregates the offerings whose visibility policy admits it and shows each only to the participants allowed to see it (12.1) | no |
 | Hosting | operates connectors and wallets for hosted participants | no |
 
@@ -939,7 +943,8 @@ community. No shared service is located on the path of the exchanged data.
 Each shared service has one named operator, and the list of operators is public. Administrative
 access MUST be personal, restricted to named persons and logged. The operator of the issuer service
 MUST NOT be able to issue a credential without the recorded decision on which it is based, namely an
-admission decision, a delegator's signed request or a provider's decision on an access request.
+admission decision, a delegator's signed request, a provider's decision on an access request or a
+checked grant passing an access authorization on.
 
 #### 11.3 Service levels
 
@@ -1088,7 +1093,8 @@ For each agreement, each party MUST retain the agreement, the policy, the counte
 timestamps of the negotiation and of the start and end of each transfer. This evidence is retained
 for at least **\<evidence retention\>** years after the agreement ends, unless the profile specifies a longer period (P13).
 
-In addition, a provider retains its decisions on access requests (12.7), a community retains the
+In addition, a provider retains its decisions on access requests (12.7), a participant that passes
+an access authorization on retains its grants (12.7), a community retains the
 instructions its members gave in its platform (3.4), and a provider retains a record of each call
 of a service and of each delivery under a subscription (12.8).
 
@@ -1099,11 +1105,14 @@ to the governing authority.
 
 *Can a provider decide on each request who may obtain an offering?*
 
-A provider can make an offering available on request, decide on each request, and have each approval
-issued to the consumer as a credential that the contract policy of the offering requires. This is an
-optional module that applies only in data spaces whose profile enables it (P28), and its rules are
-set out in the [access authorization module](modules/access-authorization.md). Where it is not
-enabled, the contract policy alone decides who can conclude an agreement.
+A provider can make an offering available on request and decide on each request. Its decision takes
+effect through one of the mechanisms that the profile permits: offers in the provider's connector
+that only the approved consumer can see, an authorization registry that the connector queries, or
+an AccessAuthorizationCredential issued to the consumer. Where the provider allows it, the consumer
+can pass its authorization on to other participants. This is an optional module that applies only
+in data spaces whose profile enables it (P28), and its rules are set out in the
+[access authorization module](modules/access-authorization.md). Where it is not enabled, the
+contract policy alone decides who can conclude an agreement.
 
 #### 12.8 Delivery and services
 
@@ -1128,7 +1137,7 @@ the provider:
 
 - checks before each delivery that the agreement is still in force and that the consumer's
   MembershipCredential, and any access authorization on which the agreement is based, is still
-  valid (10.5)
+  valid (10.5, 12.7)
 - terminates the transfer as soon as one of them ends (3.6, 3.7, 12.7)
 - retains a record of each delivery (12.6)
 
@@ -1255,7 +1264,7 @@ is identical in every profile.
 | P22 | Use cases of the data space, mapped to the cases in Supported use cases | Supported use cases | no | |
 | P23 | Delegation: enabled or not, and if enabled, its issuers and a shorter maximum validity | 12.5 | no | not enabled |
 | P24 | Additional DID methods, each meeting the requirements in 9.1 | 9.1 | no | none (`did:web` only) |
-| P28 | Access authorization: enabled or not, and if enabled, the access request service, its issuers and a shorter maximum validity | 12.7 | no | not enabled |
+| P28 | Access authorization: enabled or not, and if enabled, the permitted mechanisms, the access request service, the issuers of the AccessAuthorizationCredential, whether authorizations may be passed on, and a shorter maximum validity | 12.7 | no | not enabled |
 
 The following elements cannot be changed by a profile: the identity model (9.1), apart from the
 additional DID methods a profile may permit (P24), the
@@ -1315,8 +1324,8 @@ placeholder, and a profile can then only set a stricter value (P13).
 | \<issuer list refresh interval\> | hours | 9.3 |
 | \<key rotation interval\> | months | 9.4 |
 | \<membership validity\> | months | 10.4 |
-| \<status update time\> | hours | 10.6 |
-| \<status cache age\> | hours | 10.6 |
+| \<status update time\> | hours | 10.6, [access authorization module](modules/access-authorization.md) |
+| \<status cache age\> | hours | 10.6, [access authorization module](modules/access-authorization.md) |
 | \<verification availability\> | percent per month | 11.3 |
 | \<discovery availability\> | percent per month | 11.3 |
 | \<onboarding availability\> | percent per month, during working hours | 11.3 |
