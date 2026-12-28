@@ -63,8 +63,8 @@ public class DcpPatchExtension implements ServiceExtension {
                 context.getMonitor().info("Registering trusted issuer: %s for types %s".formatted(did, types));
                 types.forEach(type -> trustedIssuerRegistry.register(new Issuer(did, Map.of()), type));
             });
-            if (issuers.isEmpty()) {
-                context.getMonitor().warning("No trusted issuers configured via '%s'. VC verification may fail.".formatted(TRUSTED_ISSUERS_SETTING));
+            if (!issuers.isEmpty()) {
+                context.getMonitor().warning("'%s' is deprecated and will be removed, use 'edc.iam.trustedissuer.<alias>.id' and '.supportedtypes'".formatted(TRUSTED_ISSUERS_SETTING));
             }
         } catch (Exception e) {
             context.getMonitor().severe("Failed to parse trusted issuers JSON from '%s': %s".formatted(TRUSTED_ISSUERS_SETTING, e.getMessage()));

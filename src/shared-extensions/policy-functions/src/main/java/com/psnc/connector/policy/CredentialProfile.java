@@ -4,6 +4,7 @@ import org.eclipse.edc.spi.system.ServiceExtensionContext;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_DSH_CREDENTIAL_TYPE;
 import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_ISHARE_CREDENTIAL_TYPE;
@@ -22,8 +23,6 @@ public enum CredentialProfile {
     ISHARE(MEMBERSHIP_ISHARE_CREDENTIAL_TYPE, true, false, true);
 
     public static final String SETTING = "psnc.policy.credential.profile";
-    public static final String DATASPACE_ID_SETTING = "psnc.policy.dataspace.id";
-    public static final String CATALOG_ROLE_SETTING = "psnc.policy.catalog.role";
 
     private final String membershipCredentialType;
     private final boolean purposeAndLocation;
@@ -46,10 +45,9 @@ public enum CredentialProfile {
                         "%s must be one of %s, was '%s'".formatted(SETTING, Arrays.toString(values()), value)));
     }
 
-    /** An optional dataspace setting of the iSHARE profile; null when empty or when the profile is not iSHARE. */
-    public String dataspaceSetting(ServiceExtensionContext context, String key) {
-        var value = this == ISHARE ? context.getSetting(key, "").trim() : "";
-        return value.isEmpty() ? null : value;
+    /** The data space's name for something in iSHARE credentials; always null on a profile without such credentials. */
+    public Supplier<String> inDataspace(Supplier<String> name) {
+        return this == ISHARE ? name : () -> null;
     }
 
     public String membershipCredentialType() {

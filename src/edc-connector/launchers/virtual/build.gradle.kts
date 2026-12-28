@@ -37,6 +37,7 @@ dependencies {
 
     // custom extensions
     runtimeOnly(libs.psnc.dcp.impl) // some patches/impls for DCP
+    runtimeOnly(libs.psnc.dataspace.trust)
     runtimeOnly(libs.psnc.jwt.revocation) // VC-JOSE-COSE Bitstring status lists
     //implementation(libs.psnc.auth.composite)
     runtimeOnly(project(":extensions:data-plane-oauth2-access-token"))
@@ -85,6 +86,7 @@ dependencies {
         implementation(project(":dist:bom:virtual-controlplane-feature-sql-bom"))
         runtimeOnly(libs.bundles.edc.sql.data.plane)
         runtimeOnly(libs.edc.vault.hashicorp)
+        runtimeOnly(libs.psnc.dataspace.trust.sql)
         // text:contains search for the management API's asset, policy and contract definition queries
         runtimeOnly(project(":extensions:management-text-search"))
         // EDC 0.17 never deletes the JTI validation entries

@@ -66,7 +66,7 @@ class MembershipConstraintFunctionTest {
     @Test
     void evaluate_dataspaceCheck_requiresTheDataspaceEntryOfTheConfiguredId() {
         var dataspace = new MembershipConstraintFunction<Permission, ContractNegotiationPolicyContext>(
-                "TrustedParticipantCredential", "https://dataspace.test/ds", monitor, false);
+                "TrustedParticipantCredential", () -> "https://dataspace.test/ds", monitor, false);
         var member = new ContractNegotiationPolicyContext(agentWithCredential("TrustedParticipantCredential",
                 Map.of("dataspaces", List.of(Map.of("id", "https://dataspace.test/ds")))));
         var otherDataspace = new ContractNegotiationPolicyContext(agentWithCredential("TrustedParticipantCredential",

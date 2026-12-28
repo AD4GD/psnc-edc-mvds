@@ -3,7 +3,7 @@ package com.psnc.connector.policy.catalog;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialSubject;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.Issuer;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
-import org.eclipse.edc.iam.verifiablecredentials.spi.validation.TrustedIssuerRegistry;
+import pl.psnc.edc.dataspace.DataspaceTrust;
 import org.eclipse.edc.participant.spi.ParticipantAgent;
 
 import java.time.Instant;
@@ -46,8 +46,8 @@ final class TestAgents {
         return new ParticipantAgent(identity, Map.of(VC_CLAIM, List.of(builder.build())), Map.of());
     }
 
-    static TrustedIssuerRegistry trustedIssuers(Map<String, Set<String>> supportedTypesByIssuer) {
-        var registry = mock(TrustedIssuerRegistry.class);
+    static DataspaceTrust trustedIssuers(Map<String, Set<String>> supportedTypesByIssuer) {
+        var registry = mock(DataspaceTrust.class);
         when(registry.getSupportedTypes(any())).thenAnswer(invocation ->
                 supportedTypesByIssuer.getOrDefault(invocation.<Issuer>getArgument(0).id(), Set.of()));
         return registry;

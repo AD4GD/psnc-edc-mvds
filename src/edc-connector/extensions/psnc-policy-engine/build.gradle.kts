@@ -6,6 +6,7 @@ plugins {
 dependencies {
     // vocabulary and constraint functions, shared with the Federated Catalog
     api(libs.psnc.policy.functions)
+    implementation(libs.psnc.dataspace.trust)
     implementation(libs.edc.policy.engine.spi)  // PolicyEngine, RuleBindingRegistry, AtomicConstraintRuleFunction
     implementation(libs.edc.contract.spi)       // ContractNegotiationPolicyContext, TransferProcessPolicyContext
     implementation(libs.edc.spi.catalog)        // CatalogPolicyContext

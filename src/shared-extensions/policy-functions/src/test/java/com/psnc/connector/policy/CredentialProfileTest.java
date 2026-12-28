@@ -48,12 +48,9 @@ class CredentialProfileTest {
     }
 
     @Test
-    void dataspaceSettingsApplyToTheIshareProfileOnlyAndEmptyMeansUnset() {
-        when(context.getSetting(eq(CredentialProfile.DATASPACE_ID_SETTING), anyString())).thenReturn(" https://dataspace.test/ds ", "  ");
-
-        assertThat(CredentialProfile.ISHARE.dataspaceSetting(context, CredentialProfile.DATASPACE_ID_SETTING)).isEqualTo("https://dataspace.test/ds");
-        assertThat(CredentialProfile.ISHARE.dataspaceSetting(context, CredentialProfile.DATASPACE_ID_SETTING)).isNull();
-        assertThat(CredentialProfile.DSH.dataspaceSetting(context, CredentialProfile.DATASPACE_ID_SETTING)).isNull();
+    void onlyTheIshareProfileReadsTheDataspacesNames() {
+        assertThat(CredentialProfile.ISHARE.inDataspace(() -> "https://dataspace.test/ds").get()).isEqualTo("https://dataspace.test/ds");
+        assertThat(CredentialProfile.DSH.inDataspace(() -> "https://dataspace.test/ds").get()).isNull();
     }
 
     private CredentialProfile profile(String value) {

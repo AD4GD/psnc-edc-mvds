@@ -73,6 +73,20 @@ class SchemaAwareCredentialValidationServiceTest {
     }
 
     @Test
+    void rejectsATypeTheIssuerIsNotTrustedForNextToOneItIs() {
+        var withExtraType = VerifiableCredential.Builder.newInstance()
+                .types(List.of("VerifiableCredential", TYPE, "MembershipCredential"))
+                .issuer(new Issuer(ISSUER))
+                .issuanceDate(Instant.now().minusSeconds(60))
+                .credentialSubject(CredentialSubject.Builder.newInstance().id(HOLDER).claim("k", "v").build())
+                .build();
+        assertThat(service.validate(List.of(presentationOf(withExtraType)), "aud").failed()).isTrue();
+
+        when(trustedIssuers.getSupportedTypes(any())).thenReturn(Set.of("*"));
+        assertThat(service.validate(List.of(presentationOf(withExtraType)), "aud").succeeded()).isTrue();
+    }
+
+    @Test
     void stillRejectsASubjectIdThatIsNotThePresentationHolder() {
         var other = credential(ISHARE_SCHEMA, "did:web:someone.else");
 

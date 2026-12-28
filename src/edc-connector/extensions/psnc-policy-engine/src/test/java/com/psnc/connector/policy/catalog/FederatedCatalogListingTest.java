@@ -20,7 +20,7 @@ import org.eclipse.edc.connector.controlplane.contract.spi.validation.Validatabl
 import org.eclipse.edc.connector.controlplane.contract.validation.ContractValidationServiceImpl;
 import org.eclipse.edc.connector.controlplane.policy.spi.PolicyDefinition;
 import org.eclipse.edc.connector.controlplane.policy.spi.store.PolicyDefinitionStore;
-import org.eclipse.edc.iam.verifiablecredentials.spi.validation.TrustedIssuerRegistry;
+import pl.psnc.edc.dataspace.DataspaceTrust;
 import org.eclipse.edc.junit.extensions.DependencyInjectionExtension;
 import org.eclipse.edc.participant.spi.ParticipantAgent;
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
@@ -136,9 +136,9 @@ class FederatedCatalogListingTest {
         when(transformerRegistry.transform(any(Policy.class), eq(JsonObject.class))).thenAnswer(invocation ->
                 Result.success(Json.createObjectBuilder().add("policy", invocation.getArgument(0, Policy.class).getPermissions().size()).build()));
         context.registerService(TypeTransformerRegistry.class, transformerRegistry);
-        context.registerService(TrustedIssuerRegistry.class, trustedIssuers(Map.of(
+        context.registerService(DataspaceTrust.class, trustedIssuers(Map.of(
                 HUB, Set.of(WILDCARD), MEMBERSHIP_ISSUER, Set.of(MEMBERSHIP_DSH_CREDENTIAL_TYPE))));
-        datasetResolver = factory.constructInstance(FederatedCatalogListingExtension.class).federatedCatalogDatasetResolver();
+        datasetResolver = factory.constructInstance(FederatedCatalogListingExtension.class).federatedCatalogDatasetResolver(context);
     }
 
     @Test

@@ -26,6 +26,7 @@ import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import pl.psnc.edc.dataspace.DataspaceTrust;
 
 import java.time.Clock;
 import java.util.List;
@@ -97,9 +98,10 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
     private PolicyEngine policyEngine;
     @Inject
     private Monitor monitor;
+    @Inject
+    private DataspaceTrust dataspaceTrust;
 
     private boolean logEvaluations;
-    private String dataspaceId;
 
     @Override
     public String name() {
@@ -111,7 +113,6 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
         var claimsNamespace = context.getSetting(CLAIMS_NAMESPACE_SETTING, DEFAULT_CREDENTIAL_CLAIMS_NAMESPACE);
         logEvaluations = Boolean.parseBoolean(context.getSetting(EVALUATION_LOGGING_SETTING, "false"));
         var profile = CredentialProfile.from(context);
-        dataspaceId = profile.dataspaceSetting(context, CredentialProfile.DATASPACE_ID_SETTING);
         var clock = Clock.systemUTC();
 
         // make rules with the "use" action and our leftOperands visible to the evaluator in every scope
@@ -137,7 +138,7 @@ public class PsncPolicyFunctionsExtension implements ServiceExtension {
                                                                                        String claimsNamespace, Clock clock) {
         policyEngine.registerPreValidator(contextType, new AssigneeValidator<>(monitor, logEvaluations));
         TIME_INTERVAL_KEYS.forEach(key -> registerTimeInterval(contextType, key, clock));
-        MEMBERSHIP_KEYS.forEach(key -> register(contextType, key, new MembershipConstraintFunction<>(profile.membershipCredentialType(), dataspaceId, monitor, logEvaluations)));
+        MEMBERSHIP_KEYS.forEach(key -> register(contextType, key, new MembershipConstraintFunction<>(profile.membershipCredentialType(), profile.inDataspace(dataspaceTrust::dataspaceId), monitor, logEvaluations)));
         PARTICIPANT_KEYS.forEach(key -> register(contextType, key, new ParticipantConstraintFunction<>(monitor, logEvaluations)));
         CREDENTIAL_KEYS.forEach(key -> register(contextType, key, new CredentialTypeConstraintFunction<>(monitor, logEvaluations)));
 

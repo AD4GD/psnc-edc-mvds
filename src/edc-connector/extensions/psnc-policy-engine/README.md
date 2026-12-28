@@ -138,8 +138,8 @@ access policies. Nothing else changes:
   EDC checks the access policy there on its own, not through the catalog listing.
 - Dataset requests, and catalog requests from anyone else, get EDC's resolver unchanged.
 - The catalog is recognised by a verified credential of type `FederatedCatalogCredential` whose issuer is trusted for
-  that type, or for all types as with `edc.trusted.issuers`. EDC on its own accepts an issuer trusted for any one of a
-  credential's types.
+  that type. The identity layer rejects a credential whose issuer is not trusted for every type it carries
+  (`TrustedForEveryType`); EDC on its own accepts an issuer trusted for any one of them.
 - On the `ishare` profile the catalog is also recognised by its role in the dataspace: a verified credential of the
   requester itself, from an issuer trusted for every type it carries, whose `dataspaces[]` entry has `id` equal to
   `psnc.policy.dataspace.id` and a role `type` equal to `psnc.policy.catalog.role`. A role in another dataspace's entry
@@ -176,8 +176,8 @@ EDC's `DatasetResolverImpl` with `UnrestrictedContractDefinitionResolver`, which
 |---|---|---|
 | `edc.policy.credential.claims.namespace` | `https://w3id.org/mvd/credentials/` | Namespace under which claims are looked up inside the credential subject |
 | `psnc.policy.credential.profile` (`PSNC_POLICY_CREDENTIAL_PROFILE`) | `dsh` | Which credential carries each concept (`dsh` / `ishare`, see [Credential profiles](#credential-profiles)) |
-| `psnc.policy.dataspace.id` (`PSNC_POLICY_DATASPACE_ID`) | empty | `ishare` only: `membership` also requires a `dataspaces[]` entry with this `id`; with the next setting, the dataspace whose entry carries the catalog role |
-| `psnc.policy.catalog.role` (`PSNC_POLICY_CATALOG_ROLE`) | empty | `ishare` only: the role type (IRI) that makes a participant the Federated Catalog in the dataspace above |
+| `psnc.policy.dataspace.id` (`PSNC_POLICY_DATASPACE_ID`) | empty | Start value, an admin can set it at runtime ([dataspace-trust](../../../shared-extensions/dataspace-trust/README.md)). `ishare` only: `membership` also requires a `dataspaces[]` entry with this `id`; with the next setting, the dataspace whose entry carries the catalog role |
+| `psnc.policy.catalog.role` (`PSNC_POLICY_CATALOG_ROLE`) | empty | Start value, as above. `ishare` only: the role type (IRI) that makes a participant the Federated Catalog in the dataspace above |
 
 ## Example policy definitions (Management API `POST /v5beta/participants/<id>/policydefinitions`)
 

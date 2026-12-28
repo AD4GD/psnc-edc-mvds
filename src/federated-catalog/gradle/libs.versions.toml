@@ -16,6 +16,8 @@ psnc-ishare-core = { module = "com.psnc.mvds:ishare-core", version.ref = "shared
 psnc-ishare-pr = { module = "com.psnc.mvds:ishare-participant-registry", version.ref = "shared-extensions" }
 psnc-ishare-capabilities = { module = "com.psnc.mvds:ishare-capabilities", version.ref = "shared-extensions" }
 psnc-ishare-nodes = { module = "com.psnc.mvds:ishare-target-node-directory", version.ref = "shared-extensions" }
+psnc-dataspace-trust = { module = "com.psnc.mvds:dataspace-trust", version.ref = "shared-extensions" }
+psnc-dataspace-trust-sql = { module = "com.psnc.mvds:dataspace-trust-sql", version.ref = "shared-extensions" }
 psnc-policy-functions = { module = "com.psnc.mvds:policy-functions", version.ref = "shared-extensions" }
 
 # Federated catalog runtime BOMs (EDC 0.17.0) — turnkey module aggregations.

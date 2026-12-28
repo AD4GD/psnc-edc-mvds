@@ -9,6 +9,8 @@ import org.eclipse.edc.policy.model.Rule;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.Result;
 
+import java.util.function.Supplier;
+
 /**
  * Requires the counter-party to hold a membership credential of the dataspace, e.g.
  * {@code membership EQ "active"}. Presence of the (already signature- and trust-validated) credential type
@@ -21,7 +23,7 @@ public class MembershipConstraintFunction<R extends Rule, C extends ParticipantA
     public static final String ACTIVE = "active";
 
     private final String credentialType;
-    private final String dataspaceId;
+    private final Supplier<String> dataspaceId;
     private final Monitor monitor;
     private final boolean logEvaluations;
 
@@ -30,11 +32,11 @@ public class MembershipConstraintFunction<R extends Rule, C extends ParticipantA
     }
 
     public MembershipConstraintFunction(String credentialType, Monitor monitor, boolean logEvaluations) {
-        this(credentialType, null, monitor, logEvaluations);
+        this(credentialType, () -> null, monitor, logEvaluations);
     }
 
-    /** With a {@code dataspaceId}, the credential must also carry a {@code dataspaces[]} entry with that id. */
-    public MembershipConstraintFunction(String credentialType, String dataspaceId, Monitor monitor, boolean logEvaluations) {
+    /** While {@code dataspaceId} supplies one (not null), the credential must also carry a {@code dataspaces[]} entry with that id. */
+    public MembershipConstraintFunction(String credentialType, Supplier<String> dataspaceId, Monitor monitor, boolean logEvaluations) {
         this.credentialType = credentialType;
         this.dataspaceId = dataspaceId;
         this.monitor = monitor;
@@ -55,9 +57,10 @@ public class MembershipConstraintFunction<R extends Rule, C extends ParticipantA
             return false;
         }
 
+        var dataspace = dataspaceId.get();
         var active = credentials.getContent().stream()
                 .filter(credential -> credential.getType().stream().anyMatch(type -> type.endsWith(credentialType)))
-                .anyMatch(credential -> dataspaceId == null || IShareClaims.dataspaceIds(credential).contains(dataspaceId));
+                .anyMatch(credential -> dataspace == null || IShareClaims.dataspaceIds(credential).contains(dataspace));
         if (logEvaluations) {
             monitor.debug(() -> "Membership constraint: participant '%s' holds a %s: %s"
                     .formatted(context.participantAgent().getIdentity(), credentialType, active));

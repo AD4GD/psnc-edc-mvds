@@ -11,7 +11,6 @@
 package org.eclipse.edc.demo.dcp.core;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.eclipse.edc.iam.verifiablecredentials.rules.HasValidIssuer;
 import org.eclipse.edc.iam.verifiablecredentials.rules.HasValidSubjectIds;
 import org.eclipse.edc.iam.verifiablecredentials.rules.HasValidSubjectSchema;
 import org.eclipse.edc.iam.verifiablecredentials.rules.IsInValidityPeriod;
@@ -33,7 +32,7 @@ import java.util.List;
 import static org.eclipse.edc.spi.result.Result.failure;
 import static org.eclipse.edc.spi.result.Result.success;
 
-/** EDC's VerifiableCredentialValidationServiceImpl with the subject schema rule replaced by {@link SubjectSchemaRule}. */
+/** EDC's VerifiableCredentialValidationServiceImpl with {@link SubjectSchemaRule} and {@link TrustedForEveryType} for its own rules. */
 public class SchemaAwareCredentialValidationService implements VerifiableCredentialValidationService {
 
     private final PresentationVerifier presentationVerifier;
@@ -69,7 +68,7 @@ public class SchemaAwareCredentialValidationService implements VerifiableCredent
                 new IsInValidityPeriod(clock),
                 new HasValidSubjectIds(holder),
                 new IsNotRevoked(revocationServiceRegistry),
-                new HasValidIssuer(trustedIssuerRegistry),
+                new TrustedForEveryType(trustedIssuerRegistry),
                 new SubjectSchemaRule(new HasValidSubjectSchema(mapper))));
         rules.addAll(additionalRules);
 

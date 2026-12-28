@@ -9,6 +9,7 @@ import org.eclipse.edc.participant.spi.ParticipantAgent;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import static com.psnc.connector.policy.PolicyVocabulary.FEDERATED_CATALOG_CREDENTIAL_TYPE;
 import static org.eclipse.edc.iam.verifiablecredentials.spi.validation.TrustedIssuerRegistry.WILDCARD;
@@ -22,15 +23,15 @@ public class FederatedCatalogCrawler implements Predicate<ParticipantAgent> {
     private static final String VC_TYPE = "VerifiableCredential";
 
     private final TrustedIssuerRegistry trustedIssuerRegistry;
-    private final String dataspaceId;
-    private final String catalogRole;
+    private final Supplier<String> dataspaceId;
+    private final Supplier<String> catalogRole;
 
     public FederatedCatalogCrawler(TrustedIssuerRegistry trustedIssuerRegistry) {
-        this(trustedIssuerRegistry, null, null);
+        this(trustedIssuerRegistry, () -> null, () -> null);
     }
 
-    /** Without both {@code dataspaceId} and {@code catalogRole} (null) no role makes a participant the catalog. */
-    public FederatedCatalogCrawler(TrustedIssuerRegistry trustedIssuerRegistry, String dataspaceId, String catalogRole) {
+    /** While either supplies null no role makes a participant the catalog. */
+    public FederatedCatalogCrawler(TrustedIssuerRegistry trustedIssuerRegistry, Supplier<String> dataspaceId, Supplier<String> catalogRole) {
         this.trustedIssuerRegistry = trustedIssuerRegistry;
         this.dataspaceId = dataspaceId;
         this.catalogRole = catalogRole;
@@ -46,7 +47,9 @@ public class FederatedCatalogCrawler implements Predicate<ParticipantAgent> {
     // The role counts only in the configured dataspace's entry, on the requester's own credential, from an issuer
     // trusted for every type the credential carries (the identity layer needs just one).
     private boolean hasCatalogRole(ParticipantAgent agent, VerifiableCredential credential) {
-        if (dataspaceId == null || catalogRole == null) {
+        var dataspace = dataspaceId.get();
+        var role = catalogRole.get();
+        if (dataspace == null || role == null) {
             return false;
         }
         var subjects = credential.getCredentialSubject();
@@ -60,7 +63,7 @@ public class FederatedCatalogCrawler implements Predicate<ParticipantAgent> {
         }
         var supportedTypes = trustedIssuerRegistry.getSupportedTypes(credential.getIssuer());
         return (supportedTypes.contains(WILDCARD) || supportedTypes.containsAll(types))
-                && IShareClaims.rolesInDataspace(credential, dataspaceId).contains(catalogRole);
+                && IShareClaims.rolesInDataspace(credential, dataspace).contains(role);
     }
 
     // The identity layer accepts an issuer trusted for any of a credential's types, so check the catalog type itself.

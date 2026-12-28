@@ -71,7 +71,7 @@ class FederatedCatalogCrawlerTest {
 
         private final FederatedCatalogCrawler roleCrawler = new FederatedCatalogCrawler(trustedIssuers(Map.of(
                 ISHARE_ISSUER, Set.of(MEMBERSHIP),
-                MEMBERSHIP_ISSUER, Set.of(MEMBERSHIP_DSH_CREDENTIAL_TYPE))), DATASPACE, ROLE);
+                MEMBERSHIP_ISSUER, Set.of(MEMBERSHIP_DSH_CREDENTIAL_TYPE))), () -> DATASPACE, () -> ROLE);
 
         @Test
         void roleInTheConfiguredDataspace_isTheCrawler() {
@@ -126,14 +126,14 @@ class FederatedCatalogCrawlerTest {
             var agent = held(ISHARE_ISSUER, CATALOG, entry(DATASPACE, ROLE));
 
             assertThat(new FederatedCatalogCrawler(registry).test(agent)).isFalse();
-            assertThat(new FederatedCatalogCrawler(registry, DATASPACE, null).test(agent)).isFalse();
-            assertThat(new FederatedCatalogCrawler(registry, null, ROLE).test(agent)).isFalse();
+            assertThat(new FederatedCatalogCrawler(registry, () -> DATASPACE, () -> null).test(agent)).isFalse();
+            assertThat(new FederatedCatalogCrawler(registry, () -> null, () -> ROLE).test(agent)).isFalse();
         }
 
         @Test
         void catalogCredentialPathStaysNextToTheRole() {
             assertThat(roleCrawler.test(agent(CATALOG, HUB, FEDERATED_CATALOG_CREDENTIAL_TYPE))).isFalse();
-            var withHub = new FederatedCatalogCrawler(trustedIssuers(Map.of(HUB, Set.of(WILDCARD))), DATASPACE, ROLE);
+            var withHub = new FederatedCatalogCrawler(trustedIssuers(Map.of(HUB, Set.of(WILDCARD))), () -> DATASPACE, () -> ROLE);
             assertThat(withHub.test(agent(CATALOG, HUB, FEDERATED_CATALOG_CREDENTIAL_TYPE))).isTrue();
         }
 
