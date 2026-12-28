@@ -1,7 +1,7 @@
-"""What a connector's Identity Hub holds, and ordering credentials into it, for the portal's connector screen (iSHARE profile).
+"""What a connector's Identity Hub holds, and ordering credentials into it, for the portal's connector screen.
 
-iSHARE credentials are ordered by the Identity Hub from the iSHARE issuer; the hub issues DataProcessorCredential itself and
-writes it to the Identity Hub. Nothing is stored here: the portal keeps the order between calls.
+iSHARE credentials are ordered by the Identity Hub from the iSHARE issuer; the hub issues the others itself and writes them
+to the Identity Hub. Nothing is stored here: the portal keeps the order between calls.
 """
 import base64
 import json
@@ -11,25 +11,17 @@ from urllib.parse import quote, unquote, urlparse
 from uuid import uuid4
 
 import httpx
+from api.core.dataspace_credentials import DATAPROCESSOR_CREDENTIAL, ISHARE_FORMAT, MEMBERSHIP_CREDENTIAL, participant_credentials
 from api.core.logging_config import setup_logging
 from api.core.settings import VerifiableCredentialsSettings as VCS_SETTINGS
 from api.core.settings import VirtualConnectorSettings as VCS
 from api.models.dto.requests import DeleteCredentialRequest, IdentityHubAccessRequest
 from api.services.app.status_list_service import bit_is_set, decode_list, status_list_service, status_list_url
-from api.services.app.vc_generator_service import DATAPROCESSOR_CREDENTIAL, build_dataprocessor_claims
+from api.services.app.vc_generator_service import build_dataprocessor_claims, build_membership_claims
 from api.services.app.vc_saver_service import vc_saver_service
 from fastapi import HTTPException
 
 logger = setup_logging()
-
-ISHARE_FORMAT = "VC2_0_JOSE"
-# Credential object ids of the issuer (its /dcp/metadata).
-ISHARE_CREDENTIAL_OBJECTS = {
-    "TrustedParticipantCredential": "https://schemas.ishare.eu/v3/trusted-participant/schema.json",
-    "PartyIdCredential": "https://schemas.ishare.eu/v3/party-id/schema.json",
-    "FrameworkComplianceCredential": "https://schemas.ishare.eu/v3/framework-compliance/schema.json",
-}
-MANAGED_TYPES = [*ISHARE_CREDENTIAL_OBJECTS, DATAPROCESSOR_CREDENTIAL]
 
 IH_CREDENTIAL_ISSUED = 500
 IH_REQUEST_STATES = {100: "CREATED", 200: "REQUESTING", 300: "REQUESTED", 400: "ERROR", 500: "ISSUED"}
@@ -71,11 +63,12 @@ def _issued_at(entry: dict) -> tuple:
 
 
 def by_type(entries: list) -> dict[str, list[dict]]:
-    """Managed credentials grouped by type, newest first."""
+    """Credentials of this data space grouped by type, newest first."""
+    managed = participant_credentials()
     groups: dict[str, list[dict]] = {}
     for entry in entries or []:
         for credential_type in _types(entry):
-            if credential_type in MANAGED_TYPES:
+            if credential_type in managed:
                 groups.setdefault(credential_type, []).append(entry)
     return {t: sorted(group, key=_issued_at, reverse=True) for t, group in groups.items()}
 
@@ -176,7 +169,7 @@ class ConnectorCredentialsService:
         groups = by_type(entries)
         now = datetime.now(timezone.utc)
         rows = []
-        for credential_type in MANAGED_TYPES:
+        for credential_type in participant_credentials():
             group = groups.get(credential_type, [])
             row = await credential_row(credential_type, group[0] if group else None, now)
             row["older"] = [await credential_row(credential_type, e, now) for e in group[1:]]
@@ -187,12 +180,16 @@ class ConnectorCredentialsService:
         """Deletes one managed credential of the connector's own Identity Hub context."""
         url, key = identity_hub_access(connector, requested)
         entries = await vc_saver_service.list_identity_hub_credentials(connector.participant_context_id, url, key)
-        if not any(e.get("id") == requested.resource_id and set(_types(e)) & set(MANAGED_TYPES) for e in entries):
+        if not any(e.get("id") == requested.resource_id and participant_credentials().keys() & set(_types(e)) for e in entries):
             raise HTTPException(status_code=404, detail="Credential not found in this connector's Identity Hub")
-        r = await _identity_hub("DELETE", f"{url.rstrip('/')}/v1alpha/participants/{connector.participant_context_id}/credentials/{quote(requested.resource_id, safe='')}", key)
+        await self._delete_from_identity_hub(connector.participant_context_id, requested.resource_id, url, key)
+        return {"deleted": requested.resource_id}
+
+    @staticmethod
+    async def _delete_from_identity_hub(participant_context_id: str, resource_id: str, url: str, key: str) -> None:
+        r = await _identity_hub("DELETE", f"{url.rstrip('/')}/v1alpha/participants/{participant_context_id}/credentials/{quote(resource_id, safe='')}", key)
         if r.status_code not in (200, 204):
             raise HTTPException(status_code=502, detail={"credential_delete_error": f"Identity Hub responded {r.status_code}: {r.text}"})
-        return {"deleted": requested.resource_id}
 
     async def order(self, connector, participant, requested) -> list[dict]:
         url, key = identity_hub_access(connector, requested)
@@ -200,8 +197,9 @@ class ConnectorCredentialsService:
         results = []
         for credential_type in dict.fromkeys(requested.credential_types):
             try:
-                if credential_type == DATAPROCESSOR_CREDENTIAL:
-                    await self._issue_dataprocessor(connector, participant, requested.claims, url, key)
+                if participant_credentials()[credential_type].issued_by == "hub":
+                    await self._issue_from_hub(credential_type, connector, participant, requested.claims, url, key)
+                    await self._remove_replaced(connector, by_type(entries).get(credential_type, []), url, key)
                     results.append({"type": credential_type, "outcome": "issued"})
                 else:
                     holder_pid = await self._request_from_issuer(connector.participant_context_id, credential_type, url, key)
@@ -211,12 +209,26 @@ class ConnectorCredentialsService:
                 results.append({"type": credential_type, "outcome": "failed", "error": exc.detail})
         return results
 
+    async def _remove_replaced(self, connector, previous: list[dict], url: str, key: str) -> None:
+        """Policies read the claims of every credential the holder presents, so an old region or purpose left next to the
+        new one fails an `eq` constraint. Removed from the Identity Hub only, not revoked."""
+        for entry in previous:
+            issuer = _credential(entry).get("issuer")
+            if (issuer.get("id") if isinstance(issuer, dict) else issuer) != VCS_SETTINGS.vc_issuer_did:
+                continue
+            try:
+                await self._delete_from_identity_hub(connector.participant_context_id, entry["id"], url, key)
+            except HTTPException as exc:
+                logger.warning(f"Replaced credential {entry['id']} stays in the Identity Hub of {connector.did}: {exc.detail}")
+
     @staticmethod
-    async def _issue_dataprocessor(connector, participant, claims, url, key) -> None:
+    async def _issue_from_hub(credential_type, connector, participant, declared, url, key) -> None:
+        claims = {
+            MEMBERSHIP_CREDENTIAL: lambda: build_membership_claims(participant),
+            DATAPROCESSOR_CREDENTIAL: lambda: build_dataprocessor_claims(declared.region, declared.purpose),
+        }[credential_type]()
         records = await vc_saver_service.generate_and_store(
-            connector, [DATAPROCESSOR_CREDENTIAL],
-            {DATAPROCESSOR_CREDENTIAL: build_dataprocessor_claims(claims.region, claims.purpose)},
-            participant_id=str(participant.id))
+            connector, [credential_type], {credential_type: claims}, participant_id=str(participant.id))
         await vc_saver_service.push_to_identity_hub(records[0]["credential_metadata"]["raw_vc"], connector.participant_context_id, url, key)
 
     @staticmethod
@@ -225,7 +237,7 @@ class ConnectorCredentialsService:
         body = {
             "issuerDid": VCS_SETTINGS.ishare_issuer_did,
             "holderPid": holder_pid,
-            "credentials": [{"format": ISHARE_FORMAT, "type": credential_type, "id": ISHARE_CREDENTIAL_OBJECTS[credential_type]}],
+            "credentials": [{"format": ISHARE_FORMAT, "type": credential_type, "id": participant_credentials()[credential_type].schema}],
         }
         # The Location header of the answer points at http and drops /api/identity: the status is built from holderPid.
         r = await _identity_hub("POST", f"{url.rstrip('/')}/v1alpha/participants/{participant_context_id}/credentials/request", key, json=body)

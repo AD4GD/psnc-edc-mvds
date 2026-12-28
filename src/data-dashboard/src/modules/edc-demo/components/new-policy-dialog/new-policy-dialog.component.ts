@@ -3,7 +3,7 @@ import { PolicyDefinitionInput } from "../../../management-api-client/model";
 import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
 import { JsonLdObject, Policy } from '@think-it-labs/edc-connector-client';
 import { PolicyPresetType } from '../../models/policy-preset-type';
-import { CUSTOM_PRESET } from 'src/modules/app/policy-presets';
+import { CUSTOM_PRESET, DPV_PURPOSES } from 'src/modules/app/policy-presets';
 import { OBLIGATION_RULE, PERMISSION_RULE, PROHIBITION_RULE } from 'src/modules/app/policy-rule-types';
 import { PolicyPresetsService, DateTimeService, CatalogBrowserService } from '../../services';
 import { participantPermission, participantsOfPermission } from '../../models/participant-restriction';
@@ -46,6 +46,7 @@ export class NewPolicyDialogComponent implements OnInit {
   participants: string[] = [];
   participantText = '';
   readonly participantSeparators = [ENTER, COMMA];
+  readonly dpvPurposes = DPV_PURPOSES;
   participantOptions: string[] = [];
   filteredParticipantOptions: string[] = [];
 

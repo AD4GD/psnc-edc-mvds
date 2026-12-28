@@ -2,6 +2,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 import re
 
+from api.core.dataspace_credentials import PURPOSES, REGIONS, participant_credentials
 from pydantic import AnyHttpUrl, BaseModel, EmailStr, Field, field_validator, model_validator
 
 CredentialType = Literal["MembershipCredential", "DataProcessorCredential"]
@@ -152,8 +153,23 @@ class FcTargetDeleteRequest(BaseModel):
 
 class DataProcessorClaimsRequest(BaseModel):
     """User-declared claims embedded in the DataProcessorCredential (unverified for now)."""
-    region: str = Field(..., min_length=1, description="Region the participant operates in (e.g. eu)")
-    purpose: str = Field(..., min_length=1, description="Purpose of data processing (e.g. research)")
+    region: str = Field(..., description="Where the connector and its storage run: ISO 3166-1 alpha-2 code or EU")
+    purpose: str = Field(..., description="Purpose of data processing: W3C DPV IRI, e.g. https://w3id.org/dpv#ScientificResearch")
+
+    # Policies compare these literally, so a value outside the vocabulary would never match.
+    @field_validator("region")
+    @classmethod
+    def _known_region(cls, v: str) -> str:
+        if v not in REGIONS:
+            raise ValueError("region must be an ISO 3166-1 alpha-2 code or EU, in upper case")
+        return v
+
+    @field_validator("purpose")
+    @classmethod
+    def _known_purpose(cls, v: str) -> str:
+        if v not in PURPOSES:
+            raise ValueError(f"purpose must be one of {', '.join(PURPOSES)}")
+        return v
 
 
 class IssueVcRequest(BaseModel):
@@ -201,9 +217,17 @@ IshareCredentialType = Literal["TrustedParticipantCredential", "PartyIdCredentia
 
 
 class OrderCredentialsRequest(IdentityHubAccessRequest):
-    """Order credentials for a connector: iSHARE types through its Identity Hub, DataProcessorCredential from the hub."""
-    credential_types: List[Literal["TrustedParticipantCredential", "PartyIdCredential", "FrameworkComplianceCredential", "DataProcessorCredential"]] = Field(..., min_length=1)
+    """Order credentials of this data space for a connector: iSHARE types through its Identity Hub, the others from the hub."""
+    credential_types: List[str] = Field(..., min_length=1)
     claims: Optional[DataProcessorClaimsRequest] = Field(None, description="Required when DataProcessorCredential is ordered")
+
+    @field_validator("credential_types")
+    @classmethod
+    def _used_in_this_dataspace(cls, v: List[str]) -> List[str]:
+        unknown = [t for t in v if t not in participant_credentials()]
+        if unknown:
+            raise ValueError(f"not used in this data space: {', '.join(unknown)}")
+        return v
 
     @model_validator(mode="after")
     def _claims_required_for_dataprocessor(self):

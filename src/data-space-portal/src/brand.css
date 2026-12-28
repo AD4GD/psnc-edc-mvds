@@ -369,59 +369,6 @@ body.branded .input-sm:focus {
 body.branded input[type="checkbox"] {
   accent-color: var(--brand-green);
 }
-body.branded .connector-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
-  margin: 14px 0 18px;
-}
-body.branded .connector-option {
-  position: relative;
-  background: #0f1115;
-  border: 1px solid #2a2d35;
-  border-radius: 8px;
-  padding: 14px 16px;
-  cursor: pointer;
-  text-align: left;
-  font-family: inherit;
-  transition: border-color 0.15s, background 0.15s;
-}
-body.branded .connector-option:hover {
-  border-color: #3d4250;
-}
-body.branded .connector-option.selected {
-  border-color: #346bea;
-  background: #346bea14;
-}
-body.branded .connector-option.selected::after {
-  content: "✓";
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  color: #6b9bff;
-  font-size: 13px;
-  font-weight: 700;
-}
-body.branded .connector-option .connector-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-right: 20px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-}
-body.branded .connector-option .connector-meta {
-  margin-top: 6px;
-  font-size: 12px;
-  color: #aaa;
-  line-height: 1.5;
-  word-break: break-all;
-}
-body.branded .connector-option .connector-meta code {
-  font-size: 11px;
-  color: #c9d4ff;
-}
 body.branded .success-banner {
   background: rgba(53, 160, 74, 0.12);
   border: 1px solid var(--brand-green);

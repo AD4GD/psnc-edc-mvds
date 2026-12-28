@@ -387,7 +387,7 @@ export function ConnectorsPage() {
       stopPropagation: true,
       render: (c: Connector) => (
         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
-          {ishare && <Link to={`/connectors/${c.id}`} className="btn btn-primary btn-sm">Credentials</Link>}
+          <Link to={`/connectors/${c.id}`} className="btn btn-primary btn-sm">Credentials</Link>
           {c.is_virtual ? (
             <span className="text-muted" style={{ fontSize: "0.85em" }}>
               Managed - offboard above

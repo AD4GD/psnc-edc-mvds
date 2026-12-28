@@ -3,6 +3,7 @@ import json
 from uuid import uuid4
 
 import httpx
+from api.core.dataspace_credentials import DEFAULT_PURPOSE, DEFAULT_REGION
 from api.core.logging_config import setup_logging
 from api.models.dto.requests import GenerateVcRequest
 from api.services.app.vc_generator_service import (
@@ -125,7 +126,7 @@ class VcSaverService:
       immediately."""
       claims_by_type = {
         MEMBERSHIP_CREDENTIAL: build_membership_claims(participant_context_id=ctx.participant_context_id),
-        DATAPROCESSOR_CREDENTIAL: build_dataprocessor_claims("eu", "research"),
+        DATAPROCESSOR_CREDENTIAL: build_dataprocessor_claims(DEFAULT_REGION, DEFAULT_PURPOSE),
       }
       vcs = await vc_generator_service.create_vc_set(GenerateVcRequest(
         connector_did=ctx.connector_did,

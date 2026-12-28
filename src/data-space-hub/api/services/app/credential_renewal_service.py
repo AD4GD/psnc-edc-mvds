@@ -2,6 +2,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Iterable, Optional
 
+from api.core.dataspace_credentials import DEFAULT_PURPOSE, DEFAULT_REGION
 from api.core.logging_config import setup_logging
 from api.core.settings import VerifiableCredentialsSettings as VCS_SETTINGS
 from api.core.settings import VirtualConnectorSettings as VCS
@@ -112,7 +113,7 @@ class CredentialRenewalService:
             claims = metadata.get("claims") or {}
             if record.credential_type == DATAPROCESSOR_CREDENTIAL and claims.get("region") and claims.get("purpose"):
                 return build_dataprocessor_claims(claims["region"], claims["purpose"])
-        return build_dataprocessor_claims("eu", "research")
+        return build_dataprocessor_claims(DEFAULT_REGION, DEFAULT_PURPOSE)
 
     async def run_once(self) -> None:
         from api.services.app.fc_credential_service import fc_credential_service

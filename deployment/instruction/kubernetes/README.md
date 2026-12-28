@@ -779,9 +779,9 @@ Use Data Space Portal to register yourself as a participant to a dataspace. It c
 1. Sign in or sign up
 2. Fill necessary information
 3. Confirm your email
-4. [If you deployed a connector] Request for Verifiable Credentials - fill necessary information and:
-    - You can pass api_key to your identity hub so that portal injects VCs automatically straight to your identity hub
-    - You can omit that and copy curl command, paste it into console, change API_KEY by yourself (identity hub's super-user key) and run the command
+4. [If you deployed a connector] Request your Verifiable Credentials: Connectors page, 'Credentials' next to your connector
+    - Give the Identity Hub URL and its super-user key, click 'Check credentials', then 'Request'. The portal stores the credentials straight in your Identity Hub; the key is never saved
+    - Or, without giving the key, click 'Get curl commands instead', copy each command, replace API_KEY and run it yourself
 
     With the `sage` profile, also set the `capability_url` of your party in the Participant
     Registry to your own connector's `/capabilities`, see

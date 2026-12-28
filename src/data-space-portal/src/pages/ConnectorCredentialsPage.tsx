@@ -6,13 +6,10 @@ import {
   type ConnectorCredentialsState,
   type CredentialOrder,
   type CredentialRow,
-  type ManagedCredentialType,
+  type DataspaceCredential,
+  type IssuedVc,
 } from "../api/apiClient";
 
-const ISHARE_TYPES: ManagedCredentialType[] = ["TrustedParticipantCredential", "PartyIdCredential", "FrameworkComplianceCredential"];
-const DATA_PROCESSOR: ManagedCredentialType = "DataProcessorCredential";
-const REGIONS = ["eu", "us", "apac"];
-const PURPOSES = ["research", "commercial", "education"];
 const POLL_MS = 3000;
 const WAIT_MS = 30000;
 
@@ -84,6 +81,14 @@ function describeError(error: unknown): string {
 
 const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+const regionLabel = (code: string) => `${regionNames.of(code)} (${code})`;
+// https://w3id.org/dpv#ScientificResearch -> Scientific research
+const purposeLabel = (iri: string) => {
+  const words = iri.slice(iri.indexOf("#") + 1).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 const needsAttention = (row: CredentialRow) => row.state !== "valid";
 
 export function ConnectorCredentialsPage() {
@@ -96,13 +101,18 @@ export function ConnectorCredentialsPage() {
   const [stateError, setStateError] = useState("");
   const [loading, setLoading] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [selected, setSelected] = useState<Set<ManagedCredentialType>>(new Set());
-  const [claims, setClaims] = useState({ region: "eu", purpose: "research" });
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [claims, setClaims] = useState({ region: "", purpose: "" });
+  const [catalogue, setCatalogue] = useState<DataspaceCredential[]>([]);
+  // Without access to the Identity Hub: the hub only issues, the user stores the result.
+  const [manual, setManual] = useState(false);
+  const [issued, setIssued] = useState<IssuedVc[]>([]);
+  const [copied, setCopied] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [ordering, setOrdering] = useState(false);
   const [orderError, setOrderError] = useState("");
   const [results, setResults] = useState<Record<string, Result>>({});
-  const [expanded, setExpanded] = useState<Set<ManagedCredentialType>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [showKey, setShowKey] = useState(false);
   const [toDelete, setToDelete] = useState<{ row: CredentialRow; inUse: boolean } | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -126,6 +136,21 @@ export function ConnectorCredentialsPage() {
       () => setConnector(null)
     );
   }, [connectorId]);
+
+  useEffect(() => {
+    api.getDataspaceCredentials().then(
+      (list) => {
+        const participant = list.filter((c) => c.holder === "participant");
+        const declared = participant.map((c) => c.claims).find((c) => c.region && c.purpose);
+        setCatalogue(participant);
+        setClaims({ region: declared?.region?.[0] ?? "", purpose: declared?.purpose?.[0] ?? "" });
+      },
+      (err) => setStateError(messageOf(err, "Failed to load the credentials of the data space"))
+    );
+  }, []);
+
+  const credentialInfo = (type: string) => catalogue.find((c) => c.type === type);
+  const declaredClaims = (types: Iterable<string>) => [...types].map((t) => credentialInfo(t)?.claims).find((c) => c?.region && c?.purpose);
 
   const hubAccess = useCallback(
     () => (connector?.is_virtual ? {} : { identity_hub_identity_url: access.url, identity_hub_api_key: access.key }),
@@ -151,7 +176,7 @@ export function ConnectorCredentialsPage() {
     if (connector?.is_virtual) loadState();
   }, [connector]);
 
-  const toggleExpanded = (type: ManagedCredentialType) =>
+  const toggleExpanded = (type: string) =>
     setExpanded((prev) => {
       const next = new Set(prev);
       if (!next.delete(type)) next.add(type);
@@ -184,21 +209,31 @@ export function ConnectorCredentialsPage() {
   const openPicker = () => {
     setSelected(new Set((state?.credentials ?? []).filter(needsAttention).map((r) => r.type)));
     setOrderError("");
+    setManual(false);
     setPicking(true);
   };
 
-  const toggle = (type: ManagedCredentialType) =>
+  const openManualPicker = () => {
+    setSelected(new Set(catalogue.filter((c) => c.issued_by === "hub").map((c) => c.type)));
+    setOrderError("");
+    setManual(true);
+    setPicking(true);
+  };
+
+  const toggle = (type: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
       if (!next.delete(type)) next.add(type);
       return next;
     });
 
-  const allTypes = state?.credentials.map((r) => r.type) ?? [];
+  const pickerRows: { type: string; state?: CredentialRow["state"] }[] = manual
+    ? catalogue.filter((c) => c.issued_by === "hub")
+    : state?.credentials ?? [];
+  const allTypes = pickerRows.map((r) => r.type);
+  const claimOptions = declaredClaims(selected);
   const allSelected = allTypes.length > 0 && allTypes.every((t) => selected.has(t));
-  const replacing = (state?.credentials ?? []).filter(
-    (r) => r.state === "valid" && ISHARE_TYPES.includes(r.type) && selected.has(r.type)
-  );
+  const replacing = manual ? [] : (state?.credentials ?? []).filter((r) => r.state === "valid" && selected.has(r.type));
 
   const waitForIssuer = async (orders: CredentialOrder[]) => {
     const waiting = new Map(orders.filter((o) => o.outcome === "requested").map((o) => [o.type, o]));
@@ -223,7 +258,7 @@ export function ConnectorCredentialsPage() {
     }));
   };
 
-  const order = async (types: ManagedCredentialType[]) => {
+  const order = async (types: string[]) => {
     setOrdering(true);
     setOrderError("");
     setPicking(false);
@@ -237,7 +272,7 @@ export function ConnectorCredentialsPage() {
         connectorId,
         hubAccess(),
         types,
-        types.includes(DATA_PROCESSOR) ? claims : undefined
+        declaredClaims(types) ? claims : undefined
       );
       setResults((prev) => ({
         ...prev,
@@ -253,9 +288,36 @@ export function ConnectorCredentialsPage() {
     }
   };
 
+  const issueForManualStorage = async (types: string[]) => {
+    setOrdering(true);
+    setOrderError("");
+    setPicking(false);
+    try {
+      setIssued(await api.requestVc(connectorId, types, declaredClaims(types) ? claims : undefined));
+    } catch (err) {
+      setOrderError(messageOf(err, "Could not issue the credentials"));
+    } finally {
+      setOrdering(false);
+    }
+  };
+
+  const copyCurl = async (vc: IssuedVc) => {
+    const url = (access.url || "<IDENTITY_HUB_URL>").replace(/\/$/, "");
+    const context = vc.credential_metadata?.participant_context_id ?? "<PARTICIPANT_CONTEXT_ID>";
+    await navigator.clipboard.writeText(`curl -X POST "${url}/v1alpha/participants/${context}/credentials" \\
+  -H "x-api-key: <API_KEY>" \\
+  -H "Content-Type: application/json" \\
+  -d '${(vc.credential_metadata?.raw_vc ?? "{}").replace(/'/g, "'\\''")}'`);
+    setCopied(vc.id);
+  };
+
   const submit = () => {
     const types = allTypes.filter((t) => selected.has(t));
     if (types.length === 0) return;
+    if (manual) {
+      issueForManualStorage(types);
+      return;
+    }
     if (replacing.length > 0 && !confirming) {
       setConfirming(true);
       return;
@@ -308,6 +370,12 @@ export function ConnectorCredentialsPage() {
               {loading ? "Checking..." : "Check credentials"}
             </button>
           )}
+          <p className="text-muted" style={{ fontSize: "13px", marginTop: "12px" }}>
+            Prefer not to give the key?{" "}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={openManualPicker} disabled={ordering || catalogue.length === 0}>
+              Get curl commands instead
+            </button>
+          </p>
         </div>
       )}
 
@@ -402,11 +470,27 @@ export function ConnectorCredentialsPage() {
                 </div>
               )}
               {r.outcome === "failed" && <div className="text-muted" style={{ fontSize: "13px" }}>{describeError(r.error)}</div>}
-              {(r.outcome === "rejected" || r.outcome === "failed" || r.timedOut) && ISHARE_TYPES.includes(r.type) && (
+              {(r.outcome === "rejected" || r.outcome === "failed" || r.timedOut) && (
                 <button className="btn btn-secondary btn-sm" style={{ marginLeft: "8px" }} onClick={() => order([r.type])} disabled={ordering}>
                   Retry
                 </button>
               )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {issued.length > 0 && (
+        <div className="card" style={{ marginTop: "1.5rem" }}>
+          <h3>Issued credentials</h3>
+          <p className="text-muted" style={{ fontSize: "13px" }}>
+            They are not in your Identity Hub yet. Copy each command, put your Identity Hub key in place of API_KEY and run it. Then delete older
+            credentials of the same type from your Identity Hub: policies read the claims of all of them.
+          </p>
+          {issued.map((vc) => (
+            <div key={vc.id} style={{ display: "flex", gap: "12px", alignItems: "center", margin: "10px 0" }}>
+              <strong>{vc.credential_type}</strong>
+              <button className="btn btn-secondary btn-sm" onClick={() => copyCurl(vc)}>{copied === vc.id ? "✓ Copied" : "Copy curl"}</button>
             </div>
           ))}
         </div>
@@ -433,7 +517,7 @@ export function ConnectorCredentialsPage() {
         </div>
       )}
 
-      {picking && state && (
+      {picking && (
         <div className="modal-overlay">
           <div className="modal">
             <h3>Request credentials</h3>
@@ -442,32 +526,32 @@ export function ConnectorCredentialsPage() {
                 onChange={() => setSelected(allSelected ? new Set() : new Set(allTypes))} />
               <strong>Select all</strong>
             </label>
-            {state.credentials.map((row) => (
+            {pickerRows.map((row) => (
               <label key={row.type} style={{ display: "flex", gap: "8px", margin: "8px 0", alignItems: "center" }}>
                 <input type="checkbox" checked={selected.has(row.type)} onChange={() => toggle(row.type)} />
                 <span>{row.type}</span>
-                <span className={`badge ${STATE_BADGE[row.state]}`}>{row.state.replace("_", " ")}</span>
+                {row.state && <span className={`badge ${STATE_BADGE[row.state]}`}>{row.state.replace("_", " ")}</span>}
               </label>
             ))}
-            {selected.has(DATA_PROCESSOR) && (
+            {claimOptions && (
               <div className="form-grid" style={{ marginLeft: "24px" }}>
                 <div className="form-field">
                   <label>Region</label>
                   <select value={claims.region} onChange={(e) => setClaims((p) => ({ ...p, region: e.target.value }))}>
-                    {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                    {claimOptions.region?.map((r) => <option key={r} value={r}>{regionLabel(r)}</option>)}
                   </select>
                 </div>
                 <div className="form-field">
                   <label>Purpose</label>
                   <select value={claims.purpose} onChange={(e) => setClaims((p) => ({ ...p, purpose: e.target.value }))}>
-                    {PURPOSES.map((p) => <option key={p} value={p}>{p}</option>)}
+                    {claimOptions.purpose?.map((p) => <option key={p} value={p}>{purposeLabel(p)}</option>)}
                   </select>
                 </div>
               </div>
             )}
             {confirming && (
-              <div className="error-banner">
-                Ordering again replaces the valid credential: the issuer revokes the current one ({replacing.map((r) => r.type).join(", ")}).
+              <div className="error-banner" style={{ marginTop: "12px" }}>
+                This replaces the current {replacing.map((r) => r.type).join(", ")}: once the new credential is issued, the old one is no longer used.
               </div>
             )}
             <div className="modal-actions">

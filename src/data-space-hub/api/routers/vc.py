@@ -6,7 +6,7 @@ from uuid import UUID
 from api.core.logging_config import setup_logging
 from api.models.dto.responses import SimpleMessageResponse
 from api.services.app import vc_saver_service
-from api.services.helper import get_onboarding_participant, get_current_participant, require_dsh_api_key, require_ishare_onboarding
+from api.services.helper import get_onboarding_participant, get_current_participant, require_dsh_api_key
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from api.core.settings import OnboardingSettings
 from api.models.dto.requests import (
@@ -151,8 +151,7 @@ async def _own_connector(connector_id: UUID, participant):
 @router.post(
     "/connectors/{connector_id}/credentials/state",
     status_code=status.HTTP_200_OK,
-    summary="Credentials in a connector's Identity Hub, newest per type, with revocation checked (iSHARE profile)",
-    dependencies=[Depends(require_ishare_onboarding)],
+    summary="Credentials in a connector's Identity Hub, newest per type, with revocation checked",
 )
 async def connector_credentials_state(connector_id: UUID, body: Annotated[IdentityHubAccessRequest, Body()], participant=Depends(get_onboarding_participant)):
     """The Identity Hub shows a revoked credential as ISSUED, so the hub reads the credential's status list bit itself.
@@ -163,8 +162,7 @@ async def connector_credentials_state(connector_id: UUID, body: Annotated[Identi
 @router.post(
     "/connectors/{connector_id}/credentials/delete",
     status_code=status.HTTP_200_OK,
-    summary="Delete one credential from a connector's Identity Hub (iSHARE profile)",
-    dependencies=[Depends(require_ishare_onboarding)],
+    summary="Delete one credential from a connector's Identity Hub",
 )
 async def delete_connector_credential(connector_id: UUID, body: Annotated[DeleteCredentialRequest, Body()], participant=Depends(get_onboarding_participant)):
     """Only credentials of the connector's own Identity Hub context and of a managed type can be deleted. Does not revoke."""
@@ -174,20 +172,18 @@ async def delete_connector_credential(connector_id: UUID, body: Annotated[Delete
 @router.post(
     "/connectors/{connector_id}/credentials/order",
     status_code=status.HTTP_200_OK,
-    summary="Order credentials for a connector (iSHARE profile)",
-    dependencies=[Depends(require_ishare_onboarding)],
+    summary="Order credentials for a connector",
 )
 async def order_connector_credentials(connector_id: UUID, body: Annotated[OrderCredentialsRequest, Body()], participant=Depends(get_onboarding_participant)):
     """iSHARE types: one request per type through the connector's Identity Hub, answered later (see order-status).
-    DataProcessorCredential: issued by the hub and written to the Identity Hub at once."""
+    Other types: issued by the hub and written to the Identity Hub at once."""
     return {"orders": await connector_credentials_service.order(await _own_connector(connector_id, participant), participant, body)}
 
 
 @router.post(
     "/connectors/{connector_id}/credentials/order-status",
     status_code=status.HTTP_200_OK,
-    summary="Outcome of ordered iSHARE credentials (iSHARE profile)",
-    dependencies=[Depends(require_ishare_onboarding)],
+    summary="Outcome of ordered iSHARE credentials",
 )
 async def connector_credentials_order_status(connector_id: UUID, body: Annotated[OrderStatusRequest, Body()], participant=Depends(get_onboarding_participant)):
     return {"orders": await connector_credentials_service.order_status(await _own_connector(connector_id, participant), body)}

@@ -68,6 +68,19 @@ curl -X POST "$HUB_URL/api/v1/fc/credentials" -H "Authorization: Bearer $ADMIN_T
 - The claims are the membership claims (`membershipType`, `name`, `since`), so a policy that reads
   them keeps working when it is pointed at the catalog credential's type.
 
+## Credentials of the data space
+
+`api/core/dataspace_credentials.py` lists the credentials of each onboarding profile (`ONBOARDING_MODE`): type, issuer,
+holder and the values a holder may declare. One hub serves one data space, so this is the data space's only list. The hub
+decides by it what a connector's credentials screen shows and what can be ordered; everyone else reads it at
+`GET /api/v1/dataspace/credentials` (public). A new credential type is one entry there, plus its claims in
+`connector_credentials_service.py` when the hub issues it.
+
+`region` is an ISO 3166-1 alpha-2 code or `EU`, `purpose` a W3C DPV IRI. Policies compare them literally. Credentials
+issued earlier with `eu` or `research` keep those values, also when renewed, until the holder requests a new one.
+A new hub credential replaces the hub's older ones of that type in the Identity Hub (removed there, not revoked): policies
+read the claims of every credential presented, so an old value next to the new one would fail an `eq` constraint.
+
 ## Credential revocation
 
 Every credential the hub issues carries a `credentialStatus` entry (`BitstringStatusListEntry`, purpose

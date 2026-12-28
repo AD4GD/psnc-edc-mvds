@@ -85,13 +85,18 @@
       </mat-form-field>
 
       <mat-form-field *ngIf="currentRuleItem.presetTypeId === 'location'" class="form-field form-field-stretch" id="form-field-rule-location">
-          <mat-label>Allowed Location (eu, pl, ...)</mat-label>
+          <mat-label>Allowed Location (EU, PL, ...)</mat-label>
           <input [(ngModel)]="currentRuleItem.allowedLocation" matInput />
+          <mat-hint>ISO 3166-1 alpha-2 code or EU, in upper case.</mat-hint>
       </mat-form-field>
 
       <mat-form-field *ngIf="currentRuleItem.presetTypeId === 'purpose'" class="form-field form-field-stretch" id="form-field-rule-purpose">
-        <mat-label>Allowed Purpose (commercial, marketing, ...)</mat-label>
-        <input [(ngModel)]="currentRuleItem.allowedPurpose" matInput />
+        <mat-label>Allowed Purpose (W3C DPV)</mat-label>
+        <input [(ngModel)]="currentRuleItem.allowedPurpose" matInput list="dpv-purposes" placeholder="https://w3id.org/dpv#ScientificResearch" />
+        <datalist id="dpv-purposes">
+          <option *ngFor="let purpose of dpvPurposes" [value]="purpose"></option>
+        </datalist>
+        <mat-hint>Compared literally with the purpose in the participant's DataProcessorCredential.</mat-hint>
       </mat-form-field>
 
       <mat-form-field *ngIf="currentRuleItem.presetTypeId === 'credential'" class="form-field form-field-stretch" id="form-field-rule-credential">

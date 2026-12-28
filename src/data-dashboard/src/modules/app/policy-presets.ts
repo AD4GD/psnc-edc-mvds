@@ -26,6 +26,12 @@ export const LOCATION_PRESET: PolicyPresetType = {
     `
 }
 
+// The purposes the Data Space Hub puts into a DataProcessorCredential (api/core/dataspace_credentials.py).
+export const DPV_PURPOSES = [
+    'ScientificResearch', 'AcademicResearch', 'CommercialResearch', 'NonCommercialResearch', 'ResearchAndDevelopment',
+    'CommercialPurpose', 'NonCommercialPurpose', 'PublicBenefit',
+].map(term => `https://w3id.org/dpv#${term}`)
+
 export const PURPOSE_PRESET: PolicyPresetType = {
     id: 'purpose',
     name: 'Purpose',

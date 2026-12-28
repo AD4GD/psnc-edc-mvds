@@ -13,7 +13,7 @@ const PARTICIPANT_CAPABILITIES: Capability[] = [
   { icon: "how_to_reg", label: "Register your organisation as a participant", to: "/register" },
   { icon: "verified_user", label: "Track your onboarding and approval status", to: "/dashboard", requiresAuth: true },
   { icon: "hub", label: "Register and manage the connectors you operate", to: "/connectors", requiresAuth: true },
-  { icon: "badge", label: "Request verifiable credentials for your connectors", to: "/request-vc", requiresAuth: true },
+  { icon: "badge", label: "Request verifiable credentials for your connectors", to: "/connectors", requiresAuth: true },
   { icon: "manage_accounts", label: "Review your participant profile and identity", to: "/dashboard", requiresAuth: true },
 ];
 

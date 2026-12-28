@@ -6,20 +6,12 @@ import { RegisterPage } from "./pages/RegisterPage";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ConnectorsPage } from "./pages/ConnectorsPage";
-import { RequestVcPage } from "./pages/RequestVcPage";
 import { ConnectorCredentialsPage } from "./pages/ConnectorCredentialsPage";
-import { useAuth } from "./auth/AuthContext";
 import { AdminRegistrationsPage } from "./pages/AdminRegistrationsPage";
 import { AdminParticipantsPage } from "./pages/AdminParticipantsPage";
 import { FederatedCatalogPage } from "./pages/FederatedCatalogPage";
 import { EmailConfirmedPage } from "./pages/EmailConfirmedPage";
 import "./App.css";
-
-// With iSHARE the credentials are ordered on the connector screen.
-function RequestVcRoute() {
-  const { user } = useAuth();
-  return user?.onboarding_mode === "ishare" ? <Navigate to="/connectors" replace /> : <RequestVcPage />;
-}
 
 function App() {
   return (
@@ -57,14 +49,8 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/request-vc"
-            element={
-              <ProtectedRoute>
-                <RequestVcRoute />
-              </ProtectedRoute>
-            }
-          />
+          {/* Old bookmarks: credentials are requested on the connector's screen. */}
+          <Route path="/request-vc" element={<Navigate to="/connectors" replace />} />
 
           {/* Admin routes */}
           <Route

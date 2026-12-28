@@ -26,11 +26,15 @@ export interface RegistrationRequest {
   updated_at: string;
 }
 
-export type ManagedCredentialType =
-  | "TrustedParticipantCredential"
-  | "PartyIdCredential"
-  | "FrameworkComplianceCredential"
-  | "DataProcessorCredential";
+/** A credential used in this data space, as the hub lists it for the active profile. */
+export interface DataspaceCredential {
+  type: string;
+  issuer: string;
+  issued_by: "hub" | "ishare";
+  holder: "participant" | "federated-catalog";
+  /** Allowed values of the claims the holder declares when requesting it. */
+  claims: { region?: string[]; purpose?: string[] };
+}
 
 /** Identity Hub of an own connector; managed connectors need none (the hub uses its own access). */
 export interface IdentityHubAccess {
@@ -39,7 +43,7 @@ export interface IdentityHubAccess {
 }
 
 export interface CredentialRow {
-  type: ManagedCredentialType;
+  type: string;
   state: "missing" | "valid" | "expired" | "revoked" | "suspended" | "not_stored";
   /** False when the status list could not be read, so a revocation would go unseen. */
   revocation_checked?: boolean;
@@ -59,7 +63,7 @@ export interface ConnectorCredentialsState {
 }
 
 export interface CredentialOrder {
-  type: ManagedCredentialType;
+  type: string;
   outcome: "requested" | "pending" | "issued" | "rejected" | "failed";
   holder_pid?: string;
   known_credential_ids?: string[];
@@ -505,7 +509,7 @@ export function useApi() {
     connectorId: string,
     credentialTypes: string[],
     claims?: { region: string; purpose: string }
-  ) {
+  ): Promise<IssuedVc[]> {
     const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/request`, {
       method: "POST",
       headers: authHeaders(),
@@ -516,37 +520,10 @@ export function useApi() {
       }),
     });
     if (!res.ok) throw new Error(await res.text());
-    return res.json();
+    return (await res.json()).credentials;
   }
 
-  async function pushVc(vcId: string, data: { identity_hub_identity_url: string; identity_hub_api_key: string }) {
-    const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/${vcId}/push`, {
-      method: "POST",
-      headers: authHeaders(),
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
-  }
-
-  /** Lists credentials stored in a connector's Identity Hub. The API key is
-   * forwarded for this single request and never stored by the backend. */
-  async function listIhCredentials(data: {
-    connector_id: string;
-    identity_hub_identity_url: string;
-    identity_hub_api_key: string;
-  }): Promise<unknown[]> {
-    const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/identity-hub/credentials`, {
-      method: "POST",
-      headers: authHeaders(),
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    const body = await res.json();
-    return Array.isArray(body) ? body : [];
-  }
-
-  // ── Connector credentials (iSHARE profile) ────────────────────────
+  // ── Connector credentials ─────────────────────────────────────────
   // The Identity Hub key travels with each call and is never stored by the hub.
 
   async function connectorCredentialsCall<T>(connectorId: string, action: string, body: object): Promise<T> {
@@ -559,6 +536,12 @@ export function useApi() {
     return res.json();
   }
 
+  async function getDataspaceCredentials(): Promise<DataspaceCredential[]> {
+    const res = await fetch(`${apiBaseUrl}/v1/dataspace/credentials`);
+    if (!res.ok) throw new Error(await res.text());
+    return (await res.json()).credentials;
+  }
+
   function getConnectorCredentials(connectorId: string, access: IdentityHubAccess): Promise<ConnectorCredentialsState> {
     return connectorCredentialsCall(connectorId, "state", access);
   }
@@ -566,7 +549,7 @@ export function useApi() {
   async function orderConnectorCredentials(
     connectorId: string,
     access: IdentityHubAccess,
-    credentialTypes: ManagedCredentialType[],
+    credentialTypes: string[],
     claims?: { region: string; purpose: string }
   ): Promise<CredentialOrder[]> {
     const body = await connectorCredentialsCall<{ orders: CredentialOrder[] }>(connectorId, "order", {
@@ -587,15 +570,6 @@ export function useApi() {
 
   async function deleteConnectorCredential(connectorId: string, access: IdentityHubAccess, resourceId: string): Promise<void> {
     await connectorCredentialsCall(connectorId, "delete", { ...access, resource_id: resourceId });
-  }
-
-  async function getMyVcs(): Promise<IssuedVc[]> {
-    const res = await fetch(`${apiBaseUrl}/v1/verifiable-credentials/mine`, {
-      headers: authHeaders(),
-    });
-    if (res.status === 204 || res.status === 404) return [];
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
   }
 
   return {
@@ -624,12 +598,10 @@ export function useApi() {
     updateConnector,
     deleteConnector,
     requestVc,
-    pushVc,
-    listIhCredentials,
+    getDataspaceCredentials,
     getConnectorCredentials,
     orderConnectorCredentials,
     getOrderStatus,
     deleteConnectorCredential,
-    getMyVcs,
   };
 }

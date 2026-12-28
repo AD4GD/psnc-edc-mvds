@@ -80,12 +80,6 @@ export function Layout() {
                     <NavIcon name="hub" />
                     Connectors
                   </NavLink>
-                  {user?.onboarding_mode !== "ishare" && (
-                    <NavLink to="/request-vc" className={navClass}>
-                      <NavIcon name="badge" />
-                      Verifiable Credentials
-                    </NavLink>
-                  )}
                 </>
               )}
 

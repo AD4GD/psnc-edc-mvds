@@ -1,4 +1,5 @@
 from api.routers.auth import router as auth_router
+from api.routers.dataspace import router as dataspace_router
 from api.routers.did import router as did_router
 from api.routers.fc import router as fc_router
 from api.routers.health import health_router
@@ -15,6 +16,7 @@ main_router.include_router(auth_router, tags=["Auth"])
 main_router.include_router(participant_router, tags=["Participant"])
 main_router.include_router(registration_router, tags=["Registration"])
 main_router.include_router(status_list_router)
+main_router.include_router(dataspace_router)
 main_router.include_router(vc_router, tags=["Verifiable Credentials"])
 main_router.include_router(fc_router, tags=["Federated Catalog"])
 

@@ -1,4 +1,4 @@
-"""Connector screen of the iSHARE profile: state with the revocation bit, ordering, order outcome."""
+"""Connector screen: state with the revocation bit, ordering, order outcome. The iSHARE profile unless a test says otherwise."""
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,6 +23,7 @@ from api.services.helper import get_onboarding_participant
 REAL_LIST = (Path(__file__).parent / "fixtures" / "ishare-revocation-list-2026-12-18.jwt").read_text()
 ISSUER = "did:web:vc-issuer.gdds.eu"
 LIST_URL = "https://vc-issuer.gdds.eu/status-list/673cbedb-8be7-4823-bcd1-df5570ef2e21"
+RESEARCH = "https://w3id.org/dpv#ScientificResearch"
 NOW = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
 
 
@@ -49,6 +50,16 @@ def issuer(monkeypatch):
     monkeypatch.setattr(service.httpx, "AsyncClient", lambda **kwargs: real(transport=httpx.MockTransport(handler), **kwargs))
     service._status_lists.clear()
     return served
+
+
+@pytest.fixture(autouse=True)
+def ishare_mode(monkeypatch):
+    monkeypatch.setattr(OnboardingSettings, "mode", "ishare")
+
+
+@pytest.fixture
+def default_mode(ishare_mode, monkeypatch):
+    monkeypatch.setattr(OnboardingSettings, "mode", "default")
 
 
 def test_real_list_has_the_revoked_bit_the_identity_hub_does_not_show():
@@ -161,7 +172,7 @@ CONNECTOR = SimpleNamespace(id=uuid4(), is_virtual=False, participant_context_id
 async def test_ordering_requests_each_ishare_type_from_the_issuer_and_issues_the_data_processor_credential_itself():
     held = [entry("PartyIdCredential", id="urn:uuid:old-party-id")]
     body = OrderCredentialsRequest(credential_types=["PartyIdCredential", "TrustedParticipantCredential", "DataProcessorCredential"],
-                                   claims=DataProcessorClaimsRequest(region="eu", purpose="research"), **OWN.model_dump())
+                                   claims=DataProcessorClaimsRequest(region="PL", purpose=RESEARCH), **OWN.model_dump())
     record = {"credential_metadata": {"raw_vc": "{}"}}
 
     with patch.object(service.vc_saver_service, "list_identity_hub_credentials", AsyncMock(return_value=held)), \
@@ -179,8 +190,86 @@ async def test_ordering_requests_each_ishare_type_from_the_issuer_and_issues_the
     assert [(o["type"], o["outcome"]) for o in orders] == [("PartyIdCredential", "requested"), ("TrustedParticipantCredential", "requested"), ("DataProcessorCredential", "issued")]
     assert orders[0]["known_credential_ids"] == ["urn:uuid:old-party-id"] and orders[1]["known_credential_ids"] == []
     assert orders[0]["holder_pid"] == sent[0]["holderPid"]
-    assert generate.await_args.args[2]["DataProcessorCredential"]["purpose"] == "research"
+    assert generate.await_args.args[2]["DataProcessorCredential"]["purpose"] == RESEARCH
     push.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_the_default_profile_shows_the_hubs_two_participant_types(default_mode):
+    held = [entry("MembershipCredential", issuer="did:web:hub"), entry("TrustedParticipantCredential"), entry("FederatedCatalogCredential")]
+
+    with patch.object(service.vc_saver_service, "list_identity_hub_credentials", AsyncMock(return_value=held)):
+        result = await connector_credentials_service.state(CONNECTOR, OWN)
+
+    assert [(r["type"], r["state"]) for r in result["credentials"]] == [("MembershipCredential", "valid"), ("DataProcessorCredential", "missing")]
+
+
+@pytest.mark.asyncio
+async def test_the_default_profile_issues_both_types_from_the_hub_and_asks_no_other_issuer(default_mode):
+    participant = SimpleNamespace(id=uuid4(), name="PSNC", full_name="PSNC Poznan", VAT_number="PL1", email="a@example.com", created_at=NOW, location=None)
+    body = OrderCredentialsRequest(credential_types=["MembershipCredential", "DataProcessorCredential"],
+                                   claims=DataProcessorClaimsRequest(region="EU", purpose=RESEARCH), **OWN.model_dump())
+    record = {"credential_metadata": {"raw_vc": "{}"}}
+
+    with patch.object(service.vc_saver_service, "list_identity_hub_credentials", AsyncMock(return_value=[])), \
+            patch.object(service.vc_saver_service, "generate_and_store", AsyncMock(return_value=[record])) as generate, \
+            patch.object(service.vc_saver_service, "push_to_identity_hub", AsyncMock()) as push, \
+            patch.object(service, "_identity_hub", AsyncMock()) as call:
+        orders = await connector_credentials_service.order(CONNECTOR, participant, body)
+
+    assert [(o["type"], o["outcome"]) for o in orders] == [("MembershipCredential", "issued"), ("DataProcessorCredential", "issued")]
+    claims = {t: c for issued in generate.await_args_list for t, c in issued.args[2].items()}
+    assert claims["MembershipCredential"]["legalName"] == "PSNC Poznan" and claims["DataProcessorCredential"]["region"] == "EU"
+    assert push.await_count == 2
+    call.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("delete_status", [204, 500])
+async def test_a_new_hub_credential_replaces_the_hubs_old_ones_and_leaves_other_issuers_alone(default_mode, delete_status):
+    hub = service.VCS_SETTINGS.vc_issuer_did
+    old, foreign, membership = entry("DataProcessorCredential", issuer=hub), entry("DataProcessorCredential"), entry("MembershipCredential", issuer=hub)
+    body = OrderCredentialsRequest(credential_types=["DataProcessorCredential"], claims=DataProcessorClaimsRequest(region="PL", purpose=RESEARCH), **OWN.model_dump())
+
+    with patch.object(service.vc_saver_service, "list_identity_hub_credentials", AsyncMock(return_value=[old, foreign, membership])), \
+            patch.object(service.vc_saver_service, "generate_and_store", AsyncMock(return_value=[{"credential_metadata": {"raw_vc": "{}"}}])), \
+            patch.object(service.vc_saver_service, "push_to_identity_hub", AsyncMock()), \
+            patch.object(service, "_identity_hub", AsyncMock(return_value=ih_response(delete_status))) as call:
+        orders = await connector_credentials_service.order(CONNECTOR, SimpleNamespace(id=uuid4()), body)
+
+    assert [c.args[:2] for c in call.await_args_list] == [("DELETE", f"https://ih.example/api/identity/v1alpha/participants/holder/credentials/{quote(old['id'], safe='')}")]
+    assert orders == [{"type": "DataProcessorCredential", "outcome": "issued"}]
+
+
+@pytest.mark.asyncio
+async def test_the_old_credential_stays_when_the_new_one_cannot_be_stored(default_mode):
+    held = [entry("DataProcessorCredential", issuer=service.VCS_SETTINGS.vc_issuer_did)]
+    body = OrderCredentialsRequest(credential_types=["DataProcessorCredential"], claims=DataProcessorClaimsRequest(region="PL", purpose=RESEARCH), **OWN.model_dump())
+
+    with patch.object(service.vc_saver_service, "list_identity_hub_credentials", AsyncMock(return_value=held)), \
+            patch.object(service.vc_saver_service, "generate_and_store", AsyncMock(return_value=[{"credential_metadata": {"raw_vc": "{}"}}])), \
+            patch.object(service.vc_saver_service, "push_to_identity_hub", AsyncMock(side_effect=HTTPException(502, "down"))), \
+            patch.object(service, "_identity_hub", AsyncMock()) as call:
+        orders = await connector_credentials_service.order(CONNECTOR, SimpleNamespace(id=uuid4()), body)
+
+    assert orders[0]["outcome"] == "failed"
+    call.assert_not_awaited()
+
+
+@pytest.mark.parametrize("mode, credential_type", [
+    ("default", "TrustedParticipantCredential"), ("ishare", "MembershipCredential"),
+    ("default", "FederatedCatalogCredential"), ("ishare", "FederatedCatalogCredential")])
+def test_only_types_a_participant_can_hold_in_this_dataspace_can_be_ordered(monkeypatch, mode, credential_type):
+    monkeypatch.setattr(OnboardingSettings, "mode", mode)
+
+    with pytest.raises(ValueError, match="not used in this data space"):
+        OrderCredentialsRequest(credential_types=[credential_type])
+
+
+@pytest.mark.parametrize("region, purpose", [("eu", RESEARCH), ("XX", RESEARCH), ("PL", "research"), ("PL", "https://w3id.org/dpv#EducationalTraining")])
+def test_claims_outside_the_vocabulary_are_refused(region, purpose):
+    with pytest.raises(ValueError):
+        DataProcessorClaimsRequest(region=region, purpose=purpose)
 
 
 @pytest.mark.asyncio
@@ -325,18 +414,26 @@ def client():
     app.dependency_overrides.clear()
 
 
-@pytest.fixture
-def ishare_mode(monkeypatch):
-    monkeypatch.setattr(OnboardingSettings, "mode", "ishare")
+@pytest.mark.parametrize("mode, participant_types", [
+    ("default", ["MembershipCredential", "DataProcessorCredential"]),
+    ("ishare", ["TrustedParticipantCredential", "PartyIdCredential", "FrameworkComplianceCredential", "DataProcessorCredential"])])
+def test_the_credentials_of_the_dataspace_are_public(monkeypatch, mode, participant_types):
+    from api.main import app
+    monkeypatch.setattr(OnboardingSettings, "mode", mode)
+
+    body = TestClient(app).get("/api/v1/dataspace/credentials").json()
+
+    assert body["profile"] == mode
+    assert [c["type"] for c in body["credentials"] if c["holder"] == "participant"] == participant_types
+    assert [c["type"] for c in body["credentials"] if c["holder"] == "federated-catalog"] == ["FederatedCatalogCredential"]
+    assert {c["issuer"] for c in body["credentials"] if c["issued_by"] == "ishare"} <= {ISSUER}
+    declared = next(c["claims"] for c in body["credentials"] if c["type"] == "DataProcessorCredential")
+    assert {"EU", "PL"} <= set(declared["region"]) and RESEARCH in declared["purpose"]
 
 
-def test_the_connector_screen_endpoints_do_not_exist_on_the_default_profile(client):
-    response = client.post(f"/api/v1/verifiable-credentials/connectors/{uuid4()}/credentials/state", json={})
-
-    assert response.status_code == 404
-
-
-def test_a_connector_of_another_participant_is_not_found(client, ishare_mode):
+@pytest.mark.parametrize("mode", ["default", "ishare"])
+def test_a_connector_of_another_participant_is_not_found(client, monkeypatch, mode):
+    monkeypatch.setattr(OnboardingSettings, "mode", mode)
     other = SimpleNamespace(id=uuid4(), participant_id=uuid4())
     with patch("api.routers.vc.async_postgres_service.get_connector", AsyncMock(return_value=other)):
         response = client.post(f"/api/v1/verifiable-credentials/connectors/{other.id}/credentials/state", json={})
@@ -344,7 +441,7 @@ def test_a_connector_of_another_participant_is_not_found(client, ishare_mode):
     assert response.status_code == 404
 
 
-def test_membership_credential_is_refused_on_the_ishare_profile(client, ishare_mode):
+def test_membership_credential_is_refused_on_the_ishare_profile(client):
     participant = SimpleNamespace(id=uuid4())
     connector = SimpleNamespace(id=uuid4(), participant_id=participant.id)
     client.app.dependency_overrides[get_onboarding_participant] = lambda: participant
@@ -355,7 +452,7 @@ def test_membership_credential_is_refused_on_the_ishare_profile(client, ishare_m
     assert response.status_code == 422 and "iSHARE" in response.text
 
 
-def test_deleting_a_credential_of_another_participants_connector_is_not_found(client, ishare_mode):
+def test_deleting_a_credential_of_another_participants_connector_is_not_found(client):
     other = SimpleNamespace(id=uuid4(), participant_id=uuid4())
     with patch("api.routers.vc.async_postgres_service.get_connector", AsyncMock(return_value=other)):
         response = client.post(f"/api/v1/verifiable-credentials/connectors/{other.id}/credentials/delete", json={"resource_id": "x"})

@@ -144,8 +144,8 @@ class FederatedCatalogSettings(BaseSettings):
     issue_credentials_on_startup: bool = Field(True, alias="FEDERATED_CATALOG_ISSUE_CREDENTIALS_ON_STARTUP")
     credentials_retries: int = Field(10, alias="FEDERATED_CATALOG_CREDENTIALS_RETRIES")
     credentials_retry_delay_seconds: int = Field(6, alias="FEDERATED_CATALOG_CREDENTIALS_RETRY_DELAY_SECONDS")
-    credential_region: str = Field("eu", alias="FEDERATED_CATALOG_CREDENTIAL_REGION")
-    credential_purpose: str = Field("research", alias="FEDERATED_CATALOG_CREDENTIAL_PURPOSE")
+    credential_region: str = Field("EU", alias="FEDERATED_CATALOG_CREDENTIAL_REGION")
+    credential_purpose: str = Field("https://w3id.org/dpv#ScientificResearch", alias="FEDERATED_CATALOG_CREDENTIAL_PURPOSE")
 
     # Credential types issued to the catalog. None keeps the module default (membership,
     # data processor and the catalog credential); iSHARE dataspace sets only the last one.

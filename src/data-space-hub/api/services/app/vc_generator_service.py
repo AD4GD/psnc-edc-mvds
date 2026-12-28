@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
+from api.core.dataspace_credentials import DATAPROCESSOR_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL, MEMBERSHIP_CREDENTIAL
 from api.core.logging_config import setup_logging
 from api.core.settings import KeyVaultSettings, VerifiableCredentialsSettings
 from api.models.dto.local import PublicKeyType
@@ -18,9 +19,6 @@ from api.templates.template_filler import render_json_template_string
 
 logger = setup_logging()
 
-MEMBERSHIP_CREDENTIAL = "MembershipCredential"
-DATAPROCESSOR_CREDENTIAL = "DataProcessorCredential"
-FEDERATED_CATALOG_CREDENTIAL = "FederatedCatalogCredential"
 # what participants can obtain; FEDERATED_CATALOG_CREDENTIAL is issued to the Federated Catalog only
 SUPPORTED_CREDENTIAL_TYPES = [MEMBERSHIP_CREDENTIAL, DATAPROCESSOR_CREDENTIAL]
 # Default set for the catalog. A dataspace can narrow it (iSHARE keeps only the catalog credential).
