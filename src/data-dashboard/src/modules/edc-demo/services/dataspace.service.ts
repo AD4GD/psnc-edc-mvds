@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { TokenClaimsService } from 'src/modules/app/auth/token-claims.service';
 import { CONNECTOR_MANAGEMENT_API } from 'src/modules/app/variables';
+import { CredentialClaims } from '../models/credential-claims';
 import { DataspaceDescription, DataspaceView } from '../models/dataspace';
 
 /** The data space of the whole connector, the same for all its participants. */
@@ -36,6 +37,11 @@ export class DataspaceService {
   /** Back to the connector configuration alone. */
   reset(): Observable<DataspaceView> {
     return this.httpClient.delete<DataspaceView>(this.url);
+  }
+
+  /** The claims of the credentials this connector trusts, for building policies. */
+  claims(): Observable<CredentialClaims[]> {
+    return this.httpClient.get<CredentialClaims[]>(`${this.url}/claims`);
   }
 
   /** What an address publishes; the connector reads it, nothing is saved. */

@@ -123,11 +123,13 @@
         </mat-form-field>
      </div>
 
+      <edc-demo-claim-condition *ngIf="currentRuleItem.presetTypeId === 'claim'" (ruleChange)="onJsonLdUpdated($event ?? {})"></edc-demo-claim-condition>
+
       <jsonld-code-display *ngIf="currentRuleItem.presetTypeId == 'custom'" [content]="currentRuleItem.odrlJson" [isCopyButton]="false" [isEditable]="true"
       (contentChange)="onJsonLdUpdated($event)" />
       <div class="rule-edit-actions-group">
         <button class="add-item-button" color="accent" (click)="addItem()" 
-        mat-stroked-button [disabled]="!currentRuleItem.presetTypeId">
+        mat-stroked-button [disabled]="!canAddItem">
           Add Item
         </button>
         <button class="add-item-button" color="warn" (click)="cancelItem()" 

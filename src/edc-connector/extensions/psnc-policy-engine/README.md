@@ -272,6 +272,8 @@ joins the names below the credential subject with dots and walks through lists:
 
 - `eq` and `neq` compare the whole text; `isAnyOf`, `isNoneOf` and `in` take several values separated by commas. A claim
   with several values is compared as a set, so use `isAnyOf` for lists.
+- `neq` cannot be saved with the ODRL context `http://www.w3.org/ns/odrl.jsonld`: W3C's file maps it to `odrl:neg`, and
+  EDC rejects that with HTTP 400. Use `isNoneOf`. This holds for every constraint here.
 - On the `ishare` profile, entries of `dataspaces[]` about another data space do not count (except their `dataspaces.id`).
 - When nobody presents the claim a permission is not given and a prohibition applies.
 - Which claims exist: `GET /v5beta/dataspace/claims` ([dataspace-trust](../../../shared-extensions/dataspace-trust/README.md)),

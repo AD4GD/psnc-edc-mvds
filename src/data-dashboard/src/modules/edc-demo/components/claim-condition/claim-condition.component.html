@@ -1,0 +1,48 @@
+<mat-progress-bar *ngIf="!credentials && !loadError" color="accent" mode="indeterminate"></mat-progress-bar>
+<div *ngIf="loadError" class="condition-warning" role="alert">Could not load the trusted credentials. Close the dialog and try again.</div>
+<div *ngIf="credentials?.length === 0" class="condition-warning">This connector trusts nobody for a named credential type. Its admin sets that in Settings.</div>
+
+<ng-container *ngIf="credentials?.length">
+  <mat-form-field class="form-field form-field-half">
+    <mat-label>Credential</mat-label>
+    <mat-select [(ngModel)]="credential" (selectionChange)="onCredentialChange()">
+      <mat-option *ngFor="let option of credentials" [value]="option">{{ option.type }}</mat-option>
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field class="form-field form-field-half">
+    <mat-label>Claim</mat-label>
+    <input matInput [(ngModel)]="path" (ngModelChange)="onClaimChange()" [disabled]="!credential" [matAutocomplete]="claimOptions" spellcheck="false">
+    <mat-autocomplete #claimOptions="matAutocomplete" panelWidth="420px">
+      <mat-option *ngFor="let option of matchingClaims" [value]="option.path" [title]="option.description ?? ''">{{ option.path }}</mat-option>
+    </mat-autocomplete>
+    <mat-hint *ngIf="claim?.description" class="claim-description">{{ claim?.description }}</mat-hint>
+  </mat-form-field>
+  <mat-form-field class="form-field form-field-half">
+    <mat-label>Condition</mat-label>
+    <mat-select [(ngModel)]="operator" (selectionChange)="onOperatorChange()">
+      <mat-option *ngFor="let option of operators" [value]="option.id">{{ option.name }}</mat-option>
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field *ngIf="!claim?.values?.length" class="form-field form-field-half">
+    <mat-label>{{ severalValues ? 'Values' : 'Value' }}</mat-label>
+    <input matInput [(ngModel)]="text" (ngModelChange)="emit()" spellcheck="false">
+    <mat-hint>{{ severalValues ? 'Separate several with commas. ' : '' }}Compared exactly, with upper and lower case.</mat-hint>
+  </mat-form-field>
+  <mat-form-field *ngIf="claim?.values?.length && severalValues" class="form-field form-field-half">
+    <mat-label>Values</mat-label>
+    <mat-select multiple [(ngModel)]="selected" (selectionChange)="emit()">
+      <mat-option *ngFor="let value of claim?.values" [value]="value">{{ value }}</mat-option>
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field *ngIf="claim?.values?.length && !severalValues" class="form-field form-field-half">
+    <mat-label>Value</mat-label>
+    <mat-select [ngModel]="selected[0]" (ngModelChange)="selected = [$event]; emit()">
+      <mat-option *ngFor="let value of claim?.values" [value]="value">{{ value }}</mat-option>
+    </mat-select>
+  </mat-form-field>
+
+  <div role="status">
+    <div *ngFor="let warning of warnings" class="condition-warning"><mat-icon>warning_amber</mat-icon> <span>{{ warning }}</span></div>
+  </div>
+</ng-container>

@@ -3,7 +3,7 @@ import { PolicyDefinitionInput } from "../../../management-api-client/model";
 import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
 import { JsonLdObject, Policy } from '@think-it-labs/edc-connector-client';
 import { PolicyPresetType } from '../../models/policy-preset-type';
-import { CUSTOM_PRESET, DPV_PURPOSES } from 'src/modules/app/policy-presets';
+import { CLAIM_PRESET, CUSTOM_PRESET, DPV_PURPOSES } from 'src/modules/app/policy-presets';
 import { OBLIGATION_RULE, PERMISSION_RULE, PROHIBITION_RULE } from 'src/modules/app/policy-rule-types';
 import { PolicyPresetsService, DateTimeService, CatalogBrowserService } from '../../services';
 import { participantPermission, participantsOfPermission } from '../../models/participant-restriction';
@@ -207,6 +207,12 @@ export class NewPolicyDialogComponent implements OnInit {
 
   removeItem(index: number) {
     this.addedRulesList.splice(index, 1);
+  }
+
+  /** A claim rule can be added once it is complete. */
+  get canAddItem(): boolean {
+    const item = this.currentRuleItem;
+    return !!item?.presetTypeId && (item.presetTypeId !== CLAIM_PRESET.id || 'constraint' in item.odrlJson);
   }
 
   onJsonLdUpdated(updatedJson: any) {
