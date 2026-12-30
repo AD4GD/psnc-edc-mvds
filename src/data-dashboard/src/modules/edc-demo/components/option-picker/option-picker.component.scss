@@ -1,0 +1,13 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.operator {
+  flex: 0 0 150px;
+}
+
+.picker {
+  flex: 1 1 320px;
+}

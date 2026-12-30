@@ -55,6 +55,7 @@ import { MetadataDisplayComponent } from './components/common/metadata-display/m
 import { AccessDeniedBannerComponent } from './components/common/access-denied-banner/access-denied-banner.component';
 import { OfferDetailsComponent } from './components/offer-details/offer-details.component';
 import { SettingsComponent } from './components/settings/settings.component';
+import { OptionPickerComponent } from './components/option-picker/option-picker.component';
 import { ClaimConditionComponent } from './components/claim-condition/claim-condition.component';
 import { DataspaceSettingsComponent } from './components/settings/dataspace-settings.component';
 import { FederatedCatalogSettingsComponent } from './components/settings/federated-catalog-settings.component';
@@ -131,6 +132,7 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
     FederatedCatalogSettingsComponent,
     DataspaceSettingsComponent,
     ClaimConditionComponent,
+    OptionPickerComponent,
   ],
   exports: [
     CatalogBrowserComponent,

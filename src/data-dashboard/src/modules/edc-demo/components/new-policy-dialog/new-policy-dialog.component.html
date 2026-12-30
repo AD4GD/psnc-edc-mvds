@@ -29,126 +29,84 @@
     <mat-hint>The participants this policy applies to. Leave empty for all participants.</mat-hint>
   </mat-form-field>
 
-  <div>
-    <div>
-      <h3>Policy Rules List</h3>
-      <div class="policy-rules-section">
-        <div *ngIf="addedRulesList.length == 0">
-          No rules were added
-        </div>
-        <div>
-          <div *ngFor="let rule of addedRulesList; let i = index" [ngClass]="{'item-rule': !rule.isShowOdrl, 'item-rule-selected' : rule.isShowOdrl }">
-            <div class="item-row">
-              <mat-chip class="type-badge" color="getTypeColor(rule.type)" selected>
-                {{ rule.policyRuleTypeId }}
-              </mat-chip>
-              <div class="item-actions">
-                <button mat-stroked-button color="accent" (click)="toggleIsShowOdrl(rule)">
-                  <div *ngIf="!rule.isShowOdrl">
-                    Display ODRL
-                  </div>
-                  <div *ngIf="rule.isShowOdrl">
-                    Hide ODRL
-                  </div>
-                </button>
-                <button mat-stroked-button color="warn" (click)="removeItem(i)">Remove</button>
-              </div>
-            </div>
-            <div class="rule-odrl" *ngIf="rule.isShowOdrl">
-              <jsonld-code-display [content]="rule.odrlJson" [isCopyButton]="true" [isEditable]="false" />
-            </div>
-          </div>
-        </div>
-      </div>
-      <button *ngIf="currentRuleItem == null" mat-stroked-button color="primary" (click)="createItem()">
-        <mat-icon>add</mat-icon> Add Policy Rule
-      </button>
-    </div>
-    
-    <div *ngIf="currentRuleItem != null" class="item-form">
-      <h4>Add Policy Rule</h4>
-      <mat-form-field class="form-field form-field-half" id="form-field-rule-preset">
-        <mat-label>Policy Rule Type</mat-label>
-        <mat-select [(ngModel)]="currentRuleItem.policyRuleTypeId" (selectionChange)="onPolicyRuleTypeIdChange($event.value)">
-          <mat-option *ngFor="let type of policyRuleTypes" [value]="type.id">
-            {{type.name}}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field class="form-field form-field-half" id="form-field-rule-preset">
-        <mat-label>Preset Type</mat-label>
-        <mat-select [(ngModel)]="currentRuleItem.presetTypeId" (selectionChange)="onPresetTypeChange($event.value)">
-          <mat-option *ngFor="let type of availablePresetTypes" [value]="type.id">
-            {{type.name}}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
+  <h3>Conditions</h3>
+  <p class="note">A participant must meet all of them. Leave a field empty to ask for nothing.</p>
 
-      <mat-form-field *ngIf="currentRuleItem.presetTypeId === 'location'" class="form-field form-field-stretch" id="form-field-rule-location">
-          <mat-label>Allowed Location (EU, PL, ...)</mat-label>
-          <input [(ngModel)]="currentRuleItem.allowedLocation" matInput />
-          <mat-hint>ISO 3166-1 alpha-2 code or EU, in upper case.</mat-hint>
-      </mat-form-field>
+  <edc-demo-option-picker label="Location" [options]="locations" [(selected)]="conditions.locations"
+    [(operator)]="conditions.locationOperator" [hint]="locationHint">
+  </edc-demo-option-picker>
 
-      <mat-form-field *ngIf="currentRuleItem.presetTypeId === 'purpose'" class="form-field form-field-stretch" id="form-field-rule-purpose">
-        <mat-label>Allowed Purpose (W3C DPV)</mat-label>
-        <input [(ngModel)]="currentRuleItem.allowedPurpose" matInput list="dpv-purposes" placeholder="https://w3id.org/dpv#ScientificResearch" />
-        <datalist id="dpv-purposes">
-          <option *ngFor="let purpose of dpvPurposes" [value]="purpose"></option>
-        </datalist>
-        <mat-hint>Compared literally with the purpose in the participant's DataProcessorCredential.</mat-hint>
-      </mat-form-field>
+  <edc-demo-option-picker label="Purpose" [options]="purposes" [(selected)]="conditions.purposes"
+    [(operator)]="conditions.purposeOperator" [hint]="purposeHint">
+  </edc-demo-option-picker>
 
-      <mat-form-field *ngIf="currentRuleItem.presetTypeId === 'credential'" class="form-field form-field-stretch" id="form-field-rule-credential">
-        <mat-label>Credential type (FrameworkComplianceCredential, ...)</mat-label>
-        <input [(ngModel)]="currentRuleItem.credentialType" matInput />
-        <mat-hint>Use it in a contract policy. As an access policy it hides the offer unless connectors request this type by default.</mat-hint>
-      </mat-form-field>
+  <ng-container *ngIf="ishare">
+    <edc-demo-option-picker label="Role in the data space" [options]="roles" [(selected)]="conditions.roles"
+      hint="Any of the chosen ones will do.">
+    </edc-demo-option-picker>
+    <mat-checkbox color="accent" class="adherence" [(ngModel)]="conditions.legalAdherence">Only participants bound by the iSHARE legal agreement</mat-checkbox>
+  </ng-container>
 
-      <mat-form-field *ngIf="currentRuleItem.presetTypeId === 'role'" class="form-field form-field-stretch" id="form-field-rule-role">
-        <mat-label>iSHARE roles (ServiceProvider, ServiceConsumer, ...)</mat-label>
-        <input [(ngModel)]="currentRuleItem.allowedRoles" matInput />
-      </mat-form-field>
-
-      <div *ngIf="currentRuleItem.presetTypeId === 'timeinterval'">
-        <mat-form-field class="form-field form-field-half" id="form-field-rule-fromdate">
-          <mat-label>From Date</mat-label>
-          <button class="time-now-button" type="button" (click)="setNowFromDate()" mat-button matSuffix mat-stroked-button aria-label="search">Set to Now</button>
-          <input [(ngModel)]="currentRuleItem.fromDateString" matInput type="datetime-local" placeholder="start date">
-        </mat-form-field>
-        <mat-form-field class="form-field form-field-half" id="form-field-rule-todate">
-          <mat-label>To Date</mat-label>
-          <button class="time-now-button" type="button" (click)="setNowToDate()" mat-button matSuffix mat-stroked-button aria-label="search">Set to Now</button>
-          <input [(ngModel)]="currentRuleItem.toDateString" matInput type="datetime-local" placeholder="to date">
-        </mat-form-field>
-     </div>
-
-      <edc-demo-claim-condition *ngIf="currentRuleItem.presetTypeId === 'claim'" (ruleChange)="onJsonLdUpdated($event ?? {})"></edc-demo-claim-condition>
-
-      <jsonld-code-display *ngIf="currentRuleItem.presetTypeId == 'custom'" [content]="currentRuleItem.odrlJson" [isCopyButton]="false" [isEditable]="true"
-      (contentChange)="onJsonLdUpdated($event)" />
-      <div class="rule-edit-actions-group">
-        <button class="add-item-button" color="accent" (click)="addItem()" 
-        mat-stroked-button [disabled]="!canAddItem">
-          Add Item
-        </button>
-        <button class="add-item-button" color="warn" (click)="cancelItem()" 
-        mat-stroked-button>
-          Cancel
-        </button>
-      </div>
-    </div>
+  <div class="period">
+    <mat-form-field color="accent">
+      <mat-label>Available from</mat-label>
+      <input [(ngModel)]="conditions.from" matInput type="datetime-local">
+    </mat-form-field>
+    <mat-form-field color="accent">
+      <mat-label>Available until</mat-label>
+      <input [(ngModel)]="conditions.until" matInput type="datetime-local">
+    </mat-form-field>
   </div>
+  <div role="alert"><p *ngIf="periodError" class="period-error">The end must be later than the start.</p></div>
+
+  <mat-expansion-panel class="advanced" [expanded]="visibleRules.length > 0">
+    <mat-expansion-panel-header>
+      <mat-panel-title>Advanced{{ visibleRules.length ? ' (' + visibleRules.length + ')' : '' }}</mat-panel-title>
+    </mat-expansion-panel-header>
+
+    <div *ngFor="let rule of visibleRules" class="other-rule">
+      <div class="item-row">
+        <span><strong>{{ rule.typeId }}</strong> {{ rule.text }}</span>
+        <div class="item-actions">
+          <button mat-stroked-button color="accent" (click)="rule.shown = !rule.shown">{{ rule.shown ? 'Hide' : 'Show' }} ODRL</button>
+          <button mat-stroked-button color="warn" (click)="removeRule(rule)">Remove</button>
+        </div>
+      </div>
+      <jsonld-code-display *ngIf="rule.shown" [content]="rule.odrl" [isCopyButton]="true" [isEditable]="false" />
+    </div>
+
+    <div *ngIf="!adding" class="item-actions">
+      <button mat-stroked-button color="primary" (click)="startRule('claim')"><mat-icon>add</mat-icon> Other data from credentials</button>
+      <button mat-stroked-button color="primary" (click)="startRule('odrl')"><mat-icon>add</mat-icon> ODRL rule</button>
+    </div>
+
+    <div *ngIf="adding">
+      <edc-demo-claim-condition *ngIf="adding === 'claim'" (ruleChange)="newRule = $event"></edc-demo-claim-condition>
+      <ng-container *ngIf="adding === 'odrl'">
+        <mat-form-field color="accent">
+          <mat-label>Rule type</mat-label>
+          <mat-select [(ngModel)]="newRuleType">
+            <mat-option *ngFor="let type of ruleTypes" [value]="type.id">{{ type.name }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <jsonld-code-display [content]="emptyRule" [isCopyButton]="false" [isEditable]="true" (contentChange)="newRule = $event" />
+      </ng-container>
+      <div class="item-actions">
+        <button color="accent" (click)="addRule()" mat-stroked-button [disabled]="!newRule">Add rule</button>
+        <button color="warn" (click)="adding = undefined" mat-stroked-button>Cancel</button>
+      </div>
+    </div>
+  </mat-expansion-panel>
 
 </mat-dialog-content>
 
 <mat-dialog-actions>
-  <button (click)="onSave()" *ngIf="editMode" color="accent" mat-stroked-button >
+  <button (click)="onSave()" *ngIf="editMode" color="accent" mat-stroked-button [disabled]="periodError">
     <mat-icon>save</mat-icon>
     Save
   </button>
 
-  <button (click)="onSave()" *ngIf="!editMode" color="accent" mat-stroked-button>
+  <button (click)="onSave()" *ngIf="!editMode" color="accent" mat-stroked-button [disabled]="periodError">
     <mat-icon>add_circle_outline</mat-icon>
     Create
   </button>
