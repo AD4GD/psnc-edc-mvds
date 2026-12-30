@@ -54,11 +54,11 @@ class ClaimVocabulary {
     List<CredentialClaims> credentials() {
         var issuers = new TreeMap<String, Set<String>>();
         var schemaUrls = new LinkedHashMap<String, String>();
-        Stream.concat(trust.runtime().stream(), Stream.of(trust.configuration())).flatMap(description -> description.trustedIssuers().stream()).forEach(issuer -> {
-            issuer.supportedTypes().stream().filter(type -> !type.equals(WILDCARD))
-                    .forEach(type -> issuers.computeIfAbsent(type, t -> new LinkedHashSet<>()).add(issuer.id()));
-            issuer.schemaUrls().forEach(schemaUrls::putIfAbsent);
-        });
+        trust.trustedIssuers().forEach(issuer -> issuer.supportedTypes().stream().filter(type -> !type.equals(WILDCARD))
+                .forEach(type -> issuers.computeIfAbsent(type, t -> new LinkedHashSet<>()).add(issuer.id())));
+        // the signed list names no schemas
+        Stream.concat(trust.runtime().stream(), Stream.of(trust.configuration())).flatMap(description -> description.trustedIssuers().stream())
+                .forEach(issuer -> issuer.schemaUrls().forEach(schemaUrls::putIfAbsent));
         return issuers.entrySet().stream().map(entry -> describe(entry.getKey(), List.copyOf(entry.getValue()), schemaUrls.get(entry.getKey()))).toList();
     }
 

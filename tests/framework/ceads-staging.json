@@ -1,0 +1,43 @@
+{
+  "hub_url": "https://data-space-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl",
+  "issuer_did": "did:web:data-space-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl",
+  "governing_authority_did": "did:web:data-space-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl:governance",
+  "portal_login": {
+    "url": "https://data-space-keycloak-ceads-staging-data-space.apps.bst2.paas.psnc.pl/realms/dataspace/protocol/openid-connect/token",
+    "client_id": "data-space-cli"
+  },
+  "accounts": {
+    "steering": { "access_token": "${STEERING_TOKEN}", "username": "${STEERING_USERNAME}", "password": "${STEERING_PASSWORD}" },
+    "admission": { "access_token": "${ADMISSION_TOKEN}", "username": "${ADMISSION_USERNAME}", "password": "${ADMISSION_PASSWORD}" },
+    "issuer": { "access_token": "${ISSUER_TOKEN}", "username": "${ISSUER_USERNAME}", "password": "${ISSUER_PASSWORD}" },
+    "provider": { "access_token": "${PROVIDER_TOKEN}", "username": "${PROVIDER_USERNAME}", "password": "${PROVIDER_PASSWORD}" },
+    "consumer": { "access_token": "${CONSUMER_TOKEN}", "username": "${CONSUMER_USERNAME}", "password": "${CONSUMER_PASSWORD}" }
+  },
+  "participants": {
+    "provider": {
+      "did": "did:web:ceads-public-identity-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl:${PROVIDER_TENANT}",
+      "participant_context_id": "${PROVIDER_TENANT}",
+      "management_url": "https://ceads-public-connector-ceads-staging-data-space.apps.bst2.paas.psnc.pl/api/management",
+      "dsp_url": "https://ceads-public-connector-ceads-staging-data-space.apps.bst2.paas.psnc.pl/api/dsp/${PROVIDER_TENANT}",
+      "token": {
+        "url": "https://data-space-keycloak-ceads-staging-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/token",
+        "client_id": "data-space-users",
+        "username": "${PROVIDER_TENANT}",
+        "password": "${PROVIDER_CONNECTOR_PASSWORD}"
+      }
+    },
+    "consumer": {
+      "did": "did:web:ceads-public-identity-hub-ceads-staging-data-space.apps.bst2.paas.psnc.pl:${CONSUMER_TENANT}",
+      "participant_context_id": "${CONSUMER_TENANT}",
+      "management_url": "https://ceads-public-connector-ceads-staging-data-space.apps.bst2.paas.psnc.pl/api/management",
+      "dsp_url": "https://ceads-public-connector-ceads-staging-data-space.apps.bst2.paas.psnc.pl/api/dsp/${CONSUMER_TENANT}",
+      "token": {
+        "url": "https://data-space-keycloak-ceads-staging-data-space.apps.bst2.paas.psnc.pl/realms/Organizations/protocol/openid-connect/token",
+        "client_id": "data-space-users",
+        "username": "${CONSUMER_TENANT}",
+        "password": "${CONSUMER_CONNECTOR_PASSWORD}"
+      }
+    }
+  },
+  "timeouts": { "catalog_seconds": 180, "negotiation_seconds": 120, "transfer_seconds": 120, "status_seconds": 1200, "running_transfer_seconds": 3000 }
+}

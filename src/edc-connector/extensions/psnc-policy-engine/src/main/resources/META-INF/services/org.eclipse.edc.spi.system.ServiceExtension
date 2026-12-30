@@ -1,2 +1,3 @@
 com.psnc.connector.policy.PolicyAssignerExtension
 com.psnc.connector.policy.FederatedCatalogListingExtension
+com.psnc.connector.policy.transfer.RunningTransferExtension

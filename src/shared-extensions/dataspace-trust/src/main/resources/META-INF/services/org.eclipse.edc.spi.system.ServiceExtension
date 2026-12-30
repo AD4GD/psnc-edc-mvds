@@ -1,2 +1,4 @@
 pl.psnc.edc.dataspace.DataspaceTrustExtension
 pl.psnc.edc.dataspace.DefaultDataspaceDescriptionStoreExtension
+pl.psnc.edc.dataspace.TrustedIssuerListExtension
+pl.psnc.edc.dataspace.VerifiedCredentialsExtension

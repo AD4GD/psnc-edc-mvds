@@ -16,23 +16,18 @@ import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_ISHARE_CREDE
  */
 public enum CredentialProfile {
 
-    DSH(MEMBERSHIP_DSH_CREDENTIAL_TYPE, true, true, false),
+    DSH(MEMBERSHIP_DSH_CREDENTIAL_TYPE, false),
     // iSHARE does not issue DataspaceParticipantCredential yet (contract, question 1); TrustedParticipantCredential
     // carries the same membership. Switch the constant when the issuer provides it.
-    // purpose and location come from the hub's DataProcessorCredential, which iSHARE has no claim for (decision D21).
-    ISHARE(MEMBERSHIP_ISHARE_CREDENTIAL_TYPE, true, false, true);
+    ISHARE(MEMBERSHIP_ISHARE_CREDENTIAL_TYPE, true);
 
     public static final String SETTING = "psnc.policy.credential.profile";
 
     private final String membershipCredentialType;
-    private final boolean purposeAndLocation;
-    private final boolean dataAccessLevel;
     private final boolean roleAndLegalAdherence;
 
-    CredentialProfile(String membershipCredentialType, boolean purposeAndLocation, boolean dataAccessLevel, boolean roleAndLegalAdherence) {
+    CredentialProfile(String membershipCredentialType, boolean roleAndLegalAdherence) {
         this.membershipCredentialType = membershipCredentialType;
-        this.purposeAndLocation = purposeAndLocation;
-        this.dataAccessLevel = dataAccessLevel;
         this.roleAndLegalAdherence = roleAndLegalAdherence;
     }
 
@@ -54,12 +49,9 @@ public enum CredentialProfile {
         return membershipCredentialType;
     }
 
-    public boolean supportsPurposeAndLocation() {
-        return purposeAndLocation;
-    }
-
-    public boolean supportsDataAccessLevel() {
-        return dataAccessLevel;
+    /** The credentials of the Trust Framework (PTF 10.1), which iSHARE does not issue. */
+    public boolean supportsFrameworkCredentials() {
+        return this == DSH;
     }
 
     public boolean supportsRoleAndLegalAdherence() {

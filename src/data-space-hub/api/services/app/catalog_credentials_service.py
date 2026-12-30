@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from api.core.dataspace_credentials import ISHARE_MEMBERSHIP_CREDENTIAL, DataspaceCredential
 from api.core.settings import FederatedCatalogSettings as FCS
 from api.core.settings import VerifiableCredentialsSettings as VCS_SETTINGS
-from api.models.dto.requests import DataProcessorClaimsRequest, DeleteCredentialRequest, OrderCredentialsRequest, OrderStatusRequest
+from api.models.dto.requests import DeleteCredentialRequest, OrderCredentialsRequest, OrderStatusRequest
 from api.services.app.connector_credentials_service import ConnectorCredentialsService
 from api.services.app.dataspace_service import dataspace_service
 from api.services.app.fc_credential_service import fc_credential_service
@@ -28,8 +28,7 @@ class CatalogCredentialsService(ConnectorCredentialsService):
 
     async def catalog_order(self, credential_types: list[str]) -> list[dict]:
         await fc_credential_service.ensure_participant_context()
-        claims = DataProcessorClaimsRequest(region=FCS.credential_region, purpose=FCS.credential_purpose)
-        return await self.order(_catalog(), None, OrderCredentialsRequest(credential_types=credential_types, claims=claims, **_access()))
+        return await self.order(_catalog(), None, OrderCredentialsRequest(credential_types=credential_types, **_access()))
 
     async def catalog_order_status(self, requested: OrderStatusRequest) -> list[dict]:
         return await self.order_status(_catalog(), requested.model_copy(update=_access()))
@@ -44,7 +43,7 @@ class CatalogCredentialsService(ConnectorCredentialsService):
         role = described.get(ISHARE_MEMBERSHIP_CREDENTIAL)
         return {**({role.type: role} if role else {}), **own}
 
-    async def _issue_from_hub(self, credential_type, connector, participant, declared, url, key) -> None:
+    async def _issue_from_hub(self, credential_type, connector, participant, url, key) -> None:
         # not recorded in issued_credentials, which needs a participant
         vc = await fc_credential_service.generate([credential_type])
         await vc_saver_service.push_to_identity_hub(json.dumps(vc[0][0]), connector.participant_context_id, url, key)

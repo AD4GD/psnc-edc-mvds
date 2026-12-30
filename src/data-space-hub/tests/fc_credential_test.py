@@ -9,7 +9,6 @@ from api.core.settings import FederatedCatalogSettings as FCS
 from api.models.dto.requests import GenerateVcRequest, IssueVcRequest
 from api.services.app.fc_credential_service import fc_credential_service
 from api.services.app.vc_generator_service import (
-    DATAPROCESSOR_CREDENTIAL,
     FEDERATED_CATALOG_CREDENTIAL,
     FEDERATED_CATALOG_CREDENTIAL_TYPES,
     MEMBERSHIP_CREDENTIAL,
@@ -61,8 +60,8 @@ async def test_it_is_typed_only_as_the_catalog_credential(vault):
 
 
 @pytest.mark.asyncio
-async def test_a_catalog_holding_the_participant_credentials_gets_it(vault):
-    holding = [held(MEMBERSHIP_CREDENTIAL), held(DATAPROCESSOR_CREDENTIAL)]
+async def test_a_catalog_holding_a_membership_gets_it(vault):
+    holding = [held(MEMBERSHIP_CREDENTIAL)]
     with patch.object(fc_credential_service, "list_credentials", AsyncMock(return_value=holding)), \
             patch.object(vc_saver_service, "push_to_identity_hub", AsyncMock()) as push:
         result = await fc_credential_service.ensure_credentials()
@@ -76,8 +75,7 @@ async def test_a_catalog_holding_the_participant_credentials_gets_it(vault):
 
 @pytest.mark.asyncio
 async def test_a_catalog_holding_it_gets_nothing_new(vault):
-    holding = [held(MEMBERSHIP_CREDENTIAL), held(DATAPROCESSOR_CREDENTIAL),
-               held(FEDERATED_CATALOG_CREDENTIAL)]
+    holding = [held(MEMBERSHIP_CREDENTIAL), held(FEDERATED_CATALOG_CREDENTIAL)]
     with patch.object(fc_credential_service, "list_credentials", AsyncMock(return_value=holding)), \
             patch.object(vc_saver_service, "push_to_identity_hub", AsyncMock()) as push:
         result = await fc_credential_service.ensure_credentials()

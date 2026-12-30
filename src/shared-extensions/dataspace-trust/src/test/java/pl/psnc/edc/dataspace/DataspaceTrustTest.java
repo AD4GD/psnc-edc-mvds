@@ -41,9 +41,9 @@ class DataspaceTrustTest {
     @Test
     void addsRuntimeIssuersToTheConfiguredOnes_andRemovesOnlyThem() {
         trust.register(HUB, "MembershipCredential");
-        trust.update(description(null, null, new TrustedIssuer(HUB.id(), List.of("DataProcessorCredential")), new TrustedIssuer(ISHARE.id(), List.of("PartyIdCredential"))));
+        trust.update(description(null, null, new TrustedIssuer(HUB.id(), List.of("SoilCredential")), new TrustedIssuer(ISHARE.id(), List.of("PartyIdCredential"))));
 
-        assertThat(trust.getSupportedTypes(HUB)).containsExactlyInAnyOrder("MembershipCredential", "DataProcessorCredential");
+        assertThat(trust.getSupportedTypes(HUB)).containsExactlyInAnyOrder("MembershipCredential", "SoilCredential");
         assertThat(trust.getSupportedTypes(ISHARE)).containsExactly("PartyIdCredential");
 
         trust.reset();

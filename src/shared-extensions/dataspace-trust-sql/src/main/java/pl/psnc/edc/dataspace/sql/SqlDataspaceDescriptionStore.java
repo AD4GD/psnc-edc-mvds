@@ -26,10 +26,24 @@ class SqlDataspaceDescriptionStore implements DataspaceDescriptionStore {
 
     @Override
     public Optional<String> load() {
+        return single("SELECT description FROM psnc_dataspace_description");
+    }
+
+    @Override
+    public Optional<String> loadIssuerList() {
+        return single("SELECT issuer_list FROM psnc_trusted_issuer_list");
+    }
+
+    @Override
+    public void saveIssuerList(String issuerList) {
+        execute("INSERT INTO psnc_trusted_issuer_list (issuer_list) VALUES (?::json) " +
+                "ON CONFLICT (single_row) DO UPDATE SET issuer_list = EXCLUDED.issuer_list", issuerList);
+    }
+
+    private Optional<String> single(String sql) {
         return transactionContext.execute(() -> {
             try (var connection = connection()) {
-                return Optional.ofNullable(queryExecutor.single(connection, false, row -> row.getString(1),
-                        "SELECT description FROM psnc_dataspace_description"));
+                return Optional.ofNullable(queryExecutor.single(connection, false, row -> row.getString(1), sql));
             } catch (SQLException e) {
                 throw new EdcPersistenceException(e);
             }

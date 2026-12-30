@@ -2,12 +2,11 @@ from typing import Any, Dict, List, Literal, Optional
 
 import re
 
-from api.core.dataspace_credentials import PURPOSES, REGIONS
 from pydantic import AnyHttpUrl, BaseModel, EmailStr, Field, field_validator, model_validator
 
-CredentialType = Literal["MembershipCredential", "DataProcessorCredential"]
+CredentialType = Literal["MembershipCredential"]
 # FederatedCatalogCredential is issued to the Federated Catalog only, so participant requests use CredentialType
-IssuableCredentialType = Literal["MembershipCredential", "DataProcessorCredential", "FederatedCatalogCredential"]
+IssuableCredentialType = Literal["MembershipCredential", "FederatedCatalogCredential"]
 
 
 class LocationRequest(BaseModel):
@@ -151,27 +150,6 @@ class FcTargetDeleteRequest(BaseModel):
         return v
 
 
-class DataProcessorClaimsRequest(BaseModel):
-    """User-declared claims embedded in the DataProcessorCredential (unverified for now)."""
-    region: str = Field(..., description="Where the connector and its storage run: ISO 3166-1 alpha-2 code or EU")
-    purpose: str = Field(..., description="Purpose of data processing: W3C DPV IRI, e.g. https://w3id.org/dpv#ScientificResearch")
-
-    # Policies compare these literally, so a value outside the vocabulary would never match.
-    @field_validator("region")
-    @classmethod
-    def _known_region(cls, v: str) -> str:
-        if v not in REGIONS:
-            raise ValueError("region must be an ISO 3166-1 alpha-2 code or EU, in upper case")
-        return v
-
-    @field_validator("purpose")
-    @classmethod
-    def _known_purpose(cls, v: str) -> str:
-        if v not in PURPOSES:
-            raise ValueError(f"purpose must be one of {', '.join(PURPOSES)}")
-        return v
-
-
 class IssueVcRequest(BaseModel):
     """Issue VCs for one of the participant's registered connectors."""
     connector_id: str = Field(..., description="ID of the registered connector to issue VCs for")
@@ -179,15 +157,6 @@ class IssueVcRequest(BaseModel):
         default_factory=lambda: ["MembershipCredential"],
         description="Credential types to issue (at least one required)",
     )
-    claims: Optional[DataProcessorClaimsRequest] = Field(
-        None, description="Required when DataProcessorCredential is requested"
-    )
-
-    @model_validator(mode="after")
-    def _claims_required_for_dataprocessor(self):
-        if "DataProcessorCredential" in self.credential_types and self.claims is None:
-            raise ValueError("claims (region, purpose) are required when requesting a DataProcessorCredential")
-        return self
 
 
 class PushVcRequest(BaseModel):
@@ -216,13 +185,6 @@ class DeleteCredentialRequest(IdentityHubAccessRequest):
 class OrderCredentialsRequest(IdentityHubAccessRequest):
     """Order credentials of this data space for a connector: the hub issues its own, the Identity Hub requests the others from their issuers."""
     credential_types: List[str] = Field(..., min_length=1)
-    claims: Optional[DataProcessorClaimsRequest] = Field(None, description="Required when DataProcessorCredential is ordered")
-
-    @model_validator(mode="after")
-    def _claims_required_for_dataprocessor(self):
-        if "DataProcessorCredential" in self.credential_types and self.claims is None:
-            raise ValueError("claims (region, purpose) are required when ordering a DataProcessorCredential")
-        return self
 
 
 class OrderCatalogCredentialsRequest(BaseModel):

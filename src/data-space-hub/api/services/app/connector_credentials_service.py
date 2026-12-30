@@ -12,14 +12,14 @@ from urllib.parse import quote, unquote, urlparse
 from uuid import uuid4
 
 import httpx
-from api.core.dataspace_credentials import DATAPROCESSOR_CREDENTIAL, ISSUER_FORMAT, MEMBERSHIP_CREDENTIAL, DataspaceCredential
+from api.core.dataspace_credentials import ISSUER_FORMAT, MEMBERSHIP_CREDENTIAL, DataspaceCredential
 from api.core.logging_config import setup_logging
 from api.core.settings import VerifiableCredentialsSettings as VCS_SETTINGS
 from api.core.settings import VirtualConnectorSettings as VCS
 from api.models.dto.requests import DeleteCredentialRequest, IdentityHubAccessRequest
 from api.services.app.dataspace_service import dataspace_service
 from api.services.app.status_list_service import bit_is_set, decode_list, status_list_service, status_list_url
-from api.services.app.vc_generator_service import build_dataprocessor_claims, build_membership_claims
+from api.services.app.vc_generator_service import build_membership_claims
 from api.services.app.vc_saver_service import vc_saver_service
 from fastapi import HTTPException
 
@@ -205,7 +205,7 @@ class ConnectorCredentialsService:
         for credential_type in dict.fromkeys(requested.credential_types):
             try:
                 if managed[credential_type].issued_by_hub:
-                    await self._issue_from_hub(credential_type, connector, participant, requested.claims, url, key)
+                    await self._issue_from_hub(credential_type, connector, participant, url, key)
                     await self._remove_replaced(connector, by_type(entries, managed).get(credential_type, []), url, key)
                     results.append({"type": credential_type, "outcome": "issued"})
                 else:
@@ -217,8 +217,8 @@ class ConnectorCredentialsService:
         return results
 
     async def _remove_replaced(self, connector, previous: list[dict], url: str, key: str) -> None:
-        """Policies read the claims of every credential the holder presents, so an old region or purpose left next to the
-        new one fails an `eq` constraint. Removed from the Identity Hub only, not revoked."""
+        """Policies read the claims of every credential the holder presents, so an old country left next to the new
+        one fails an `eq` constraint. Removed from the Identity Hub only, not revoked."""
         for entry in previous:
             issuer = _credential(entry).get("issuer")
             if (issuer.get("id") if isinstance(issuer, dict) else issuer) != VCS_SETTINGS.vc_issuer_did:
@@ -229,11 +229,8 @@ class ConnectorCredentialsService:
                 logger.warning(f"Replaced credential {entry['id']} stays in the Identity Hub of {connector.did}: {exc.detail}")
 
     @staticmethod
-    async def _issue_from_hub(credential_type, connector, participant, declared, url, key) -> None:
-        claims = {
-            MEMBERSHIP_CREDENTIAL: lambda: build_membership_claims(participant),
-            DATAPROCESSOR_CREDENTIAL: lambda: build_dataprocessor_claims(declared.region, declared.purpose),
-        }[credential_type]()
+    async def _issue_from_hub(credential_type, connector, participant, url, key) -> None:
+        claims = {MEMBERSHIP_CREDENTIAL: build_membership_claims}[credential_type](participant)
         records = await vc_saver_service.generate_and_store(
             connector, [credential_type], {credential_type: claims}, participant_id=str(participant.id))
         await vc_saver_service.push_to_identity_hub(records[0]["credential_metadata"]["raw_vc"], connector.participant_context_id, url, key)

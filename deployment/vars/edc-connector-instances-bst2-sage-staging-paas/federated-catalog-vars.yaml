@@ -49,7 +49,7 @@ federatedcatalog_configmap__05_defaults:
 
   # issuers always trusted, each for these types; an admin adds others at runtime (dataspace-trust)
   EDC_IAM_TRUSTEDISSUER_HUB_ID: "did:web:{{ data_space_hub_address | regex_replace('^https?://', '') }}"
-  EDC_IAM_TRUSTEDISSUER_HUB_SUPPORTEDTYPES: "{{ ['FederatedCatalogCredential', 'DataProcessorCredential'] | to_json }}"
+  EDC_IAM_TRUSTEDISSUER_HUB_SUPPORTEDTYPES: "{{ ['FederatedCatalogCredential'] | to_json }}"
   EDC_IAM_TRUSTEDISSUER_ISHARE_ID: did:web:vc-issuer.gdds.eu
   EDC_IAM_TRUSTEDISSUER_ISHARE_SUPPORTEDTYPES: "{{ ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential'] | to_json }}"
 
@@ -59,11 +59,6 @@ federatedcatalog_configmap__05_defaults:
   EDC_IAM_DCP_SCOPES_MEMBERSHIP_ID: membership
   EDC_IAM_DCP_SCOPES_MEMBERSHIP_TYPE: default
   EDC_IAM_DCP_SCOPES_MEMBERSHIP_VALUE: org.eclipse.dspace.dcp.vc.type:TrustedParticipantCredential:read
-  # purpose and location come from the hub's DataProcessorCredential. Deploy this scope only once every
-  # SAGE participant holds one: a participant without it fails every negotiation (contract, section 11 Z3).
-  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
-  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
-  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
   # No FederatedCatalogCredential scope: providers recognise the catalog by its role, and a default scope here makes the catalog demand that credential from every consumer.
 
   # iSHARE

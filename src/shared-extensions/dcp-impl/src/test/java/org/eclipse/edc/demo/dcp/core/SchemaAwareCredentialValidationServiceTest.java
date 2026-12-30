@@ -20,11 +20,12 @@ import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiablePresentation;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiablePresentationContainer;
 import org.eclipse.edc.iam.verifiablecredentials.spi.validation.PresentationVerifier;
-import org.eclipse.edc.iam.verifiablecredentials.spi.validation.TrustedIssuerRegistry;
 import org.eclipse.edc.spi.result.Result;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import pl.psnc.edc.dataspace.DataspaceTrust;
+import pl.psnc.edc.dataspace.VerifiedCredentials;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -36,7 +37,10 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SchemaAwareCredentialValidationServiceTest {
@@ -48,21 +52,41 @@ class SchemaAwareCredentialValidationServiceTest {
     private static final String ISHARE_SCHEMA = "https://schemas.ishare.eu/v3/trusted-participant/schema.json";
 
     private final PresentationVerifier verifier = mock();
-    private final TrustedIssuerRegistry trustedIssuers = mock();
+    private final DataspaceTrust trustedIssuers = mock();
     private final RevocationServiceRegistry revocations = mock();
+    private final VerifiedCredentials verified = mock();
     private SchemaAwareCredentialValidationService service;
 
     @BeforeEach
     void setUp() {
         when(verifier.verifyPresentation(any(), any())).thenReturn(Result.success());
         when(trustedIssuers.getSupportedTypes(any())).thenReturn(Set.of(TYPE));
+        when(trustedIssuers.check(any())).thenReturn(Result.success());
         when(revocations.checkValidity(any())).thenReturn(Result.success());
-        service = new SchemaAwareCredentialValidationService(verifier, trustedIssuers, revocations, Clock.systemUTC(), new ObjectMapper());
+        service = new SchemaAwareCredentialValidationService(verifier, trustedIssuers, revocations, verified, Clock.systemUTC(), new ObjectMapper());
     }
 
     @Test
     void acceptsAnIShareCredentialWhoseSchemaDescribesTheWholeCredential() {
         assertThat(service.validate(List.of(presentationOf(credential(ISHARE_SCHEMA))), "aud").succeeded()).isTrue();
+    }
+
+    @Test
+    void recordsOnlyCredentialsThatPassedEveryCheck() {
+        var credential = credential(ISHARE_SCHEMA);
+        service.validate(List.of(presentationOf(credential)), "aud");
+        verify(verified).record("aud", HOLDER, List.of(credential));
+
+        when(revocations.checkValidity(any())).thenReturn(Result.failure("revoked"));
+        service.validate(List.of(presentationOf(credential(ISHARE_SCHEMA))), "other");
+        verify(verified, never()).record(eq("other"), any(), any());
+    }
+
+    @Test
+    void rejectsWhatTheSignedListRulesOut() {
+        when(trustedIssuers.check(any())).thenReturn(Result.failure("blocked"));
+
+        assertThat(service.validate(List.of(presentationOf(credential(ISHARE_SCHEMA))), "aud").getFailureDetail()).contains("blocked");
     }
 
     @Test

@@ -561,6 +561,9 @@ that issuer is trusted only for `PartyIdCredential`, `FrameworkComplianceCredent
 The `default` profile leaves placeholders to replace; for SAGE and CEADS they are set, see
 [profiles/](../profiles/).
 
+`trusted_issuer_list_url` is set where the data space publishes a signed trusted issuer list, which is then the only source of
+trusted issuers. The connector stops accepting credentials if it cannot refresh the list for 24 hours.
+
 Most important fields in `vars/shared_vars.yaml`:
 
 - `k8s_namespace`: namespace for services.
@@ -782,7 +785,7 @@ Use Data Space Portal to register yourself as a participant to a dataspace. It c
 4. [If you deployed a connector] Request your Verifiable Credentials: Connectors page, 'Credentials' next to your connector
     - Give the Identity Hub URL and its super-user key, click 'Check credentials', then 'Request'. The portal stores the credentials straight in your Identity Hub; the key is never saved
     - Or, without giving the key, click 'Get curl commands instead', copy each command, replace API_KEY and run it yourself
-    - Request the membership credential and the `DataProcessorCredential`: the others refuse your connector until it holds both. With the `sage` profile the membership credential is `TrustedParticipantCredential`; it comes from iSHARE and needs your DID in the Participant Registry first, see [Credentials](../profiles/sage/README.md#credentials)
+    - Request the membership credential: the others refuse your connector until it holds one. With the `sage` profile the membership credential is `TrustedParticipantCredential`; it comes from iSHARE and needs your DID in the Participant Registry first, see [Credentials](../profiles/sage/README.md#credentials)
     - The screen also shows when they expire. Request them again before that
 
     With the `sage` profile, also set the `capability_url` of your party in the Participant

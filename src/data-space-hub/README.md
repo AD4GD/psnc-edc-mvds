@@ -94,8 +94,6 @@ credentials screen shows and what can be ordered.
 - A credential of another issuer is ordered from it by the connector's Identity Hub, `schemaUrl` being its id in the
   issuer's metadata. A new type the hub issues itself also needs its claims in `connector_credentials_service.py`.
 
-`region` is an ISO 3166-1 alpha-2 code or `EU`, `purpose` a W3C DPV IRI. Policies compare them literally. Credentials
-issued earlier with `eu` or `research` keep those values, also when renewed, until the holder requests a new one.
 A new hub credential replaces the hub's older ones of that type in the Identity Hub (removed there, not revoked): policies
 read the claims of every credential presented, so an old value next to the new one would fail an `eq` constraint.
 
@@ -120,9 +118,11 @@ default), so a revocation takes effect within that time.
 
 Every `VC_RENEWAL_INTERVAL_HOURS` (24) the hub re-issues its credentials that expire within
 `VC_RENEW_BEFORE_DAYS` (30) for the holders whose Identity Hub it manages: the Federated Catalog and the
-virtual connector's tenants (`VIRTUAL_CONNECTOR_CREDENTIAL_TYPES`, default all hub types; `[]` on SAGE, where
-the iSHARE issuer covers membership). A renewed tenant `DataProcessorCredential` keeps the region/purpose the
-user declared. External connectors request new credentials themselves; the portal shows each expiry date.
+virtual connector's tenants (`VIRTUAL_CONNECTOR_CREDENTIAL_TYPES`, default `MembershipCredential`). An iSHARE
+data space sets that list to `[]`, because the iSHARE issuer issues the tenants' membership. External connectors
+request new credentials themselves; the portal shows each expiry date.
+
+Once an issuer is appointed, this renewal skips the MembershipCredential, which API v2 then issues and renews.
 
 ## Virtual connector key naming
 Two different identifiers, do not merge them (`api/services/clients/virtual_connector_service.py`):

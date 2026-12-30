@@ -25,11 +25,9 @@ from api.core.logging_config import setup_logging
 from api.core.settings import FederatedCatalogSettings as FCS
 from api.models.dto.requests import GenerateVcRequest
 from api.services.app.vc_generator_service import (
-    DATAPROCESSOR_CREDENTIAL,
     FEDERATED_CATALOG_CREDENTIAL,
     FEDERATED_CATALOG_CREDENTIAL_TYPES,
     MEMBERSHIP_CREDENTIAL,
-    build_dataprocessor_claims,
     build_membership_claims,
     vc_generator_service,
 )
@@ -176,9 +174,6 @@ class FederatedCatalogCredentialService:
             if membership_type in credential_types:
                 claims[membership_type] = build_membership_claims(
                     participant_context_id=FCS.participant_context_id)
-        if DATAPROCESSOR_CREDENTIAL in credential_types:
-            claims[DATAPROCESSOR_CREDENTIAL] = build_dataprocessor_claims(
-                FCS.credential_region, FCS.credential_purpose)
         return claims
 
     def _present_types(self, credentials) -> Set[str]:

@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
-from api.core.dataspace_credentials import DATAPROCESSOR_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL, MEMBERSHIP_CREDENTIAL
+from api.core.dataspace_credentials import FEDERATED_CATALOG_CREDENTIAL, MEMBERSHIP_CREDENTIAL
 from api.core.logging_config import setup_logging
 from api.core.settings import KeyVaultSettings, VerifiableCredentialsSettings
 from api.models.dto.local import PublicKeyType
@@ -9,7 +9,6 @@ from api.models.dto.requests import GenerateVcRequest
 from api.services.app.status_list_service import status_entry, status_list_service
 from api.services.clients import async_postgres_service, vault_service
 from api.templates.credentials import (
-    dataprocessor_context_template,
     jsonld_vc_template,
     jsonld_vc_credential_template,
     membership_context_template,
@@ -20,14 +19,13 @@ from api.templates.template_filler import render_json_template_string
 logger = setup_logging()
 
 # what participants can obtain; FEDERATED_CATALOG_CREDENTIAL is issued to the Federated Catalog only
-SUPPORTED_CREDENTIAL_TYPES = [MEMBERSHIP_CREDENTIAL, DATAPROCESSOR_CREDENTIAL]
+DEFAULT_CREDENTIAL_TYPES = [MEMBERSHIP_CREDENTIAL]
 # Default set for the catalog. A dataspace can narrow it (iSHARE keeps only the catalog credential).
-FEDERATED_CATALOG_CREDENTIAL_TYPES = [*SUPPORTED_CREDENTIAL_TYPES, FEDERATED_CATALOG_CREDENTIAL]
+FEDERATED_CATALOG_CREDENTIAL_TYPES = [*DEFAULT_CREDENTIAL_TYPES, FEDERATED_CATALOG_CREDENTIAL]
 
 # JSON-LD term mappings per credential type - must cover the claims the builders below emit.
 CONTEXTS_BY_TYPE = {
     MEMBERSHIP_CREDENTIAL: membership_context_template,
-    DATAPROCESSOR_CREDENTIAL: dataprocessor_context_template,
     FEDERATED_CATALOG_CREDENTIAL: membership_context_template,
 }
 
@@ -67,16 +65,6 @@ def build_membership_claims(participant=None, participant_context_id: str | None
     if participant.location and participant.location.country:
         claims["country"] = participant.location.country
     return claims
-
-
-def build_dataprocessor_claims(region: str, purpose: str) -> dict:
-    """DataProcessor claims are declared by the user at issue time (unverified for now)."""
-    return {
-        "region": region,
-        "purpose": purpose,
-        "contractVersion": VerifiableCredentialsSettings.contract_version,
-        "level": "processing",
-    }
 
 
 class VcGeneratorService:
@@ -140,7 +128,7 @@ class VcGeneratorService:
 
         return token
 
-    async def create_vc_set(self, req: GenerateVcRequest, allowed_types=SUPPORTED_CREDENTIAL_TYPES) -> list[tuple[dict, str]]:
+    async def create_vc_set(self, req: GenerateVcRequest, allowed_types=DEFAULT_CREDENTIAL_TYPES) -> list[tuple[dict, str]]:
 
         public_key: PublicKeyType = vault_service.get_public_key(self.key_name)
         now = datetime.now(timezone.utc).replace(microsecond=0)

@@ -61,6 +61,7 @@ edc-sql-lease = { module = "org.eclipse.edc:sql-lease", version.ref = "edc" }
 edc-sql-pool = { module = "org.eclipse.edc:sql-pool-apache-commons", version.ref = "edc" }
 edc-sql-transactionlocal = { module = "org.eclipse.edc:transaction-local", version.ref = "edc" }
 edc-sql-dataplane-instancestore = { module = "org.eclipse.edc:data-plane-instance-store-sql", version.ref = "edc" }
+edc-sql-dataflow = { module = "org.eclipse.edc:data-plane-store-sql", version.ref = "edc" }
 edc-sql-accesstokendata = { module = "org.eclipse.edc:accesstokendata-store-sql", version.ref = "edc" }
 edc-sql-jtivalidation = { module = "org.eclipse.edc:jti-validation-store-sql", version.ref = "edc" }
 edc-sql-bootstrapper = { module = "org.eclipse.edc:sql-bootstrapper", version.ref = "edc" }
@@ -153,6 +154,7 @@ edc-data-plane-signaling-api = { module = "org.eclipse.edc:data-plane-signaling-
 edc-data-plane-signaling-client = { module = "org.eclipse.edc:data-plane-signaling-client", version.ref = "edc" }
 edc-data-plane-core = { module = "org.eclipse.edc:data-plane-core", version.ref = "edc" }
 edc-data-plane-iam = { module = "org.eclipse.edc:data-plane-iam", version.ref = "edc" }
+edc-control-plane-api = { module = "org.eclipse.edc:control-plane-api", version.ref = "edc" }
 edc-control-plane-api-client = { module = "org.eclipse.edc:control-plane-api-client", version.ref = "edc" }
 edc-control-plane-api-configuration = { module = "org.eclipse.edc:control-api-configuration", version.ref = "edc" }
 edc-data-plane-util = { module = "org.eclipse.edc:data-plane-util", version.ref = "edc" }
@@ -262,7 +264,9 @@ edc-sql-control-plane = [
 edc-sql-data-plane = [
     "edc-sql-dataplane-instancestore",
     # EDR tokens carry no exp: they stay valid while their AccessTokenData does, so keep it across restarts
-    "edc-sql-accesstokendata"
+    "edc-sql-accesstokendata",
+    # without its data flow a transfer cannot be terminated after a restart
+    "edc-sql-dataflow"
 ]
 dcp = [
     "edc-crypto-verifiablecredentials",

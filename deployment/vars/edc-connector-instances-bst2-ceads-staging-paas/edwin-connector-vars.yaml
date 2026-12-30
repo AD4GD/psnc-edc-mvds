@@ -43,18 +43,18 @@
   JAVA_TOOL_OPTIONS: >-
     -Dedc.vault.hashicorp.token.scheduled-renew-enabled=true -Dedc.vault.hashicorp.token.renew-buffer=86400
 
-  # issuers always trusted, each for these types; an admin adds others at runtime (dataspace-trust)
+  # trusted until the first signed list is loaded (dataspace-trust)
   EDC_IAM_TRUSTEDISSUER_HUB_ID: "did:web:{{ data_space_hub_address | regex_replace('^https?://', '') }}"
-  EDC_IAM_TRUSTEDISSUER_HUB_SUPPORTEDTYPES: "{{ ['MembershipCredential', 'DataProcessorCredential', 'FederatedCatalogCredential'] | to_json }}"
-  EDC_IAM_TRUSTEDISSUER_HUB_PROPERTIES: "{{ {'schemaUrls': {'MembershipCredential': data_space_hub_address ~ '/api/v1/schemas/MembershipCredential', 'DataProcessorCredential': data_space_hub_address ~ '/api/v1/schemas/DataProcessorCredential'}} | to_json }}"
+  EDC_IAM_TRUSTEDISSUER_HUB_SUPPORTEDTYPES: "{{ ['MembershipCredential', 'FederatedCatalogCredential', 'AccessAuthorizationCredential'] | to_json }}"
+  EDC_IAM_TRUSTEDISSUER_HUB_PROPERTIES: "{{ {'schemaUrls': {'MembershipCredential': data_space_hub_address ~ '/api/v1/schemas/MembershipCredential'}} | to_json }}"
+  PSNC_TRUSTED_ISSUER_LIST_URL: "{{ data_space_hub_address }}/api/v2/trusted-issuers/credential"
+  PSNC_TRUSTED_ISSUER_LIST_SIGNER: "did:web:{{ data_space_hub_address | regex_replace('^https?://', '') }}:governance"
+
+  # how often running transfers are checked against the consumer's current credentials (psnc-policy-engine)
+  EDC_POLICY_MONITOR_PERIOD: PT15M
 
   # Base credential types requested on every DSP call. They are configuration, not code:
   # the iSHARE dataspace asks vc-issuer for its membership type, DSH dataspaces for MembershipCredential.
   EDC_IAM_DCP_SCOPES_MEMBERSHIP_ID: membership
   EDC_IAM_DCP_SCOPES_MEMBERSHIP_TYPE: default
   EDC_IAM_DCP_SCOPES_MEMBERSHIP_VALUE: org.eclipse.dspace.dcp.vc.type:MembershipCredential:read
-  # Required: the verifier requests DataProcessorCredential alongside the membership type,
-  # and a token that does not authorize it is refused with 403 by the holder.
-  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
-  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
-  EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read

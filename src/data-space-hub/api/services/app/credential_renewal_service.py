@@ -2,15 +2,12 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Iterable, Optional
 
-from api.core.dataspace_credentials import DEFAULT_PURPOSE, DEFAULT_REGION
 from api.core.logging_config import setup_logging
 from api.core.settings import VerifiableCredentialsSettings as VCS_SETTINGS
 from api.core.settings import VirtualConnectorSettings as VCS
 from api.services.app.vc_generator_service import (
-    DATAPROCESSOR_CREDENTIAL,
     MEMBERSHIP_CREDENTIAL,
-    SUPPORTED_CREDENTIAL_TYPES,
-    build_dataprocessor_claims,
+    DEFAULT_CREDENTIAL_TYPES,
     build_membership_claims,
 )
 from api.services.clients import async_postgres_service
@@ -22,7 +19,7 @@ ISSUED_STATES = (500, "ISSUED")
 
 def virtual_connector_credential_types() -> list[str]:
     """Types the hub issues to managed (virtual) tenants; empty where another issuer covers them (SAGE)."""
-    return list(SUPPORTED_CREDENTIAL_TYPES if VCS.credential_types is None else VCS.credential_types)
+    return list(DEFAULT_CREDENTIAL_TYPES if VCS.credential_types is None else VCS.credential_types)
 
 
 def _credential(entry: dict) -> dict:
@@ -75,6 +72,8 @@ class CredentialRenewalService:
 
         types = virtual_connector_credential_types()
         renewed, failed = {}, {}
+        if MEMBERSHIP_CREDENTIAL in types and await vc_saver_service.memberships_moved_to_v2():
+            types.remove(MEMBERSHIP_CREDENTIAL)
         if not types:
             return {"renewed": renewed, "failed": failed}
         now = datetime.now(timezone.utc)
@@ -87,8 +86,6 @@ class CredentialRenewalService:
                     continue
                 participant = await async_postgres_service.get_participant(connector.participant_id)
                 claims = {MEMBERSHIP_CREDENTIAL: build_membership_claims(participant)}
-                if DATAPROCESSOR_CREDENTIAL in due:
-                    claims[DATAPROCESSOR_CREDENTIAL] = await self._last_dataprocessor_claims(connector)
                 records = await vc_saver_service.generate_and_store(
                     connector, due, claims, participant_id=str(connector.participant_id))
                 for record in records:
@@ -103,17 +100,6 @@ class CredentialRenewalService:
                 failed[connector.participant_context_id] = str(exc)
                 logger.error(f"Credential renewal failed for virtual connector {connector.participant_context_id}: {exc}")
         return {"renewed": renewed, "failed": failed}
-
-    @staticmethod
-    async def _last_dataprocessor_claims(connector) -> dict:
-        """The user declared region/purpose when the credential was first issued; keep them."""
-        records = await async_postgres_service.list_issued_credentials(participant_id=str(connector.participant_id))
-        for record in sorted(records, key=lambda r: r.issued_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True):
-            metadata = record.credential_metadata or {}
-            claims = metadata.get("claims") or {}
-            if record.credential_type == DATAPROCESSOR_CREDENTIAL and claims.get("region") and claims.get("purpose"):
-                return build_dataprocessor_claims(claims["region"], claims["purpose"])
-        return build_dataprocessor_claims(DEFAULT_REGION, DEFAULT_PURPOSE)
 
     async def run_once(self) -> None:
         from api.services.app.fc_credential_service import fc_credential_service

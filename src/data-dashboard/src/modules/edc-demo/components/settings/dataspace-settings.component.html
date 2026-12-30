@@ -17,6 +17,24 @@
       {{ view.runtime?.sourceUrl }} did not answer when last checked ({{ view.source?.checkedAt | date:'medium' }}).
     </div>
 
+    <ng-container *ngIf="view.issuerList as list">
+      <h4>Trusted issuer list of the data space</h4>
+      <div class="note">
+        Version {{ list.version }}, published {{ list.publishedAt | date:'medium' }}, last checked {{ list.checkedAt | date:'medium' }}.
+        Only the issuers of this list count, not those of the sections below.
+      </div>
+      <div *ngFor="let issuer of list.issuers" class="issuer">
+        <code>{{ issuer.did }}</code>
+        <span class="note">{{ issuer.credentialTypes.join(', ') }}, until {{ issuer.validUntil | date:'mediumDate' }}</span>
+      </div>
+      <div *ngIf="list.issuers.length === 0" class="empty">No issuers.</div>
+      <div *ngFor="let did of list.blockList" class="issuer"><code>{{ did }}</code> <span class="note">blocked</span></div>
+    </ng-container>
+    <div *ngIf="view.issuerListProblem" class="source-note" role="status">
+      <mat-icon>sync_problem</mat-icon>
+      <span>The trusted issuer list of the data space could not be refreshed: {{ view.issuerListProblem }}.</span>
+    </div>
+
     <h4>From the connector configuration</h4>
     <div *ngFor="let issuer of view.configuration.trustedIssuers" class="issuer">
       <code>{{ issuer.id }}</code>
@@ -44,7 +62,7 @@
       </mat-form-field>
       <mat-form-field class="field-wide">
         <mat-label>Credential types</mat-label>
-        <input matInput [(ngModel)]="issuer.types" required placeholder="MembershipCredential, DataProcessorCredential" spellcheck="false">
+        <input matInput [(ngModel)]="issuer.types" required placeholder="MembershipCredential, FederatedCatalogCredential" spellcheck="false">
       </mat-form-field>
       <button mat-icon-button color="warn" (click)="removeIssuer(i)" matTooltip="Remove" [attr.aria-label]="'Remove ' + (issuer.id || 'issuer')">
         <mat-icon>delete</mat-icon>

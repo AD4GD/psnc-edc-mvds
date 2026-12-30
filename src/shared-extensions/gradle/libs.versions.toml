@@ -22,6 +22,7 @@ edc-auth-tokenbased = { module = "org.eclipse.edc:auth-tokenbased", version.ref 
 edc-auth-configuration = { module = "org.eclipse.edc:auth-configuration", version.ref = "edc" }
 edc-keys-spi = { module = "org.eclipse.edc:keys-spi", version.ref = "edc" }
 edc-keys-lib = { module = "org.eclipse.edc:keys-lib", version.ref = "edc" }
+edc-token-lib = { module = "org.eclipse.edc:token-lib", version.ref = "edc" }
 edc-token-spi = { module = "org.eclipse.edc:token-spi", version.ref = "edc" }
 
 # dcp-impl
@@ -57,6 +58,7 @@ edc-fc-spi-crawler = { module = "org.eclipse.edc:crawler-spi", version.ref = "ed
 
 # ishare-dataspace-guard
 edc-spi-contract = { module = "org.eclipse.edc:contract-spi", version.ref = "edc" }
+edc-spi-transfer = { module = "org.eclipse.edc:transfer-spi", version.ref = "edc" }
 edc-spi-policy-engine = { module = "org.eclipse.edc:policy-engine-spi", version.ref = "edc" }
 edc-spi-participant = { module = "org.eclipse.edc:participant-spi", version.ref = "edc" }
 edc-spi-participant-context-config = { module = "org.eclipse.edc:participant-context-config-spi", version.ref = "edc" }

@@ -178,7 +178,7 @@ def test_push_sends_the_selected_distribution(settings, participants, offers, ag
     address = offers["hidden"]["counter_party_address"]
     for distribution in ("first", "urn:part:second"):
         key = f"{prefix}/push/{distribution}"
-        consumer.push(address, agreements["hidden"], f"{sink_url}/{key}", distribution)
+        transfer_id = consumer.push(address, agreements["hidden"], f"{sink_url}/{key}", distribution)
 
         def received():
             r = requests.get(f"{public_url}/{key}", timeout=10)
@@ -186,6 +186,8 @@ def test_push_sends_the_selected_distribution(settings, participants, offers, ag
 
         body = poll(f"PUSH of {distribution} to the sink", received, settings["timeouts"]["transfer_seconds"])
         assert body["extra_path"] == f"{prefix}/hidden/{distribution}"
+        poll(f"PUSH of {distribution} to complete", lambda: consumer.transfer_state(transfer_id) == "COMPLETED",
+             settings["timeouts"]["transfer_seconds"])
 
 
 def test_push_without_a_choice_fails_when_the_base_url_is_hidden(settings, participants, offers, agreements, prefix):

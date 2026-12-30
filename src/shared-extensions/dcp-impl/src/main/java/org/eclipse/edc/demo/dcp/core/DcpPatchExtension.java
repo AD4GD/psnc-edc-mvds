@@ -28,6 +28,7 @@ import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.transform.transformer.edc.to.JsonValueToGenericTypeTransformer;
 
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 
@@ -71,9 +72,9 @@ public class DcpPatchExtension implements ServiceExtension {
         }
 
         // register scope extractors
-        scopeExtractorRegistry.registerScopeExtractor(new DataAccessCredentialScopeExtractor());
-        scopeExtractorRegistry.registerScopeExtractor(new IShareCredentialScopeExtractor());
-        scopeExtractorRegistry.registerScopeExtractor(new ClaimCredentialScopeExtractor());
+        Stream.of(new IShareCredentialScopeExtractor(), new ClaimCredentialScopeExtractor(), new FrameworkCredentialScopeExtractor())
+                .map(ConsumerCredentialScopeExtractor::new)
+                .forEach(scopeExtractorRegistry::registerScopeExtractor);
 
 
         typeTransformerRegistry.register(new JsonValueToGenericTypeTransformer(typeManager, JSON_LD));

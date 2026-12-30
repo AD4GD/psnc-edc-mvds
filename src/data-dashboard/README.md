@@ -23,7 +23,7 @@ The data dashboard project is a SPA based on the Angular frontend framework.
 - Fixed bugs
 - Minor UI changes
 - Updated `think-it-labs/edc-connector-client` library version
-- Policies: conditions as form fields (location, purpose, time, on iSHARE role and legal adherence), other rules under Advanced
+- Policies: conditions as form fields (time, on iSHARE role and legal adherence), other rules under Advanced
 - Added static headers (data transfer)
 - Added query parameters (data transfer)
 - Added more information on entities (baseUrl, etc.)

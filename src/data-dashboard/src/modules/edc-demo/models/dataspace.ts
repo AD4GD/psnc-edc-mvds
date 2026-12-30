@@ -19,6 +19,20 @@ export interface DataspaceView {
   runtime: DataspaceDescription | null;
   /** How the imported description compares with its source; null until compared. */
   source: { state: 'SAME' | 'CHANGED' | 'UNREACHABLE', checkedAt: string } | null;
+  /** The governing authority's signed list; once loaded, only its issuers count. */
+  issuerList?: SignedIssuerList | null;
+  /** Why the last refresh of the signed list failed. */
+  issuerListProblem?: string | null;
+}
+
+export interface SignedIssuerList {
+  signer: string;
+  dataspaceId: string;
+  version: number;
+  publishedAt: string;
+  checkedAt: string;
+  issuers: { did: string, credentialTypes: string[], validUntil: string, dataSpace?: string }[];
+  blockList: string[];
 }
 
 export interface DataspaceDraft {

@@ -4,14 +4,11 @@ from uuid import uuid4
 
 import httpx
 from api.core.database import AsyncSessionLocal
-from api.core.dataspace_credentials import DEFAULT_PURPOSE, DEFAULT_REGION
 from api.core.logging_config import setup_logging
 from api.models.dto.requests import GenerateVcRequest
 from api.services.app.vc_generator_service import (
-    DATAPROCESSOR_CREDENTIAL,
     MEMBERSHIP_CREDENTIAL,
-    SUPPORTED_CREDENTIAL_TYPES,
-    build_dataprocessor_claims,
+    DEFAULT_CREDENTIAL_TYPES,
     build_membership_claims,
     vc_generator_service,
 )
@@ -133,15 +130,14 @@ class VcSaverService:
         if r.status_code not in (204, 409):
           raise HTTPException(status_code=502, detail={"store_credential_error": f"Identity Hub responded {r.status_code}: {r.text}"})
 
-    async def issue_and_store_vcs(self, ctx, participant_id: str | None = None, credential_types=SUPPORTED_CREDENTIAL_TYPES):
+    async def issue_and_store_vcs(self, ctx, participant_id: str | None = None, credential_types=DEFAULT_CREDENTIAL_TYPES):
       """Bootstrap flow (kept for the API-key protected /issue endpoint and
-      init-identity-hub): generate both credential types with default claims and,
+      init-identity-hub): generate the credentials with default claims and,
       if an IH API key is provided in ctx, push them to the Identity Hub
       immediately."""
       await self.assert_membership_issuable()
       claims_by_type = {
         MEMBERSHIP_CREDENTIAL: build_membership_claims(participant_context_id=ctx.participant_context_id),
-        DATAPROCESSOR_CREDENTIAL: build_dataprocessor_claims(DEFAULT_REGION, DEFAULT_PURPOSE),
       }
       vcs = await vc_generator_service.create_vc_set(GenerateVcRequest(
         connector_did=ctx.connector_did,

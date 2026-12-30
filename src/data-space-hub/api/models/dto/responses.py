@@ -180,7 +180,7 @@ class VCResponse(BaseModel):
     """Response model for VC generating"""
 
     vc: Dict[str, Any] = Field(..., description="Verifiable Credential issued to the user")
-    type: Literal["membership", "dataprocessor"] = Field(..., description="Type of the Verifiable Credential")
+    type: Literal["membership"] = Field(..., description="Type of the Verifiable Credential")
     connector_token: str = Field(..., description="Token that is used by participant to check integration")
 
 

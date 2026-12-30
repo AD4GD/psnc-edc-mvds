@@ -239,6 +239,9 @@ class Participant:
             "protocol": DSP_PROTOCOL, "transferType": "HttpData-PUSH", "dataDestination": destination,
         })["@id"]
 
+    def transfer_state(self, transfer_id: str) -> str:
+        return jsonld_value(jsonld_get(self.call("GET", f"/transferprocesses/{transfer_id}"), "state"))
+
     def provider_transfer(self, consumer_transfer_id: str) -> dict:
         """This provider's side of a transfer, found by the consumer's id (its correlation id)."""
         transfers = self.call("POST", "/transferprocesses/request", {

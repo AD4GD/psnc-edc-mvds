@@ -21,7 +21,7 @@ class IssuedCredentials(Base):
 
     participant_id = Column(UUID(as_uuid=True), ForeignKey("participant.id"), nullable=False)
     participant = relationship("Participant")
-    credential_type = Column(String, nullable=True)  # e.g. MembershipCredential, DataProcessorCredential
+    credential_type = Column(String, nullable=True)  # e.g. MembershipCredential
     credential_id = Column(UUID(as_uuid=True), nullable=False)  # ID inside VC
     credential_hash = Column(String, nullable=False)  # hash of the issued VC
     credential_storage_ref = Column(String, nullable=True)  # reference to where the VC is stored (connector, path inside Vault, ...)

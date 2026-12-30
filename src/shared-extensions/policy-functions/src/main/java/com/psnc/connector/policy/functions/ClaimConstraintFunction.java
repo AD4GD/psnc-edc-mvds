@@ -15,17 +15,16 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-import static com.psnc.connector.policy.functions.CredentialClaimConstraintFunction.SUPPORTED_OPERATORS;
-import static com.psnc.connector.policy.functions.CredentialClaimConstraintFunction.compare;
-
 /**
  * Evaluates any claim of any credential the counter-party presents, named by the leftOperand ({@link ClaimReference}).
- * Compares like {@link CredentialClaimConstraintFunction}; several values go into one comma-separated string for the
- * operators that take a list. When the claim cannot be read a permission is not given and a prohibition applies.
+ * Compares sets: {@code IN} needs all values of the claim among the expected ones, {@code IS_ANY_OF} at least one. Several
+ * expected values go into one comma-separated string for the operators that take a list. When the claim cannot be read a permission is not given and a prohibition applies.
  */
 public class ClaimConstraintFunction<R extends Rule, C extends ParticipantAgentPolicyContext> implements DynamicAtomicConstraintRuleFunction<R, C> {
 
     private static final Set<Operator> SINGLE_VALUE_OPERATORS = Set.of(Operator.EQ, Operator.NEQ);
+    private static final Set<Operator> SUPPORTED_OPERATORS = Set.of(
+            Operator.EQ, Operator.NEQ, Operator.IN, Operator.IS_ANY_OF, Operator.IS_NONE_OF);
 
     private final Supplier<String> dataspaceId;
     private final Monitor monitor;
@@ -94,6 +93,17 @@ public class ClaimConstraintFunction<R extends Rule, C extends ParticipantAgentP
     private boolean undecided(R rule, C context, String problem) {
         context.reportProblem(problem);
         return rule instanceof Prohibition;
+    }
+
+    private static boolean compare(Operator operator, Set<String> claimValues, Set<String> expected) {
+        return switch (operator) {
+            case EQ -> claimValues.equals(expected);
+            case NEQ -> !claimValues.equals(expected);
+            case IN -> expected.containsAll(claimValues);
+            case IS_ANY_OF -> claimValues.stream().anyMatch(expected::contains);
+            case IS_NONE_OF -> claimValues.stream().noneMatch(expected::contains);
+            default -> false;
+        };
     }
 
     private static Set<String> expected(Operator operator, String rightValue) {

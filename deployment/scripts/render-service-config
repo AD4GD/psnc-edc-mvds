@@ -87,13 +87,13 @@ HUB_SCHEMAS="$PUBLIC_SCHEME://${ISSUER_DID#did:web:}/api/v1/schemas"
 CREDENTIAL_PROFILE="${CREDENTIAL_PROFILE:-dsh}"
 CREDENTIAL_DATASPACE_ID="${CREDENTIAL_DATASPACE_ID:-}"
 CREDENTIAL_CATALOG_ROLE="${CREDENTIAL_CATALOG_ROLE:-}"
-HUB_TYPES='"DataProcessorCredential", "FederatedCatalogCredential"'
-HUB_SCHEMA_URLS="\"DataProcessorCredential\": \"$HUB_SCHEMAS/DataProcessorCredential\""
+HUB_TYPES='"FederatedCatalogCredential"'
+HUB_SCHEMA_URLS=""
 case "$CREDENTIAL_PROFILE" in
   dsh)
     MEMBERSHIP_CREDENTIAL=MembershipCredential
-    HUB_TYPES="\"MembershipCredential\", $HUB_TYPES"
-    HUB_SCHEMA_URLS="\"MembershipCredential\": \"$HUB_SCHEMAS/MembershipCredential\", $HUB_SCHEMA_URLS"
+    HUB_TYPES="\"MembershipCredential\", $HUB_TYPES, \"AccessAuthorizationCredential\""
+    HUB_SCHEMA_URLS="\"MembershipCredential\": \"$HUB_SCHEMAS/MembershipCredential\""
     ;;
   ishare)
     : "${ISHARE_VC_ISSUER_DID:?ISHARE_VC_ISSUER_DID is required when CREDENTIAL_PROFILE=ishare}"
@@ -109,6 +109,13 @@ if [[ -n "$ISHARE_VC_ISSUER_DID" ]]; then
 edc.iam.trustedissuer.ishare.id=$ISHARE_VC_ISSUER_DID
 edc.iam.trustedissuer.ishare.supportedtypes=[\"PartyIdCredential\", \"FrameworkComplianceCredential\", \"TrustedParticipantCredential\", \"DataspaceParticipantCredential\"]
 edc.iam.trustedissuer.ishare.properties={\"schemaUrls\": {\"PartyIdCredential\": \"https://schemas.ishare.eu/v3/party-id/schema.json\", \"FrameworkComplianceCredential\": \"https://schemas.ishare.eu/v3/framework-compliance/schema.json\", \"TrustedParticipantCredential\": \"https://schemas.ishare.eu/v3/trusted-participant/schema.json\", \"DataspaceParticipantCredential\": \"https://schemas.ishare.eu/v3/dataspace-participant/schema.json\"}}"
+fi
+# Optional signed list of the governing authority, which replaces the issuers above once it is loaded.
+TRUSTED_ISSUER_LIST_URL="${TRUSTED_ISSUER_LIST_URL:-}"
+if [[ -n "$TRUSTED_ISSUER_LIST_URL" ]]; then
+  TRUSTED_ISSUERS+="
+psnc.trusted.issuer.list.url=$TRUSTED_ISSUER_LIST_URL
+psnc.trusted.issuer.list.signer=${TRUSTED_ISSUER_LIST_SIGNER:-$ISSUER_DID:governance}"
 fi
 export TRUSTED_ISSUERS
 ISHARE_GUARD_ENABLED="${ISHARE_GUARD_ENABLED:-false}"

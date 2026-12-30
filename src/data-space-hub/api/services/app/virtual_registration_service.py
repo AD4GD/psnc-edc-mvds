@@ -8,7 +8,7 @@ admin credentials):
   3. create participant context in the connector (management API)
   4. push the participant context config (incl. the dataspace profile)
   5. create the participant context in the connector's Identity Hub
-  6. issue + push Membership/DataProcessor VCs to that Identity Hub
+  6. issue + push the hub's VCs to that Identity Hub
   7. create a dedicated Keycloak user (in the configured connector realm) carrying
      the participant_context_id attribute; the password is emailed, never stored
   8. optionally register the connector in the Federated Catalog (URL auto-built)

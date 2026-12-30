@@ -3,12 +3,9 @@
 The credentials do not name them in `credentialSchema`: EDC would then validate each one against its schema.
 """
 from api.core.dataspace_credentials import (
-    DATAPROCESSOR_CREDENTIAL,
     FEDERATED_CATALOG_CREDENTIAL,
     HUB_CREDENTIALS,
     MEMBERSHIP_CREDENTIAL,
-    PURPOSES,
-    REGIONS,
     hub_schema_url,
 )
 
@@ -25,12 +22,6 @@ _MEMBERSHIP_CLAIMS = {
 _CLAIMS = {
     MEMBERSHIP_CREDENTIAL: (_MEMBERSHIP_CLAIMS, ["membershipType", "name", "since"]),
     FEDERATED_CATALOG_CREDENTIAL: (_MEMBERSHIP_CLAIMS, ["membershipType", "name", "since"]),
-    DATAPROCESSOR_CREDENTIAL: ({
-        "region": {"type": "string", "enum": REGIONS, "description": "ISO 3166-1 alpha-2 code or EU, declared by the holder"},
-        "purpose": {"type": "string", "enum": PURPOSES, "description": "W3C DPV purpose, declared by the holder"},
-        "contractVersion": {"type": "string"},
-        "level": {"type": "string", "enum": ["processing"]},
-    }, ["region", "purpose", "contractVersion", "level"]),
 }
 assert _CLAIMS.keys() == set(HUB_CREDENTIALS)
 

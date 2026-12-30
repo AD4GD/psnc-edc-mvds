@@ -5,6 +5,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":dataspace-trust"))
     implementation(libs.edc.dcp.core)
     implementation(libs.edc.dcp.lib)
     implementation(libs.edc.dcp.service)
@@ -12,6 +13,8 @@ dependencies {
     implementation(libs.nimbus.jose.jwt)
     implementation(libs.edc.spi.transform)
     implementation(libs.edc.spi.catalog)
+    implementation(libs.edc.spi.contract)       // ContractRequestMessage
+    implementation(libs.edc.spi.transfer)       // TransferRequestMessage
     implementation(libs.edc.spi.identity.did)
     implementation(libs.edc.lib.jws2020)
     implementation(libs.edc.lib.transform)

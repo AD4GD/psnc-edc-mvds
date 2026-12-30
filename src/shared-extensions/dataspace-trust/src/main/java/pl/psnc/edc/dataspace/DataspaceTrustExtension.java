@@ -96,7 +96,7 @@ public class DataspaceTrustExtension implements ServiceExtension {
         return dataspaceTrust();
     }
 
-    private static Set<String> requestedTypes(ServiceExtensionContext context) {
+    static Set<String> requestedTypes(ServiceExtensionContext context) {
         return context.getConfig(DCP_SCOPES).partition()
                 .filter(scope -> "default".equals(scope.getString("type", null)))
                 .map(scope -> scope.getString("value", ""))

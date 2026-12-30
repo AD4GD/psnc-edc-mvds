@@ -27,6 +27,7 @@ dependencies {
     runtimeOnly(libs.edc.transfer.data.plane.signaling)
     runtimeOnly(libs.edc.data.plane.signaling.client)
     runtimeOnly(libs.edc.data.plane.signaling.api)
+    runtimeOnly(libs.edc.control.plane.api) // the data plane reports finished and failed pushes to it
 
     runtimeOnly(libs.edc.edr.store.core)
     runtimeOnly(libs.edc.edr.store.receiver)

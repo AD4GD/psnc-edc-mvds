@@ -25,8 +25,8 @@ at any time - every step checks the current state first:
    [init-identity-hub](../deployment/scripts/init-identity-hub) with
    [config/devstack](../deployment/scripts/config/devstack).
 3. **onboarding** - the participants in [dataspace/devstack.json](dataspace/devstack.json)
-   register in the portal, get approved by the admin and receive their Membership and
-   DataProcessor credentials; PSNC joins the virtual connector. Local only: confirmation links
+   register in the portal, get approved by the admin and receive their Membership
+   credential; PSNC joins the virtual connector. Local only: confirmation links
    are read from Mailpit and the emailed temporary passwords are replaced.
 4. **verify** - [verify-identity-hub](../deployment/scripts/verify-identity-hub).
 
@@ -58,6 +58,8 @@ All of below scripts can take arguments that are compatible with `docker compose
 `./configure-keycloak [dataspace|provider|consumer|virtual]` - only the Keycloak part of `./configure-dataspace`: runs [deployment/scripts/keycloak](../deployment/scripts/keycloak) with the local values in its `local/*.env` files. `dataspace` is the hub's `dataspace` realm with the portal `admin`, `virtual` the virtual connector's realm with its `superuser` provisioner, `provider` / `consumer` their realms with the `psnc` dashboard user and the token claims management API v5 needs. Without arguments it configures all four; safe to re-run.
 
 `./smoke-tests` - runs the end-to-end [smoke tests](../tests/smoke) against the configured devstack; extra arguments go to pytest
+
+`./framework-checks` - checks CEADS staging, or another deployed data space, against the PCSS Trust Framework ([tests/framework](../tests/framework)); extra arguments go to pytest
 
 `./migrate-asset-metadata` - rewrites the assets of one connector (or one tenant of a virtual connector, `--participant`) from the
 nested `metadata` property to the flat DCAT model of [dcat-distributions](../src/edc-connector/extensions/dcat-distributions/README.md),

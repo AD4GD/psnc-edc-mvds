@@ -8,7 +8,7 @@
  *  SPDX-License-Identifier: Apache-2.0
  */
 
-package org.eclipse.edc.demo.dcp.core;
+package pl.psnc.edc.dataspace;
 
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.iam.verifiablecredentials.spi.validation.CredentialValidationRule;
@@ -24,13 +24,13 @@ import static org.eclipse.edc.iam.verifiablecredentials.spi.validation.TrustedIs
  * The issuer is trusted for every type the credential carries. EDC's own rule is satisfied by any one of them, so an
  * issuer could add a type it is not trusted for and satisfy that type's policies.
  */
-class TrustedForEveryType implements CredentialValidationRule {
+public class TrustedForEveryType implements CredentialValidationRule {
 
     private static final String BASE_TYPE = "VerifiableCredential";
 
     private final TrustedIssuerRegistry trustedIssuerRegistry;
 
-    TrustedForEveryType(TrustedIssuerRegistry trustedIssuerRegistry) {
+    public TrustedForEveryType(TrustedIssuerRegistry trustedIssuerRegistry) {
         this.trustedIssuerRegistry = trustedIssuerRegistry;
     }
 

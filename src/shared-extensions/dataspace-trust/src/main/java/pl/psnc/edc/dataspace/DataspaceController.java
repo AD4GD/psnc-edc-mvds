@@ -57,7 +57,7 @@ public class DataspaceController {
     @RequiredScope("management-api:read")
     public DataspaceView get() {
         var runtime = trust.runtime().orElse(null);
-        return new DataspaceView(trust.configuration(), runtime, runtime == null ? null : sourceCheck.outcomeFor(runtime));
+        return new DataspaceView(trust.configuration(), runtime, runtime == null ? null : sourceCheck.outcomeFor(runtime), trust.issuerList(), trust.issuerListProblem());
     }
 
     /** What policies can say about the credentials this runtime trusts. */
@@ -111,7 +111,11 @@ public class DataspaceController {
         return description.orElseThrow(failure -> new InvalidRequestException(failure.getFailureDetail()));
     }
 
-    /** {@code runtime} is null while only the configuration applies, {@code source} until it was compared with its source. */
-    public record DataspaceView(DataspaceDescription configuration, DataspaceDescription runtime, SourceCheck.Outcome source) {
+    /**
+     * {@code runtime} is null while only the configuration applies, {@code source} until it was compared with its source.
+     * {@code issuerList} is null until a signed list was loaded, and from then on replaces the issuers of both.
+     */
+    public record DataspaceView(DataspaceDescription configuration, DataspaceDescription runtime, SourceCheck.Outcome source,
+                                TrustedIssuerList issuerList, String issuerListProblem) {
     }
 }

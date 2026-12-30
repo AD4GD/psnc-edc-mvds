@@ -7,33 +7,13 @@ from api.core.settings import OnboardingSettings, ProjectSettings, VerifiableCre
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 MEMBERSHIP_CREDENTIAL = "MembershipCredential"
-DATAPROCESSOR_CREDENTIAL = "DataProcessorCredential"
 FEDERATED_CATALOG_CREDENTIAL = "FederatedCatalogCredential"
 ISHARE_MEMBERSHIP_CREDENTIAL = "TrustedParticipantCredential"
 
 HUB_FORMAT = "VC1_0_JWT"
 ISSUER_FORMAT = "VC2_0_JOSE"
 
-# ISO 3166-1 alpha-2; EU is its exceptionally reserved code for the European Union.
-REGIONS = ["EU", *(
-    "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ "
-    "CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO "
-    "FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE "
-    "JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO "
-    "MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW "
-    "PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM "
-    "TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split()]
-
-# Purposes of the W3C Data Privacy Vocabulary; it has no purpose for education.
-PURPOSES = [f"https://w3id.org/dpv#{term}" for term in (
-    "ScientificResearch", "AcademicResearch", "CommercialResearch", "NonCommercialResearch", "ResearchAndDevelopment",
-    "CommercialPurpose", "NonCommercialPurpose", "PublicBenefit")]
-
-DEFAULT_REGION = REGIONS[0]
-DEFAULT_PURPOSE = PURPOSES[0]
-
-
-HUB_CREDENTIALS = (MEMBERSHIP_CREDENTIAL, DATAPROCESSOR_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL)
+HUB_CREDENTIALS = (MEMBERSHIP_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL)
 DID = r"^did:[a-z0-9]+:\S+$"
 IRI = r"^[a-z][a-z0-9+.-]*:\S+$"
 
@@ -60,8 +40,6 @@ class DataspaceCredential(BaseModel):
             **self.model_dump(by_alias=True),
             "issued_by": "hub" if self.issued_by_hub else "issuer",
             "format": HUB_FORMAT if self.issued_by_hub else ISSUER_FORMAT,
-            # values the holder declares when requesting it
-            "claims": {"region": REGIONS, "purpose": PURPOSES} if self.type == DATAPROCESSOR_CREDENTIAL else {},
         }
 
 
@@ -128,6 +106,5 @@ def default_description() -> DataspaceDescription:
     ] if OnboardingSettings.ishare else [DataspaceCredential(type=MEMBERSHIP_CREDENTIAL, issuer=hub)]
     return DataspaceDescription(credentials=[
         *membership,
-        DataspaceCredential(type=DATAPROCESSOR_CREDENTIAL, issuer=hub),
         DataspaceCredential(type=FEDERATED_CATALOG_CREDENTIAL, issuer=hub, holder="federated-catalog"),
     ])

@@ -10,4 +10,9 @@ public class DefaultDataspaceDescriptionStoreExtension implements ServiceExtensi
     public DataspaceDescriptionStore dataspaceDescriptionStore() {
         return new InMemoryDataspaceDescriptionStore();
     }
+
+    @Provider(isDefault = true)
+    public VerifiedCredentialStore verifiedCredentialStore() {
+        return new InMemoryVerifiedCredentialStore();
+    }
 }

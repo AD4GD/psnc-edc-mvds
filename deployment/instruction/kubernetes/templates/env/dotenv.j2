@@ -24,6 +24,8 @@ VAULT_ADDRESS={{ (public_scheme ~ '://' ~ keyvault_host) | to_json }}
 
 ISSUER_DID={{ issuer_did | to_json }}
 ISHARE_VC_ISSUER_DID={{ ishare_vc_issuer_did | default("") | to_json }}
+TRUSTED_ISSUER_LIST_URL={{ trusted_issuer_list_url | default("") | to_json }}
+TRUSTED_ISSUER_LIST_SIGNER={{ trusted_issuer_list_signer | default("") | to_json }}
 CREDENTIAL_PROFILE={{ credential_profile | default("dsh") | to_json }}
 CREDENTIAL_DATASPACE_ID={{ credential_dataspace_id | default("") | to_json }}
 CREDENTIAL_CATALOG_ROLE={{ credential_catalog_role | default("") | to_json }}

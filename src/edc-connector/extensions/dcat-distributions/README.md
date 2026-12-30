@@ -106,6 +106,9 @@ in the negotiation or the agreement. It then picks the source in the transfer:
                       "selectedDistribution": "stac-items"}
   ```
 
+  A PUSH transfer becomes `COMPLETED` once the destination has accepted the data, and `TERMINATED` with the reason if it
+  refuses it. A delivery interrupted by a restart of the connector is repeated, so a destination can receive it twice.
+
   Without `selectedDistribution` the provider sends the base URL, or fails the transfer with the list of ids when the
   base URL is not downloadable.
 

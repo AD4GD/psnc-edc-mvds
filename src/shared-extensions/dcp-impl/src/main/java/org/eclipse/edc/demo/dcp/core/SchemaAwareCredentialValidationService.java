@@ -21,8 +21,10 @@ import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiablePresentationContainer;
 import org.eclipse.edc.iam.verifiablecredentials.spi.validation.CredentialValidationRule;
 import org.eclipse.edc.iam.verifiablecredentials.spi.validation.PresentationVerifier;
-import org.eclipse.edc.iam.verifiablecredentials.spi.validation.TrustedIssuerRegistry;
 import org.eclipse.edc.spi.result.Result;
+import pl.psnc.edc.dataspace.DataspaceTrust;
+import pl.psnc.edc.dataspace.TrustedForEveryType;
+import pl.psnc.edc.dataspace.VerifiedCredentials;
 
 import java.time.Clock;
 import java.util.ArrayList;
@@ -36,16 +38,19 @@ import static org.eclipse.edc.spi.result.Result.success;
 public class SchemaAwareCredentialValidationService implements VerifiableCredentialValidationService {
 
     private final PresentationVerifier presentationVerifier;
-    private final TrustedIssuerRegistry trustedIssuerRegistry;
+    private final DataspaceTrust dataspaceTrust;
     private final RevocationServiceRegistry revocationServiceRegistry;
+    private final VerifiedCredentials verifiedCredentials;
     private final Clock clock;
     private final ObjectMapper mapper;
 
-    public SchemaAwareCredentialValidationService(PresentationVerifier presentationVerifier, TrustedIssuerRegistry trustedIssuerRegistry,
-                                                  RevocationServiceRegistry revocationServiceRegistry, Clock clock, ObjectMapper mapper) {
+    public SchemaAwareCredentialValidationService(PresentationVerifier presentationVerifier, DataspaceTrust dataspaceTrust,
+                                                  RevocationServiceRegistry revocationServiceRegistry, VerifiedCredentials verifiedCredentials,
+                                                  Clock clock, ObjectMapper mapper) {
         this.presentationVerifier = presentationVerifier;
-        this.trustedIssuerRegistry = trustedIssuerRegistry;
+        this.dataspaceTrust = dataspaceTrust;
         this.revocationServiceRegistry = revocationServiceRegistry;
+        this.verifiedCredentials = verifiedCredentials;
         this.clock = clock;
         this.mapper = mapper;
     }
@@ -59,7 +64,8 @@ public class SchemaAwareCredentialValidationService implements VerifiableCredent
             var credentials = container.presentation().getCredentials();
             var holder = container.presentation().getHolder();
             return presentationVerifier.verifyPresentation(container, audience)
-                    .compose(verified -> validateCredentials(credentials, holder, additionalRules));
+                    .compose(verified -> validateCredentials(credentials, holder, additionalRules))
+                    .onSuccess(valid -> verifiedCredentials.record(audience, holder, credentials));
         }).reduce(success(), Result::merge);
     }
 
@@ -68,7 +74,8 @@ public class SchemaAwareCredentialValidationService implements VerifiableCredent
                 new IsInValidityPeriod(clock),
                 new HasValidSubjectIds(holder),
                 new IsNotRevoked(revocationServiceRegistry),
-                new TrustedForEveryType(trustedIssuerRegistry),
+                new TrustedForEveryType(dataspaceTrust),
+                dataspaceTrust::check,
                 new SubjectSchemaRule(new HasValidSubjectSchema(mapper))));
         rules.addAll(additionalRules);
 

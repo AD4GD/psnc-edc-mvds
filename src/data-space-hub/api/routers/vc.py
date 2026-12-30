@@ -20,9 +20,7 @@ from api.models.dto.requests import (
     PushVcRequest,
 )
 from api.services.app.vc_generator_service import (
-    DATAPROCESSOR_CREDENTIAL,
     MEMBERSHIP_CREDENTIAL,
-    build_dataprocessor_claims,
     build_membership_claims,
 )
 from api.services.app.connector_credentials_service import connector_credentials_service
@@ -65,8 +63,7 @@ async def issue_vc(body: Annotated[InsertVcRequest, Body()]):
 async def request_vc(body: Annotated[IssueVcRequest, Body()], participant=Depends(get_onboarding_participant)):
     """Issues the requested VC types for the given registered connector and
     records them. MembershipCredential claims come from the participant's
-    profile; DataProcessorCredential claims are declared by the user in the
-    request. Pushing to an Identity Hub and Federated Catalog registration are
+    profile. Pushing to an Identity Hub and Federated Catalog registration are
     separate, explicit actions."""
     connector = await async_postgres_service.get_connector(UUID(body.connector_id))
     if not connector or connector.participant_id != participant.id:
@@ -81,10 +78,6 @@ async def request_vc(body: Annotated[IssueVcRequest, Body()], participant=Depend
     claims_by_type = {}
     if MEMBERSHIP_CREDENTIAL in credential_types:
         claims_by_type[MEMBERSHIP_CREDENTIAL] = build_membership_claims(participant)
-    if DATAPROCESSOR_CREDENTIAL in credential_types:
-        if not body.claims:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Claims are required for DataProcessorCredential")
-        claims_by_type[DATAPROCESSOR_CREDENTIAL] = build_dataprocessor_claims(body.claims.region, body.claims.purpose)
 
     records = await vc_saver_service.generate_and_store(
         connector, credential_types, claims_by_type, participant_id=str(participant.id)

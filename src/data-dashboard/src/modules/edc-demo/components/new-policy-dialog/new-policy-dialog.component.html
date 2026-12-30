@@ -32,14 +32,6 @@
   <h3>Conditions</h3>
   <p class="note">A participant must meet all of them. Leave a field empty to ask for nothing.</p>
 
-  <edc-demo-option-picker label="Location" [options]="locations" [(selected)]="conditions.locations"
-    [(operator)]="conditions.locationOperator" [hint]="locationHint">
-  </edc-demo-option-picker>
-
-  <edc-demo-option-picker label="Purpose" [options]="purposes" [(selected)]="conditions.purposes"
-    [(operator)]="conditions.purposeOperator" [hint]="purposeHint">
-  </edc-demo-option-picker>
-
   <ng-container *ngIf="ishare">
     <edc-demo-option-picker label="Role in the data space" [options]="roles" [(selected)]="conditions.roles"
       hint="Any of the chosen ones will do.">

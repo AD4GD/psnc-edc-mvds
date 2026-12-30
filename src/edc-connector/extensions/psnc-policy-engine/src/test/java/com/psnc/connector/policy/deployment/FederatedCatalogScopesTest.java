@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The catalog must declare the credential types its dataspace's connectors request by default. Where providers
  * cannot recognise it by its role (the dsh profile) it also declares its own type. The same registry feeds
  * {@code DefaultScopeMappingFunction}, so no connector may carry the catalog type. The catalog itself does not demand it
- * from consumers ({@code CatalogTypeOptionalIdentityService}).
+ * from consumers ({@code DefaultCredentialsRequiredIdentityService}).
  */
 class FederatedCatalogScopesTest {
 

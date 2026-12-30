@@ -11,6 +11,8 @@ dependencies {
     implementation(libs.edc.contract.spi)       // ContractNegotiationPolicyContext, TransferProcessPolicyContext
     implementation(libs.edc.spi.catalog)        // CatalogPolicyContext
     implementation(libs.edc.spi.policy.monitor) // PolicyMonitorContext (continuous enforcement of running transfers)
+    implementation(libs.edc.spi.transfer)       // TransferProcessTerminated
+    implementation(libs.edc.data.plane.spi)     // DataPlaneAccessTokenService
     implementation(libs.edc.participant.spi)    // ParticipantAgent, ParticipantAgentPolicyContext
     implementation(libs.edc.policy.spi)         // PolicyDefinitionStore, policy definition events
     implementation(libs.edc.spi.participantcontext) // ParticipantIdentityResolver

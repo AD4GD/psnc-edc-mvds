@@ -59,15 +59,12 @@ edc.federatedcatalog.address=__FEDERATED_CATALOG_DSP_ADDRESS__
 
 # DCP presentation scopes: the base credential types this connector asks for on every call.
 # The membership type follows CREDENTIAL_PROFILE: MembershipCredential (dsh) or TrustedParticipantCredential (ishare).
-# Required: the verifier requests DataProcessorCredential alongside the membership type, and a
-# token that does not authorize it is refused by the holder's CredentialService with 403.
-# The alias must stay a single word: env keys map _ to . , so DATAPROCESSOR is one level.
 edc.iam.dcp.scopes.membership.id=membership
 edc.iam.dcp.scopes.membership.type=default
 edc.iam.dcp.scopes.membership.value=org.eclipse.dspace.dcp.vc.type:__MEMBERSHIP_CREDENTIAL__:read
-edc.iam.dcp.scopes.dataprocessor.id=dataprocessor
-edc.iam.dcp.scopes.dataprocessor.type=default
-edc.iam.dcp.scopes.dataprocessor.value=org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
+
+# how often running transfers are checked against the consumer's current credentials (psnc-policy-engine, Running transfers)
+edc.policy.monitor.period=PT15M
 
 # --- iSHARE integration (participant registry + capabilities + dataspace guard) ---
 # Every connector image bundles the iSHARE extensions. With ishare.auto.init=false and

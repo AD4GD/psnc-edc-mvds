@@ -17,7 +17,7 @@ import requests
 from keycloak import KeycloakAdmin, KeycloakOpenIDConnection
 
 CONFIRM_LINK = re.compile(r"https?://[^\s\"'<>]+/email-confirm\?token=[^\s\"'<>&]+")
-CREDENTIAL_TYPES = ("MembershipCredential", "DataProcessorCredential")
+CREDENTIAL_TYPES = ("MembershipCredential",)
 MAIL_WAIT_SECONDS = 120
 SERVICE_WAIT_SECONDS = 300
 
@@ -196,8 +196,6 @@ class Seeder:
             log(f"{connector['did']} already holds {', '.join(CREDENTIAL_TYPES)}")
             return
         request = {"connector_id": record["id"], "credential_types": missing}
-        if "DataProcessorCredential" in missing:
-            request["claims"] = self.cfg["dataprocessor_claims"]
         issued = self.call("POST", "/verifiable-credentials/request", token, json=request)["credentials"]
         for credential in issued:
             self.call("POST", f"/verifiable-credentials/{credential['id']}/push", token, json={

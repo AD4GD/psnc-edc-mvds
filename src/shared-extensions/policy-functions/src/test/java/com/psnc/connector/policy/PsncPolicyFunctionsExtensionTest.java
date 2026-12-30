@@ -1,6 +1,5 @@
 package com.psnc.connector.policy;
 
-import com.psnc.connector.policy.functions.CredentialClaimConstraintFunction;
 import com.psnc.connector.policy.functions.CredentialTypeConstraintFunction;
 import com.psnc.connector.policy.functions.LegalAdherenceConstraintFunction;
 import com.psnc.connector.policy.functions.ParticipantConstraintFunction;
@@ -52,14 +51,14 @@ class PsncPolicyFunctionsExtensionTest {
     void initialize_registersFunctionsAndBindings(PsncPolicyFunctionsExtension extension, ServiceExtensionContext context) {
         extension.initialize(context);
 
-        // (2 time + 2 purpose + 2 location + 3 membership + 1 participant + 3 credential + 1 role + 1 legalAdherence + 2 DataAccess.level)
-        // x 3 participant contexts x 3 rule types + 2 time aliases x 3 rule types in the policy-monitor context
-        verify(policyEngine, times(159)).registerFunction(any(), any(), anyString(), any());
+        // (2 time + 2 purpose + 2 location + 3 membership + 1 participant + 3 credential + 1 role + 1 legalAdherence + 2 DataAccess.level + 7 of the framework)
+        // x 4 participant contexts x 3 rule types + 2 time aliases x 3 rule types in the policy-monitor context + 3 usage terms
+        verify(policyEngine, times(297)).registerFunction(any(), any(), anyString(), any());
 
         verify(policyEngine).registerFunction(eq(CatalogPolicyContext.class), eq(Permission.class),
-                eq(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "purpose"), isA(CredentialClaimConstraintFunction.class));
+                eq(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "purpose"), isA(UnavailableConstraintFunction.class));
         verify(policyEngine).registerFunction(eq(TransferProcessPolicyContext.class), eq(Permission.class),
-                eq(PolicyVocabulary.EDC_NAMESPACE + "regionLocation"), isA(CredentialClaimConstraintFunction.class));
+                eq(PolicyVocabulary.EDC_NAMESPACE + "regionLocation"), isA(UnavailableConstraintFunction.class));
         verify(policyEngine).registerFunction(eq(PolicyMonitorContext.class), eq(Duty.class),
                 eq(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "timeInterval"), isA(TimeIntervalConstraintFunction.class));
         verify(policyEngine).registerFunction(eq(ContractNegotiationPolicyContext.class), eq(Permission.class),
@@ -74,7 +73,11 @@ class PsncPolicyFunctionsExtensionTest {
         verify(policyEngine).registerPreValidator(eq(CatalogPolicyContext.class), isA(AssigneeValidator.class));
         verify(policyEngine).registerPreValidator(eq(ContractNegotiationPolicyContext.class), isA(AssigneeValidator.class));
         verify(policyEngine).registerPreValidator(eq(TransferProcessPolicyContext.class), isA(AssigneeValidator.class));
+        verify(policyEngine).registerPreValidator(eq(CatalogPolicyContext.class), isA(KnownConstraintsValidator.class));
+        verify(policyEngine).registerPreValidator(eq(ContractNegotiationPolicyContext.class), isA(KnownConstraintsValidator.class));
+        verify(policyEngine).registerPreValidator(eq(TransferProcessPolicyContext.class), isA(KnownConstraintsValidator.class));
         verify(policyEngine, never()).registerPreValidator(eq(PolicyMonitorContext.class), any());
+        verify(policyEngine, never()).registerPreValidator(eq(RunningTransferPolicyContext.class), isA(KnownConstraintsValidator.class));
 
         verify(ruleBindingRegistry).bind(PolicyVocabulary.ODRL_USE_ACTION, CatalogPolicyContext.CATALOG_SCOPE);
         verify(ruleBindingRegistry).bind(PolicyVocabulary.ODRL_USE_ACTION, PolicyMonitorContext.POLICY_MONITOR_SCOPE);
@@ -97,19 +100,11 @@ class PsncPolicyFunctionsExtensionTest {
         verify(policyEngine).registerFunction(eq(CatalogPolicyContext.class), eq(Permission.class),
                 eq(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "legalAdherence"), isA(LegalAdherenceConstraintFunction.class));
         verify(policyEngine).registerFunction(eq(CatalogPolicyContext.class), eq(Permission.class),
-                eq(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "purpose"), isA(CredentialClaimConstraintFunction.class));
+                eq(PolicyVocabulary.PSNC_POLICY_NAMESPACE + "purpose"), isA(UnavailableConstraintFunction.class));
         verify(policyEngine).registerFunction(eq(ContractNegotiationPolicyContext.class), eq(Permission.class),
-                eq(PolicyVocabulary.EDC_NAMESPACE + "regionLocation"), isA(CredentialClaimConstraintFunction.class));
+                eq(PolicyVocabulary.EDC_NAMESPACE + "regionLocation"), isA(UnavailableConstraintFunction.class));
         verify(policyEngine).registerFunction(eq(ContractNegotiationPolicyContext.class), eq(Duty.class),
                 eq("DataAccess.level"), isA(UnavailableConstraintFunction.class));
-    }
-
-    @Test
-    void initialize_withDshProfile_evaluatesDataAccessLevelOnTheDataProcessorClaim(PsncPolicyFunctionsExtension extension, ServiceExtensionContext context) {
-        extension.initialize(context);
-
-        verify(policyEngine).registerFunction(eq(ContractNegotiationPolicyContext.class), eq(Duty.class),
-                eq(PolicyVocabulary.EDC_NAMESPACE + "DataAccess.level"), isA(CredentialClaimConstraintFunction.class));
     }
 
     // EDC silently drops a constraint whose leftOperand is not bound to the scope, so a key that stored

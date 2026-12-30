@@ -1,7 +1,9 @@
 package com.psnc.connector.policy.functions;
 
+import com.psnc.connector.policy.party.OwnDataspaceValidator;
 import com.psnc.connector.policy.vc.IShareClaims;
 import com.psnc.connector.policy.vc.ParticipantCredentials;
+import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.participant.spi.ParticipantAgentPolicyContext;
 import org.eclipse.edc.policy.engine.spi.AtomicConstraintRuleFunction;
 import org.eclipse.edc.policy.model.Operator;
@@ -10,6 +12,8 @@ import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.Result;
 
 import java.util.function.Supplier;
+
+import static com.psnc.connector.policy.PolicyVocabulary.MEMBERSHIP_DSH_CREDENTIAL_TYPE;
 
 /**
  * Requires the counter-party to hold a membership credential of the dataspace, e.g.
@@ -35,7 +39,10 @@ public class MembershipConstraintFunction<R extends Rule, C extends ParticipantA
         this(credentialType, () -> null, monitor, logEvaluations);
     }
 
-    /** While {@code dataspaceId} supplies one (not null), the credential must also carry a {@code dataspaces[]} entry with that id. */
+    /**
+     * While {@code dataspaceId} supplies one (not null), an iSHARE credential must also carry a {@code dataspaces[]} entry with
+     * that id, and a MembershipCredential must not name another data space.
+     */
     public MembershipConstraintFunction(String credentialType, Supplier<String> dataspaceId, Monitor monitor, boolean logEvaluations) {
         this.credentialType = credentialType;
         this.dataspaceId = dataspaceId;
@@ -60,7 +67,7 @@ public class MembershipConstraintFunction<R extends Rule, C extends ParticipantA
         var dataspace = dataspaceId.get();
         var active = credentials.getContent().stream()
                 .filter(credential -> credential.getType().stream().anyMatch(type -> type.endsWith(credentialType)))
-                .anyMatch(credential -> dataspace == null || IShareClaims.dataspaceIds(credential).contains(dataspace));
+                .anyMatch(credential -> isOf(dataspace, credential));
         if (logEvaluations) {
             monitor.debug(() -> "Membership constraint: participant '%s' holds a %s: %s"
                     .formatted(context.participantAgent().getIdentity(), credentialType, active));
@@ -77,6 +84,12 @@ public class MembershipConstraintFunction<R extends Rule, C extends ParticipantA
             return Result.failure("Membership constraint: rightOperand must be '%s'".formatted(ACTIVE));
         }
         return Result.success();
+    }
+
+    private boolean isOf(String dataspace, VerifiableCredential credential) {
+        return MEMBERSHIP_DSH_CREDENTIAL_TYPE.equals(credentialType)
+                ? OwnDataspaceValidator.isOf(dataspace, credential)
+                : dataspace == null || IShareClaims.dataspaceIds(credential).contains(dataspace);
     }
 
     public String name() {

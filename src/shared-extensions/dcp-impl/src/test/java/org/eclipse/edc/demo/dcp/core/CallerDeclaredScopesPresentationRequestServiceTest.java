@@ -57,7 +57,7 @@ class CallerDeclaredScopesPresentationRequestServiceTest {
 
     @Test
     void ignoresTypesOutsideTheClosedList() throws Exception {
-        var otherScope = "org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read";
+        var otherScope = "org.eclipse.dspace.dcp.vc.type:SoilCredential:read";
 
         assertThat(requestedScopes(token(otherScope), List.of(MEMBERSHIP_SCOPE)))
                 .containsExactly(MEMBERSHIP_SCOPE);

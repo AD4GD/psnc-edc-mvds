@@ -6,7 +6,7 @@ import { AppConfigService } from 'src/modules/app/app-config.service';
 import { OBLIGATION_RULE, PERMISSION_RULE, PROHIBITION_RULE } from 'src/modules/app/policy-rule-types';
 import { CatalogBrowserService } from '../../services';
 import { participantPermission, participantsOfPermission } from '../../models/participant-restriction';
-import { Conditions, describeRule, isPlainRule, LOCATIONS, noConditions, permissionsFor, PURPOSES, ROLES, takePermission } from '../../models/policy-conditions';
+import { Conditions, describeRule, isPlainRule, noConditions, permissionsFor, ROLES, takePermission } from '../../models/policy-conditions';
 import { first } from 'rxjs/operators';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 
@@ -36,8 +36,6 @@ export class NewPolicyDialogComponent implements OnInit {
   private privateProperties: Record<string, any> = {};
 
   conditions: Conditions = noConditions();
-  readonly locations = LOCATIONS;
-  readonly purposes = PURPOSES;
   readonly roles = ROLES;
   /** The connector refuses role and legal adherence on a data space without iSHARE credentials. */
   readonly ishare: boolean;
@@ -154,22 +152,6 @@ export class NewPolicyDialogComponent implements OnInit {
   get periodError(): boolean {
     const { from, until } = this.conditions;
     return !!from && !!until && new Date(from) >= new Date(until);
-  }
-
-  get locationHint(): string {
-    const { locations, locationOperator } = this.conditions;
-    if (locationOperator === 'eq') {
-      return 'The participant processes the data in this place and declared no other.';
-    }
-    return locations.includes('EU')
-      ? 'European Union means participants registered for the EU as a whole. Add single countries too if they should match.'
-      : 'Where the participant processes the data. Any of the chosen ones will do.';
-  }
-
-  get purposeHint(): string {
-    return this.conditions.purposeOperator === 'eq'
-      ? 'The participant declared this purpose and no other.'
-      : 'What the participant declared to use data for. Any of the chosen ones will do.';
   }
 
   startRule(kind: 'claim' | 'odrl') {

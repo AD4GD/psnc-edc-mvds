@@ -11,10 +11,6 @@ export const VALUE_OPERATORS = CLAIM_OPERATORS.filter(o => o.id === 'eq' || o.id
 
 /** What a provider can ask of a participant in the policy form; an empty field asks nothing. */
 export interface Conditions {
-  locations: string[];
-  locationOperator: ValueOperator;
-  purposes: string[];
-  purposeOperator: ValueOperator;
   roles: string[];
   legalAdherence: boolean;
   /** Local date and time as a datetime-local input gives it. */
@@ -25,31 +21,13 @@ export interface Conditions {
 const EDC = 'https://w3id.org/edc/v0.0.1/ns/';
 const PSNC = 'https://w3id.org/psnc/policy/v1/';
 
-// ISO 3166-1 alpha-2, the values the Data Space Hub accepts in a DataProcessorCredential (api/core/dataspace_credentials.py)
-const REGIONS = ('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ '
-  + 'CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO '
-  + 'FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE '
-  + 'JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO '
-  + 'MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW '
-  + 'PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM '
-  + 'TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split(' ');
-const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
-const region = (code: string): Option => ({ value: code, label: `${regionNames.of(code)} (${code})` });
-
-export const LOCATIONS: Option[] = [region('EU'), ...REGIONS.map(region).sort((a, b) => a.label.localeCompare(b.label))];
-
-export const PURPOSES: Option[] = [
-  'ScientificResearch', 'AcademicResearch', 'CommercialResearch', 'NonCommercialResearch', 'ResearchAndDevelopment',
-  'CommercialPurpose', 'NonCommercialPurpose', 'PublicBenefit',
-].map(term => ({ value: `https://w3id.org/dpv#${term}`, label: words(term) }));
-
 // the role terms of https://schemas.ishare.eu/vocab
 export const ROLES: Option[] = [
   'ServiceProvider', 'ServiceConsumer', 'EntitledParty', 'AuthorisationRegistry', 'IdentityProvider', 'IdentityBroker', 'ParticipantRegistry',
 ].map(term => ({ value: term, label: words(term) }));
 
 export const noConditions = (): Conditions => ({
-  locations: [], locationOperator: 'isAnyOf', purposes: [], purposeOperator: 'isAnyOf', roles: [], legalAdherence: false, from: '', until: '',
+  roles: [], legalAdherence: false, from: '', until: '',
 });
 
 /** Options whose value or label contains the text; those that start with it, or equal it, come first. */
@@ -70,10 +48,8 @@ export function permissionsFor(conditions: Conditions): any[] {
   const at = (operator: string, local: string) =>
     ({ leftOperand: `${EDC}timeInterval`, operator, rightOperand: { '@type': 'xsd:date', '@value': new Date(local).toISOString() } });
 
-  const { locations, locationOperator, purposes, purposeOperator, roles, legalAdherence, from, until } = conditions;
+  const { roles, legalAdherence, from, until } = conditions;
   return [
-    ...(locations.length ? [compare(`${EDC}regionLocation`, locationOperator, locations)] : []),
-    ...(purposes.length ? [compare(`${EDC}purpose`, purposeOperator, purposes)] : []),
     ...(roles.length ? [compare(`${PSNC}role`, roles.length > 1 ? 'isAnyOf' : 'eq', roles)] : []),
     ...(legalAdherence ? [permission({ leftOperand: `${PSNC}legalAdherence`, operator: 'eq', rightOperand: 'true' })] : []),
     ...(from || until ? [permission(...(from ? [at('gteq', from)] : []), ...(until ? [at('lteq', until)] : []))] : []),
@@ -127,17 +103,10 @@ export function takePermission(conditions: Conditions, permission: any): boolean
   if (operands[0] === 'legalAdherence') {
     return !conditions.legalAdherence && (conditions.legalAdherence = values.join() === 'true');
   }
-  const field = ({ regionLocation: 'locations', location: 'locations', purpose: 'purposes', role: 'roles' } as const)[operands[0]];
-  const options = { locations: LOCATIONS, purposes: PURPOSES, roles: ROLES };
-  if (!field || conditions[field].length || !values.length || !values.every(v => options[field].some(o => o.value === v))) {
+  if (operands[0] !== 'role' || conditions.roles.length || !values.length || !values.every(v => ROLES.some(o => o.value === v))) {
     return false;
   }
-  conditions[field] = values;
-  if (field === 'locations') {
-    conditions.locationOperator = operator;
-  } else if (field === 'purposes') {
-    conditions.purposeOperator = operator;
-  }
+  conditions.roles = values;
   return true;
 }
 

@@ -9,12 +9,12 @@ generic, credential-aware constraint functions with the connector's policy engin
 | Concern | old `policy-engine` | this module |
 |---|---|---|
 | Catalog filtering | not bound to `catalog` scope — consumers saw offers they could never negotiate | constraints evaluated when building the DSP catalog, except for the [Federated Catalog](#federated-catalog-listing) |
-| Scopes | negotiation only (time also transfer) | `catalog`, `contract.negotiation`, `transfer.process`; time also `policy.monitor` (running transfers) |
+| Scopes | negotiation only (time also transfer) | `catalog`, `contract.negotiation`, `transfer.process` and `running.transfer` ([running transfers](#running-transfers)); time also `policy.monitor` |
 | Rule types | `Permission` only — prohibitions/obligations silently unenforced | `Permission`, `Prohibition`, `Duty` |
 | Policy validation | none — malformed policies failed only at evaluation | `validate()` implemented; malformed definitions are rejected by the Management API policy validation |
 | Error handling | `ZonedDateTime.parse` could throw inside evaluation | never throws; problems reported on the context, fail-closed |
 | MVD demo dependency | extended `org.eclipse.edc.demo.dcp.policy.*` from `com.psnc.mvds:dcp-impl` | self-contained; official EDC SPIs, plus EDC's `DatasetResolverImpl` for the Federated Catalog listing |
-| Extensibility | one class per claim (copy-paste) | one generic `CredentialClaimConstraintFunction`; a new claim constraint is a one-line registration |
+| Extensibility | one class per claim (copy-paste) | one `ClaimConstraintFunction` for [any claim of any credential](#any-claim-of-any-credential) |
 | Tests | none | unit tests per function + DI registration test |
 
 ## Supported constraints
@@ -24,24 +24,104 @@ remain registered as aliases so already-stored policies keep working.
 
 | Constraint | leftOperand (canonical / legacy alias) | Operators | rightOperand |
 |---|---|---|---|
+| [Claims of the MembershipCredential](#vocabulary-of-the-trust-framework) | `https://w3id.org/psnc/policy/v1/country`, `.../memberOf`, `.../assuranceLevel` | `eq, neq, in, isAnyOf, isNoneOf` | a value, or several separated by commas |
+| Data space | `https://w3id.org/psnc/policy/v1/dataSpace` | `eq, isAnyOf` | an identifier of a data space, or several separated by commas |
+| Attribute credential | `https://w3id.org/psnc/policy/v1/attribute` | `eq, isAnyOf` | a credential type of the data space profile, or several separated by commas |
+| Catalogue service | `https://w3id.org/psnc/policy/v1/catalogue` | `eq` | `"active"` |
+| Access authorization | `https://w3id.org/psnc/policy/v1/authorization` | `eq` | `"active"` |
 | Time window | `https://w3id.org/psnc/policy/v1/timeInterval` / `https://w3id.org/edc/v0.0.1/ns/timeInterval` | `eq, neq, lt, lteq, gt, gteq` | ISO-8601 date-time (`2026-09-30T23:00:00Z`) or date (`2026-09-30`) |
-| Purpose | `https://w3id.org/psnc/policy/v1/purpose` / `https://w3id.org/edc/v0.0.1/ns/purpose` | `eq, neq, isPartOf(in), isAnyOf, isNoneOf` | W3C DPV IRI (`https://w3id.org/dpv#ScientificResearch`), or several separated by commas |
-| Location | `https://w3id.org/psnc/policy/v1/location` / `https://w3id.org/edc/v0.0.1/ns/regionLocation` | `eq, neq, in, isAnyOf, isNoneOf` | ISO 3166-1 alpha-2 code or `EU`, upper case, or several separated by commas |
 | Membership | `https://w3id.org/psnc/policy/v1/membership` (alias: `MembershipCredential`, its EDC-namespace IRI) | `eq, neq` | `"active"` |
 | Participant | `https://w3id.org/psnc/policy/v1/participant` | `eq, neq, isAnyOf, isNoneOf` | a DID, or several separated by commas (see [below](#participant-scoped-policies)) |
 | Credential | `https://w3id.org/psnc/policy/v1/credential` (alias: `iSHARE.credential`, its EDC-namespace IRI) | `eq, neq` | a credential type |
 | Role | `https://w3id.org/psnc/policy/v1/role` | `eq, isAnyOf` | an iSHARE role (`ServiceProvider`, ...), or several separated by commas |
 | Legal adherence | `https://w3id.org/psnc/policy/v1/legalAdherence` | `eq` | `true` / `false` (iSHARE stores `yes` / `no`) |
 | Any claim | `https://w3id.org/psnc/policy/v1/claim/<credential type>/<path>` | `eq, neq, in, isAnyOf, isNoneOf` | a value, or several separated by commas (see [below](#any-claim-of-any-credential)) |
-| Data access level (legacy, do not use in new policies) | `DataAccess.level` / its EDC-namespace IRI | `eq` | the `level` claim of the `DataProcessorCredential` (`processing`, ...); `dsh` profile only |
+| Purpose, location, data access level (legacy) | `https://w3id.org/psnc/policy/v1/purpose`, `https://w3id.org/psnc/policy/v1/location`, `DataAccess.level` / their EDC-namespace IRIs (`purpose`, `regionLocation`, `DataAccess.level`) | - | unavailable on both profiles |
 
-`purpose`, `location` and `membership` are evaluated against the **verified Verifiable Credentials** presented
-by the counter-party via DCP; signature, trust chain, expiry and revocation are already enforced by the
+`membership`, `credential`, `role`, `legalAdherence`, claims and the operands of the framework are evaluated against the
+**verified Verifiable Credentials** presented by the counter-party via DCP; signature, trust chain, expiry and revocation are already enforced by the
 identity layer before the policy engine runs. Which credential carries a concept depends on the dataspace
 profile (next section).
 
 For contract validity windows relative to the agreement (e.g. "30 days after signing"), prefer EDC's built-in
 `inForceDate` constraint instead of `timeInterval`.
+
+## Vocabulary of the Trust Framework
+
+`country`, `memberOf`, `assuranceLevel`, `dataSpace`, `attribute`, `catalogue` and `authorization` are operands of the
+PCSS Trust Framework (`ptf/spec/core.md`, 12.2, and `ptf/spec/modules/access-authorization.md`). A missing claim or
+credential means that a permission is not given.
+
+- **`authorization`** is met by an `AccessAuthorizationCredential` whose `provider` is the owner of the offer and whose
+  `data` names the asset or all offerings. It is checked in the negotiation and again before every transfer, so no transfer
+  starts after a withdrawal, and [running ones](#running-transfers) end. The operand covers the credential mechanism only. Under the mechanisms `policy` and `registry`,
+  the provider changes its policy instead.
+- **`attribute`** does not accept the framework's own credential types, for which the other operands exist.
+- **Members of other data spaces.** A holder whose MembershipCredential states another `dataSpace` is admitted only by a
+  permission that names it in a `dataSpace` constraint. The connector takes the id of its own data space from the signed
+  [trusted issuer list](../../../shared-extensions/dataspace-trust/README.md#signed-trusted-issuer-list) or from
+  `psnc.policy.dataspace.id`. With neither, it cannot tell and leaves it to the trusted issuers.
+
+The connector asks for the credentials behind `attribute` and `authorization` only when a contract or a transfer under such a
+policy is requested, and a missing one is then decided by the policy. A catalogue request names no policy, so these two
+belong in the contract policy: in an access policy they hide the offer from every catalogue request. The issuer has to be
+trusted for the type (`edc.iam.trustedissuer.<alias>.supportedtypes`), otherwise the request is answered with 401.
+
+`authorization` needs the provider in the stored policy, which is written when a definition is saved. A definition
+saved before the assigner was introduced has to be saved again.
+
+### Usage terms
+
+Three terms (12.3) are saved, offered and carried into the agreement, but not evaluated, because they concern the use of the
+data after the transfer:
+
+| Term | ODRL form |
+|---|---|
+| Purpose | a constraint `purpose` on the permission `use` |
+| No redistribution | a prohibition of `distribute` |
+| Deletion | an obligation `delete` with a constraint `dateTime` or `elapsedTime` |
+
+A deletion date on the permission `use` is refused, since it would read as an expiry date that nobody checks.
+
+## Constraints nothing evaluates
+
+A policy with a constraint that this runtime does not know is refused in the `catalog`, `contract.negotiation` and
+`transfer.process` scopes (`KnownConstraintsValidator`), by a connector and by the Federated Catalog alike. The same holds
+for a constrained permission of an action other than `use`. These pass:
+
+- a constraint EDC checks later, such as `inForceDate`, which is evaluated from the transfer on;
+- the [usage terms](#usage-terms), and other prohibitions and duties about an action other than `use`.
+
+## Running transfers
+
+A provider's connector ends a running transfer when the consumer is suspended or excluded, or loses a credential that the
+agreement requires (`ptf/spec/core.md`, 12.7 and 12.8). EDC's policy monitor looks at every running transfer once per
+`edc.policy.monitor.period`, and `RunningTransferCheck` adds two conditions to it:
+
+- the consumer still holds a valid credential of every type requested on each call, the MembershipCredential for example;
+- the policy of the agreement is still met by the credentials that remain valid.
+
+A connector can ask a wallet for credentials only while it answers a request of the holder. The credentials of a consumer are
+therefore recorded when they are verified, and their validity and status are checked again later. A renewed credential takes the
+place of the previous one with the consumer's next request.
+
+| Situation | Result |
+|---|---|
+| a credential is suspended, revoked or expired | the transfer is terminated on both sides and its access token is revoked |
+| the status cannot be determined | the transfer continues for `psnc.credential.status.max.age.seconds` after the last known status and is terminated afterwards |
+| no credential of the consumer is recorded, because the transfer started before this check was introduced | the transfer continues with a warning in the log until the consumer's next request |
+
+A suspension terminates the transfer and does not pause it. Once it is lifted, the consumer starts a new transfer under the same
+agreement. A transfer can continue for up to two monitor periods and the time a status list is cached
+(`edc.iam.credential.revocation.cache.validity`, 15 minutes by default). When the provider loses its membership, nothing is
+ended automatically, since the consumer decides on that (12.4).
+
+Under the access authorization mechanisms `policy` and `registry`, a withdrawal changes the policy of future agreements only, so
+the provider terminates the running transfers itself.
+
+The data flows are stored in the database (`edc_data_plane`). Without them, a transfer that was started before a restart of the
+connector could not be terminated in the data plane and would continue to serve data. For transfers from before the
+data flows were stored, `AccessEndsWithTransfer` revokes the access token.
 
 ## Credential profiles
 
@@ -52,15 +132,18 @@ when the policy is saved (HTTP 400 with a readable message) and fails closed if 
 | Concept | `dsh` (CEADS) | `ishare` (SAGE) |
 |---|---|---|
 | `membership` | `MembershipCredential` | `TrustedParticipantCredential` (until iSHARE issues `DataspaceParticipantCredential`) |
-| `purpose`, `location` | `DataProcessorCredential` claims | `DataProcessorCredential` claims, issued by the data space hub (iSHARE has no such claim) |
+| `purpose`, `location` | unavailable | unavailable |
+| `country`, `memberOf`, `assuranceLevel`, `dataSpace` | claims of the `MembershipCredential` | unavailable |
+| `catalogue`, `authorization` | `FederatedCatalogCredential`, `AccessAuthorizationCredential` | unavailable |
+| `attribute` | any presented credential type outside the framework | as on `dsh` |
 | `role` | unavailable | `credentialSubject.dataspaces[].roles[].type`, fallback `frameworks[].roles[].type` |
 | `legalAdherence` | unavailable | `dataspaces[].legalAdherence`, `roles[].legalAdherence` (`yes`/`no`) |
 | `credential` | any presented credential type | any presented credential type |
 | `participant` | DID | DID |
 
-`purpose` (a W3C DPV IRI) and `location` (ISO 3166-1 alpha-2 or `EU`) are declared by the participant when it requests the
-`DataProcessorCredential` and are not verified; a participant without that credential fails the constraint. `DataAccess.level`
-stays `dsh` only.
+No credential carries `purpose` or `location`: a value that the holder declares and nobody verifies is not a claim to
+decide access by. The purpose of use is stated as the contract term `odrl:purpose`, which no connector evaluates, and
+access is restricted by country with the operand `country` on the `dsh` profile.
 
 The default is `dsh`, so a connector without the setting behaves as before. The catalog access list (which
 credential types a provider may request when the caller declares them) is a separate closed list in
@@ -154,15 +237,16 @@ DSP and lists only the offers that requester may see; its API-key query lists pu
 **How the credential reaches the provider.** In DCP the verifier decides which credentials it asks for, from its own
 scopes: base types are EDC `default` scopes in configuration (`edc.iam.dcp.scopes.<id>.*`), so every dataspace
 chooses them in its vars — a DSH dataspace asks for `MembershipCredential`, an iSHARE one for
-`TrustedParticipantCredential`; `DataProcessorCredential` is a separate `default` scope. Credentials such as
+`TrustedParticipantCredential`. Credentials such as
 `FrameworkComplianceCredential` are requested when a policy constraint (`credential`, alias `iSHARE.credential`)
 asks for them; the DCP scope extractor in `dcp-impl` derives the request scope from the constraint. The catalog's
 credential is typed `["VerifiableCredential", "FederatedCatalogCredential"]`; the Federated Catalog declares that
 type in its own `default` DCP scope (`edc.iam.dcp.scopes.federatedcatalog`; not on the `ishare` profile, where the role
 above replaces it), and a provider appends it to its presentation request only when the caller declared it (invariant 9,
 `CallerDeclaredScopesPresentationRequestService` in `dcp-impl`). EDC 0.17 also demands the `default` scopes from the
-counter-party; `CatalogTypeOptionalIdentityService` leaves the catalog type out of that, so the catalog still serves
-participants without it. Connectors and tenants never carry the catalog type in their `default` scopes.
+counter-party; `DefaultCredentialsRequiredIdentityService` leaves the catalog type out of that, so the catalog still serves
+participants without it. It also asks for the credentials that only a policy names without demanding them.
+Connectors and tenants never carry the catalog type in their `default` scopes.
 
 **How it hooks in.** EDC 0.17 builds its `DatasetResolver` inline in the Catalog Core extension. This extension
 provides a second one that wraps it: injecting the type it also provides makes Catalog Core boot first, and EDC keeps
@@ -175,20 +259,20 @@ EDC's `DatasetResolverImpl` with `UnrestrictedContractDefinitionResolver`, which
 
 | Setting | Default | Purpose |
 |---|---|---|
-| `edc.policy.credential.claims.namespace` | `https://w3id.org/mvd/credentials/` | Namespace under which claims are looked up inside the credential subject |
 | `psnc.policy.credential.profile` (`PSNC_POLICY_CREDENTIAL_PROFILE`) | `dsh` | Which credential carries each concept (`dsh` / `ishare`, see [Credential profiles](#credential-profiles)) |
-| `psnc.policy.dataspace.id` (`PSNC_POLICY_DATASPACE_ID`) | empty | Start value, an admin can set it at runtime ([dataspace-trust](../../../shared-extensions/dataspace-trust/README.md)). `ishare` only: `membership` also requires a `dataspaces[]` entry with this `id`; with the next setting, the dataspace whose entry carries the catalog role |
+| `psnc.policy.dataspace.id` (`PSNC_POLICY_DATASPACE_ID`) | empty | Start value, an admin can set it at runtime ([dataspace-trust](../../../shared-extensions/dataspace-trust/README.md)). `dsh`: members of other data spaces are admitted only where a policy names their data space. `ishare`: `membership` also requires a `dataspaces[]` entry with this `id`; with the next setting, the dataspace whose entry carries the catalog role |
+| `edc.policy.monitor.period` (`EDC_POLICY_MONITOR_PERIOD`) | `PT1H`, `PT15M` in the configuration files of this repository | How often a [running transfer](#running-transfers) is checked |
 | `psnc.policy.catalog.role` (`PSNC_POLICY_CATALOG_ROLE`) | empty | Start value, as above. `ishare` only: the role type (IRI) that makes a participant the Federated Catalog in the dataspace above |
 
 ## Example policy definitions (Management API `POST /v5beta/participants/<id>/policydefinitions`)
 
-Permission — only consumers whose MembershipCredential states `purpose = research` may use the asset,
+Permission — only consumers whose MembershipCredential states Poland or Germany as the country may use the asset,
 and only until end of 2026:
 
 ```json
 {
   "@context": { "@vocab": "https://w3id.org/edc/v0.0.1/ns/" },
-  "@id": "research-until-2026",
+  "@id": "pl-de-until-2026",
   "policy": {
     "@context": "http://www.w3.org/ns/odrl.jsonld",
     "@type": "Set",
@@ -197,14 +281,14 @@ and only until end of 2026:
       "constraint": [
         {
           "@type": "AtomicConstraint",
-          "leftOperand": "https://w3id.org/psnc/policy/v1/purpose",
-          "operator": "odrl:eq",
-          "rightOperand": "research"
+          "leftOperand": "https://w3id.org/psnc/policy/v1/country",
+          "operator": "isAnyOf",
+          "rightOperand": "PL,DE"
         },
         {
           "@type": "AtomicConstraint",
           "leftOperand": "https://w3id.org/psnc/policy/v1/timeInterval",
-          "operator": "odrl:lteq",
+          "operator": "lteq",
           "rightOperand": "2026-12-31T23:59:59Z"
         }
       ]
@@ -213,12 +297,12 @@ and only until end of 2026:
 }
 ```
 
-Prohibition — deny usage to consumers located outside the EU:
+Prohibition — deny usage to consumers from outside Poland and Germany; it also applies when the claim is missing:
 
 ```json
 {
   "@context": { "@vocab": "https://w3id.org/edc/v0.0.1/ns/" },
-  "@id": "deny-non-eu",
+  "@id": "deny-outside-pl-de",
   "policy": {
     "@context": "http://www.w3.org/ns/odrl.jsonld",
     "@type": "Set",
@@ -226,9 +310,9 @@ Prohibition — deny usage to consumers located outside the EU:
       "action": "use",
       "constraint": [{
         "@type": "AtomicConstraint",
-        "leftOperand": "https://w3id.org/psnc/policy/v1/location",
-        "operator": "odrl:neq",
-        "rightOperand": "eu"
+        "leftOperand": "https://w3id.org/psnc/policy/v1/country",
+        "operator": "isNoneOf",
+        "rightOperand": "PL,DE"
       }]
     }]
   }
@@ -289,11 +373,15 @@ The vocabulary and the constraint functions live in `src/shared-extensions/polic
 Catalog evaluates access policies with them too:
 
 - `PsncPolicyFunctionsExtension` — scope bindings, function and assignee-check registrations
+- `RunningTransferPolicyContext` — the scope in which a running transfer's policy is evaluated
 - `PolicyVocabulary` — namespaces, leftOperand aliases and the catalog access list
 - `CredentialProfile` — per-dataspace mapping of concepts to credentials
 - `vc/IShareClaims` — reads iSHARE roles and legal adherence from the credential subject
-- `functions/CredentialClaimConstraintFunction` — generic VC-claim predicate (purpose, location, ...)
 - `functions/ClaimConstraintFunction`, `vc/ClaimReference` — any claim, named in the leftOperand
+- `functions/MembershipClaimConstraintFunction` — `country`, `memberOf`, `assuranceLevel`, `dataSpace`
+- `functions/AttributeConstraintFunction`, `functions/CatalogueConstraintFunction`,
+  `functions/AuthorizationConstraintFunction` — credentials of the framework, on the common base `functions/HeldCredentialConstraintFunction`
+- `functions/UsageTermFunction` — lets the usage terms be saved
 - `functions/CredentialTypeConstraintFunction` — `credential EQ <type>` (also the `iSHARE.credential` alias)
 - `functions/RoleConstraintFunction` — iSHARE roles (`dataspaces`/`frameworks`)
 - `functions/LegalAdherenceConstraintFunction` — iSHARE `legalAdherence`
@@ -302,6 +390,8 @@ Catalog evaluates access policies with them too:
 - `functions/TimeIntervalConstraintFunction` — temporal window, safe parsing
 - `vc/ParticipantCredentials` — reads verified VCs from the `ParticipantAgent`
 - `party/AssigneeValidator` — policy pre-validator restricting a policy to its assignee
+- `party/OwnDataspaceValidator` — policy pre-validator for members of other data spaces
+- `party/RequestedOfferings` — the offering and provider a policy is evaluated for
 
 This module, connector only:
 
@@ -311,6 +401,8 @@ This module, connector only:
 - `catalog/AccessPolicyExport` — adds each offer's access policy to the crawler's datasets
 - `catalog/FederatedCatalogCrawler` — recognises the Federated Catalog by its credential
 - `catalog/UnrestrictedContractDefinitionResolver` — contract definitions without access-policy evaluation
+- `transfer/RunningTransferExtension`, `transfer/RunningTransferCheck` — the check of running transfers
+- `transfer/AccessEndsWithTransfer` — revokes the access token of a terminated transfer
 - `party/AssignerStamp` — synchronous policy-definition event subscriber that sets the assigner
 
 ## Tests

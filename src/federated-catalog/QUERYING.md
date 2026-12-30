@@ -235,7 +235,7 @@ DSP through a connector, one object with the provider catalogs under `catalog` (
               "permission": [
                 { "action": "use",
                   "constraint": [
-                    { "leftOperand": "https://w3id.org/psnc/policy/v1/purpose", "operator": "eq", "rightOperand": "research" }
+                    { "leftOperand": "https://w3id.org/psnc/policy/v1/claim/MembershipCredential/country", "operator": "eq", "rightOperand": "PL" }
                   ] }
               ],
               "prohibition": [ { "action": "use" } ],

@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     implementation(project(":dataspace-trust"))
+    implementation(libs.jackson.databind)
     implementation(libs.edc.sql.lib)
     implementation(libs.edc.sql.bootstrapper)
     implementation(libs.edc.spi.transaction)

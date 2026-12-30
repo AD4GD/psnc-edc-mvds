@@ -54,7 +54,7 @@ def catalog(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_applying_puts_the_published_list_with_the_hubs_key(catalog):
-    assert len((await catalog_trust_service.state())["differences"]) == 3
+    assert len((await catalog_trust_service.state())["differences"]) == 2
     assert await catalog_trust_service.apply() == {"differences": []}
 
     put = catalog[-1]

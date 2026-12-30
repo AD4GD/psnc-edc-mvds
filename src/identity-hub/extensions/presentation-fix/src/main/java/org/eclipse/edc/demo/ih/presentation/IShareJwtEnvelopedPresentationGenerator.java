@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.eclipse.edc.iam.verifiablecredentials.spi.VcConstants.VC_PREFIX_V2;
+import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.AUDIENCE;
 
 /**
  * Copy of the EDC 0.17 VC 2.0 enveloped presentation generator that also sets the
@@ -80,7 +81,9 @@ public class IShareJwtEnvelopedPresentationGenerator implements PresentationGene
         }
         var keyIdDecorator = new KeyIdDecorator(composedKeyId);
 
-        var rawVc = credentials.stream().map(VerifiableCredentialContainer::rawVc);
+        var rawVc = credentials.stream()
+                .filter(vc -> AccessAuthorizationAudience.admits(additionalData.get(AUDIENCE), vc.credential()))
+                .map(VerifiableCredentialContainer::rawVc);
         var credentialArray = rawVc.map(vc -> Map.of(
                 CONTEXT_PROPERTY, VC_PREFIX_V2,
                 ID_PROPERTY, "data:application/vc+jwt,%s".formatted(vc),

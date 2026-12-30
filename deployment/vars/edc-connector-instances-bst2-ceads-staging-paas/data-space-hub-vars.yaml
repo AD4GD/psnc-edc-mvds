@@ -64,3 +64,10 @@ dataspacehub_configmap__05_defaults:
   VIRTUAL_CONNECTOR_KC_CLIENT_ID: data-space-users
   VIRTUAL_CONNECTOR_KC_REALM: Organizations
   VIRTUAL_CONNECTOR_PUBLIC_KEY_PEM: -----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1l0Lof0a1yBc8KXhesAnoBvxZw5r\noYnkAXuqCYfNK3ex+hMWFuiXGUxHlzShAehR6wvwzV23bbC0tcFcVgW//A==\n-----END PUBLIC KEY-----\n
+
+  # PTF conformance test (src/data-space-hub/README.md, "Conformance test"). It answers 503, and nobody can be
+  # activated, until PTF_CONFORMANCE_PASSWORD is set in dataspacehub_secret__10_overrides.
+  # The tenant is <slug of the test participant's legal name>-<application number>, known only after its set-up.
+  PTF_CONFORMANCE_PARTICIPANT_CONTEXT: conformance-test-2
+  # a user of realm Organizations with edc_role=admin
+  PTF_CONFORMANCE_USERNAME: conformance
