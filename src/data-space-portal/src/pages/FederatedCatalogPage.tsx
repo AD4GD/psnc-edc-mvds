@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useApi, type FcTarget } from "../api/apiClient";
 import { useAuth } from "../auth/AuthContext";
+import { CatalogTrust } from "../components/CatalogTrust";
 import { DataTable } from "../components/DataTable";
 
 /** Read-only with iSHARE onboarding: the catalog resolves its targets from the Participant Registry. */
@@ -150,6 +151,8 @@ export function FederatedCatalogPage() {
           </div>
         </div>
       )}
+
+      {user?.is_admin && <CatalogTrust />}
 
       {readOnly && (
         <p className="text-muted" style={{ fontSize: "13px", maxWidth: "80ch" }}>

@@ -50,7 +50,8 @@ shape at `GET /api/v1/dataspace/credentials`; any other server can too.
 
 In the connector everyone who may use its dashboard changes it (role `participant`, `provisioner` or `admin`). On a
 connector shared by several participants the change applies to all of them. In the catalog it takes the management API
-key; a user's token is not enough, because the catalog's API lets every user of the data space in to read offers.
+key; a user's token is not enough, because the catalog's API lets every user of the data space in to read offers. The Data
+Space Hub uses that key when its admin presses "Apply to the catalog" in the portal.
 
 ## Claims
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useApi, type DataspaceCredential, type DataspaceDescription } from "../api/apiClient";
 
@@ -18,7 +19,7 @@ const toDraft = (d: DataspaceDescription): Draft => ({
 
 const content = (draft: Draft) => JSON.stringify([draft.dataspaceId, draft.catalogRole, draft.rows.map((r) => [r.type, r.issuer, r.holder, r.schemaUrl])]);
 
-function describeError(err: unknown): string {
+export function describeError(err: unknown): string {
   const text = err instanceof Error ? err.message : String(err);
   try {
     const body = JSON.parse(text);
@@ -72,7 +73,7 @@ export function AdminDataspacePage() {
       dataspaceId: (ishare && draft.dataspaceId) || null,
       catalogRole: (ishare && draft.catalogRole) || null,
       credentials: draft.rows.map(({ type, issuer, holder, schemaUrl }) => ({ type, issuer, holder, schemaUrl: schemaUrl || null })),
-    }), "Saved. Connectors and catalogs keep their list until they import this one.");
+    }), "Saved. Now apply it on the Federated Catalog page; connectors keep their list until they import this one.");
   };
 
   const setRow = (key: string, patch: Partial<Row>) =>
@@ -100,8 +101,9 @@ export function AdminDataspacePage() {
       <div className="card" style={{ marginBottom: "24px" }}>
         <h3>Address for connectors</h3>
         <p>
-          Connectors and catalogs import the issuers{ishare && ", the data space id and the catalog role"} from this public address.
-          A change here reaches them only after they import it again.
+          Connectors import the issuers{ishare && ", the data space id and the catalog role"} from this public address.
+          A change here reaches them only after they import it again; the catalog gets it when you apply it
+          on the <Link to="/admin/federated-catalog">Federated Catalog</Link> page.
         </p>
         <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
           <code style={{ wordBreak: "break-all" }}>{api.dataspaceUrl}</code>

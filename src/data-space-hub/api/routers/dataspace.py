@@ -20,7 +20,7 @@ async def get_dataspace():
 
 @router.put("/credentials", summary="Change the data space's description (admin)", dependencies=[Depends(require_admin_token)])
 async def update_dataspace(body: Annotated[DataspaceDescription, Body()]):
-    """Replaces the whole description. Connectors keep what they imported until their admins import it again."""
+    """Replaces the whole description. Connectors keep what they imported until they import it again, the catalog until PUT /fc/dataspace."""
     await dataspace_service.save(body)
     return await get_dataspace()
 

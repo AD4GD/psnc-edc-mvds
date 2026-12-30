@@ -85,7 +85,10 @@ credentials screen shows and what can be ordered.
   `default_description()` in `api/core/dataspace_credentials.py`) applies.
 - Everyone reads it at `GET /api/v1/dataspace/credentials` (public). Connectors and catalogs import `trustedIssuers`,
   `dataspaceId` and `catalogRole` from there ([dataspace-trust](../shared-extensions/dataspace-trust/README.md)); a change
-  reaches them only when their admin imports it again.
+  reaches a connector only when one of its users imports it again.
+- The Federated Catalog gets it when the admin presses "Apply to the catalog" on the portal's Federated Catalog screen,
+  which shows first what would change (`GET` and `PUT /api/v1/fc/dataspace`, admin token). The hub writes it with
+  `FEDERATED_CATALOG_API_KEY`; what the catalog's own configuration trusts stays trusted.
 - `GET /api/v1/schemas/<type>` (public) is the JSON Schema of a credential the hub issues; the description names it, and
   providers build policies from its claims.
 - A credential of another issuer is ordered from it by the connector's Identity Hub, `schemaUrl` being its id in the

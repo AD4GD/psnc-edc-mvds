@@ -5,6 +5,7 @@ from api.models.db import Connector
 from api.models.dto.requests import DeleteCredentialRequest, FcTargetDeleteRequest, OrderCatalogCredentialsRequest, OrderStatusRequest
 from api.models.dto.responses import FcTargetConnectorRef, FcTargetDeleteResponse, FcTargetResponse
 from api.services.app.catalog_credentials_service import catalog_credentials_service
+from api.services.app.catalog_trust_service import catalog_trust_service
 from api.services.app.fc_credential_service import ParticipantContextMissing, fc_credential_service
 from api.services.clients import async_postgres_service, federated_catalog_service
 from api.services.helper import require_admin_token
@@ -127,6 +128,25 @@ async def delete_fc_target(
         connector_name=connector.name if connector else None,
         visibility_disabled=visibility_disabled,
     )
+
+
+@router.get(
+    "/dataspace",
+    summary="How the issuers the Federated Catalog trusts differ from the data space's description (admin)",
+    dependencies=[Depends(require_admin_token)],
+)
+async def fc_dataspace():
+    return await catalog_trust_service.state()
+
+
+@router.put(
+    "/dataspace",
+    summary="Make the Federated Catalog trust what the data space's description says (admin)",
+    dependencies=[Depends(require_admin_token)],
+)
+async def apply_fc_dataspace():
+    """Replaces what was applied before. Issuers in the catalog's own configuration stay trusted."""
+    return await catalog_trust_service.apply()
 
 
 @router.get(

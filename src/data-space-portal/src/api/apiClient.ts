@@ -417,6 +417,13 @@ export function useApi() {
     return res.json();
   }
 
+  /** What applying the data space's description to the catalog would change; PUT applies it. */
+  async function catalogTrust(method: "GET" | "PUT"): Promise<string[]> {
+    const res = await fetch(`${apiBaseUrl}/v1/fc/dataspace`, { method, headers: authHeaders() });
+    if (!res.ok) throw new Error(await res.text());
+    return (await res.json()).differences;
+  }
+
   async function orderCatalogCredentials(credentialTypes: string[]): Promise<CredentialOrder[]> {
     return (await catalogCredentialsCall<{ orders: CredentialOrder[] }>("order", { credential_types: credentialTypes })).orders;
   }
@@ -639,6 +646,8 @@ export function useApi() {
     updateDataspace: (description: DataspaceDescriptionUpdate) => changeDataspace("PUT", description),
     resetDataspace: () => changeDataspace("DELETE"),
     getDataspaceCredentials,
+    getCatalogTrustDifferences: () => catalogTrust("GET"),
+    applyCatalogTrust: () => catalogTrust("PUT"),
     getConnectorCredentials,
     orderConnectorCredentials,
     getOrderStatus,
