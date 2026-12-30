@@ -44,7 +44,8 @@ class TrustedIssuersTest {
         if (node instanceof Map<?, ?> map) {
             map.forEach((key, value) -> {
                 assertThat(key).as("the deprecated setting trusts issuers for every type").isNotEqualTo("EDC_TRUSTED_ISSUERS");
-                if (String.valueOf(key).startsWith(PREFIX)) {
+                // PROPERTIES say where the schemas are, not whom to trust; only a connector needs them, to build policies
+                if (String.valueOf(key).startsWith(PREFIX) && !String.valueOf(key).endsWith("_PROPERTIES")) {
                     settings.put(String.valueOf(key), String.valueOf(value));
                 }
                 collect(value, settings);
