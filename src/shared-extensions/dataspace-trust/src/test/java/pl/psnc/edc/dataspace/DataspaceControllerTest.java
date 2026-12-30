@@ -27,15 +27,19 @@ class DataspaceControllerTest {
             new SourceCheck(trust, url -> null, Clock.systemUTC(), mock(Monitor.class)), mock(ClaimVocabulary.class), headers -> hasApiKey, mock(Monitor.class));
 
     @Test
-    void onlyAnAdminOrTheApiKeyChangesTrust() throws Exception {
-        for (var caller : new SecurityContext[]{caller(null), caller("participant")}) {
+    void aRoleOrTheApiKeyChangesTrust() throws Exception {
+        for (var caller : new SecurityContext[]{caller(null), caller("other")}) {
             assertThatThrownBy(() -> controller.update(json(BODY), caller, mock())).isInstanceOf(NotAuthorizedException.class);
             assertThatThrownBy(() -> controller.reset(caller, mock())).isInstanceOf(NotAuthorizedException.class);
             assertThatThrownBy(() -> controller.fetch(json("{\"url\": \"https://hub\"}"), caller, mock())).isInstanceOf(NotAuthorizedException.class);
         }
         assertThat(trust.runtime()).isEmpty();
 
-        assertThat(controller.update(json(BODY), caller("provisioner"), mock()).runtime().trustedIssuers()).hasSize(1);
+        for (var role : new String[]{"admin", "provisioner", "participant"}) {
+            assertThat(controller.update(json(BODY), caller(role), mock()).runtime().trustedIssuers()).hasSize(1);
+            assertThat(controller.reset(caller(role), mock()).runtime()).isNull();
+        }
+        controller.update(json(BODY), caller("participant"), mock());
         hasApiKey = true;
         assertThat(controller.reset(caller(null), mock(HttpHeaders.class)).runtime()).isNull();
     }

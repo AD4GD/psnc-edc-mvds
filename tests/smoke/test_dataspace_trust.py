@@ -1,4 +1,4 @@
-"""The data space a runtime trusts, changed at runtime by its admin only."""
+"""The data space a runtime trusts: a connector's users change it, a catalog's only the holder of its API key."""
 import pytest
 import requests
 
@@ -18,12 +18,14 @@ def bearer(config: dict) -> dict:
 
 @pytest.fixture(params=["connector", "federated catalog"])
 def runtime(request, settings):
-    """(address, headers of its admin, headers of a mere user of it)"""
+    """(address, headers of who may change it, headers of those who may not)"""
     user = bearer(settings["participants"]["psnc"]["token"])
     if request.param == "connector":
-        runtime = f"{settings['provisioner']['management_url']}/v5beta/dataspace", bearer(settings["provisioner"]["token"]), user
+        runtime = f"{settings['provisioner']['management_url']}/v5beta/dataspace", user, [{}]
     else:
-        runtime = f"{settings['federated_catalog_url']}/v5beta/dataspace", {"x-api-key": settings["federated_catalog_api_key"]}, user
+        # 401: the catalog does not even let the devstack's users read, their tokens lack the `account` audience
+        runtime = (f"{settings['federated_catalog_url']}/v5beta/dataspace", {"x-api-key": settings["federated_catalog_api_key"]},
+                   [user, {**user, "x-api-key": "wrong"}, {}])
     # the test ends by removing the runtime's description, so it must not have one worth keeping
     if requests.get(runtime[0], headers=runtime[1], timeout=15).json()["runtime"]:
         pytest.skip("this runtime already has a data space description")
@@ -31,29 +33,28 @@ def runtime(request, settings):
     requests.delete(runtime[0], headers=runtime[1], timeout=15).raise_for_status()
 
 
-def test_the_admin_changes_it_and_goes_back_to_the_configuration(runtime):
-    address, admin, _ = runtime
+def test_it_is_changed_and_goes_back_to_the_configuration(runtime):
+    address, allowed, _ = runtime
 
-    changed = requests.put(address, headers=admin, json=DESCRIPTION, timeout=15)
+    changed = requests.put(address, headers=allowed, json=DESCRIPTION, timeout=15)
     assert changed.status_code == 200, changed.text
     assert changed.json()["runtime"] == DESCRIPTION
-    assert requests.get(address, headers=admin, timeout=15).json() == changed.json()
-    assert requests.delete(address, headers=admin, timeout=15).json()["runtime"] is None
+    assert requests.get(address, headers=allowed, timeout=15).json() == changed.json()
+    assert requests.delete(address, headers=allowed, timeout=15).json()["runtime"] is None
 
 
-def test_a_user_cannot_change_it(runtime):
-    address, _, user = runtime
+def test_others_cannot_change_it(runtime):
+    address, _, others = runtime
 
-    # 401 where the catalog does not even let the devstack's users read (their tokens lack the `account` audience)
-    for headers in (user, {**user, "x-api-key": "wrong"}, {}):
+    for headers in others:
         assert requests.put(address, headers=headers, json=DESCRIPTION, timeout=15).status_code in (401, 403)
         assert requests.delete(address, headers=headers, timeout=15).status_code in (401, 403)
         assert requests.post(f"{address}/fetch", headers=headers, json={"url": "http://dsh.localhost"}, timeout=15).status_code in (401, 403)
 
 
 def test_an_issuer_without_types_or_with_all_is_rejected(runtime):
-    address, admin, _ = runtime
+    address, allowed, _ = runtime
 
     for types in ([], ["*"]):
-        rejected = requests.put(address, headers=admin, json={"trustedIssuers": [{"id": "did:web:issuer.test", "supportedTypes": types}]}, timeout=15)
+        rejected = requests.put(address, headers=allowed, json={"trustedIssuers": [{"id": "did:web:issuer.test", "supportedTypes": types}]}, timeout=15)
         assert rejected.status_code == 400, rejected.text

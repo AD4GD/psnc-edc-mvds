@@ -24,16 +24,16 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 /**
- * The runtime's data space, the same for all its participants, so only the runtime's admin changes it. Plain JSON, not
- * JSON-LD. The annotations are enforced in the connector only: the catalog has no role filter and lets any user of the
- * data space's realm through, so {@link #requireAdmin} checks again.
+ * The runtime's data space, the same for all its participants; each of them changes it. Plain JSON, not JSON-LD. The
+ * annotations are enforced in the connector only: the catalog lets any user of the data space's realm through and gives
+ * them no role, so {@link #requireRoleOrApiKey} checks again.
  */
 @Path("/v5beta/dataspace")
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
 public class DataspaceController {
 
-    private static final List<String> ADMIN_ROLES = List.of("admin", "provisioner");
+    private static final List<String> ROLES = List.of("admin", "provisioner", "participant");
 
     private final DataspaceTrust trust;
     private final PublishedDocumentClient client;
@@ -70,10 +70,10 @@ public class DataspaceController {
     }
 
     @PUT
-    @RolesAllowed({"admin", "provisioner"})
+    @RolesAllowed({"admin", "provisioner", "participant"})
     @RequiredScope("management-api:write")
     public DataspaceView update(JsonNode body, @Context SecurityContext securityContext, @Context HttpHeaders headers) {
-        requireAdmin(securityContext, headers);
+        requireRoleOrApiKey(securityContext, headers);
         var description = valid(DataspaceDescription.parse(String.valueOf(body)));
         trust.update(description);
         monitor.info("Data space description changed: " + description.toJson());
@@ -81,29 +81,29 @@ public class DataspaceController {
     }
 
     @DELETE
-    @RolesAllowed({"admin", "provisioner"})
+    @RolesAllowed({"admin", "provisioner", "participant"})
     @RequiredScope("management-api:write")
     public DataspaceView reset(@Context SecurityContext securityContext, @Context HttpHeaders headers) {
-        requireAdmin(securityContext, headers);
+        requireRoleOrApiKey(securityContext, headers);
         trust.reset();
         monitor.info("Data space description removed, the configuration applies");
         return get();
     }
 
-    /** Returns what a URL publishes, for the admin to compare and then PUT; changes nothing. */
+    /** Returns what a URL publishes, for the caller to compare and then PUT; changes nothing. */
     @POST
     @Path("/fetch")
-    @RolesAllowed({"admin", "provisioner"})
+    @RolesAllowed({"admin", "provisioner", "participant"})
     @RequiredScope("management-api:write")
     public DataspaceDescription fetch(JsonNode body, @Context SecurityContext securityContext, @Context HttpHeaders headers) {
-        requireAdmin(securityContext, headers);
+        requireRoleOrApiKey(securityContext, headers);
         return valid(client.fetch(body == null ? null : body.path("url").asText(null)));
     }
 
-    private void requireAdmin(SecurityContext securityContext, HttpHeaders headers) {
-        var hasRole = securityContext.getUserPrincipal() != null && ADMIN_ROLES.stream().anyMatch(securityContext::isUserInRole);
+    private void requireRoleOrApiKey(SecurityContext securityContext, HttpHeaders headers) {
+        var hasRole = securityContext.getUserPrincipal() != null && ROLES.stream().anyMatch(securityContext::isUserInRole);
         if (!hasRole && !hasApiKey.test(headers.getRequestHeaders())) {
-            throw new NotAuthorizedException("Only the runtime's admin can change its data space");
+            throw new NotAuthorizedException("Changing the data space takes a role in the connector or the management API key");
         }
     }
 

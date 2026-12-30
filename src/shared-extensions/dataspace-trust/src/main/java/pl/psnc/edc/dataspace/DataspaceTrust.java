@@ -14,7 +14,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The runtime's trust in its data space. Issuers from the configuration always count; the description an admin sets at
+ * The runtime's trust in its data space. Issuers from the configuration always count; the description set at
  * runtime adds issuers and, where it names them, replaces the configured data space id and catalog role.
  */
 public class DataspaceTrust implements TrustedIssuerRegistry {
@@ -78,7 +78,7 @@ public class DataspaceTrust implements TrustedIssuerRegistry {
     public Optional<DataspaceDescription> runtime() {
         var current = cached;
         if (current == null || clock.instant().isAfter(current.validUntil())) {
-            // an unreadable stored description fails the request: trusting less or more than the admin set is worse
+            // an unreadable stored description fails the request: trusting less or more than was set is worse
             current = cache(store.load().map(json -> DataspaceDescription.parse(json)
                     .orElseThrow(failure -> new IllegalStateException("Stored data space description: " + failure.getFailureDetail()))));
         }

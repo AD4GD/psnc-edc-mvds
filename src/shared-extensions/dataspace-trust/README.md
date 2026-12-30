@@ -1,7 +1,7 @@
 # Data space trust
 
 Which issuers a connector or a Federated Catalog trusts for which credential types, and how the data space and its catalog
-are named in credentials. An admin changes it without a restart. One runtime serves one data space, so this is one setting
+are named in credentials. It is changed without a restart. One runtime serves one data space, so this is one setting
 of the runtime, not of a participant.
 
 | Source | Issuers | `dataspaceId`, `catalogRole` |
@@ -48,8 +48,9 @@ On the management port, `/v5beta/dataspace`:
 Only `trustedIssuers` is required, its `schemaUrls` are optional. An issuer without types, or with `*`, is rejected. The Data Space Hub publishes this
 shape at `GET /api/v1/dataspace/credentials`; any other server can too.
 
-Changing it takes the role `admin` or `provisioner` in the connector and the management API key in the catalog, where a
-user's token is not enough: the catalog's API lets every user of the data space in to read offers.
+In the connector everyone who may use its dashboard changes it (role `participant`, `provisioner` or `admin`). On a
+connector shared by several participants the change applies to all of them. In the catalog it takes the management API
+key; a user's token is not enough, because the catalog's API lets every user of the data space in to read offers.
 
 ## Claims
 
@@ -63,7 +64,7 @@ are unknown; a policy can still name them.
 
 A description with a `sourceUrl` is compared with what that address publishes a minute after start and then every
 `psnc.dataspace.source.check.seconds` (a day). The outcome is `SAME`, `CHANGED` or `UNREACHABLE` in `GET` and a warning in
-the log. Nothing changes by itself: the list decides whom the runtime trusts, so an admin imports the new one.
+the log. Nothing changes by itself: the list decides whom the runtime trusts, so somebody has to import the new one.
 
 ## Storage
 

@@ -12,7 +12,7 @@ import java.util.function.Function;
 
 import static java.util.stream.Collectors.toMap;
 
-/** Compares the imported description with what its source publishes now. Only reports: an admin decides whom to trust. */
+/** Compares the imported description with what its source publishes now. Only reports: people decide whom to trust. */
 class SourceCheck implements Runnable {
 
     private final DataspaceTrust trust;
@@ -49,7 +49,7 @@ class SourceCheck implements Runnable {
                 : agreement(published.getContent()).equals(agreement(imported)) ? State.SAME : State.CHANGED;
         outcome = new Outcome(state, clock.instant().toString(), imported);
         if (state == State.CHANGED) {
-            monitor.warning("%s publishes a different data space description than the one imported; an admin should compare them".formatted(imported.sourceUrl()));
+            monitor.warning("%s publishes a different data space description than the one imported; compare them in the settings".formatted(imported.sourceUrl()));
         } else if (state == State.UNREACHABLE) {
             monitor.warning("Could not read the data space description at %s: %s".formatted(imported.sourceUrl(), published.getFailureDetail()));
         }

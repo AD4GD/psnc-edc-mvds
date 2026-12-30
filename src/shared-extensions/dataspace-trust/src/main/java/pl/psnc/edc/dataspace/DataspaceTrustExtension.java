@@ -23,7 +23,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
-/** Lets an admin change the data space a runtime trusts without a restart. See the README. */
+/** Lets the data space a runtime trusts be changed without a restart. See the README. */
 @Extension(DataspaceTrustExtension.NAME)
 public class DataspaceTrustExtension implements ServiceExtension {
 
@@ -33,9 +33,9 @@ public class DataspaceTrustExtension implements ServiceExtension {
     private static final String CREDENTIAL_SCOPE = "org.eclipse.dspace.dcp.vc.type:";
     private static final String API_KEY_AUTH = "tokenbased";
 
-    @Setting(key = "psnc.policy.dataspace.id", description = "Id of the data space in credentials, until an admin sets one at runtime", required = false)
+    @Setting(key = "psnc.policy.dataspace.id", description = "Id of the data space in credentials, until one is set at runtime", required = false)
     private String dataspaceId;
-    @Setting(key = "psnc.policy.catalog.role", description = "Role that makes a participant the data space's catalog, until an admin sets one at runtime", required = false)
+    @Setting(key = "psnc.policy.catalog.role", description = "Role that makes a participant the data space's catalog, until one is set at runtime", required = false)
     private String catalogRole;
     @Setting(key = "edc.iam.did.web.use.https", description = "Without https for DIDs a data space description may come over http too", defaultValue = "true")
     private boolean httpsOnly;

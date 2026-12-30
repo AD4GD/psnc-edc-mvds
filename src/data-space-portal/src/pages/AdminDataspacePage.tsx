@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../auth/AuthContext";
 import { useApi, type DataspaceCredential, type DataspaceDescription } from "../api/apiClient";
 
 type Row = { key: string; type: string; issuer: string; holder: DataspaceCredential["holder"]; schemaUrl: string };
@@ -29,6 +30,8 @@ function describeError(err: unknown): string {
 
 export function AdminDataspacePage() {
   const api = useApi();
+  // Only iSHARE credentials name the data space and the catalog's role; elsewhere the catalog has a credential of its own.
+  const ishare = useAuth().user?.onboarding_mode === "ishare";
   const [saved, setSaved] = useState<DataspaceDescription | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState("");
@@ -66,10 +69,10 @@ export function AdminDataspacePage() {
     e.preventDefault();
     if (!draft) return;
     change(() => api.updateDataspace({
-      dataspaceId: draft.dataspaceId || null,
-      catalogRole: draft.catalogRole || null,
+      dataspaceId: (ishare && draft.dataspaceId) || null,
+      catalogRole: (ishare && draft.catalogRole) || null,
       credentials: draft.rows.map(({ type, issuer, holder, schemaUrl }) => ({ type, issuer, holder, schemaUrl: schemaUrl || null })),
-    }), "Saved. Connectors and catalogs keep their list until their admins import this one.");
+    }), "Saved. Connectors and catalogs keep their list until they import this one.");
   };
 
   const setRow = (key: string, patch: Partial<Row>) =>
@@ -97,7 +100,7 @@ export function AdminDataspacePage() {
       <div className="card" style={{ marginBottom: "24px" }}>
         <h3>Address for connectors</h3>
         <p>
-          The admin of a connector or a catalog imports the issuers, the data space id and the catalog role from this public address.
+          Connectors and catalogs import the issuers{ishare && ", the data space id and the catalog role"} from this public address.
           A change here reaches them only after they import it again.
         </p>
         <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
@@ -107,7 +110,7 @@ export function AdminDataspacePage() {
       </div>
 
       <form className="form" onSubmit={save}>
-        <fieldset>
+        {ishare && <fieldset>
           <legend>Names in credentials</legend>
           <div className="form-grid">
             <div className="form-field">
@@ -125,7 +128,7 @@ export function AdminDataspacePage() {
                 onChange={(e) => setDraft({ ...draft, catalogRole: e.target.value.trim() })} />
             </div>
           </div>
-        </fieldset>
+        </fieldset>}
 
         <datalist id="issuers">{issuers.map((i) => <option key={i} value={i} />)}</datalist>
 
@@ -184,7 +187,7 @@ export function AdminDataspacePage() {
         <div className="modal-overlay">
           <div className="modal" role="dialog" aria-modal="true" aria-labelledby="reset-title">
             <h3 id="reset-title">Reset to default</h3>
-            <p>Your list, data space id and catalog role are deleted and the default of this hub's profile applies.</p>
+            <p>Your changes are deleted and the default of this hub's profile applies.</p>
             <div className="modal-actions">
               <button type="button" className="btn btn-danger" disabled={busy} onClick={() => change(api.resetDataspace, "The default applies again.")}>Reset</button>
               <button type="button" className="btn btn-secondary" onClick={() => setResetting(false)}>Cancel</button>

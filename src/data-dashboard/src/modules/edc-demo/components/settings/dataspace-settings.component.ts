@@ -2,12 +2,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
+import { AppConfigService } from 'src/modules/app/app-config.service';
 import { DataspaceDescription, DataspaceDraft, DataspaceView, descriptionOf, differences, draftOf, withIssuers } from '../../models/dataspace';
 import { DataspaceService, NotificationService } from '../../services';
 import { ConfirmationDialogComponent, ConfirmDialogModel } from '../confirmation-dialog/confirmation-dialog.component';
 import { errorMessages } from './federated-catalog-settings.component';
 
-/** Whom this connector trusts; its admin edits the list or imports it, everyone else reads it. */
+/** Whom this connector trusts; its users edit the list or import it. */
 @Component({
   selector: 'edc-demo-dataspace-settings',
   templateUrl: './dataspace-settings.component.html',
@@ -19,22 +20,23 @@ export class DataspaceSettingsComponent implements OnInit {
   importUrl = '';
   serverErrors: string[] = [];
   isBusy = false;
+  /** Only iSHARE credentials name the data space and the catalog's role. */
+  readonly ishare: boolean;
 
   constructor(
     private readonly dataspaceService: DataspaceService,
     private readonly notificationService: NotificationService,
     private readonly dialog: MatDialog,
-  ) { }
+    appConfigService: AppConfigService,
+  ) {
+    this.ishare = appConfigService.getConfig()?.credentialProfile === 'ishare';
+  }
 
   ngOnInit(): void {
     this.run(this.dataspaceService.get(), view => this.show(view));
   }
 
-  get canChange(): boolean {
-    return this.dataspaceService.canChange();
-  }
-
-  /** What saving would change, for the admin to check before it does. */
+  /** What saving would change, to check before it does. */
   get changes(): string[] {
     return differences(this.view?.runtime ?? null, descriptionOf(this.draft));
   }

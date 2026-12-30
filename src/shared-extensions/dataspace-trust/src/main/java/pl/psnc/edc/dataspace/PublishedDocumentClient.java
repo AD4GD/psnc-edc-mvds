@@ -16,7 +16,7 @@ class PublishedDocumentClient {
     private static final int MAX_BYTES = 1024 * 1024;
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
 
-    // redirects stay off: the admin approves what this very URL says
+    // redirects stay off: people approve what this very URL says
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
     private final boolean httpAllowed;
 
