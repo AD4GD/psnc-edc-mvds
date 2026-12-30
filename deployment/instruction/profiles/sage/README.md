@@ -9,6 +9,7 @@ Registry (PR), so this is the only profile that enables the iSHARE integration.
 | Keycloak image | `identity-provider` (the iSHARE variant only runs on the SAGE shared node) |
 | iSHARE | enabled (`ISHARE_ENABLED=true` / `ishare_enabled: true`) |
 | iSHARE VC issuer | `did:web:vc-issuer.gdds.eu` (`ISHARE_VC_ISSUER_DID` / `ishare_vc_issuer_did`) |
+| Credential profile | `ishare` (`CREDENTIAL_PROFILE` / `credential_profile`): membership and roles come from iSHARE credentials |
 | Dashboard brand | `sage` (`DASHBOARD_BRAND_ID` / `dashboard_brand`) |
 
 The iSHARE VC issuer is trusted only for the iSHARE credential types; a policy asks for one of them
@@ -24,6 +25,32 @@ Apply it with `make init PROFILE=sage` in [docker](../../docker/README.md) or
 - [Docker](docker.md): the values the profile sets, iSHARE integration, Participant Registry
   registration, troubleshooting
 - [Kubernetes](kubernetes.md): the same for the Kubernetes instruction
+
+## Credentials
+
+A SAGE connector needs two credentials. Without both, every catalog request, negotiation and transfer
+with another participant is refused.
+
+| Credential | Issuer | Says |
+| --- | --- | --- |
+| `TrustedParticipantCredential` | iSHARE, from your party in the Participant Registry | that you are a member of SAGE, and your roles |
+| `DataProcessorCredential` | the Data Space Hub | where you process data and for what purpose, as you declare it |
+
+To get them, with your own connector and with the PSNC managed one alike:
+
+1. Ask the dataspace operator to add your connector's DID to `alsoKnownAs` of your party in the Participant
+   Registry. The iSHARE issuer refuses a DID that no party names.
+2. In the Data Space Portal open Connectors, "Credentials" next to your connector. For your own connector give
+   the Identity Hub URL and its super-user key.
+3. Choose your location (a country or the European Union) and purpose, and request both credentials. The iSHARE one
+   may take a moment; the screen shows whether it was issued or why it was refused.
+
+The screen also offers `PartyIdCredential` and `FrameworkComplianceCredential`. You need them only when a provider's
+policy asks for them.
+
+The same screen shows when each credential expires; request it again before that. Keep one
+`DataProcessorCredential` per connector: policies read the values of all of them together, so two with
+different locations fail a policy that asks for exactly one.
 
 ## How SAGE onboarding works
 

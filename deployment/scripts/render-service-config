@@ -83,9 +83,27 @@ ISHARE_VAULT_CERT_SECRET="${ISHARE_VAULT_CERT_SECRET:-ishare-certificate-chain}"
 # Optional iSHARE VC issuer (SAGE profile sets it), trusted only for the iSHARE credential types.
 ISHARE_VC_ISSUER_DID="${ISHARE_VC_ISSUER_DID:-}"
 HUB_SCHEMAS="$PUBLIC_SCHEME://${ISSUER_DID#did:web:}/api/v1/schemas"
+# Which credentials the data space uses: dsh (all from the Data Space Hub) or ishare (membership and roles from iSHARE).
+CREDENTIAL_PROFILE="${CREDENTIAL_PROFILE:-dsh}"
+CREDENTIAL_DATASPACE_ID="${CREDENTIAL_DATASPACE_ID:-}"
+CREDENTIAL_CATALOG_ROLE="${CREDENTIAL_CATALOG_ROLE:-}"
+HUB_TYPES='"DataProcessorCredential", "FederatedCatalogCredential"'
+HUB_SCHEMA_URLS="\"DataProcessorCredential\": \"$HUB_SCHEMAS/DataProcessorCredential\""
+case "$CREDENTIAL_PROFILE" in
+  dsh)
+    MEMBERSHIP_CREDENTIAL=MembershipCredential
+    HUB_TYPES="\"MembershipCredential\", $HUB_TYPES"
+    HUB_SCHEMA_URLS="\"MembershipCredential\": \"$HUB_SCHEMAS/MembershipCredential\", $HUB_SCHEMA_URLS"
+    ;;
+  ishare)
+    : "${ISHARE_VC_ISSUER_DID:?ISHARE_VC_ISSUER_DID is required when CREDENTIAL_PROFILE=ishare}"
+    MEMBERSHIP_CREDENTIAL=TrustedParticipantCredential
+    ;;
+  *) echo "CREDENTIAL_PROFILE must be dsh or ishare, got '$CREDENTIAL_PROFILE'" >&2; exit 1 ;;
+esac
 TRUSTED_ISSUERS="edc.iam.trustedissuer.hub.id=$ISSUER_DID
-edc.iam.trustedissuer.hub.supportedtypes=[\"MembershipCredential\", \"DataProcessorCredential\", \"FederatedCatalogCredential\"]
-edc.iam.trustedissuer.hub.properties={\"schemaUrls\": {\"MembershipCredential\": \"$HUB_SCHEMAS/MembershipCredential\", \"DataProcessorCredential\": \"$HUB_SCHEMAS/DataProcessorCredential\"}}"
+edc.iam.trustedissuer.hub.supportedtypes=[$HUB_TYPES]
+edc.iam.trustedissuer.hub.properties={\"schemaUrls\": {$HUB_SCHEMA_URLS}}"
 if [[ -n "$ISHARE_VC_ISSUER_DID" ]]; then
   TRUSTED_ISSUERS+="
 edc.iam.trustedissuer.ishare.id=$ISHARE_VC_ISSUER_DID

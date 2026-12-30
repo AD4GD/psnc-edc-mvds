@@ -46,6 +46,10 @@ keyvault_host: "vault.example.org"
 # Data space settings: issuer_did, federated_catalog_address and data_space_hub_address come from the profile.
 # ishare_vc_issuer_did is optional (SAGE sets it); it is trusted only for the iSHARE credential types.
 ishare_vc_issuer_did: ""
+# Credentials the data space uses: dsh (all from the Data Space Hub) or ishare; the SAGE profile sets these three.
+credential_profile: "dsh"
+credential_dataspace_id: ""
+credential_catalog_role: ""
 dataspace_profile: "http-dsp-profile-2025-1"
 
 # iSHARE settings (ishare_*) come from a profile that enables it.

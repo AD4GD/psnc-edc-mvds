@@ -181,7 +181,7 @@ Rollback: the data is in the same volumes and the images did not migrate it. In 
 
 Deployments that were not made from this instruction: change the image names and tags to
 `psncedcmvds/<image>:v0.11.0` (the Keycloak image is `identity-provider`), add the new settings
-(`ISHARE_ENABLED`, `DASHBOARD_BRAND_ID`, `CAPABILITIES_ROUTE_PATH`, listed in the profile),
+(`ISHARE_ENABLED`, `ISHARE_VC_ISSUER_DID`, `CREDENTIAL_*`, `DASHBOARD_BRAND_ID`, `CAPABILITIES_ROUTE_PATH`, listed in the profile),
 keep your secrets as they are and recreate the containers.
 
 If you haven't already deployed an EDC connector, follow the instructions below.
@@ -849,6 +849,8 @@ Use Data Space Portal to register yourself as a participant to a dataspace. It c
 4. [If you deployed a connector] Request your Verifiable Credentials: Connectors page, 'Credentials' next to your connector
     - Give the Identity Hub URL and its super-user key, click 'Check credentials', then 'Request'. The portal stores the credentials straight in your Identity Hub; the key is never saved
     - Or, without giving the key, click 'Get curl commands instead', copy each command, replace API_KEY and run it yourself
+    - Request the membership credential and the `DataProcessorCredential`: the others refuse your connector until it holds both. With the `sage` profile the membership credential is `TrustedParticipantCredential`; it comes from iSHARE and needs your DID in the Participant Registry first, see [Credentials](../profiles/sage/README.md#credentials)
+    - The screen also shows when they expire. Request them again before that
 
     With the `sage` profile, also set the `capability_url` of your party in the Participant
     Registry to your own connector's `/capabilities`, see
@@ -859,6 +861,7 @@ Use Data Space Portal to register yourself as a participant to a dataspace. It c
       to your participant on the managed connector, see
       [profiles/sage/README.md](../profiles/sage/README.md#using-the-psnc-managed-virtual-connector).
 6. Check your offers in Federated Catalog browser
+7. [Optional] The profile already names the issuers your connector trusts. When the data space changes them, import the new list in the dashboard under Settings, Data space, from `<DATASPACE_HUB_URL>/api/v1/dataspace/credentials`; no restart is needed
 
 ## 10. Verify deployment
 
@@ -954,7 +957,9 @@ The data plane verifies transfer tokens with the Vault secret `<your-did>#key-1`
 
 A token arrived and failed verification. The usual causes: the requester's Identity Hub cannot
 answer presentation queries (`edc.jsonld.https.enabled`, rendered by this guide), missing
-Verifiable Credentials (`make verify-identity-hub`), or a DID document publishing a key the
+Verifiable Credentials (`make verify-identity-hub` lists them, the portal's Credentials screen also
+shows expired and revoked ones), one side still running a version or profile that uses other
+credentials, or a DID document publishing a key the
 Identity Hub does not hold (`make set-participant-key`). The reason `"Unauthorized."`
 (with a period) means no token was presented at all. A crawled catalog proves little: answering
 a catalog request only verifies the caller, it never queries your own Identity Hub.

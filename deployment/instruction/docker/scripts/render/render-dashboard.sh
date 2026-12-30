@@ -46,7 +46,8 @@ cat > "$CONFIG_FILE" << EOF
   "backendUrl": "${CONSUMER_BACKEND_URL}",
   "oauthIssuer": "${PUBLIC_SCHEME}://${KEYCLOAK_HOST}/realms/Organizations",
   "oauthClientId": "${OAUTH_CLIENT_ID}",
-  "connectorId": "${CONNECTOR_ID}"${BRAND_JSON}
+  "connectorId": "${CONNECTOR_ID}",
+  "credentialProfile": "${CREDENTIAL_PROFILE:-dsh}"${BRAND_JSON}
 }
 EOF
 

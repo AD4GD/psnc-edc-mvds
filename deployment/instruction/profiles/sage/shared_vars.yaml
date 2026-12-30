@@ -12,6 +12,11 @@ keycloak_image: "{{ image_registry }}/identity-provider:{{ image_tag }}"
 # The iSHARE VC issuer is trusted only for the iSHARE credential types.
 issuer_did: "did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl"
 ishare_vc_issuer_did: "did:web:vc-issuer.gdds.eu"
+# Membership and roles come from iSHARE credentials, which name SAGE and its catalog like this
+# (not the registry's id, ishare_guard_dataspace_id).
+credential_profile: "ishare"
+credential_dataspace_id: "https://schemas.gdds.eu/dataspaces/sage"
+credential_catalog_role: "https://schemas.gdds.eu/roles/FederatedCatalog"
 federated_catalog_address: "https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl"
 data_space_hub_address: "https://data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl"
 

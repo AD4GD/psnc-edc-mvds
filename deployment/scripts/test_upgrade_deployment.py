@@ -72,6 +72,10 @@ class DockerUpgrade(unittest.TestCase):
         env = ud.parse_env(docker_plan("develop", "ceads").files[".env"])
         self.assertIn("ceads", env["ISSUER_DID"])
 
+    def test_an_older_sage_deployment_gets_the_ishare_credential_profile(self):
+        self.assertEqual(ud.unquote(ud.parse_env(docker_plan("sage-related", "sage").files[".env"])["CREDENTIAL_PROFILE"]), "ishare")
+        self.assertIn('credential_profile: "ishare"', k8s_plan("sage-related", "sage").files["vars/shared_vars.yaml"])
+
     def test_obsolete_pr_host_is_replaced(self):
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copytree(FIXTURES / "docker/sage-related", tmp, dirs_exist_ok=True)
