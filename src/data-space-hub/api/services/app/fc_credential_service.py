@@ -89,9 +89,22 @@ class FederatedCatalogCredentialService:
             await fc_identity_hub_service.ensure_participant_context()
             return await self.list_credentials()
 
+    async def ensure_participant_context(self) -> None:
+        await self._list_credentials_provisioning()
+
+    async def generate(self, types: List[str]) -> list:
+        """Signed credentials of the given types for the catalog, as (manifest, type)."""
+        return await vc_generator_service.create_vc_set(GenerateVcRequest(
+            connector_did=FCS.did,
+            participant_context_id=FCS.participant_context_id,
+            vc_format="VC1_0_JWT",
+            credential_types=types,
+            claims_by_type=self._claims_for(types),
+        ), allowed_types=self.credential_types())
+
     async def ensure_credentials(self, force: bool = False) -> dict:
         """Issue the credential types the catalog is missing and push them to its Identity Hub."""
-        credential_types = self._credential_types()
+        credential_types = self.credential_types()
         present = self._present_types(await self._list_credentials_provisioning())
         missing = list(credential_types) if force else [
             t for t in credential_types if t not in present
@@ -102,13 +115,7 @@ class FederatedCatalogCredentialService:
             return {"issued": [], "already_present": sorted(present), "failed": []}
 
         logger.info(f"Issuing {missing} for the Federated Catalog ({FCS.did})")
-        vcs = await vc_generator_service.create_vc_set(GenerateVcRequest(
-            connector_did=FCS.did,
-            participant_context_id=FCS.participant_context_id,
-            vc_format="VC1_0_JWT",
-            credential_types=missing,
-            claims_by_type=self._claims_for(missing),
-        ), allowed_types=credential_types)
+        vcs = await self.generate(missing)
 
         issued, failed = [], []
         for vc, credential_type in vcs:
@@ -159,7 +166,7 @@ class FederatedCatalogCredentialService:
         )
 
     @staticmethod
-    def _credential_types() -> List[str]:
+    def credential_types() -> List[str]:
         return list(FCS.credential_types or FEDERATED_CATALOG_CREDENTIAL_TYPES)
 
     @staticmethod

@@ -11,6 +11,7 @@ import { AdminRegistrationsPage } from "./pages/AdminRegistrationsPage";
 import { AdminParticipantsPage } from "./pages/AdminParticipantsPage";
 import { AdminDataspacePage } from "./pages/AdminDataspacePage";
 import { FederatedCatalogPage } from "./pages/FederatedCatalogPage";
+import { CatalogCredentialsPage } from "./pages/CatalogCredentialsPage";
 import { EmailConfirmedPage } from "./pages/EmailConfirmedPage";
 import "./App.css";
 
@@ -75,6 +76,14 @@ function App() {
             element={
               <ProtectedRoute requireAdmin>
                 <FederatedCatalogPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/federated-catalog/credentials"
+            element={
+              <ProtectedRoute requireAdmin>
+                <CatalogCredentialsPage />
               </ProtectedRoute>
             }
           />

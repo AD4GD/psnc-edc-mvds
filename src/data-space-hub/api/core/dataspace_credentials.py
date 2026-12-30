@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 MEMBERSHIP_CREDENTIAL = "MembershipCredential"
 DATAPROCESSOR_CREDENTIAL = "DataProcessorCredential"
 FEDERATED_CATALOG_CREDENTIAL = "FederatedCatalogCredential"
+ISHARE_MEMBERSHIP_CREDENTIAL = "TrustedParticipantCredential"
 
 HUB_FORMAT = "VC1_0_JWT"
 ISSUER_FORMAT = "VC2_0_JOSE"
@@ -121,7 +122,7 @@ def default_description() -> DataspaceDescription:
         return DataspaceCredential(type=credential_type, issuer=ishare, schema_url=f"https://schemas.ishare.eu/v3/{schema}/schema.json")
 
     membership = [
-        ishare_credential("TrustedParticipantCredential", "trusted-participant"),
+        ishare_credential(ISHARE_MEMBERSHIP_CREDENTIAL, "trusted-participant"),
         ishare_credential("PartyIdCredential", "party-id"),
         ishare_credential("FrameworkComplianceCredential", "framework-compliance"),
     ] if OnboardingSettings.ishare else [DataspaceCredential(type=MEMBERSHIP_CREDENTIAL, issuer=hub)]

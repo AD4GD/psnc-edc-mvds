@@ -160,10 +160,14 @@ async def credential_row(credential_type: str, entry: dict | None, now: datetime
 
 class ConnectorCredentialsService:
 
+    async def _managed(self) -> dict[str, DataspaceCredential]:
+        """The types shown and ordered for the holder, by type."""
+        return (await dataspace_service.description()).participant_credentials()
+
     async def state(self, connector, requested: IdentityHubAccessRequest) -> dict:
         url, key = identity_hub_access(connector, requested)
         entries = await vc_saver_service.list_identity_hub_credentials(connector.participant_context_id, url, key)
-        managed = (await dataspace_service.description()).participant_credentials()
+        managed = await self._managed()
         groups = by_type(entries, managed)
         now = datetime.now(timezone.utc)
         rows = []
@@ -178,7 +182,7 @@ class ConnectorCredentialsService:
         """Deletes one managed credential of the connector's own Identity Hub context."""
         url, key = identity_hub_access(connector, requested)
         entries = await vc_saver_service.list_identity_hub_credentials(connector.participant_context_id, url, key)
-        managed = (await dataspace_service.description()).participant_credentials()
+        managed = await self._managed()
         if not any(e.get("id") == requested.resource_id and managed.keys() & set(_types(e)) for e in entries):
             raise HTTPException(status_code=404, detail="Credential not found in this connector's Identity Hub")
         await self._delete_from_identity_hub(connector.participant_context_id, requested.resource_id, url, key)
@@ -191,7 +195,7 @@ class ConnectorCredentialsService:
             raise HTTPException(status_code=502, detail={"credential_delete_error": f"Identity Hub responded {r.status_code}: {r.text}"})
 
     async def order(self, connector, participant, requested) -> list[dict]:
-        managed = (await dataspace_service.description()).participant_credentials()
+        managed = await self._managed()
         unknown = [t for t in requested.credential_types if t not in managed]
         if unknown:
             raise HTTPException(status_code=422, detail=f"Not used in this data space: {', '.join(unknown)}")

@@ -53,10 +53,16 @@ catalog, whatever its access policy (`src/edc-connector/extensions/psnc-policy-e
 "Federated Catalog listing").
 
 ```bash
-# admin token of the hub; the portal's Federated Catalog page has the same action as a button
+# admin token of the hub
 curl -X POST "$HUB_URL/api/v1/fc/credentials" -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
 
+- The portal's admin sees the catalog's credentials under Federated Catalog, Credentials
+  (`GET /api/v1/fc/credentials/state`): validity, expiry and revocation, like a connector's. "Issue missing" replaces the
+  ones that are missing, expired or revoked, "Renew all" every one (`POST /api/v1/fc/credentials/order`). On iSHARE the
+  screen also has the `TrustedParticipantCredential`, which carries the catalog's role and is ordered from its issuer.
+- The startup issuance and the daily renewal leave a revoked credential alone, so a revocation holds until the admin
+  issues a new one.
 - The catalog credential is typed only `FederatedCatalogCredential`. A second `MembershipCredential`
   type in the same credential would let the catalog satisfy membership policies: EDC accepts an
   issuer trusted for any one of a credential's types.

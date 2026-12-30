@@ -225,6 +225,10 @@ class OrderCredentialsRequest(IdentityHubAccessRequest):
         return self
 
 
+class OrderCatalogCredentialsRequest(BaseModel):
+    credential_types: List[str] = Field(..., min_length=1)
+
+
 class OrderedCredential(BaseModel):
     type: str = Field(..., max_length=100)
     holder_pid: str

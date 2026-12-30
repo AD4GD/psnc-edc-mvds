@@ -230,11 +230,9 @@ export interface FcTargetDeleteResult {
   visibility_disabled: boolean;
 }
 
-export interface FcCredentialIssueResult {
-  issued: string[];
-  already_present: string[];
-  failed: { credential_type: string; error: string }[];
-}
+/** What the hub needs to follow an order. */
+const orderedCredentials = (orders: CredentialOrder[]) =>
+  orders.map(({ type, holder_pid, known_credential_ids }) => ({ type, holder_pid, known_credential_ids }));
 
 /**
  * Returns a set of API helper functions that automatically include
@@ -408,14 +406,23 @@ export function useApi() {
     return res.json();
   }
 
-  /** Issues the credentials the catalog is missing into its Identity Hub; force re-issues all. */
-  async function issueFcCredentials(force = false): Promise<FcCredentialIssueResult> {
-    const res = await fetch(`${apiBaseUrl}/v1/fc/credentials${force ? "?force=true" : ""}`, {
-      method: "POST",
+  /** The catalog's own credentials; the hub knows its Identity Hub, so no access is sent. */
+  async function catalogCredentialsCall<T>(action: string, body?: object): Promise<T> {
+    const res = await fetch(`${apiBaseUrl}/v1/fc/credentials/${action}`, {
+      method: body ? "POST" : "GET",
       headers: authHeaders(),
+      body: body && JSON.stringify(body),
     });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
+  }
+
+  async function orderCatalogCredentials(credentialTypes: string[]): Promise<CredentialOrder[]> {
+    return (await catalogCredentialsCall<{ orders: CredentialOrder[] }>("order", { credential_types: credentialTypes })).orders;
+  }
+
+  async function getCatalogOrderStatus(orders: CredentialOrder[]): Promise<CredentialOrder[]> {
+    return (await catalogCredentialsCall<{ orders: CredentialOrder[] }>("order-status", { orders: orderedCredentials(orders) })).orders;
   }
 
   // ── Self-service: own participant & connectors ────────────────────
@@ -589,7 +596,7 @@ export function useApi() {
   async function getOrderStatus(connectorId: string, access: IdentityHubAccess, orders: CredentialOrder[]): Promise<CredentialOrder[]> {
     const body = await connectorCredentialsCall<{ orders: CredentialOrder[] }>(connectorId, "order-status", {
       ...access,
-      orders: orders.map(({ type, holder_pid, known_credential_ids }) => ({ type, holder_pid, known_credential_ids })),
+      orders: orderedCredentials(orders),
     });
     return body.orders;
   }
@@ -612,7 +619,10 @@ export function useApi() {
     getParticipant,
     getFcTargets,
     deleteFcTarget,
-    issueFcCredentials,
+    getCatalogCredentials: () => catalogCredentialsCall<ConnectorCredentialsState>("state"),
+    orderCatalogCredentials,
+    getCatalogOrderStatus,
+    deleteCatalogCredential: (resourceId: string) => catalogCredentialsCall<void>("delete", { resource_id: resourceId }),
     getMyParticipant,
     listMyConnectors,
     getVirtualConnectorRegistration,
