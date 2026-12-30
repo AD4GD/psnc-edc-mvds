@@ -25,8 +25,8 @@ remain registered as aliases so already-stored policies keep working.
 | Constraint | leftOperand (canonical / legacy alias) | Operators | rightOperand |
 |---|---|---|---|
 | Time window | `https://w3id.org/psnc/policy/v1/timeInterval` / `https://w3id.org/edc/v0.0.1/ns/timeInterval` | `eq, neq, lt, lteq, gt, gteq` | ISO-8601 date-time (`2026-09-30T23:00:00Z`) or date (`2026-09-30`) |
-| Purpose | `https://w3id.org/psnc/policy/v1/purpose` / `https://w3id.org/edc/v0.0.1/ns/purpose` | `eq, neq, isPartOf(in), isAnyOf, isNoneOf` | W3C DPV IRI (`https://w3id.org/dpv#ScientificResearch`) or a list of them |
-| Location | `https://w3id.org/psnc/policy/v1/location` / `https://w3id.org/edc/v0.0.1/ns/regionLocation` | `eq, neq, in, isAnyOf, isNoneOf` | ISO 3166-1 alpha-2 code or `EU`, upper case, or a list of them |
+| Purpose | `https://w3id.org/psnc/policy/v1/purpose` / `https://w3id.org/edc/v0.0.1/ns/purpose` | `eq, neq, isPartOf(in), isAnyOf, isNoneOf` | W3C DPV IRI (`https://w3id.org/dpv#ScientificResearch`), or several separated by commas |
+| Location | `https://w3id.org/psnc/policy/v1/location` / `https://w3id.org/edc/v0.0.1/ns/regionLocation` | `eq, neq, in, isAnyOf, isNoneOf` | ISO 3166-1 alpha-2 code or `EU`, upper case, or several separated by commas |
 | Membership | `https://w3id.org/psnc/policy/v1/membership` (alias: `MembershipCredential`, its EDC-namespace IRI) | `eq, neq` | `"active"` |
 | Participant | `https://w3id.org/psnc/policy/v1/participant` | `eq, neq, isAnyOf, isNoneOf` | a DID, or several separated by commas (see [below](#participant-scoped-policies)) |
 | Credential | `https://w3id.org/psnc/policy/v1/credential` (alias: `iSHARE.credential`, its EDC-namespace IRI) | `eq, neq` | a credential type |

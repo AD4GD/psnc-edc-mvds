@@ -1,4 +1,4 @@
-"""Policies on any claim of a trusted credential, .../claim/<credential type>/<path>."""
+"""Policies on the location and on any claim of a trusted credential, .../claim/<credential type>/<path>."""
 import pytest
 
 from dataspace_client import DataspaceError
@@ -47,6 +47,20 @@ def test_a_contract_policy_decides_by_the_claim(settings, participants, federate
     for asset_id in (refused, missing):
         with pytest.raises(DataspaceError, match="TERMINATED"):
             consumer.negotiate(federated_catalog.find_offer(asset_id, timeouts["catalog_seconds"]), timeouts["negotiation_seconds"])
+
+
+def test_a_location_policy_accepts_any_of_several_places(settings, participants, federated_catalog, publish):
+    def location(places: str) -> list:
+        return [{"action": "use", "constraint": [
+            {"leftOperand": "https://w3id.org/edc/v0.0.1/ns/regionLocation", "operator": "isAnyOf", "rightOperand": places}]}]
+
+    consumer, timeouts = participants["consumer"], settings["timeouts"]
+    allowed = publish("location-allowed", contract_permission=location("AQ,EU,PL"))
+    refused = publish("location-refused", contract_permission=location("AQ,BV"))
+
+    assert consumer.negotiate(federated_catalog.find_offer(allowed, timeouts["catalog_seconds"]), timeouts["negotiation_seconds"])
+    with pytest.raises(DataspaceError, match="TERMINATED"):
+        consumer.negotiate(federated_catalog.find_offer(refused, timeouts["catalog_seconds"]), timeouts["negotiation_seconds"])
 
 
 def test_an_access_policy_hides_the_offer_from_who_lacks_the_claim(settings, participants, publish):
