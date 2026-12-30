@@ -83,6 +83,9 @@ visibility policy admits the catalogue: offerings open to all members, and restr
 added the `catalogue` constraint (core 12.2). When a participant searches, the catalogue verifies
 the participant's credentials with the Decentralized Claims Protocol and shows an offering only if
 the participant satisfies its visibility policy, exactly as in the provider's own catalogue (core 12.1).
+Where the profile permits a public listing (P27), the catalogue also answers searches without
+authentication and then returns only the offerings open to all members. The Data Space Portal
+presents the catalogue to its users, and to visitors where such a listing is permitted.
 
 ### Hosting
 

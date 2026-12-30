@@ -42,6 +42,7 @@ its governing documents, such as a rulebook, a code of conduct or a consortium a
 | P11 | Metadata profile and vocabularies | |
 | P12 | Standard versions in force | |
 | P13 | Stricter service levels, deadlines and retention periods | |
+| P27 | Catalogue service: operated or not, and if operated, whether it lists the offerings open to all members for the public | |
 
 ### Legal and business
 

@@ -65,6 +65,7 @@ this profile permits all of them until CEADS reaches a decision (open decision 3
 | P11 | Metadata | DCAT-AP, with the vocabularies selected by CEADS. |
 | P12 | Standard versions | Dataspace Protocol 2025-1 and Decentralized Claims Protocol 1.0. |
 | P13 | Stricter values | None. The deadlines, service levels and retention periods of the core apply (default). |
+| P27 | Catalogue service | Operated. Offerings are shown only to the participants their visibility policy admits, with no public listing (open decision 8). |
 
 ### Legal and business
 
@@ -172,6 +173,7 @@ The CEADS reference model leaves several questions open. This profile answers th
 | 5 | P15 | Governing law and liability limits, including the liability of farmers registered through a data sharing initiative |
 | 6 | P23 | Whether a CEADS scenario requires a consumer to obtain data on behalf of another party that the provider must know, and whether the CEADS rules permit it |
 | 7 | P9 | The maximum validity of the DataSharingInitiativeCredential (\<DSI credential validity\>) |
+| 8 | P27 | Whether the catalogue lists the offerings open to all members for the public |
 
 ## Needs the core does not cover
 

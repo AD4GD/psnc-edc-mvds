@@ -435,6 +435,7 @@ every **\<risk review interval\>** months.
 | A shared service is unavailable | no shared service on the data path, and cached lists (9.3, 10.6) |
 | The catalogue service shows an offering to participants that may not see it | indexing only where the visibility policy admits the catalogue service, evaluation of the visibility policy for each search, and a credential issued only to the appointed operator and revocable (10.1, 12.1) |
 | Data of a rights holder is offered without its permission | registration of the rights holder as a participant (3.4), and otherwise the provider's obligation to hold the rights holder's authorization, with liability (8.2, 12.9) |
+| A provider's offering is shown to the public against the provider's will | a public listing only where the profile permits it, limited to offerings open to all members, and the provider's option to restrict the visibility policy (12.1, P27) |
 | A recognised data space admits members under weaker checks | equivalent checks required by the recognition agreement, the block list and the ending of the recognition (7.2, 7.3) |
 | A hosting provider misuses the keys it holds | separate key stores and a contractual obligation (9.5), with the residual risk accepted |
 | Data is misused after transfer | contract terms only (12.3), with the risk accepted and out of scope |
@@ -808,7 +809,7 @@ enables access authorization (P28) and the provider uses the credential mechanis
 
 **FederatedCatalogCredential.** The FederatedCatalogCredential confirms that the holder is the
 catalogue service of the data space (11.1), operated by the operator appointed under 11.2. It is
-used only where a data space operates a catalogue service, and it is subject to the following rules:
+used only where a data space operates a catalogue service (P27), and it is subject to the following rules:
 
 - It is issued only to the appointed operator of the catalogue service, and only by an issuer
   trusted for this credential type itself (9.3).
@@ -930,7 +931,7 @@ The following services are operated for the data space as a whole:
 | Participant directory | lists participants with their DID, name, country and connector endpoint | yes |
 | Onboarding portal | handles applications, their review and their status | yes |
 | Access requests | receives requests for offerings available on request and grants that pass an access authorization on, and forwards them to the provider or the issuer (12.7) | no (P28) |
-| Catalogue | aggregates the offerings whose visibility policy admits it and shows each only to the participants allowed to see it (12.1) | no |
+| Catalogue | aggregates the offerings whose visibility policy admits it and shows each only to the participants allowed to see it, or to the public where the profile permits a public listing (12.1, P27) | no (P27) |
 | Hosting | operates connectors and wallets for hosted participants | no |
 
 A data space MAY operate several instances of a service, for example one onboarding portal per
@@ -991,16 +992,25 @@ both for each offering. It can, for example, keep an offering visible to all par
 while limiting who can conclude an agreement, or hide it from everyone who may not use it.
 
 Only participants that satisfy the visibility policy of an offering can see it, whether in the
-provider's own catalogue or in the catalogue service (11.1). The catalogue service indexes an
+provider's own catalogue or in the catalogue service (11.1), with the sole exception of the public
+listing described below. The catalogue service indexes an
 offering only if its visibility policy admits the catalogue service. Offerings open to all members
 are indexed without further action. A provider that wants a restricted offering listed in the
 catalogue service admits it explicitly with the `catalogue` constraint (12.2). The provider
 publishes the visibility policy with the offering, so that the catalogue service can evaluate it.
 
-The catalogue service MUST show an indexed offering only to the participants that satisfy its
-visibility policy. It authenticates each search with the Decentralized Claims Protocol and evaluates the
-visibility policy against the credentials of the participant searching, using the same constraints as a
-connector (12.2).
+Apart from the public listing, the catalogue service MUST show an indexed offering only to the
+participants that satisfy its visibility policy. It authenticates each search with the Decentralized
+Claims Protocol and evaluates the visibility policy against the credentials of the participant
+searching, using the same constraints as a connector (12.2).
+
+A profile MAY permit the catalogue service to list the offerings open to all members for the public
+as well (P27). Anyone can then search these offerings without signing in, whereas a restricted
+offering remains visible only to the participants that its visibility policy admits. The public
+listing shows the description and the policies of an offering but grants no access, because an
+agreement still requires the provider's connector to verify the counterparty's credentials (10.5). In
+such a data space every offering open to all members is public, and a provider that wants to keep an
+offering from the public restricts its visibility policy.
 
 #### 12.2 Policy vocabulary
 
@@ -1243,6 +1253,7 @@ is identical in every profile.
 | P11 | Metadata profile and vocabularies | 12.1 | no | DCAT 3 only |
 | P12 | Standard versions in force | 13.1 | yes | |
 | P13 | Stricter service levels, deadlines and retention periods | 3, 11.3, 12.6 | no | core values |
+| P27 | Catalogue service: operated or not, and if operated, whether it lists the offerings open to all members for the public | 11.1, 12.1 | no | not operated |
 
 ##### Legal and business
 
