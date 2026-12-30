@@ -241,9 +241,17 @@ authorization on, so that the holder can admit other participants without a new 
 provider. A machine owner that obtained the data of a machine from its manufacturer can, for
 example, admit its auditor to the same data.
 
-This version supports passing on only through managed issuance: a grant is checked against the
-original authorization when it is made, and it takes effect through the provider's mechanism as an
-authorization of its own, which the provider checks during negotiation like any other.
+An authorization can be passed on through managed issuance or distributed issuance, which differ in
+who issues the new authorization. This version supports managed issuance only.
+
+### Managed issuance
+
+*How does a holder pass its authorization on?*
+
+Under managed issuance, the holder decides whom it admits but does not issue the authorization
+itself. Its grant is checked against the original authorization when it is made, and it takes effect
+through the provider's mechanism as an authorization of its own, which the provider checks during
+negotiation like any other.
 
 1. The holder submits a grant to the access request service, stating the participant it admits, the
    authorization it passes on, and the offerings, purpose and period of the grant. The service
@@ -256,6 +264,18 @@ authorization of its own, which the provider checks during negotiation like any 
    issuer of the original authorization issues a new AccessAuthorizationCredential into the wallet
    of the admitted participant.
 4. The service informs the admitted participant, the holder and the provider.
+
+In the example above, under the credential mechanism, the issuer of the machine owner's credential
+also issues the credential of the auditor. The auditor then negotiates with the manufacturer
+directly and presents only its own credential.
+
+Managed issuance reuses the issuers and the mechanism that the provider already relies on. A holder
+does not need to operate an issuer to pass its authorization on, and the provider's connector does
+not need to verify a chain of authorizations during negotiation.
+
+### Rules
+
+*Which rules apply to an authorization passed on?*
 
 An authorization passed on is subject to the following rules:
 
@@ -272,8 +292,13 @@ An authorization passed on is subject to the following rules:
 - The participant that passed it on is liable for the grant in the same way as the provider is for
   its decisions, and retains the grant as evidence (core 12.6).
 
-Distributed issuance, in which the holder issues the authorization passed on itself and the provider
-verifies the chain of authorizations during negotiation, is not supported in this version (see
+### Distributed issuance
+
+*Can the holder issue the new authorization itself?*
+
+Under distributed issuance, the holder issues the authorization passed on itself, and the provider
+verifies the chain of authorizations during negotiation. This version does not support it, as every
+holder would need an issuer and every provider's connector would have to verify the chain (see
 [Open decisions](#open-decisions)).
 
 ## Limits
