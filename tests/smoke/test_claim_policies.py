@@ -32,6 +32,9 @@ def test_the_connector_lists_the_claims_of_the_trusted_credentials(participants)
 
     assert credentials["MembershipCredential"]["requested"] is True
     assert credentials["FederatedCatalogCredential"]["requested"] is False
+    membership = {c["path"]: c for c in credentials["MembershipCredential"]["claims"]}
+    assert membership["membershipType"]["values"] == ["FullMember"]
+    assert {"region", "purpose"} <= {c["path"] for c in credentials["DataProcessorCredential"]["claims"]}
 
 
 def test_a_contract_policy_decides_by_the_claim(settings, participants, federated_catalog, publish):

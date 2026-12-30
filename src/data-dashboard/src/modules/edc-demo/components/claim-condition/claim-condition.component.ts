@@ -27,7 +27,8 @@ export class ClaimConditionComponent implements OnInit {
 
   ngOnInit(): void {
     this.dataspaceService.claims().subscribe({
-      next: credentials => this.credentials = credentials,
+      // nobody but the catalog holds it, and the catalog sees every offer anyway
+      next: credentials => this.credentials = credentials.filter(c => c.type !== 'FederatedCatalogCredential'),
       error: err => {
         this.loadError = true;
         console.error(err);

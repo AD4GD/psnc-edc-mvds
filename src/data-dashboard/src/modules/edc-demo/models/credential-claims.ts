@@ -65,7 +65,7 @@ export function conditionWarnings(credential: CredentialClaims | undefined, path
   }
   const warnings: string[] = [];
   if (credential.problem) {
-    warnings.push(`${credential.problem}. Check the claim's name yourself: a wrong one refuses everyone.`);
+    warnings.push(`${credential.problem}. Import the data space again in Settings. Until then check the claim's name yourself: a wrong one refuses everyone.`);
   } else if (path && !credential.claims.some(c => c.path === path)) {
     warnings.push(`${credential.type} has no claim ${path} in its schema: this rule would refuse everyone.`);
   }

@@ -82,12 +82,15 @@ ISHARE_VAULT_KEY_SECRET="${ISHARE_VAULT_KEY_SECRET:-ishare-private-key}"
 ISHARE_VAULT_CERT_SECRET="${ISHARE_VAULT_CERT_SECRET:-ishare-certificate-chain}"
 # Optional iSHARE VC issuer (SAGE profile sets it), trusted only for the iSHARE credential types.
 ISHARE_VC_ISSUER_DID="${ISHARE_VC_ISSUER_DID:-}"
+HUB_SCHEMAS="$PUBLIC_SCHEME://${ISSUER_DID#did:web:}/api/v1/schemas"
 TRUSTED_ISSUERS="edc.iam.trustedissuer.hub.id=$ISSUER_DID
-edc.iam.trustedissuer.hub.supportedtypes=[\"MembershipCredential\", \"DataProcessorCredential\", \"FederatedCatalogCredential\"]"
+edc.iam.trustedissuer.hub.supportedtypes=[\"MembershipCredential\", \"DataProcessorCredential\", \"FederatedCatalogCredential\"]
+edc.iam.trustedissuer.hub.properties={\"schemaUrls\": {\"MembershipCredential\": \"$HUB_SCHEMAS/MembershipCredential\", \"DataProcessorCredential\": \"$HUB_SCHEMAS/DataProcessorCredential\"}}"
 if [[ -n "$ISHARE_VC_ISSUER_DID" ]]; then
   TRUSTED_ISSUERS+="
 edc.iam.trustedissuer.ishare.id=$ISHARE_VC_ISSUER_DID
-edc.iam.trustedissuer.ishare.supportedtypes=[\"PartyIdCredential\", \"FrameworkComplianceCredential\", \"TrustedParticipantCredential\", \"DataspaceParticipantCredential\"]"
+edc.iam.trustedissuer.ishare.supportedtypes=[\"PartyIdCredential\", \"FrameworkComplianceCredential\", \"TrustedParticipantCredential\", \"DataspaceParticipantCredential\"]
+edc.iam.trustedissuer.ishare.properties={\"schemaUrls\": {\"PartyIdCredential\": \"https://schemas.ishare.eu/v3/party-id/schema.json\", \"FrameworkComplianceCredential\": \"https://schemas.ishare.eu/v3/framework-compliance/schema.json\", \"TrustedParticipantCredential\": \"https://schemas.ishare.eu/v3/trusted-participant/schema.json\", \"DataspaceParticipantCredential\": \"https://schemas.ishare.eu/v3/dataspace-participant/schema.json\"}}"
 fi
 export TRUSTED_ISSUERS
 ISHARE_GUARD_ENABLED="${ISHARE_GUARD_ENABLED:-false}"

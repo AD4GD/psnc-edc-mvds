@@ -19,6 +19,14 @@ describe('data space description', () => {
     expect(merged).toEqual({ ...saved, trustedIssuers: [{ id: 'did:web:hub', supportedTypes: ['A', 'B', 'C'] }, { id: 'did:web:soil', supportedTypes: ['S'] }] });
   });
 
+  it('keeps where the schemas are, and names a changed one', () => {
+    const schemaUrls = { A: 'https://hub/schemas/A' };
+    const published = { ...saved, trustedIssuers: [{ ...hub, schemaUrls }] };
+    expect(descriptionOf(draftOf(published))).toEqual(published);
+    expect(descriptionOf(withIssuers(draftOf(saved), published.trustedIssuers))).toEqual(published);
+    expect(differences(saved, published)).toEqual(['Schema of A: not set → https://hub/schemas/A']);
+  });
+
   it('names every change, and none for another order', () => {
     expect(differences(saved, { ...saved, trustedIssuers: [{ id: 'did:web:hub', supportedTypes: ['B', 'A'] }] })).toEqual([]);
     expect(differences(saved, { trustedIssuers: [{ id: 'did:web:hub', supportedTypes: ['B', 'C'] }], sourceUrl: 'https://hub/list' })).toEqual([

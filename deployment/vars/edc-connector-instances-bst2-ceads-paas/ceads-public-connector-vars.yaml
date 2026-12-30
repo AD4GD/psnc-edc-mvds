@@ -52,6 +52,7 @@
   # issuers always trusted, each for these types; an admin adds others at runtime (dataspace-trust)
   EDC_IAM_TRUSTEDISSUER_HUB_ID: "did:web:{{ data_space_hub_address | regex_replace('^https?://', '') }}"
   EDC_IAM_TRUSTEDISSUER_HUB_SUPPORTEDTYPES: "{{ ['MembershipCredential', 'DataProcessorCredential', 'FederatedCatalogCredential'] | to_json }}"
+  EDC_IAM_TRUSTEDISSUER_HUB_PROPERTIES: "{{ {'schemaUrls': {'MembershipCredential': data_space_hub_address ~ '/api/v1/schemas/MembershipCredential', 'DataProcessorCredential': data_space_hub_address ~ '/api/v1/schemas/DataProcessorCredential'}} | to_json }}"
 
   # Base credential types requested on every DSP call. They are configuration, not code:
   # the iSHARE dataspace asks vc-issuer for its membership type, DSH dataspaces for MembershipCredential.

@@ -1,6 +1,6 @@
 <mat-progress-bar *ngIf="!credentials && !loadError" color="accent" mode="indeterminate"></mat-progress-bar>
 <div *ngIf="loadError" class="condition-warning" role="alert">Could not load the trusted credentials. Close the dialog and try again.</div>
-<div *ngIf="credentials?.length === 0" class="condition-warning">This connector trusts nobody for a named credential type. Its admin sets that in Settings.</div>
+<div *ngIf="credentials?.length === 0" class="condition-warning">This connector trusts nobody for a named credential type. Change that in Settings, Data space.</div>
 
 <ng-container *ngIf="credentials?.length">
   <mat-form-field class="form-field form-field-half">
