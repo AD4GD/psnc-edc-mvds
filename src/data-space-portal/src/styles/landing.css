@@ -1,0 +1,187 @@
+/* The home page: the brand's landing HTML and the figures of the data space on a dark panel with
+   rounded corners, as the banner of pcss.pl; then the rest of the landing HTML (after
+   <!-- more -->) and the admission procedure in ordinary panels. */
+.masthead {
+  margin: 28px 0 24px;
+  padding: 44px 48px;
+  border-radius: var(--radius-hero);
+  background: var(--color-hero);
+  color: #fff;
+}
+.masthead-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
+  gap: 48px;
+  align-items: center;
+}
+/* The logo shares a row with the first element of the landing HTML, its title. */
+.masthead-intro.has-logo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 22px;
+}
+.masthead-intro.has-logo .landing-html {
+  display: contents;
+}
+.masthead-intro.has-logo .landing-html > * {
+  grid-column: 1 / -1;
+}
+.masthead-intro.has-logo .landing-html > :first-child {
+  grid-column: 2;
+  margin: 0;
+}
+.masthead-intro.has-logo .landing-html > :nth-child(2) {
+  margin-top: 18px;
+}
+/* Knocked out to white: data space logos are drawn for light backgrounds. */
+.masthead-logo {
+  display: block;
+  height: 76px;
+  width: auto;
+  max-width: 170px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+.masthead .landing-html h1,
+.masthead .lp-title {
+  margin: 0 0 14px;
+  font-size: 34px;
+  line-height: 1.2;
+  color: #fff;
+}
+.masthead p {
+  color: rgba(255, 255, 255, 0.85);
+  max-width: 62ch;
+}
+.masthead .lp-lead {
+  font-size: 17px;
+  color: #fff;
+}
+.masthead .landing-html a:not(.btn) {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.masthead .btn-primary {
+  background: #fff;
+  color: var(--color-hero);
+}
+.masthead .btn-primary:hover {
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--color-hero);
+}
+.masthead .btn-secondary {
+  background: transparent;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.6);
+}
+.masthead .btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: #fff;
+}
+
+.masthead .figures {
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: none;
+}
+.masthead .figure {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.masthead .figure:nth-child(odd) {
+  border-left: none;
+}
+.masthead .figure:nth-child(n + 3) {
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+.masthead .figure-label {
+  color: rgba(255, 255, 255, 0.8);
+}
+.masthead .figure .material-icons-outlined {
+  opacity: 0.75;
+}
+.masthead a.figure:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.landing-html p {
+  max-width: 76ch;
+}
+.lp-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 26px 0 0;
+}
+.lp-links {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.lp-links li {
+  padding: 2px 0;
+}
+
+/* A panel of columns, each with a line icon before its heading. */
+.lp-pillars {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+  margin-bottom: 20px;
+  padding: 18px 24px 8px;
+}
+.lp-pillars > h2 {
+  margin: 0 0 14px;
+}
+.lp-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 36px;
+}
+.lp-columns h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.lp-columns h3 .material-icons-outlined {
+  font-size: 24px;
+  color: var(--color-primary);
+}
+.lp-columns p {
+  font-size: 14.5px;
+  color: var(--color-muted);
+}
+
+@media (max-width: 960px) {
+  .masthead {
+    margin-top: 16px;
+    padding: 28px 22px;
+  }
+  .masthead-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .masthead .landing-html h1,
+  .masthead .lp-title {
+    font-size: 27px;
+  }
+  .masthead-logo {
+    height: 64px;
+  }
+}
+
+@media (max-width: 600px) {
+  .masthead-intro.has-logo {
+    column-gap: 14px;
+  }
+  .masthead-logo {
+    height: 48px;
+  }
+}

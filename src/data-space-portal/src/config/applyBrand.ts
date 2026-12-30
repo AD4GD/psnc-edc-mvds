@@ -1,18 +1,20 @@
-import type { BrandConfig } from "./brand";
+import { brandColors, type BrandConfig, type ThemeColors } from "./brand";
 
-// The palette and the skin hang off these body classes (index.css, brand.css).
-export function applyBrand(brand: BrandConfig | undefined): void {
-  if (!brand) {
-    return;
+const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+/** Sets the colour tokens of src/styles/base.css, the favicon and the document title. */
+export function applyBrand(brand: BrandConfig): void {
+  const root = document.documentElement;
+  const colors = brandColors(brand);
+  for (const key of Object.keys(colors) as (keyof ThemeColors)[]) {
+    root.style.setProperty(`--color-${kebab(key)}`, colors[key]);
   }
-  document.body.classList.add("branded", `brand-${brand.id}`);
-  if (brand.documentTitle) {
-    document.title = brand.documentTitle;
-  }
+  root.dataset.brand = brand.id;
+  document.title = brand.documentTitle ?? `${brand.name} Data Space Portal`;
   if (brand.favicon) {
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (icon) {
-      icon.type = "image/png";
+      icon.type = brand.favicon.endsWith(".svg") ? "image/svg+xml" : "image/png";
       icon.href = brand.favicon;
     }
   }

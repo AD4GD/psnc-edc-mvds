@@ -1,48 +1,99 @@
-export interface BrandLink {
-  label: string;
-  url: string;
-  icon?: string;
+/** The colour tokens every page uses (see src/styles/base.css). */
+export interface ThemeColors {
+  primary: string;
+  primaryHover: string;
+  primarySoft: string;
+  onPrimary: string;
+  link: string;
+  heading: string;
+  text: string;
+  muted: string;
+  background: string;
+  surface: string;
+  /** Table headers, hovered rows and quiet panels. */
+  surfaceAlt: string;
+  border: string;
+  /** The dark panel of the home page masthead, under white text. */
+  hero: string;
 }
 
-export interface BrandPriority {
-  icon: string;
-  title: string;
-  description: string;
-  tone: "green" | "teal" | "lime" | "blue";
-}
+export type SchemeId = "pcss" | "ceads" | "sage";
 
-export interface BrandStep {
-  title: string;
-  description: string;
-}
+// PCSS takes #0067A4 (headings and buttons) from pcss.pl and the deep logo blue, the tint and the
+// rules from the PCSS Trust Framework site. The other schemes darken their brand greens until white
+// text on them stays readable.
+export const SCHEMES: Record<SchemeId, ThemeColors> = {
+  pcss: {
+    primary: "#0067a4",
+    primaryHover: "#00558a",
+    primarySoft: "#e7f1f8",
+    onPrimary: "#ffffff",
+    link: "#0067a4",
+    heading: "#0067a4",
+    text: "#1b2430",
+    muted: "#4d5b6e",
+    background: "#f4f7fb",
+    surface: "#ffffff",
+    surfaceAlt: "#f4f7fb",
+    border: "#dfe5ee",
+    hero: "#01387d",
+  },
+  ceads: {
+    primary: "#2b7a3b",
+    primaryHover: "#22652f",
+    primarySoft: "#e8f3ea",
+    onPrimary: "#ffffff",
+    link: "#1f6e33",
+    heading: "#1f6e33",
+    text: "#1c2420",
+    muted: "#4f5f55",
+    background: "#f4f7f4",
+    surface: "#ffffff",
+    surfaceAlt: "#f4f7f4",
+    border: "#dbe5dd",
+    hero: "#1d4f28",
+  },
+  sage: {
+    primary: "#0f7b5f",
+    primaryHover: "#0b624c",
+    primarySoft: "#e3f3ee",
+    onPrimary: "#ffffff",
+    link: "#0c6650",
+    heading: "#0c6650",
+    text: "#1b2622",
+    muted: "#4e6159",
+    background: "#f3f7f5",
+    surface: "#ffffff",
+    surfaceAlt: "#f3f7f5",
+    border: "#d8e4de",
+    hero: "#0b4a3b",
+  },
+};
 
-export interface BrandLanding {
-  // "Join the <accent> Data Space": the heading is built around the accent word
-  headingAccent: string;
-  lead?: string;
-  intro: string;
-  body: string;
-  heroImage: string;
-  prioritiesTitle: string;
-  priorityColumns?: number;
-  links: { about: BrandLink; documentation: BrandLink; website: BrandLink; onboarding?: BrandLink };
-  learnMore: { title: string; body: string };
-  footer: { title: string; body: string };
-  priorities: BrandPriority[];
-  steps: BrandStep[];
-}
-
-// Selected by `brand.id` in app.config.json; the defaults come from /brand/<id>/brand.json and
-// anything else in the `brand` block of app.config.json overrides them.
+/**
+ * Selected by `brand.id` in app.config.json (default `pcss`). The defaults come from
+ * /brand/<id>/brand.json, and any field in the `brand` block of app.config.json overrides them.
+ */
 export interface BrandConfig {
   id: string;
   name: string;
   subtitle?: string;
   documentTitle?: string;
   logo: string;
-  // "mark" is a square emblem shown next to the name, "wordmark" is a wide logo that carries it
-  logoShape?: "mark" | "wordmark";
+  // "wordmark" is a wide logo that carries the name, "mark" a square emblem shown next to the name
+  logoShape?: "wordmark" | "mark";
+  /** Shown in the home page masthead; the top bar `logo` may be the operator's instead. */
+  dataSpaceLogo?: string;
   favicon?: string;
-  // without a landing the stock home page stays
-  landing?: BrandLanding;
+  scheme?: SchemeId;
+  colors?: Partial<ThemeColors>;
+  /** HTML shown at the top of the home page; see README, "Landing page". */
+  landingHtml?: string;
+}
+
+export const DEFAULT_BRAND_ID = "pcss";
+
+export function brandColors(brand: BrandConfig): ThemeColors {
+  const scheme = brand.scheme && brand.scheme in SCHEMES ? brand.scheme : DEFAULT_BRAND_ID;
+  return { ...SCHEMES[scheme as SchemeId], ...brand.colors };
 }

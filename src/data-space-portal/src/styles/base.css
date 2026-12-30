@@ -1,0 +1,168 @@
+/* Colour tokens: the defaults are the PCSS scheme; applyBrand overrides them from the selected
+   brand and scheme (src/config/brand.ts). Status colours are the same in every scheme. */
+:root {
+  --color-primary: #0067a4;
+  --color-primary-hover: #00558a;
+  --color-primary-soft: #e7f1f8;
+  --color-on-primary: #ffffff;
+  --color-link: #0067a4;
+  --color-heading: #0067a4;
+  --color-text: #1b2430;
+  --color-muted: #4d5b6e;
+  --color-background: #f4f7fb;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f4f7fb;
+  --color-border: #dfe5ee;
+  --color-hero: #01387d;
+  --color-control: #c5d0dd;
+
+  --color-success: #1d7a3e;
+  --color-success-soft: #eaf6ee;
+  --color-warning: #a35f00;
+  --color-warning-soft: #fff7e6;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fdeeed;
+
+  /* One radius per kind of element: chips, controls, panels, the masthead; buttons are pills. */
+  --radius-chip: 4px;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --radius-hero: 16px;
+  --shadow-panel: 0 1px 2px rgba(16, 42, 80, 0.04), 0 2px 8px rgba(16, 42, 80, 0.04);
+  --shadow-raised: 0 2px 5px rgba(0, 0, 0, 0.1);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent);
+
+  --font: "Open Sans", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --header-height: 92px;
+  --content-pad: 32px;
+  --site-width: 1200px;
+
+  color-scheme: light;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-text);
+  background: var(--color-background);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--color-background);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+a {
+  color: var(--color-link);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.3;
+}
+h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-heading);
+}
+h2 {
+  font-size: 18px;
+  font-weight: 650;
+  color: var(--color-heading);
+}
+h3 {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--color-text);
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.material-icons-outlined {
+  font-size: 20px;
+  line-height: 1;
+  overflow: hidden;
+  user-select: none;
+  flex: none;
+}
+
+.page {
+  max-width: 1040px;
+}
+.page.ptf-wide {
+  max-width: var(--site-width);
+}
+.subtitle {
+  color: var(--color-muted);
+  font-size: 16px;
+  margin: 0;
+}
+
+/* A small label over a group: navigation sections, table headers, footer columns. */
+.label-caps {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.page-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  gap: 16px;
+  color: var(--color-muted);
+}
+
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.error-banner {
+  border: 1px solid color-mix(in srgb, var(--color-danger) 28%, white);
+  background: var(--color-danger-soft);
+  border-radius: var(--radius-control);
+  padding: 12px 16px;
+}
+.text-error {
+  color: var(--color-danger);
+  font-size: 13px;
+}
