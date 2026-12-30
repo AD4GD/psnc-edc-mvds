@@ -9,7 +9,11 @@ The steps and values that only the `sage` profile needs. The rest is in the
 
 | Variable | SAGE value |
 | --- | --- |
-| `issuer_did` | `did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl` - must equal the Data Space Hub's issuer DID, or every credential is rejected |
+| `issuer_did` | `did:web:data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl` - must equal the Data Space Hub's issuer DID, or every credential from it is rejected |
+| `ishare_vc_issuer_did` | `did:web:vc-issuer.gdds.eu` - the iSHARE VC issuer, trusted only for the iSHARE credential types |
+| `credential_profile` | `ishare` - membership and roles come from iSHARE credentials, see [Credentials](README.md#credentials) |
+| `credential_dataspace_id` | `https://schemas.gdds.eu/dataspaces/sage` - SAGE's id in credentials, not the registry's `ishare_guard_dataspace_id` |
+| `credential_catalog_role` | `https://schemas.gdds.eu/roles/FederatedCatalog` - the role by which your connector recognises the catalog and shows it every offer |
 | `federated_catalog_address` | `https://federated-catalog-sage-data-space.apps.bst2.paas.psnc.pl` - the connector reads the catalog's DID (`did:web:federated-catalog-identity-hub-sage-data-space.apps.bst2.paas.psnc.pl:authority`) from `<address>/api/dsp/.well-known/federated-catalog` |
 | `data_space_hub_address` | `https://data-space-hub-sage-data-space.apps.bst2.paas.psnc.pl` |
 | `ishare_pr_url` | `https://pr-middleware.gdds.eu` |
@@ -101,6 +105,7 @@ Ask the dataspace operator to register your party, or check your existing regist
 | --- | --- | --- |
 | party id | your EORI, as in the certificate's subject `serialNumber` | the PR checks `client_id` against the certificate |
 | certificate | attached to the party | a party without a certificate fails authentication |
+| `alsoKnownAs` | your connector's DID | the iSHARE issuer gives a [credential](README.md#credentials) only to a DID that a party names |
 | `capability_url` | see the [onboarding options](../../kubernetes/README.md#onboarding-options) | catalogs and guards read your DID and DSP endpoint there |
 | role | `ServiceProvider` | the federated catalog only lists service providers |
 | tags | `connector` | the federated catalog only lists parties tagged `connector` |

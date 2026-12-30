@@ -43,6 +43,8 @@ from api.templates.template_filler import render_jinja_template
 from fastapi import HTTPException, status
 
 from .vc_saver_service import vc_saver_service
+from api.services.app.status_list_service import status_list_service
+from api.services.app.credential_renewal_service import virtual_connector_credential_types
 
 logger = setup_logging()
 
@@ -199,7 +201,8 @@ class VirtualRegistrationService:
 
             # 6: issue + push VCs (path keyed by login = IH participant context id)
             await vc_saver_service.issue_and_store_vcs(
-                InsertVcRequest(
+                credential_types=virtual_connector_credential_types(),
+                ctx=InsertVcRequest(
                     connector_did=did,
                     participant_context_id=login,
                     connector_dsp_url=VCS.dsp_url,
@@ -320,6 +323,7 @@ class VirtualRegistrationService:
 
         # Hub-side issued credential records for this connector
         try:
+            await status_list_service.revoke(holder_did=did)
             creds = await async_postgres_service.list_issued_credentials(participant_id=str(participant.id))
             for c in creds:
                 if (c.credential_metadata or {}).get("connector_did") == did:

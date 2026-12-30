@@ -2,7 +2,7 @@
   "apiBaseUrl": "http://dsh.localhost/api",
   "isProduction": false,
   "keycloakUrl": "http://dsh.keycloak.localhost",
-  "keycloakRealm": "Onboarding",
+  "keycloakRealm": "dataspace",
   "keycloakClientId": "data-space-users",
   "brand": {
     "id": "sage"

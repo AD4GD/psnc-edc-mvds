@@ -1,0 +1,90 @@
+<mat-card class="settings-section">
+  <mat-card-header>
+    <mat-icon mat-card-avatar>policy</mat-icon>
+    <mat-card-title>Data space</mat-card-title>
+    <mat-card-subtitle>
+      Whose credentials this connector accepts. A change applies to every participant of this connector.
+    </mat-card-subtitle>
+  </mat-card-header>
+
+  <mat-card-content *ngIf="view">
+    <div *ngIf="view.source?.state === 'CHANGED'" class="source-note" role="status">
+      <mat-icon>sync_problem</mat-icon>
+      <span>{{ view.runtime?.sourceUrl }} publishes a different list than the one imported here.</span>
+      <button mat-stroked-button (click)="importAll(view.runtime?.sourceUrl ?? '')" [disabled]="isBusy">Compare</button>
+    </div>
+    <div *ngIf="view.source?.state === 'UNREACHABLE'" class="note">
+      {{ view.runtime?.sourceUrl }} did not answer when last checked ({{ view.source?.checkedAt | date:'medium' }}).
+    </div>
+
+    <h4>From the connector configuration</h4>
+    <div *ngFor="let issuer of view.configuration.trustedIssuers" class="issuer">
+      <code>{{ issuer.id }}</code>
+      <span class="note">{{ issuer.supportedTypes.includes('*') ? 'every credential type' : issuer.supportedTypes.join(', ') }}</span>
+    </div>
+    <div *ngIf="view.configuration.trustedIssuers.length === 0" class="empty">No issuers.</div>
+    <div *ngIf="view.configuration.dataspaceId" class="note">Data space id: {{ view.configuration.dataspaceId }}</div>
+    <div *ngIf="view.configuration.catalogRole" class="note">Catalog role: {{ view.configuration.catalogRole }}</div>
+
+    <h4>Added here</h4>
+    <div class="catalog-fields">
+      <mat-form-field class="field-wide">
+        <mat-label>Import from an address</mat-label>
+        <input matInput [(ngModel)]="importUrl" placeholder="https://dsh.example.org/api/v1/dataspace/credentials" spellcheck="false">
+        <mat-hint>The Data Space Hub shows it on its Data space screen.</mat-hint>
+      </mat-form-field>
+      <button mat-stroked-button (click)="importAll()" [disabled]="!importUrl.trim() || isBusy">Take the whole list</button>
+      <button mat-stroked-button (click)="importIssuers()" [disabled]="!importUrl.trim() || isBusy">Only add its issuers</button>
+    </div>
+
+    <div *ngFor="let issuer of draft.issuers; let i = index" class="catalog-fields">
+      <mat-form-field class="field-wide">
+        <mat-label>Issuer DID</mat-label>
+        <input matInput [(ngModel)]="issuer.id" required placeholder="did:web:..." spellcheck="false">
+      </mat-form-field>
+      <mat-form-field class="field-wide">
+        <mat-label>Credential types</mat-label>
+        <input matInput [(ngModel)]="issuer.types" required placeholder="MembershipCredential, DataProcessorCredential" spellcheck="false">
+      </mat-form-field>
+      <button mat-icon-button color="warn" (click)="removeIssuer(i)" matTooltip="Remove" [attr.aria-label]="'Remove ' + (issuer.id || 'issuer')">
+        <mat-icon>delete</mat-icon>
+      </button>
+    </div>
+    <button mat-stroked-button color="accent" (click)="addIssuer()">
+      <mat-icon>add_circle_outline</mat-icon> Add issuer
+    </button>
+
+    <div *ngIf="ishare" class="catalog-fields names">
+      <mat-form-field class="field-wide">
+        <mat-label>Data space id</mat-label>
+        <input matInput [(ngModel)]="draft.dataspaceId" spellcheck="false">
+        <mat-hint>Optional, replaces the configured one.</mat-hint>
+      </mat-form-field>
+      <mat-form-field class="field-wide">
+        <mat-label>Catalog role</mat-label>
+        <input matInput [(ngModel)]="draft.catalogRole" spellcheck="false">
+        <mat-hint>Optional, replaces the configured one. Who has it sees every offer.</mat-hint>
+      </mat-form-field>
+    </div>
+
+    <div *ngIf="changes.length > 0" class="changes" role="status">
+      <strong>Saving will change</strong>
+      <ul><li *ngFor="let change of changes">{{ change }}</li></ul>
+    </div>
+  </mat-card-content>
+
+  <mat-card-content>
+    <div role="alert"><div *ngFor="let message of serverErrors" class="field-error server-error">{{ message }}</div></div>
+  </mat-card-content>
+
+  <mat-card-actions *ngIf="view" class="card-actions">
+    <button mat-raised-button color="accent" (click)="save()" [disabled]="changes.length === 0 || isBusy">
+      <mat-icon>save</mat-icon> Save
+    </button>
+    <button mat-stroked-button (click)="discard()" [disabled]="changes.length === 0 || isBusy">Discard changes</button>
+    <button *ngIf="view.runtime" mat-stroked-button color="warn" (click)="reset()" [disabled]="isBusy">
+      <mat-icon>restart_alt</mat-icon> Use the configuration only
+    </button>
+  </mat-card-actions>
+  <mat-progress-bar *ngIf="isBusy" color="accent" mode="indeterminate"></mat-progress-bar>
+</mat-card>

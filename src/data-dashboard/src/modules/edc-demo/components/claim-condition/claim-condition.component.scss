@@ -1,0 +1,24 @@
+.form-field-half {
+  box-sizing: border-box;
+  width: calc(50% - 11px);
+  margin: 1px 10px 1px 1px;
+}
+
+.claim-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.condition-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0;
+
+  mat-icon {
+    flex-shrink: 0;
+    color: #f0a020;
+  }
+}

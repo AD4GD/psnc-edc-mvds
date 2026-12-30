@@ -2,8 +2,10 @@ from typing import Annotated, Any, Dict, List, Optional
 
 from api.core.logging_config import setup_logging
 from api.models.db import Connector
-from api.models.dto.requests import FcTargetDeleteRequest
+from api.models.dto.requests import DeleteCredentialRequest, FcTargetDeleteRequest, OrderCatalogCredentialsRequest, OrderStatusRequest
 from api.models.dto.responses import FcTargetConnectorRef, FcTargetDeleteResponse, FcTargetResponse
+from api.services.app.catalog_credentials_service import catalog_credentials_service
+from api.services.app.catalog_trust_service import catalog_trust_service
 from api.services.app.fc_credential_service import ParticipantContextMissing, fc_credential_service
 from api.services.clients import async_postgres_service, federated_catalog_service
 from api.services.helper import require_admin_token
@@ -129,6 +131,25 @@ async def delete_fc_target(
 
 
 @router.get(
+    "/dataspace",
+    summary="How the issuers the Federated Catalog trusts differ from the data space's description (admin)",
+    dependencies=[Depends(require_admin_token)],
+)
+async def fc_dataspace():
+    return await catalog_trust_service.state()
+
+
+@router.put(
+    "/dataspace",
+    summary="Make the Federated Catalog trust what the data space's description says (admin)",
+    dependencies=[Depends(require_admin_token)],
+)
+async def apply_fc_dataspace():
+    """Replaces what was applied before. Issuers in the catalog's own configuration stay trusted."""
+    return await catalog_trust_service.apply()
+
+
+@router.get(
     "/credentials",
     summary="List the Federated Catalog's own credentials in its Identity Hub (admin)",
 )
@@ -152,3 +173,43 @@ async def issue_fc_credentials(force: bool = False, token: str = Depends(require
         return await fc_credential_service.ensure_credentials(force=force)
     except ParticipantContextMissing as exc:
         raise HTTPException(status_code=404, detail=f"Federated Catalog participant context '{exc}' does not exist")
+
+
+@router.get(
+    "/credentials/state",
+    summary="The Federated Catalog's credentials, newest per type, with revocation checked (admin)",
+    dependencies=[Depends(require_admin_token)],
+)
+async def fc_credentials_state():
+    return await catalog_credentials_service.catalog_state()
+
+
+@router.post(
+    "/credentials/order",
+    summary="Issue or order the given credentials for the Federated Catalog (admin)",
+    dependencies=[Depends(require_admin_token)],
+)
+async def order_fc_credentials(body: Annotated[OrderCatalogCredentialsRequest, Body()]):
+    """Also types the catalog holds in a valid state. Types of other issuers are answered later (see order-status)."""
+    try:
+        return {"orders": await catalog_credentials_service.catalog_order(body.credential_types)}
+    except ParticipantContextMissing as exc:
+        raise HTTPException(status_code=404, detail=f"Federated Catalog participant context '{exc}' does not exist")
+
+
+@router.post(
+    "/credentials/order-status",
+    summary="Outcome of credentials ordered for the Federated Catalog from their issuers (admin)",
+    dependencies=[Depends(require_admin_token)],
+)
+async def fc_credentials_order_status(body: Annotated[OrderStatusRequest, Body()]):
+    return {"orders": await catalog_credentials_service.catalog_order_status(body)}
+
+
+@router.post(
+    "/credentials/delete",
+    summary="Delete one credential from the Federated Catalog's Identity Hub (admin)",
+    dependencies=[Depends(require_admin_token)],
+)
+async def delete_fc_credential(body: Annotated[DeleteCredentialRequest, Body()]):
+    return await catalog_credentials_service.catalog_delete(body)

@@ -16,6 +16,7 @@ participant row and the catalog has none, so the hub keeps no local record of wh
 the catalog holds.
 """
 import asyncio
+from datetime import datetime, timezone
 import json
 from typing import Iterable, List, Set
 
@@ -36,6 +37,7 @@ from api.services.clients.fc_identity_hub_service import fc_identity_hub_service
 from fastapi import HTTPException
 
 from .vc_saver_service import vc_saver_service
+from api.services.app.credential_renewal_service import due_for_renewal
 
 logger = setup_logging()
 
@@ -87,11 +89,25 @@ class FederatedCatalogCredentialService:
             await fc_identity_hub_service.ensure_participant_context()
             return await self.list_credentials()
 
+    async def ensure_participant_context(self) -> None:
+        await self._list_credentials_provisioning()
+
+    async def generate(self, types: List[str]) -> list:
+        """Signed credentials of the given types for the catalog, as (manifest, type)."""
+        return await vc_generator_service.create_vc_set(GenerateVcRequest(
+            connector_did=FCS.did,
+            participant_context_id=FCS.participant_context_id,
+            vc_format="VC1_0_JWT",
+            credential_types=types,
+            claims_by_type=self._claims_for(types),
+        ), allowed_types=self.credential_types())
+
     async def ensure_credentials(self, force: bool = False) -> dict:
         """Issue the credential types the catalog is missing and push them to its Identity Hub."""
+        credential_types = self.credential_types()
         present = self._present_types(await self._list_credentials_provisioning())
-        missing = list(FEDERATED_CATALOG_CREDENTIAL_TYPES) if force else [
-            t for t in FEDERATED_CATALOG_CREDENTIAL_TYPES if t not in present
+        missing = list(credential_types) if force else [
+            t for t in credential_types if t not in present
         ]
 
         if not missing:
@@ -99,13 +115,7 @@ class FederatedCatalogCredentialService:
             return {"issued": [], "already_present": sorted(present), "failed": []}
 
         logger.info(f"Issuing {missing} for the Federated Catalog ({FCS.did})")
-        vcs = await vc_generator_service.create_vc_set(GenerateVcRequest(
-            connector_did=FCS.did,
-            participant_context_id=FCS.participant_context_id,
-            vc_format="VC1_0_JWT",
-            credential_types=missing,
-            claims_by_type=self._claims_for(missing),
-        ), allowed_types=FEDERATED_CATALOG_CREDENTIAL_TYPES)
+        vcs = await self.generate(missing)
 
         issued, failed = [], []
         for vc, credential_type in vcs:
@@ -156,6 +166,10 @@ class FederatedCatalogCredentialService:
         )
 
     @staticmethod
+    def credential_types() -> List[str]:
+        return list(FCS.credential_types or FEDERATED_CATALOG_CREDENTIAL_TYPES)
+
+    @staticmethod
     def _claims_for(credential_types: List[str]) -> dict:
         claims = {}
         for membership_type in (MEMBERSHIP_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL):
@@ -179,6 +193,9 @@ class FederatedCatalogCredentialService:
                 continue
             state = entry.get("state", entry.get("vcState"))
             if state is not None and state not in ISSUED_STATES:
+                continue
+            if due_for_renewal(entry, datetime.now(timezone.utc)):
+                logger.warning(f"Federated Catalog credential {list(self._types_of(entry))} expires soon - renewing")
                 continue
             present.update(t for t in self._types_of(entry) if t != BASE_CREDENTIAL_TYPE)
         return present

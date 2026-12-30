@@ -25,17 +25,47 @@ remain registered as aliases so already-stored policies keep working.
 | Constraint | leftOperand (canonical / legacy alias) | Operators | rightOperand |
 |---|---|---|---|
 | Time window | `https://w3id.org/psnc/policy/v1/timeInterval` / `https://w3id.org/edc/v0.0.1/ns/timeInterval` | `eq, neq, lt, lteq, gt, gteq` | ISO-8601 date-time (`2026-09-30T23:00:00Z`) or date (`2026-09-30`) |
-| Purpose | `https://w3id.org/psnc/policy/v1/purpose` / `https://w3id.org/edc/v0.0.1/ns/purpose` | `eq, neq, isPartOf(in), isAnyOf, isNoneOf` | string or list of strings |
-| Location | `https://w3id.org/psnc/policy/v1/location` / `https://w3id.org/edc/v0.0.1/ns/regionLocation` | `eq, neq, in, isAnyOf, isNoneOf` | string or list of strings |
-| Membership | `https://w3id.org/psnc/policy/v1/membership` | `eq, neq` | `"active"` |
+| Purpose | `https://w3id.org/psnc/policy/v1/purpose` / `https://w3id.org/edc/v0.0.1/ns/purpose` | `eq, neq, isPartOf(in), isAnyOf, isNoneOf` | W3C DPV IRI (`https://w3id.org/dpv#ScientificResearch`), or several separated by commas |
+| Location | `https://w3id.org/psnc/policy/v1/location` / `https://w3id.org/edc/v0.0.1/ns/regionLocation` | `eq, neq, in, isAnyOf, isNoneOf` | ISO 3166-1 alpha-2 code or `EU`, upper case, or several separated by commas |
+| Membership | `https://w3id.org/psnc/policy/v1/membership` (alias: `MembershipCredential`, its EDC-namespace IRI) | `eq, neq` | `"active"` |
 | Participant | `https://w3id.org/psnc/policy/v1/participant` | `eq, neq, isAnyOf, isNoneOf` | a DID, or several separated by commas (see [below](#participant-scoped-policies)) |
+| Credential | `https://w3id.org/psnc/policy/v1/credential` (alias: `iSHARE.credential`, its EDC-namespace IRI) | `eq, neq` | a credential type |
+| Role | `https://w3id.org/psnc/policy/v1/role` | `eq, isAnyOf` | an iSHARE role (`ServiceProvider`, ...), or several separated by commas |
+| Legal adherence | `https://w3id.org/psnc/policy/v1/legalAdherence` | `eq` | `true` / `false` (iSHARE stores `yes` / `no`) |
+| Any claim | `https://w3id.org/psnc/policy/v1/claim/<credential type>/<path>` | `eq, neq, in, isAnyOf, isNoneOf` | a value, or several separated by commas (see [below](#any-claim-of-any-credential)) |
+| Data access level (legacy, do not use in new policies) | `DataAccess.level` / its EDC-namespace IRI | `eq` | the `level` claim of the `DataProcessorCredential` (`processing`, ...); `dsh` profile only |
 
 `purpose`, `location` and `membership` are evaluated against the **verified Verifiable Credentials** presented
-by the counter-party via DCP (credential type `MembershipCredential`); signature, trust chain, expiry and
-revocation are already enforced by the identity layer before the policy engine runs.
+by the counter-party via DCP; signature, trust chain, expiry and revocation are already enforced by the
+identity layer before the policy engine runs. Which credential carries a concept depends on the dataspace
+profile (next section).
 
 For contract validity windows relative to the agreement (e.g. "30 days after signing"), prefer EDC's built-in
 `inForceDate` constraint instead of `timeInterval`.
+
+## Credential profiles
+
+`PSNC_POLICY_CREDENTIAL_PROFILE` (`psnc.policy.credential.profile`) selects which credential carries each
+concept (contract `docs/vc-dual-issuer/kontrakt.md`, §4.2). A concept the profile cannot evaluate is rejected
+when the policy is saved (HTTP 400 with a readable message) and fails closed if such a policy already exists.
+
+| Concept | `dsh` (CEADS) | `ishare` (SAGE) |
+|---|---|---|
+| `membership` | `MembershipCredential` | `TrustedParticipantCredential` (until iSHARE issues `DataspaceParticipantCredential`) |
+| `purpose`, `location` | `DataProcessorCredential` claims | `DataProcessorCredential` claims, issued by the data space hub (iSHARE has no such claim) |
+| `role` | unavailable | `credentialSubject.dataspaces[].roles[].type`, fallback `frameworks[].roles[].type` |
+| `legalAdherence` | unavailable | `dataspaces[].legalAdherence`, `roles[].legalAdherence` (`yes`/`no`) |
+| `credential` | any presented credential type | any presented credential type |
+| `participant` | DID | DID |
+
+`purpose` (a W3C DPV IRI) and `location` (ISO 3166-1 alpha-2 or `EU`) are declared by the participant when it requests the
+`DataProcessorCredential` and are not verified; a participant without that credential fails the constraint. `DataAccess.level`
+stays `dsh` only.
+
+The default is `dsh`, so a connector without the setting behaves as before. The catalog access list (which
+credential types a provider may request when the caller declares them) is a separate closed list in
+`PolicyVocabulary.CATALOG_ACCESS_CREDENTIAL_TYPES`; it is not a policy concept and only the Federated Catalog
+declares those types in its DCP scope.
 
 ## Participant-scoped policies
 
@@ -109,8 +139,12 @@ access policies. Nothing else changes:
   EDC checks the access policy there on its own, not through the catalog listing.
 - Dataset requests, and catalog requests from anyone else, get EDC's resolver unchanged.
 - The catalog is recognised by a verified credential of type `FederatedCatalogCredential` whose issuer is trusted for
-  that type, or for all types as with `edc.trusted.issuers`. EDC on its own accepts an issuer trusted for any one of a
-  credential's types.
+  that type. The identity layer rejects a credential whose issuer is not trusted for every type it carries
+  (`TrustedForEveryType`); EDC on its own accepts an issuer trusted for any one of them.
+- On the `ishare` profile the catalog is also recognised by its role in the dataspace: a verified credential of the
+  requester itself, from an issuer trusted for every type it carries, whose `dataspaces[]` entry has `id` equal to
+  `psnc.policy.dataspace.id` and a role `type` equal to `psnc.policy.catalog.role`. A role in another dataspace's entry
+  does not count. Both settings are empty by default: nobody is recognised this way.
 
 The crawler also gets each offer's access policy, as the dataset property `psnc:accessPolicies` (`AccessPolicyExport`:
 ODRL policies whose `@id` is the offer id). Nobody else does. The catalog evaluates them against whoever asks it over
@@ -118,11 +152,17 @@ DSP and lists only the offers that requester may see; its API-key query lists pu
 [catalog-geo-spatial-filtering](../../../federated-catalog/extensions/catalog-geo-spatial-filtering/README.md).
 
 **How the credential reaches the provider.** In DCP the verifier decides which credentials it asks for, from its own
-scopes: every connector asks for `MembershipCredential` (`dcp-impl`) and `DataProcessorCredential`
-(`edc.iam.dcp.scopes.dataprocessor`). A credential with a scope of its own would have to be demanded from every
-requester. The catalog's credential is instead typed `["VerifiableCredential", "MembershipCredential",
-"FederatedCatalogCredential"]`, and the Identity Hub matches scopes by type, so the catalog presents it with its
-membership. No connector or catalog configuration changes.
+scopes: base types are EDC `default` scopes in configuration (`edc.iam.dcp.scopes.<id>.*`), so every dataspace
+chooses them in its vars — a DSH dataspace asks for `MembershipCredential`, an iSHARE one for
+`TrustedParticipantCredential`; `DataProcessorCredential` is a separate `default` scope. Credentials such as
+`FrameworkComplianceCredential` are requested when a policy constraint (`credential`, alias `iSHARE.credential`)
+asks for them; the DCP scope extractor in `dcp-impl` derives the request scope from the constraint. The catalog's
+credential is typed `["VerifiableCredential", "FederatedCatalogCredential"]`; the Federated Catalog declares that
+type in its own `default` DCP scope (`edc.iam.dcp.scopes.federatedcatalog`; not on the `ishare` profile, where the role
+above replaces it), and a provider appends it to its presentation request only when the caller declared it (invariant 9,
+`CallerDeclaredScopesPresentationRequestService` in `dcp-impl`). EDC 0.17 also demands the `default` scopes from the
+counter-party; `CatalogTypeOptionalIdentityService` leaves the catalog type out of that, so the catalog still serves
+participants without it. Connectors and tenants never carry the catalog type in their `default` scopes.
 
 **How it hooks in.** EDC 0.17 builds its `DatasetResolver` inline in the Catalog Core extension. This extension
 provides a second one that wraps it: injecting the type it also provides makes Catalog Core boot first, and EDC keeps
@@ -136,6 +176,9 @@ EDC's `DatasetResolverImpl` with `UnrestrictedContractDefinitionResolver`, which
 | Setting | Default | Purpose |
 |---|---|---|
 | `edc.policy.credential.claims.namespace` | `https://w3id.org/mvd/credentials/` | Namespace under which claims are looked up inside the credential subject |
+| `psnc.policy.credential.profile` (`PSNC_POLICY_CREDENTIAL_PROFILE`) | `dsh` | Which credential carries each concept (`dsh` / `ishare`, see [Credential profiles](#credential-profiles)) |
+| `psnc.policy.dataspace.id` (`PSNC_POLICY_DATASPACE_ID`) | empty | Start value, an admin can set it at runtime ([dataspace-trust](../../../shared-extensions/dataspace-trust/README.md)). `ishare` only: `membership` also requires a `dataspaces[]` entry with this `id`; with the next setting, the dataspace whose entry carries the catalog role |
+| `psnc.policy.catalog.role` (`PSNC_POLICY_CATALOG_ROLE`) | empty | Start value, as above. `ishare` only: the role type (IRI) that makes a participant the Federated Catalog in the dataspace above |
 
 ## Example policy definitions (Management API `POST /v5beta/participants/<id>/policydefinitions`)
 
@@ -214,16 +257,31 @@ Membership gate (typical access policy for contract definitions):
 }
 ```
 
-## Adding a new claim-based constraint
+## Any claim of any credential
 
-Register another alias of the generic function in `PsncPolicyFunctionsExtension` — no new class needed:
+`https://w3id.org/psnc/policy/v1/claim/<credential type>/<path>` compares a claim without a concept of its own. The path
+joins the names below the credential subject with dots and walks through lists:
 
-```java
-policyEngine.registerFunction(contextType, Permission.class, PSNC_POLICY_NAMESPACE + "sector",
-        new CredentialClaimConstraintFunction<>(MEMBERSHIP_CREDENTIAL_TYPE, claimsNamespace, "sector", monitor));
+```json
+{
+  "leftOperand": "https://w3id.org/psnc/policy/v1/claim/TrustedParticipantCredential/dataspaces.roles.type",
+  "operator": "isAnyOf",
+  "rightOperand": "ServiceProvider,ServiceConsumer"
+}
 ```
 
-(and bind the new key to the desired scopes via `ruleBindingRegistry.bind(...)`).
+- `eq` and `neq` compare the whole text; `isAnyOf`, `isNoneOf` and `in` take several values separated by commas. A claim
+  with several values is compared as a set, so use `isAnyOf` for lists.
+- `neq` cannot be saved with the ODRL context `http://www.w3.org/ns/odrl.jsonld`: W3C's file maps it to `odrl:neg`, and
+  EDC rejects that with HTTP 400. Use `isNoneOf`. This holds for every constraint here.
+- On the `ishare` profile, entries of `dataspaces[]` about another data space do not count (except their `dataspaces.id`).
+- When nobody presents the claim a permission is not given and a prohibition applies.
+- Which claims exist: `GET /v5beta/dataspace/claims` ([dataspace-trust](../../../shared-extensions/dataspace-trust/README.md)),
+  read from the schemas of the trusted credentials. The dashboard builds the constraint from it.
+- The connector asks for the credential when it negotiates or transfers under such a policy. A catalog request names no
+  policy, so an access policy on a credential that is not asked of everyone (`EDC_IAM_DCP_SCOPES_*`) hides the offer.
+- Every connector and the catalog of a data space need this version before someone uses it: an older one drops a constraint
+  it does not know.
 
 ## Module layout
 
@@ -231,8 +289,15 @@ The vocabulary and the constraint functions live in `src/shared-extensions/polic
 Catalog evaluates access policies with them too:
 
 - `PsncPolicyFunctionsExtension` — scope bindings, function and assignee-check registrations
-- `PolicyVocabulary` — namespaces and leftOperand aliases
+- `PolicyVocabulary` — namespaces, leftOperand aliases and the catalog access list
+- `CredentialProfile` — per-dataspace mapping of concepts to credentials
+- `vc/IShareClaims` — reads iSHARE roles and legal adherence from the credential subject
 - `functions/CredentialClaimConstraintFunction` — generic VC-claim predicate (purpose, location, ...)
+- `functions/ClaimConstraintFunction`, `vc/ClaimReference` — any claim, named in the leftOperand
+- `functions/CredentialTypeConstraintFunction` — `credential EQ <type>` (also the `iSHARE.credential` alias)
+- `functions/RoleConstraintFunction` — iSHARE roles (`dataspaces`/`frameworks`)
+- `functions/LegalAdherenceConstraintFunction` — iSHARE `legalAdherence`
+- `functions/UnavailableConstraintFunction` — a concept the profile cannot evaluate
 - `functions/MembershipConstraintFunction` — membership gate
 - `functions/TimeIntervalConstraintFunction` — temporal window, safe parsing
 - `vc/ParticipantCredentials` — reads verified VCs from the `ParticipantAgent`

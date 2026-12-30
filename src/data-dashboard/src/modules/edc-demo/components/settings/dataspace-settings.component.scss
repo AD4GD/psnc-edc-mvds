@@ -1,0 +1,40 @@
+:host {
+  font-family: var(--mat-card-title-text-font, "Open Sans", sans-serif);
+}
+
+h4 {
+  margin: 20px 0 8px;
+  font-weight: 500;
+}
+
+.issuer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+
+  code {
+    word-break: break-all;
+  }
+}
+
+.names {
+  margin-top: 20px;
+}
+
+.source-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #f0a020;
+  border-radius: 4px;
+}
+
+.changes {
+  margin-top: 20px;
+  word-break: break-word;
+}

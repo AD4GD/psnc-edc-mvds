@@ -8,6 +8,7 @@ import org.eclipse.edc.policy.model.Rule;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.Result;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.Set;
@@ -26,7 +27,8 @@ import static org.eclipse.edc.policy.model.Operator.NEQ;
  * read, so any claim-based constraint (purpose, location, ...) is a registration, not a new class.
  * <p>
  * Comparison is set-based: the claim value(s) and the rightOperand are both normalized to string sets, so
- * scalar and multi-valued claims/operands behave consistently:
+ * scalar and multi-valued claims/operands behave consistently. With the list operators a text operand holds several
+ * values separated by commas, because EDC 0.17 does not keep a JSON array:
  * <ul>
  *     <li>{@code EQ}/{@code NEQ} — set equality / inequality</li>
  *     <li>{@code IN} — all claim values are contained in the rightOperand</li>
@@ -38,7 +40,8 @@ import static org.eclipse.edc.policy.model.Operator.NEQ;
 public class CredentialClaimConstraintFunction<R extends Rule, C extends ParticipantAgentPolicyContext>
         implements AtomicConstraintRuleFunction<R, C> {
 
-    private static final Set<Operator> SUPPORTED_OPERATORS = Set.of(EQ, NEQ, IN, IS_ANY_OF, IS_NONE_OF);
+    static final Set<Operator> SUPPORTED_OPERATORS = Set.of(EQ, NEQ, IN, IS_ANY_OF, IS_NONE_OF);
+    private static final Set<Operator> LIST_OPERATORS = Set.of(IN, IS_ANY_OF, IS_NONE_OF);
 
     private final String credentialType;
     private final String claimNamespace;
@@ -86,15 +89,8 @@ public class CredentialClaimConstraintFunction<R extends Rule, C extends Partici
             return false;
         }
 
-        var rightValues = values(rightValue).collect(Collectors.toSet());
-        var satisfied = switch (operator) {
-            case EQ -> claimValues.equals(rightValues);
-            case NEQ -> !claimValues.equals(rightValues);
-            case IN -> rightValues.containsAll(claimValues);
-            case IS_ANY_OF -> claimValues.stream().anyMatch(rightValues::contains);
-            case IS_NONE_OF -> claimValues.stream().noneMatch(rightValues::contains);
-            default -> false;
-        };
+        var rightValues = expected(operator, rightValue);
+        var satisfied = compare(operator, claimValues, rightValues);
         if (logEvaluations) {
             monitor.debug(() -> "Constraint '%s': %s %s %s -> %s".formatted(claimName, claimValues, operator, rightValues, satisfied));
         }
@@ -115,6 +111,24 @@ public class CredentialClaimConstraintFunction<R extends Rule, C extends Partici
 
     public String name() {
         return "CredentialClaim(%s#%s)".formatted(credentialType, claimName);
+    }
+
+    static boolean compare(Operator operator, Set<String> claimValues, Set<String> rightValues) {
+        return switch (operator) {
+            case EQ -> claimValues.equals(rightValues);
+            case NEQ -> !claimValues.equals(rightValues);
+            case IN -> rightValues.containsAll(claimValues);
+            case IS_ANY_OF -> claimValues.stream().anyMatch(rightValues::contains);
+            case IS_NONE_OF -> claimValues.stream().noneMatch(rightValues::contains);
+            default -> false;
+        };
+    }
+
+    private static Set<String> expected(Operator operator, Object rightValue) {
+        if (rightValue instanceof String text && LIST_OPERATORS.contains(operator)) {
+            return Arrays.stream(text.split(",")).map(String::trim).filter(value -> !value.isEmpty()).collect(Collectors.toSet());
+        }
+        return values(rightValue).collect(Collectors.toSet());
     }
 
     private static Stream<String> values(Object value) {

@@ -47,14 +47,24 @@ federatedcatalog_configmap__05_defaults:
   # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.
   JAVA_TOOL_OPTIONS: -Dedc.vault.hashicorp.token.scheduled-renew-enabled=true -Dedc.vault.hashicorp.token.renew-buffer=86400
 
-  # trusted issuers (JSON array of DIDs)
-  EDC_TRUSTED_ISSUERS: "{{ ['did:web:' ~ (data_space_hub_address | regex_replace('^https?://', ''))] | to_json }}"
+  # issuers always trusted, each for these types; an admin adds others at runtime (dataspace-trust)
+  EDC_IAM_TRUSTEDISSUER_HUB_ID: "did:web:{{ data_space_hub_address | regex_replace('^https?://', '') }}"
+  EDC_IAM_TRUSTEDISSUER_HUB_SUPPORTEDTYPES: "{{ ['FederatedCatalogCredential', 'DataProcessorCredential'] | to_json }}"
+  EDC_IAM_TRUSTEDISSUER_ISHARE_ID: did:web:vc-issuer.gdds.eu
+  EDC_IAM_TRUSTEDISSUER_ISHARE_SUPPORTEDTYPES: "{{ ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential'] | to_json }}"
 
-  # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
-  # and a token that does not authorize it is refused with 403 by the holder.
+  # The catalog asks for its own credential; the resolver accepts an issuer trusted for this type.
+  # The catalog must also ask for the membership type the connectors request: a provider only requests
+  # credential types the caller's token authorizes, so without it every catalog crawl is rejected.
+  EDC_IAM_DCP_SCOPES_MEMBERSHIP_ID: membership
+  EDC_IAM_DCP_SCOPES_MEMBERSHIP_TYPE: default
+  EDC_IAM_DCP_SCOPES_MEMBERSHIP_VALUE: org.eclipse.dspace.dcp.vc.type:TrustedParticipantCredential:read
+  # purpose and location come from the hub's DataProcessorCredential. Deploy this scope only once every
+  # SAGE participant holds one: a participant without it fails every negotiation (contract, section 11 Z3).
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
+  # No FederatedCatalogCredential scope: providers recognise the catalog by its role, and a default scope here makes the catalog demand that credential from every consumer.
   # iSHARE
   WEB_HTTP_CAPABILITIES_PORT: 8297
   WEB_HTTP_CAPABILITIES_PATH: /capabilities
@@ -65,6 +75,9 @@ federatedcatalog_configmap__05_defaults:
   ISHARE_VAULT_KEY_SECRET: ishare-private-key
   ISHARE_VAULT_CERT_SECRET: ishare-certificate-chain
   PSNC_FC_TARGETS_SOURCE: ishare
+  # The FC evaluates access policies with the same vocabulary as the connectors (kontrakt §4.2)
+  PSNC_POLICY_CREDENTIAL_PROFILE: ishare
+  PSNC_POLICY_DATASPACE_ID: https://schemas.gdds.eu/dataspaces/sage
   ISHARE_AUTO_INIT: true
   ISHARE_CAPABILITIES_TEMPLATE: capabilities-template-fc.json
   ISHARE_CAPABILITIES_TOKEN_VALIDITY: 30

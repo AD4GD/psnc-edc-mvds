@@ -7,6 +7,7 @@ from api.core.settings import ProjectSettings, PtfSettings
 from api.middleware.error_handlers import register_exception_handlers
 from api.routers.routers import main_router, public_router
 from api.services.app.fc_credential_service import fc_credential_service
+from api.services.app.credential_renewal_service import credential_renewal_service
 from api.services.clients import vault_service
 from api.services.clients.vault_init import initialize_vault
 from api.v2.app import app as api_v2
@@ -45,7 +46,10 @@ async def lifespan(app: FastAPI):
 
     # Backgrounded: the catalog's Identity Hub boots slower than the hub, and issuance
     # being unavailable must not keep the API from serving.
-    background = [asyncio.create_task(fc_credential_service.ensure_on_startup())]
+    background = [
+        asyncio.create_task(fc_credential_service.ensure_on_startup()),
+        asyncio.create_task(credential_renewal_service.run_forever()),
+    ]
     if PtfSettings.retry_minutes > 0:
         recurring = maintenance.run_forever(AsyncSessionLocal, get_wallets(), get_hosting(), get_mailer(), get_catalogue())
         background.append(asyncio.create_task(recurring))

@@ -6,12 +6,24 @@ plugins {
 
 dependencies {
     implementation(libs.edc.dcp.core)
+    implementation(libs.edc.dcp.lib)
+    implementation(libs.edc.dcp.service)
     implementation(libs.edc.spi.identity.trust)
+    implementation(libs.nimbus.jose.jwt)
     implementation(libs.edc.spi.transform)
     implementation(libs.edc.spi.catalog)
     implementation(libs.edc.spi.identity.did)
     implementation(libs.edc.lib.jws2020)
     implementation(libs.edc.lib.transform)
+    implementation(libs.edc.spi.verifiablecredentials)
+    implementation(libs.edc.lib.verifiablecredentials)
+    implementation(libs.edc.token.spi)
+    implementation(libs.edc.spi.participant.context.config)
+    implementation(libs.edc.spi)
+
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.assertj.core)
+    testImplementation(libs.mockito.core)
 }
 
 group = "com.psnc.mvds"
@@ -27,4 +39,8 @@ publishing {
             artifactId = "dcp-impl"
         }
     }
+}
+
+tasks.withType<Test> {
+    useJUnitPlatform()
 }

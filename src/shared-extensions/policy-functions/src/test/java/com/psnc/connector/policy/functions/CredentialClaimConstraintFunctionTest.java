@@ -58,6 +58,17 @@ class CredentialClaimConstraintFunctionTest {
     }
 
     @Test
+    void evaluate_severalValuesInOneText() {
+        var context = negotiationContextWithPurpose("research");
+
+        assertThat(function.evaluate(Operator.IS_ANY_OF, "education, research", null, context)).isTrue();
+        assertThat(function.evaluate(Operator.IS_ANY_OF, "education,marketing", null, context)).isFalse();
+        assertThat(function.evaluate(Operator.IS_NONE_OF, "education,research", null, context)).isFalse();
+        assertThat(function.evaluate(Operator.IN, "education,research", null, context)).isTrue();
+        assertThat(function.evaluate(Operator.EQ, "education,research", null, context)).isFalse();
+    }
+
+    @Test
     void evaluate_multiValuedClaim() {
         var context = new ContractNegotiationPolicyContext(
                 agentWithCredential("DataProcessorCredential", Map.of("purpose", List.of("research", "education"))));

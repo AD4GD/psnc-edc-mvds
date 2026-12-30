@@ -1,0 +1,2 @@
+# iSHARE revocation list used in tests: public and signed, no credentials in it
+3523bb882d6f5a40d16ab231b21ede6a84b167b7:src/data-space-hub/tests/fixtures/ishare-revocation-list-2026-12-18.jwt:jwt:1

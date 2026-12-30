@@ -1,0 +1,18 @@
+info:
+  name: Remove the runtime list
+  type: http
+  seq: 4
+
+http:
+  method: DELETE
+  url: "{{FEDERATED_CATALOG_URL}}/api/catalog/v5beta/dataspace"
+  auth: inherit
+
+docs: |-
+  Only the issuers from the configuration stay trusted.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

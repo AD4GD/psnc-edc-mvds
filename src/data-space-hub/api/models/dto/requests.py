@@ -2,6 +2,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 import re
 
+from api.core.dataspace_credentials import PURPOSES, REGIONS
 from pydantic import AnyHttpUrl, BaseModel, EmailStr, Field, field_validator, model_validator
 
 CredentialType = Literal["MembershipCredential", "DataProcessorCredential"]
@@ -152,8 +153,23 @@ class FcTargetDeleteRequest(BaseModel):
 
 class DataProcessorClaimsRequest(BaseModel):
     """User-declared claims embedded in the DataProcessorCredential (unverified for now)."""
-    region: str = Field(..., min_length=1, description="Region the participant operates in (e.g. eu)")
-    purpose: str = Field(..., min_length=1, description="Purpose of data processing (e.g. research)")
+    region: str = Field(..., description="Where the connector and its storage run: ISO 3166-1 alpha-2 code or EU")
+    purpose: str = Field(..., description="Purpose of data processing: W3C DPV IRI, e.g. https://w3id.org/dpv#ScientificResearch")
+
+    # Policies compare these literally, so a value outside the vocabulary would never match.
+    @field_validator("region")
+    @classmethod
+    def _known_region(cls, v: str) -> str:
+        if v not in REGIONS:
+            raise ValueError("region must be an ISO 3166-1 alpha-2 code or EU, in upper case")
+        return v
+
+    @field_validator("purpose")
+    @classmethod
+    def _known_purpose(cls, v: str) -> str:
+        if v not in PURPOSES:
+            raise ValueError(f"purpose must be one of {', '.join(PURPOSES)}")
+        return v
 
 
 class IssueVcRequest(BaseModel):
@@ -185,6 +201,42 @@ class ListIhCredentialsRequest(BaseModel):
     connector_id: str = Field(..., description="ID of the registered connector whose Identity Hub to query")
     identity_hub_identity_url: str = Field(..., description="Identity Hub identity API URL")
     identity_hub_api_key: str = Field(..., description="Identity Hub super-user API key")
+
+
+class IdentityHubAccessRequest(BaseModel):
+    """Identity Hub of an own connector (key is used transiently, never stored); the hub uses its own access for managed connectors."""
+    identity_hub_identity_url: Optional[str] = Field(None, description="Identity Hub identity API URL")
+    identity_hub_api_key: Optional[str] = Field(None, description="Identity Hub super-user API key")
+
+
+class DeleteCredentialRequest(IdentityHubAccessRequest):
+    resource_id: str = Field(..., min_length=1, max_length=200, description="Identity Hub id of the credential to delete")
+
+
+class OrderCredentialsRequest(IdentityHubAccessRequest):
+    """Order credentials of this data space for a connector: the hub issues its own, the Identity Hub requests the others from their issuers."""
+    credential_types: List[str] = Field(..., min_length=1)
+    claims: Optional[DataProcessorClaimsRequest] = Field(None, description="Required when DataProcessorCredential is ordered")
+
+    @model_validator(mode="after")
+    def _claims_required_for_dataprocessor(self):
+        if "DataProcessorCredential" in self.credential_types and self.claims is None:
+            raise ValueError("claims (region, purpose) are required when ordering a DataProcessorCredential")
+        return self
+
+
+class OrderCatalogCredentialsRequest(BaseModel):
+    credential_types: List[str] = Field(..., min_length=1)
+
+
+class OrderedCredential(BaseModel):
+    type: str = Field(..., max_length=100)
+    holder_pid: str
+    known_credential_ids: List[str] = Field(default_factory=list, description="Ids of the credentials of this type held before the order")
+
+
+class OrderStatusRequest(IdentityHubAccessRequest):
+    orders: List[OrderedCredential] = Field(..., min_length=1, max_length=10)
 
 
 class InsertVcRequest(BaseModel):

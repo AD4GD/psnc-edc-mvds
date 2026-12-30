@@ -29,6 +29,8 @@ dependencies {
     // compact catalogs in the query API responses
     runtimeOnly(project(":extensions:catalog-response-context"))
     implementation(libs.psnc.dcp.impl)
+    runtimeOnly(libs.psnc.dataspace.trust)
+    runtimeOnly(libs.psnc.jwt.revocation) // VC-JOSE-COSE Bitstring status lists
     implementation(libs.psnc.auth.composite)
 
     implementation(libs.psnc.ishare.core)
@@ -43,6 +45,7 @@ dependencies {
     if (project.properties.getOrDefault("persistence", "false") == "true") {
         runtimeOnly(libs.edc.bom.fc.sql)
         runtimeOnly(libs.edc.vault.hashicorp)
+        runtimeOnly(libs.psnc.dataspace.trust.sql)
         runtimeOnly(project(":extensions:catalog-geo-spatial-filtering"))
     } else {
         runtimeOnly(project(":extensions:catalog-node-resolver"))

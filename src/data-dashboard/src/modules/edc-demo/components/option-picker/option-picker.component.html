@@ -1,0 +1,25 @@
+<mat-form-field class="picker" color="accent">
+  <mat-label>{{ label }}</mat-label>
+  <mat-chip-grid #chips [attr.aria-label]="label">
+    <mat-chip-row *ngFor="let value of selected" (removed)="remove(value)">
+      {{ labelOf(value) }}
+      <button matChipRemove [attr.aria-label]="'Remove ' + labelOf(value)"><mat-icon>cancel</mat-icon></button>
+    </mat-chip-row>
+    <input #input #trigger="matAutocompleteTrigger" [matChipInputFor]="chips" [matAutocomplete]="list" (input)="text = input.value"
+           [placeholder]="!selected.length ? placeholder : operator === 'eq' ? 'Change' : 'Add another'" autocomplete="off">
+  </mat-chip-grid>
+  <button matSuffix mat-icon-button type="button" tabindex="-1" aria-hidden="true" (click)="$event.stopPropagation(); input.focus(); trigger.openPanel()">
+    <mat-icon>arrow_drop_down</mat-icon>
+  </button>
+  <mat-autocomplete #list="matAutocomplete" autoActiveFirstOption (optionSelected)="add($event.option.value)" (closed)="clearText()">
+    <mat-option *ngFor="let option of matching; trackBy: trackByValue" [value]="option.value">{{ option.label }}</mat-option>
+    <mat-option *ngIf="matching.length === 0" disabled>Nothing found</mat-option>
+  </mat-autocomplete>
+  <mat-hint *ngIf="hint">{{ hint }}</mat-hint>
+</mat-form-field>
+<mat-form-field *ngIf="operator" class="operator" color="accent">
+  <mat-label>Condition</mat-label>
+  <mat-select [ngModel]="operator" (ngModelChange)="setOperator($event)" [aria-label]="label + ' condition'">
+    <mat-option *ngFor="let option of operators" [value]="option.id">{{ option.name }}</mat-option>
+  </mat-select>
+</mat-form-field>

@@ -1,10 +1,12 @@
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
+from api.core.dataspace_credentials import DATAPROCESSOR_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL, MEMBERSHIP_CREDENTIAL
 from api.core.logging_config import setup_logging
 from api.core.settings import KeyVaultSettings, VerifiableCredentialsSettings
 from api.models.dto.local import PublicKeyType
 from api.models.dto.requests import GenerateVcRequest
+from api.services.app.status_list_service import status_entry, status_list_service
 from api.services.clients import async_postgres_service, vault_service
 from api.templates.credentials import (
     dataprocessor_context_template,
@@ -17,11 +19,9 @@ from api.templates.template_filler import render_json_template_string
 
 logger = setup_logging()
 
-MEMBERSHIP_CREDENTIAL = "MembershipCredential"
-DATAPROCESSOR_CREDENTIAL = "DataProcessorCredential"
-FEDERATED_CATALOG_CREDENTIAL = "FederatedCatalogCredential"
 # what participants can obtain; FEDERATED_CATALOG_CREDENTIAL is issued to the Federated Catalog only
 SUPPORTED_CREDENTIAL_TYPES = [MEMBERSHIP_CREDENTIAL, DATAPROCESSOR_CREDENTIAL]
+# Default set for the catalog. A dataspace can narrow it (iSHARE keeps only the catalog credential).
 FEDERATED_CATALOG_CREDENTIAL_TYPES = [*SUPPORTED_CREDENTIAL_TYPES, FEDERATED_CATALOG_CREDENTIAL]
 
 # JSON-LD term mappings per credential type - must cover the claims the builders below emit.
@@ -31,10 +31,11 @@ CONTEXTS_BY_TYPE = {
     FEDERATED_CATALOG_CREDENTIAL: membership_context_template,
 }
 
-# Connectors request only the types in their own DCP scopes, MembershipCredential among them, so the
-# catalog's credential is typed as a membership too or it would never be presented (see README).
+# The catalog's credential carries only its own type: a second MembershipCredential type in the same
+# credential would make the catalog satisfy membership policies (EDC accepts an issuer trusted for any
+# of a credential's types). Connectors ask for it with a default DCP scope of its own.
 VC_TYPES_BY_CREDENTIAL = {
-    FEDERATED_CATALOG_CREDENTIAL: [MEMBERSHIP_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL],
+    FEDERATED_CATALOG_CREDENTIAL: [FEDERATED_CATALOG_CREDENTIAL],
 }
 
 
@@ -120,6 +121,10 @@ class VcGeneratorService:
             **claims
         }
 
+        statuses = vc.get("credentialStatus") or []
+        if statuses:
+            vc["credentialStatus"] = statuses[0]
+
         vc = {k: v for k, v in vc.items() if v is not None}
 
         now = datetime.now(timezone.utc)
@@ -155,10 +160,11 @@ class VcGeneratorService:
                 "id": req.connector_did,
             }
 
+            vc_id = uuid4()
             vc_credential_str = render_json_template_string(
                 jsonld_vc_credential_template,
                 JsonLdDict(
-                    vc_id=str(uuid4()),
+                    vc_id=str(vc_id),
                     credential_props=cred_props_json,
                     credential_types=["VerifiableCredential", *VC_TYPES_BY_CREDENTIAL.get(credential_type, [credential_type])],
                     issuer_did=VerifiableCredentialsSettings.vc_issuer_did,
@@ -166,6 +172,10 @@ class VcGeneratorService:
                     expiration_date=expiration_iso,
                 ),
             )
+
+            # flat: EDC's CredentialStatus collects every key besides id/type with @JsonAnySetter
+            vc_credential_str["credentialStatus"] = [
+                status_entry(await status_list_service.allocate(vc_id, credential_type, req.connector_did))]
 
             raw_vc = await self.get_raw_vc(req, vc_credential_str, verification_method, credential_type, expires_at)
 

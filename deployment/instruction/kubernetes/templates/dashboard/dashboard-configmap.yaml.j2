@@ -14,7 +14,8 @@ data:
       "backendUrl": "{{ dashboard_backend_url }}/edr-endpoint",
       "oauthIssuer": "{{ public_scheme }}://{{ keycloak_host }}/realms/Organizations",
       "oauthClientId": "{{ dashboard_oauth_client_id }}",
-      "connectorId": "{{ connector_id }}"{% if dashboard_brand | default('') %},
+      "connectorId": "{{ connector_id }}",
+      "credentialProfile": {{ credential_profile | default('dsh') | to_json }}{% if dashboard_brand | default('') %},
       "brand": { "id": {{ dashboard_brand | to_json }} }{% endif %}
 
     }

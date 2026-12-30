@@ -14,6 +14,10 @@
   EDC_FEDERATEDCATALOG_ADDRESS: "{{ federated_catalog_address }}/api/dsp/2025-1"
   EDC_FEDERATEDCATALOG_ID: "{{ federated_catalog_id }}"
   EDC_PARTICIPANT_CONTEXT_ID: sage-virtual-participant-1
+  # Policy vocabulary profile: which credential carries each concept (kontrakt §4.2)
+  PSNC_POLICY_CREDENTIAL_PROFILE: ishare
+  PSNC_POLICY_DATASPACE_ID: https://schemas.gdds.eu/dataspaces/sage
+  PSNC_POLICY_CATALOG_ROLE: https://schemas.gdds.eu/roles/FederatedCatalog
   EDC_PARTICIPANT_CONFIG_SEED_ENABLED: "false"
   EDC_MANAGEMENT_CONTEXT_ENABLED: true
   EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: anonymous-sts-secret
@@ -48,11 +52,21 @@
   JAVA_TOOL_OPTIONS: >-
     -Dedc.vault.hashicorp.token.scheduled-renew-enabled=true -Dedc.vault.hashicorp.token.renew-buffer=86400
 
-  # trusted issuers (JSON array of DIDs)
-  EDC_TRUSTED_ISSUERS: "{{ ['did:web:' ~ (data_space_hub_address | regex_replace('^https?://', ''))] | to_json }}"
+  # issuers always trusted, each for these types; an admin adds others at runtime (dataspace-trust)
+  EDC_IAM_TRUSTEDISSUER_HUB_ID: "did:web:{{ data_space_hub_address | regex_replace('^https?://', '') }}"
+  EDC_IAM_TRUSTEDISSUER_HUB_SUPPORTEDTYPES: "{{ ['FederatedCatalogCredential', 'DataProcessorCredential'] | to_json }}"
+  EDC_IAM_TRUSTEDISSUER_HUB_PROPERTIES: "{{ {'schemaUrls': {'DataProcessorCredential': data_space_hub_address ~ '/api/v1/schemas/DataProcessorCredential'}} | to_json }}"
+  EDC_IAM_TRUSTEDISSUER_ISHARE_ID: did:web:vc-issuer.gdds.eu
+  EDC_IAM_TRUSTEDISSUER_ISHARE_SUPPORTEDTYPES: "{{ ['PartyIdCredential', 'FrameworkComplianceCredential', 'TrustedParticipantCredential', 'DataspaceParticipantCredential'] | to_json }}"
+  EDC_IAM_TRUSTEDISSUER_ISHARE_PROPERTIES: "{{ {'schemaUrls': {'PartyIdCredential': 'https://schemas.ishare.eu/v3/party-id/schema.json', 'FrameworkComplianceCredential': 'https://schemas.ishare.eu/v3/framework-compliance/schema.json', 'TrustedParticipantCredential': 'https://schemas.ishare.eu/v3/trusted-participant/schema.json', 'DataspaceParticipantCredential': 'https://schemas.ishare.eu/v3/dataspace-participant/schema.json'}} | to_json }}"
 
-  # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
-  # and a token that does not authorize it is refused with 403 by the holder.
+  # Base credential types requested on every DSP call. They are configuration, not code:
+  # the iSHARE dataspace asks vc-issuer for its membership type, DSH dataspaces for MembershipCredential.
+  EDC_IAM_DCP_SCOPES_MEMBERSHIP_ID: membership
+  EDC_IAM_DCP_SCOPES_MEMBERSHIP_TYPE: default
+  EDC_IAM_DCP_SCOPES_MEMBERSHIP_VALUE: org.eclipse.dspace.dcp.vc.type:TrustedParticipantCredential:read
+  # purpose and location come from the hub's DataProcessorCredential. Deploy this scope only once every
+  # SAGE participant holds one: a participant without it fails every negotiation (contract, section 11 Z3).
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read

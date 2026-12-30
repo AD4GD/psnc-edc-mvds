@@ -16,6 +16,15 @@
     "negotiation_seconds": 120,
     "transfer_seconds": 120
   },
+  "provisioner": {
+    "management_url": "http://virtual.connector.localhost/api/management",
+    "token": {
+      "url": "http://dsh.keycloak.localhost/realms/Organizations/protocol/openid-connect/token",
+      "client_id": "data-space-users",
+      "username": "superuser",
+      "password": "edc"
+    }
+  },
   "participants": {
     "provider": {
       "did": "did:web:provider.ih.localhost:anonymous",

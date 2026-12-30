@@ -16,8 +16,8 @@
   },
   "password": "edc",
   "dataprocessor_claims": {
-    "region": "eu",
-    "purpose": "research"
+    "region": "EU",
+    "purpose": "https://w3id.org/dpv#ScientificResearch"
   },
   "participants": [
     {

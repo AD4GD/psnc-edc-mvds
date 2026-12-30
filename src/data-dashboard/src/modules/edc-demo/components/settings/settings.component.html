@@ -4,4 +4,6 @@
   <mat-progress-bar *ngIf="isLoading" color="accent" mode="indeterminate"></mat-progress-bar>
 
   <edc-demo-federated-catalog-settings *ngIf="settings" [settings]="settings" (settingsChange)="settings = $event"></edc-demo-federated-catalog-settings>
+
+  <edc-demo-dataspace-settings></edc-demo-dataspace-settings>
 </div>

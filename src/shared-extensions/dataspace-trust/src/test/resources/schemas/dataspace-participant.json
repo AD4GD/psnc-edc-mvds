@@ -1,0 +1,395 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ishare.eu/v3/dataspace-participant/schema.json",
+  "title": "Verifiable Credential: iSHARE Dataspace Participant Credential",
+  "description": "Verifiable Credential envelope for a dataspace participant. The credentialSubject carries the participant identifier and a list of dataspaces the participant takes part in, each with its rulebook, roles, and agreements. This schema describes the unsigned VC payload that can be secured and carried as a W3C EnvelopedVerifiableCredential.",
+  "type": "object",
+  "properties": {
+    "@context": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        {
+          "const": "https://www.w3.org/ns/credentials/v2"
+        },
+        {
+          "const": "https://schemas.ishare.eu/v3/dataspace-participant/context.jsonld"
+        }
+      ]
+    },
+    "id": {
+      "type": "string",
+      "format": "uri"
+    },
+    "type": {
+      "type": "array",
+      "contains": {
+        "const": "VerifiableCredential"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "const": "DataspaceParticipantCredential"
+          }
+        }
+      ],
+      "minItems": 2,
+      "uniqueItems": true
+    },
+    "issuer": {
+      "$ref": "#/$defs/Issuer"
+    },
+    "validFrom": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "validUntil": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "credentialStatus": {
+      "$ref": "https://schemas.ishare.eu/v3/common/credential-status.json#/$defs/CredentialStatus"
+    },
+    "relatedResource": {
+      "description": "Required in iSHARE credentials. Lists every @context URL with its digest, plus every machine-readable, version-frozen definition the credential relies on (see related-resource.json).",
+      "allOf": [
+        {
+          "$ref": "https://schemas.ishare.eu/v3/common/related-resource.json#/$defs/RelatedResource"
+        },
+        {
+          "type": "array",
+          "allOf": [
+            {
+              "contains": {
+                "properties": {
+                  "id": {
+                    "const": "https://www.w3.org/ns/credentials/v2"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            },
+            {
+              "contains": {
+                "properties": {
+                  "id": {
+                    "const": "https://schemas.ishare.eu/v3/dataspace-participant/context.jsonld"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "credentialSubject": {
+      "$ref": "#/$defs/DataspaceParticipantSubject"
+    }
+  },
+  "required": [
+    "@context",
+    "type",
+    "issuer",
+    "credentialStatus",
+    "credentialSubject",
+    "relatedResource"
+  ],
+  "additionalProperties": true,
+  "$defs": {
+    "Issuer": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uri"
+            },
+            "name": {
+              "type": "string"
+            },
+            "resolverUrl": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": true
+        }
+      ]
+    },
+    "Rulebook": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Identifier of the rulebook: its canonical URL, normally the same as url.",
+          "type": "string",
+          "format": "uri"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "url": {
+          "description": "URL of the rulebook document. An HTML page: not listed in relatedResource.",
+          "type": "string",
+          "format": "uri"
+        },
+        "defUrl": {
+          "description": "URL of the machine-readable, version-frozen rulebook definition. Linked document: must be listed in relatedResource with the digest of the document at this URL, like the JSON-LD contexts.",
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": true
+    },
+    "DataspaceRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "registrarId": {
+          "type": "string"
+        },
+        "dataspaceId": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "Role code: a term of the iSHARE vocabulary (for example ServiceProvider) or, for a dataspace-specific role, an absolute IRI in the dataspace's own namespace."
+        },
+        "typeName": {
+          "type": "string"
+        },
+        "loa": {
+          "type": "string",
+          "enum": [
+            "low",
+            "substantial",
+            "high",
+            "not-applicable"
+          ]
+        },
+        "compliancyVerified": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no",
+            "not-applicable"
+          ]
+        },
+        "legalAdherence": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no",
+            "not-applicable"
+          ]
+        },
+        "validFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "loa",
+        "compliancyVerified",
+        "legalAdherence"
+      ],
+      "additionalProperties": true
+    },
+    "DataspaceAgreement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "registrarId": {
+          "type": "string"
+        },
+        "dataspaceId": {
+          "type": "string"
+        },
+        "typeName": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "Agreement code: a term of the iSHARE vocabulary (for example TermsOfUse) or, for a dataspace-specific agreement, an absolute IRI in the dataspace's own namespace."
+        },
+        "title": {
+          "type": "string"
+        },
+        "verificationHash": {
+          "type": "string"
+        },
+        "validFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "typeName",
+        "type",
+        "title"
+      ],
+      "additionalProperties": true
+    },
+    "DataspaceAuthRegistry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "registrarId": {
+          "type": "string"
+        },
+        "dataspaceId": {
+          "type": "string"
+        },
+        "serviceProviderPartyId": {
+          "type": "string"
+        },
+        "authRegistryId": {
+          "type": "string"
+        },
+        "authUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "name": {
+          "type": "string"
+        },
+        "validFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "authRegistryId",
+        "authUrl",
+        "name"
+      ],
+      "additionalProperties": true
+    },
+    "Dataspace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "rulebook": {
+          "$ref": "#/$defs/Rulebook"
+        },
+        "legalAdherence": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no",
+            "not-applicable"
+          ]
+        },
+        "capabilityUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "additionalInfo": {
+          "$ref": "https://schemas.ishare.eu/v3/framework-compliance/schema.json#/$defs/AdditionalInfo"
+        },
+        "validFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DataspaceRole"
+          },
+          "minItems": 1
+        },
+        "agreements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DataspaceAgreement"
+          },
+          "minItems": 1
+        },
+        "authRegistries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DataspaceAuthRegistry"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id",
+        "legalAdherence"
+      ],
+      "additionalProperties": true
+    },
+    "DataspaceParticipantSubject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "dataspaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Dataspace"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id",
+        "dataspaces"
+      ],
+      "additionalProperties": true
+    }
+  }
+}

@@ -114,7 +114,7 @@ Connector/
 Data Transfer/
   v5/              – katalog, negocjacje, porozumienia, transfery (management v5)
   v5beta/          – to samo na management v5beta (EDC 0.17), plus EDR
-Federated Catalog/ – zapytania o katalog i lista crawlowanych uczestników (Targets)
+Federated Catalog/ – zapytania o katalog, lista crawlowanych uczestników (Targets), zaufani issuerzy (Data Space)
   DSP/             – katalog widziany przez uczestnika, przez jego konektor (tak pyta dashboard)
   Filtering/       – API katalogu z kluczem API: tylko oferty publiczne
 Identity Hub/      – konteksty uczestników, VC, DID, token STS (Identity API v1alpha)

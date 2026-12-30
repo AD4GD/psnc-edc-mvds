@@ -27,7 +27,10 @@ dependencyResolutionManagement {
 include("auth-composite")
 include("vault-keys-seeder")
 include("dcp-impl")
+include("dataspace-trust")
+include("dataspace-trust-sql")
 include("policy-functions")
+include("jwt-revocation")
 
 // iShare — split into modules under the "ishare/" banner directory
 include("ishare-core")

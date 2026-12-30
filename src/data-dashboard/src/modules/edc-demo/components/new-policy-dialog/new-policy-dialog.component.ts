@@ -2,26 +2,22 @@ import {Component, Inject, OnInit, Optional} from '@angular/core';
 import { PolicyDefinitionInput } from "../../../management-api-client/model";
 import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
 import { JsonLdObject, Policy } from '@think-it-labs/edc-connector-client';
-import { PolicyPresetType } from '../../models/policy-preset-type';
-import { CUSTOM_PRESET } from 'src/modules/app/policy-presets';
+import { AppConfigService } from 'src/modules/app/app-config.service';
 import { OBLIGATION_RULE, PERMISSION_RULE, PROHIBITION_RULE } from 'src/modules/app/policy-rule-types';
-import { PolicyPresetsService, DateTimeService, CatalogBrowserService } from '../../services';
+import { CatalogBrowserService } from '../../services';
 import { participantPermission, participantsOfPermission } from '../../models/participant-restriction';
+import { Conditions, describeRule, isPlainRule, LOCATIONS, noConditions, permissionsFor, PURPOSES, ROLES, takePermission } from '../../models/policy-conditions';
 import { first } from 'rxjs/operators';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 
-interface RuleItem {
-  presetTypeId: string,
-  policyRuleTypeId: string,
-  odrlJson: JsonLdObject,
-  allowedLocation: string,
-  allowedPurpose: string,
-  fromDateString: string,
-  toDateString: string,
-}
-
-interface RuleListItem extends RuleItem {
-  isShowOdrl: boolean
+/** A rule the form has no field for: added under Advanced or found in the edited policy. */
+interface OtherRule {
+  typeId: string;
+  odrl: any;
+  text: string;
+  /** Kept as it was saved, but nothing to show or change. */
+  plain: boolean;
+  shown: boolean;
 }
 
 @Component({
@@ -39,7 +35,19 @@ export class NewPolicyDialogComponent implements OnInit {
   name = '';
   private privateProperties: Record<string, any> = {};
 
-  addedRulesList: RuleListItem[] = [];
+  conditions: Conditions = noConditions();
+  readonly locations = LOCATIONS;
+  readonly purposes = PURPOSES;
+  readonly roles = ROLES;
+  /** The connector refuses role and legal adherence on a data space without iSHARE credentials. */
+  readonly ishare: boolean;
+
+  otherRules: OtherRule[] = [];
+  readonly ruleTypes = [PERMISSION_RULE, PROHIBITION_RULE, OBLIGATION_RULE];
+  adding?: 'claim' | 'odrl';
+  newRuleType = PERMISSION_RULE.id;
+  newRule: JsonLdObject | undefined;
+  readonly emptyRule = {} as JsonLdObject;
 
   participants: string[] = [];
   participantText = '';
@@ -47,22 +55,15 @@ export class NewPolicyDialogComponent implements OnInit {
   participantOptions: string[] = [];
   filteredParticipantOptions: string[] = [];
 
-  availablePresetTypes: PolicyPresetType[] = [];
-  currentRuleItem: RuleItem | null = null;
-
   constructor(
-    @Inject("POLICY_PRESETS") private policyPresetTypes: PolicyPresetType[],
-    @Inject("POLICY_RULE_TYPES") public policyRuleTypes: any[],
     private dialogRef: MatDialogRef<NewPolicyDialogComponent>,
-    private policyPresetsService: PolicyPresetsService,
-    private dateTimeService: DateTimeService,
     private catalogBrowserService: CatalogBrowserService,
+    appConfigService: AppConfigService,
     @Optional() @Inject(MAT_DIALOG_DATA) private readonly existingPolicyDefinition: any | null) {
+    this.ishare = appConfigService.getConfig()?.credentialProfile === 'ishare';
   }
 
   ngOnInit(): void {
-    this.availablePresetTypes = [...this.policyPresetTypes];
-    this.currentRuleItem = null;
     if (this.existingPolicyDefinition) {
       this.editMode = true;
       this.prefillFromPolicyDefinition(this.existingPolicyDefinition);
@@ -126,25 +127,19 @@ export class NewPolicyDialogComponent implements OnInit {
     const permissions = this.toRuleArray(existingPolicy.permissions ?? existingPolicy.permission).filter(rule => {
       const participants = participantsOfPermission(rule);
       participants?.forEach(did => this.addParticipants(did));
-      return !participants;
+      return !participants && !takePermission(this.conditions, rule);
     });
 
-    // existing rules are shown as raw ODRL items; they can be removed and new ones added
-    const ruleGroups = [
+    const others = [
       { rules: permissions, typeId: PERMISSION_RULE.id },
       { rules: this.toRuleArray(existingPolicy.prohibitions ?? existingPolicy.prohibition), typeId: PROHIBITION_RULE.id },
       { rules: this.toRuleArray(existingPolicy.obligations ?? existingPolicy.obligation), typeId: OBLIGATION_RULE.id },
     ];
-    this.addedRulesList = ruleGroups.flatMap(group => group.rules.map(rule => ({
-      presetTypeId: CUSTOM_PRESET.id,
-      policyRuleTypeId: group.typeId,
-      odrlJson: rule,
-      allowedLocation: '',
-      allowedPurpose: '',
-      fromDateString: '',
-      toDateString: '',
-      isShowOdrl: false,
-    })));
+    this.otherRules = others.flatMap(({ rules, typeId }) => rules.map(rule => this.otherRule(typeId, rule)));
+  }
+
+  private otherRule(typeId: string, odrl: any): OtherRule {
+    return { typeId, odrl, text: describeRule(odrl), plain: isPlainRule(odrl), shown: false };
   }
 
   private toRuleArray(value: any): any[] {
@@ -152,117 +147,51 @@ export class NewPolicyDialogComponent implements OnInit {
     return value ? [value] : [];
   }
 
-  createItem() {
-    this.currentRuleItem = {
-      presetTypeId: this.availablePresetTypes[0].id,
-      policyRuleTypeId: this.policyRuleTypes[0].id,
-      odrlJson: JSON.parse(this.availablePresetTypes[0].odrlJsonString),
-      allowedLocation: '',
-      allowedPurpose: '',
-      fromDateString: '',
-      toDateString: '',
-    };
-
-    console.log(this.currentRuleItem);
+  get visibleRules(): OtherRule[] {
+    return this.otherRules.filter(rule => !rule.plain);
   }
 
-  onPolicyRuleTypeIdChange(newType: string) {
-    if (this.currentRuleItem == null) {
-      return;
-    }
-
-    if (newType == PERMISSION_RULE.id) {
-      this.availablePresetTypes = [...this.policyPresetTypes];
-    }
-    else {
-      this.availablePresetTypes = [CUSTOM_PRESET];
-    }
-    this.createItem();
-    this.currentRuleItem.policyRuleTypeId = newType;
+  get periodError(): boolean {
+    const { from, until } = this.conditions;
+    return !!from && !!until && new Date(from) >= new Date(until);
   }
 
-  addItem() {
-    if (this.currentRuleItem == null) {
-      return;
+  get locationHint(): string {
+    const { locations, locationOperator } = this.conditions;
+    if (locationOperator === 'eq') {
+      return 'The participant processes the data in this place and declared no other.';
     }
-
-    console.log(this.currentRuleItem);
-    if (this.currentRuleItem.presetTypeId != CUSTOM_PRESET.id) {
-      this.policyPresetsService.fillOdrlTemplate(this.currentRuleItem);
-    }
-    this.addedRulesList.push({ ...this.currentRuleItem, isShowOdrl: false });
-    this.resetCurrentItem();
+    return locations.includes('EU')
+      ? 'European Union means participants registered for the EU as a whole. Add single countries too if they should match.'
+      : 'Where the participant processes the data. Any of the chosen ones will do.';
   }
 
-  cancelItem() {
-    this.resetCurrentItem();
+  get purposeHint(): string {
+    return this.conditions.purposeOperator === 'eq'
+      ? 'The participant declared this purpose and no other.'
+      : 'What the participant declared to use data for. Any of the chosen ones will do.';
   }
 
-  removeItem(index: number) {
-    this.addedRulesList.splice(index, 1);
+  startRule(kind: 'claim' | 'odrl') {
+    this.adding = kind;
+    this.newRuleType = PERMISSION_RULE.id;
+    this.newRule = undefined;
   }
 
-  onJsonLdUpdated(updatedJson: any) {
-    if (this.currentRuleItem == null) {
-      return;
-    }
-    this.currentRuleItem.odrlJson = updatedJson;
+  addRule() {
+    this.otherRules.push(this.otherRule(this.newRuleType, this.newRule));
+    this.adding = undefined;
   }
 
-  toggleIsShowOdrl(ruleListItem: any) {
-    ruleListItem.isShowOdrl = !ruleListItem.isShowOdrl;
-  }
-
-  setNowFromDate() {
-    if (this.currentRuleItem == null) {
-      return;
-    }
-    this.currentRuleItem.fromDateString = this.dateTimeService.getCurrentLocalTimeString();
-  }
-
-  setNowToDate() {
-    if (this.currentRuleItem == null) {
-      return;
-    }
-    this.currentRuleItem.toDateString = this.dateTimeService.getCurrentLocalTimeString();
-  }
-
-  onPresetTypeChange(newType: string) {
-    if (this.currentRuleItem == null) {
-      return;
-    }
-
-    if (newType == CUSTOM_PRESET.id) {
-      this.currentRuleItem.odrlJson = JSON.parse(CUSTOM_PRESET.odrlJsonString);
-    }
-    else {
-      this.currentRuleItem.odrlJson = this.findFirstOdrlAndGetJson(newType);
-    }
-  }
-
-  resetCurrentItem() {
-    if (this.currentRuleItem == null) {
-      return;
-    }
-
-    this.currentRuleItem = null;
-    this.availablePresetTypes = [...this.policyPresetTypes];
+  removeRule(rule: OtherRule) {
+    this.otherRules = this.otherRules.filter(other => other !== rule);
   }
 
   onSave() {
-    const rulesDictionary: any = {};
-    rulesDictionary[PERMISSION_RULE.id] = [];
-    rulesDictionary[PROHIBITION_RULE.id] = [];
-    rulesDictionary[OBLIGATION_RULE.id] = [];
-
-    this.addedRulesList.forEach(rule => {
-      const rulesList = rulesDictionary[rule.policyRuleTypeId];
-      rulesList.push(rule.odrlJson);
-    });
-
-    this.policy.permission = rulesDictionary[PERMISSION_RULE.id];
-    this.policy.prohibition = rulesDictionary[PROHIBITION_RULE.id];
-    this.policy.obligation = rulesDictionary[OBLIGATION_RULE.id];
+    const others = (typeId: string) => this.otherRules.filter(rule => rule.typeId === typeId).map(rule => rule.odrl);
+    this.policy.permission = [...permissionsFor(this.conditions), ...others(PERMISSION_RULE.id)];
+    this.policy.prohibition = others(PROHIBITION_RULE.id);
+    this.policy.obligation = others(OBLIGATION_RULE.id);
 
     // a DID typed without pressing Enter still counts
     this.addParticipants(this.participantText);
@@ -295,9 +224,5 @@ export class NewPolicyDialogComponent implements OnInit {
       // a new policy gets its id from the connector
       ...(this.editMode ? { '@id': this.policyDefinition.id } : {})
     })
-  }
-
-  private findFirstOdrlAndGetJson(id: string) {
-    return JSON.parse(this.policyPresetTypes.find(x => x.id == id)!.odrlJsonString);
   }
 }

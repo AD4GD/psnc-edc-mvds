@@ -77,6 +77,24 @@ class FederatedCatalogService:
             raise HTTPException(status_code=502, detail=f"FC returned {r.status_code}: {r.text}")
         return r.json()
 
+    async def get_dataspace(self) -> dict:
+        """Whom the catalog trusts: `{configuration, runtime, source}`, runtime null while nothing was applied."""
+        return await self._dataspace("GET")
+
+    async def set_dataspace(self, description: dict) -> dict:
+        return await self._dataspace("PUT", description)
+
+    async def _dataspace(self, method: str, body: dict | None = None) -> dict:
+        url = f"{FederatedCatalogSettings.management_url.rstrip('/')}/v5beta/dataspace"
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                r = await client.request(method, url, headers={"x-api-key": FederatedCatalogSettings.api_key}, json=body)
+        except httpx.RequestError as exc:
+            raise HTTPException(status_code=502, detail=f"Could not reach Federated Catalog: {exc}")
+        if r.status_code != 200:
+            raise HTTPException(status_code=502, detail=f"FC returned {r.status_code}: {r.text}")
+        return r.json()
+
     def health(self) -> bool:
         return True
 

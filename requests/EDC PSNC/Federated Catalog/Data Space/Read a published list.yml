@@ -1,0 +1,27 @@
+info:
+  name: Read a published list
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{FEDERATED_CATALOG_URL}}/api/catalog/v5beta/dataspace/fetch"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "url": "{{DATA_SPACE_HUB_URL}}/api/v1/dataspace/credentials"
+      }
+  auth: inherit
+
+docs: |-
+  What the address publishes; changes nothing. Compare it with "Get trusted issuers", then send it with "Set trusted issuers".
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

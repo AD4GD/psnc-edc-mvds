@@ -6,6 +6,7 @@ plugins {
 dependencies {
     // vocabulary and constraint functions, shared with the Federated Catalog
     api(libs.psnc.policy.functions)
+    implementation(libs.psnc.dataspace.trust)
     implementation(libs.edc.policy.engine.spi)  // PolicyEngine, RuleBindingRegistry, AtomicConstraintRuleFunction
     implementation(libs.edc.contract.spi)       // ContractNegotiationPolicyContext, TransferProcessPolicyContext
     implementation(libs.edc.spi.catalog)        // CatalogPolicyContext
@@ -28,5 +29,12 @@ dependencies {
     testImplementation(libs.edc.control.plane.catalog)
     testImplementation(libs.edc.control.plane.contract) // ContractValidationServiceImpl: negotiation's access check
     testImplementation(libs.edc.lib.policy.engine)      // the real policy engine
+    testImplementation(libs.snakeyaml)                  // deployment vars: FC scopes guard
     testRuntimeOnly(libs.parsson)                 // JSON-P implementation for the request validator tests
+}
+
+// Deployment tests read deployment/vars and the DCP service source; without this a cached run survives their change.
+tasks.test {
+    inputs.dir("${rootDir}/../../deployment/vars").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file("${rootDir}/../shared-extensions/dcp-impl/src/main/java/org/eclipse/edc/demo/dcp/core/CallerDeclaredScopesPresentationRequestService.java")
 }

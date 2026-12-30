@@ -10,7 +10,6 @@ import org.eclipse.edc.connector.controlplane.catalog.spi.DatasetResolver;
 import org.eclipse.edc.connector.controlplane.catalog.spi.DistributionResolver;
 import org.eclipse.edc.connector.controlplane.contract.spi.offer.store.ContractDefinitionStore;
 import org.eclipse.edc.connector.controlplane.policy.spi.store.PolicyDefinitionStore;
-import org.eclipse.edc.iam.verifiablecredentials.spi.validation.TrustedIssuerRegistry;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.runtime.metamodel.annotation.Provider;
@@ -18,7 +17,9 @@ import org.eclipse.edc.policy.model.Policy;
 import org.eclipse.edc.spi.EdcException;
 import org.eclipse.edc.spi.query.CriterionOperatorRegistry;
 import org.eclipse.edc.spi.system.ServiceExtension;
+import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
+import pl.psnc.edc.dataspace.DataspaceTrust;
 import jakarta.json.JsonObject;
 
 /**
@@ -47,7 +48,7 @@ public class FederatedCatalogListingExtension implements ServiceExtension {
     @Inject
     private CriterionOperatorRegistry criterionOperatorRegistry;
     @Inject
-    private TrustedIssuerRegistry trustedIssuerRegistry;
+    private DataspaceTrust dataspaceTrust;
     @Inject
     private TypeTransformerRegistry transformerRegistry;
 
@@ -57,12 +58,14 @@ public class FederatedCatalogListingExtension implements ServiceExtension {
     }
 
     @Provider
-    public DatasetResolver federatedCatalogDatasetResolver() {
+    public DatasetResolver federatedCatalogDatasetResolver(ServiceExtensionContext context) {
+        var profile = CredentialProfile.from(context);
         var crawlerResolver = new DatasetResolverImpl(
                 new UnrestrictedContractDefinitionResolver(contractDefinitionStore, policyDefinitionStore),
                 assetIndex, policyDefinitionStore, distributionResolver, criterionOperatorRegistry);
         var export = new AccessPolicyExport(contractDefinitionStore, policyDefinitionStore, this::toJsonLd);
-        return new FederatedCatalogDatasetResolver(datasetResolver, crawlerResolver, new FederatedCatalogCrawler(trustedIssuerRegistry), export);
+        var crawler = new FederatedCatalogCrawler(dataspaceTrust, profile.inDataspace(dataspaceTrust::dataspaceId), profile.inDataspace(dataspaceTrust::catalogRole));
+        return new FederatedCatalogDatasetResolver(datasetResolver, crawlerResolver, crawler, export);
     }
 
     // the DSP transformer, so the access policies have the shape of the offers next to them

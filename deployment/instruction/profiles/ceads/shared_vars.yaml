@@ -8,7 +8,7 @@ deployment_profile: "ceads"
 image_tag: "latest"
 keycloak_image: "{{ image_registry }}/identity-provider:{{ image_tag }}"
 
-# edc.trusted.issuers: must be the Data Space Hub's issuer DID, or every credential is rejected.
+# Trusted issuer of the connector: must be the Data Space Hub's issuer DID, or every credential is rejected.
 issuer_did: "did:web:data-space-hub-ceads-data-space.apps.bst2.paas.psnc.pl"
 federated_catalog_address: "https://federated-catalog-ceads-data-space.apps.bst2.paas.psnc.pl"
 data_space_hub_address: "https://data-space-hub-ceads-data-space.apps.bst2.paas.psnc.pl"

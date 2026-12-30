@@ -555,9 +555,11 @@ Do not enable only one service from an optional section. The sections are groupe
 ### Provided by the dataspace
 
 The profile fills in `issuer_did` (it must equal the Data Space Hub's issuer DID, or every credential
-is rejected), `federated_catalog_address` (the catalog publishes its DID itself) and
-`data_space_hub_address`. The `default` profile leaves placeholders to replace; for SAGE and CEADS
-they are set, see [profiles/](../profiles/).
+from the hub is rejected), `federated_catalog_address` (the catalog publishes its DID itself) and
+`data_space_hub_address`. The SAGE profile also sets `ishare_vc_issuer_did: "did:web:vc-issuer.gdds.eu"`;
+that issuer is trusted only for `PartyIdCredential`, `FrameworkComplianceCredential`, `TrustedParticipantCredential` and `DataspaceParticipantCredential`.
+The `default` profile leaves placeholders to replace; for SAGE and CEADS they are set, see
+[profiles/](../profiles/).
 
 Most important fields in `vars/shared_vars.yaml`:
 
@@ -777,9 +779,11 @@ Use Data Space Portal to register yourself as a participant to a dataspace. It c
 1. Sign in or sign up
 2. Fill necessary information
 3. Confirm your email
-4. [If you deployed a connector] Request for Verifiable Credentials - fill necessary information and:
-    - You can pass api_key to your identity hub so that portal injects VCs automatically straight to your identity hub
-    - You can omit that and copy curl command, paste it into console, change API_KEY by yourself (identity hub's super-user key) and run the command
+4. [If you deployed a connector] Request your Verifiable Credentials: Connectors page, 'Credentials' next to your connector
+    - Give the Identity Hub URL and its super-user key, click 'Check credentials', then 'Request'. The portal stores the credentials straight in your Identity Hub; the key is never saved
+    - Or, without giving the key, click 'Get curl commands instead', copy each command, replace API_KEY and run it yourself
+    - Request the membership credential and the `DataProcessorCredential`: the others refuse your connector until it holds both. With the `sage` profile the membership credential is `TrustedParticipantCredential`; it comes from iSHARE and needs your DID in the Participant Registry first, see [Credentials](../profiles/sage/README.md#credentials)
+    - The screen also shows when they expire. Request them again before that
 
     With the `sage` profile, also set the `capability_url` of your party in the Participant
     Registry to your own connector's `/capabilities`, see
@@ -790,6 +794,7 @@ Use Data Space Portal to register yourself as a participant to a dataspace. It c
       to your participant on the managed connector, see
       [profiles/sage/README.md](../profiles/sage/README.md#using-the-psnc-managed-virtual-connector).
 6. Check your offers in Federated Catalog browser
+7. [Optional] The profile already names the issuers your connector trusts. When the data space changes them, import the new list in the dashboard under Settings, Data space, from `<data_space_hub_address>/api/v1/dataspace/credentials`; no restart is needed
 
 ## Notes
 
@@ -913,7 +918,8 @@ it derives the public key from `key-1` and stores it. See
 while the federated catalog lists your offers.** A token arrived and failed verification. The
 usual causes: the requester's Identity Hub cannot answer presentation queries (the
 `EDC_JSONLD_HTTPS_ENABLED` setting, rendered by this guide), missing Verifiable Credentials
-(`make verify-identity-hub`), or a DID document publishing a key the Identity Hub does not hold
+(`make verify-identity-hub` lists them, the portal's Credentials screen also shows expired and revoked
+ones), one side still running a version or profile that uses other credentials, or a DID document publishing a key the Identity Hub does not hold
 (`make set-participant-key`). The reason `"Unauthorized."` (with a period) means no
 token was presented at all. A crawled catalog proves little: answering a catalog request only
 verifies the caller, it never queries your own Identity Hub.

@@ -46,11 +46,21 @@ federatedcatalog_configmap__05_defaults:
   # -D rather than EDC_*: env vars map "_" to ".", so hyphenated keys are unreachable.
   JAVA_TOOL_OPTIONS: -Dedc.vault.hashicorp.token.scheduled-renew-enabled=false
 
-  # trusted issuers (JSON array of DIDs)
-  EDC_TRUSTED_ISSUERS: "{{ ['did:web:' ~ (data_space_hub_address | regex_replace('^https?://', ''))] | to_json }}"
+  # issuers always trusted, each for these types; an admin adds others at runtime (dataspace-trust)
+  EDC_IAM_TRUSTEDISSUER_HUB_ID: "did:web:{{ data_space_hub_address | regex_replace('^https?://', '') }}"
+  EDC_IAM_TRUSTEDISSUER_HUB_SUPPORTEDTYPES: "{{ ['MembershipCredential', 'DataProcessorCredential', 'FederatedCatalogCredential'] | to_json }}"
 
-  # Required: the verifier requests DataProcessorCredential alongside MembershipCredential,
+  # Base credential types requested on every DSP call. They are configuration, not code:
+  # the iSHARE dataspace asks vc-issuer for its membership type, DSH dataspaces for MembershipCredential.
+  EDC_IAM_DCP_SCOPES_MEMBERSHIP_ID: membership
+  EDC_IAM_DCP_SCOPES_MEMBERSHIP_TYPE: default
+  EDC_IAM_DCP_SCOPES_MEMBERSHIP_VALUE: org.eclipse.dspace.dcp.vc.type:MembershipCredential:read
+  # Required: the verifier requests DataProcessorCredential alongside the membership type,
   # and a token that does not authorize it is refused with 403 by the holder.
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_ID: dataprocessor
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_TYPE: default
   EDC_IAM_DCP_SCOPES_DATAPROCESSOR_VALUE: org.eclipse.dspace.dcp.vc.type:DataProcessorCredential:read
+  # The catalog asks for its own credential; the resolver accepts an issuer trusted for this type.
+  EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_ID: federatedcatalog
+  EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_TYPE: default
+  EDC_IAM_DCP_SCOPES_FEDERATEDCATALOG_VALUE: org.eclipse.dspace.dcp.vc.type:FederatedCatalogCredential:read

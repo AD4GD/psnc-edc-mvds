@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import httpx
 from api.core.database import AsyncSessionLocal
+from api.core.dataspace_credentials import DEFAULT_PURPOSE, DEFAULT_REGION
 from api.core.logging_config import setup_logging
 from api.models.dto.requests import GenerateVcRequest
 from api.services.app.vc_generator_service import (
@@ -19,6 +20,12 @@ from api.v2.services import roles
 from fastapi import HTTPException
 
 logger = setup_logging()
+
+
+def vc_id_of(manifest) -> str:
+    """The VC's own id, which the revocation status list is keyed on."""
+    manifest = json.loads(manifest) if isinstance(manifest, str) else manifest
+    return manifest["verifiableCredentialContainer"]["credential"]["id"]
 
 
 class VcSaverService:
@@ -66,7 +73,7 @@ class VcSaverService:
           "id": uuid4(),
           "participant_id": participant_id,
           "credential_type": credential_type,
-          "credential_id": uuid4(),
+          "credential_id": vc_id_of(vc_token),
           "credential_hash": vc_hash,
           "credential_storage_ref": None,
           "credential_metadata": {
@@ -126,7 +133,7 @@ class VcSaverService:
         if r.status_code not in (204, 409):
           raise HTTPException(status_code=502, detail={"store_credential_error": f"Identity Hub responded {r.status_code}: {r.text}"})
 
-    async def issue_and_store_vcs(self, ctx, participant_id: str | None = None):
+    async def issue_and_store_vcs(self, ctx, participant_id: str | None = None, credential_types=SUPPORTED_CREDENTIAL_TYPES):
       """Bootstrap flow (kept for the API-key protected /issue endpoint and
       init-identity-hub): generate both credential types with default claims and,
       if an IH API key is provided in ctx, push them to the Identity Hub
@@ -134,13 +141,13 @@ class VcSaverService:
       await self.assert_membership_issuable()
       claims_by_type = {
         MEMBERSHIP_CREDENTIAL: build_membership_claims(participant_context_id=ctx.participant_context_id),
-        DATAPROCESSOR_CREDENTIAL: build_dataprocessor_claims("eu", "research"),
+        DATAPROCESSOR_CREDENTIAL: build_dataprocessor_claims(DEFAULT_REGION, DEFAULT_PURPOSE),
       }
       vcs = await vc_generator_service.create_vc_set(GenerateVcRequest(
         connector_did=ctx.connector_did,
         participant_context_id=ctx.participant_context_id,
         vc_format="VC1_0_JWT",
-        credential_types=SUPPORTED_CREDENTIAL_TYPES,
+        credential_types=list(credential_types),
         claims_by_type=claims_by_type,
       ))
 
@@ -161,7 +168,7 @@ class VcSaverService:
               "id": uuid4(),
               "participant_id": participant_id,
               "credential_type": credential_type,
-              "credential_id": uuid4(),
+              "credential_id": vc_id_of(vc_token),
               "credential_hash": vc_hash,
               "credential_storage_ref": ctx.identity_hub_identity_url if ctx.identity_hub_api_key else None,
               "credential_metadata": {

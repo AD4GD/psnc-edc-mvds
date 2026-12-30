@@ -45,19 +45,84 @@ offboard route).
 
 ## Federated Catalog credentials
 
-On startup, and on `POST /api/v1/fc/credentials` (admin), the hub issues the Federated Catalog
-the credential types it does not hold yet: `MembershipCredential`, `DataProcessorCredential` and
-`FederatedCatalogCredential`. With the last one connectors list every offer to the catalog,
-whatever its access policy (`src/edc-connector/extensions/psnc-policy-engine/README.md`,
+On startup, and on `POST /api/v1/fc/credentials` (admin; `?force=true` re-issues everything), the hub
+issues the Federated Catalog the credential types it does not hold yet. The set is configuration
+(`FEDERATED_CATALOG_CREDENTIAL_TYPES`): an iSHARE dataspace issues only `FederatedCatalogCredential`,
+a DSH one also `MembershipCredential`. With the catalog credential connectors list every offer to the
+catalog, whatever its access policy (`src/edc-connector/extensions/psnc-policy-engine/README.md`,
 "Federated Catalog listing").
 
-- It is typed `MembershipCredential` too, with the same claims as the catalog's membership.
-  Connectors only ask for the credential types in their own DCP scopes and the Identity Hub
-  matches scopes by type, so this is how it reaches them without any scope configuration.
+```bash
+# admin token of the hub
+curl -X POST "$HUB_URL/api/v1/fc/credentials" -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
+- The portal's admin sees the catalog's credentials under Federated Catalog, Credentials
+  (`GET /api/v1/fc/credentials/state`): validity, expiry and revocation, like a connector's. "Issue missing" replaces the
+  ones that are missing, expired or revoked, "Renew all" every one (`POST /api/v1/fc/credentials/order`). On iSHARE the
+  screen also has the `TrustedParticipantCredential`, which carries the catalog's role and is ordered from its issuer.
+- The startup issuance and the daily renewal leave a revoked credential alone, so a revocation holds until the admin
+  issues a new one.
+- The catalog credential is typed only `FederatedCatalogCredential`. A second `MembershipCredential`
+  type in the same credential would let the catalog satisfy membership policies: EDC accepts an
+  issuer trusted for any one of a credential's types.
+- Connectors ask for it through a `default` DCP scope of their own
+  (`edc.iam.dcp.scopes.federatedcatalog`), so no policy constraint has to be added anywhere.
 - Participants cannot obtain it: `/verifiable-credentials/request` accepts the two participant
   types only, the bootstrap `/issue` issues those two, and the generator refuses it unless the
   caller explicitly allows it.
-- A catalog that already holds the other two gets it on the next hub start.
+- The claims are the membership claims (`membershipType`, `name`, `since`), so a policy that reads
+  them keeps working when it is pointed at the catalog credential's type.
+
+## Credentials of the data space
+
+One hub serves one data space, so its description is the data space's only one: the credentials (type, issuer, holder,
+schema), the data space's id in credentials and the role of its catalog. The hub decides by it what a connector's
+credentials screen shows and what can be ordered.
+
+- The admin edits it in the portal under Data space (`PUT` and `DELETE /api/v1/dataspace/credentials`, admin token). It is
+  kept in table `dataspace_description`; until then the default of the onboarding profile (`ONBOARDING_MODE`,
+  `default_description()` in `api/core/dataspace_credentials.py`) applies.
+- Everyone reads it at `GET /api/v1/dataspace/credentials` (public). Connectors and catalogs import `trustedIssuers`,
+  `dataspaceId` and `catalogRole` from there ([dataspace-trust](../shared-extensions/dataspace-trust/README.md)); a change
+  reaches a connector only when one of its users imports it again.
+- The Federated Catalog gets it when the admin presses "Apply to the catalog" on the portal's Federated Catalog screen,
+  which shows first what would change (`GET` and `PUT /api/v1/fc/dataspace`, admin token). The hub writes it with
+  `FEDERATED_CATALOG_API_KEY`; what the catalog's own configuration trusts stays trusted.
+- `GET /api/v1/schemas/<type>` (public) is the JSON Schema of a credential the hub issues; the description names it, and
+  providers build policies from its claims.
+- A credential of another issuer is ordered from it by the connector's Identity Hub, `schemaUrl` being its id in the
+  issuer's metadata. A new type the hub issues itself also needs its claims in `connector_credentials_service.py`.
+
+`region` is an ISO 3166-1 alpha-2 code or `EU`, `purpose` a W3C DPV IRI. Policies compare them literally. Credentials
+issued earlier with `eu` or `research` keep those values, also when renewed, until the holder requests a new one.
+A new hub credential replaces the hub's older ones of that type in the Identity Hub (removed there, not revoked): policies
+read the claims of every credential presented, so an old value next to the new one would fail an `eq` constraint.
+
+## Credential revocation
+
+Every credential the hub issues carries a `credentialStatus` entry (`BitstringStatusListEntry`, purpose
+`revocation`) pointing at one public status list, `GET /api/v1/status-lists/revocation`: a JWT-VC
+(`BitstringStatusListCredential`, VC 1.1 `vc` claim) signed with the issuer key. The bit of a credential is
+its `status_index` in table `credential_status_entry`. Connectors and Identity Hubs check it through the
+`jwt-revocation` extension and cache the list (`edc.iam.credential.revocation.cache.validity`, 15 min by
+default), so a revocation takes effect within that time.
+
+- Revoke (admin token): `POST /api/v1/verifiable-credentials/revoke` with `{"credential_ids": [...]}` (the
+  `id` inside the VC) or `{"holder_did": "did:web:..."}` (everything issued to that DID, e.g. the Federated
+  Catalog's credential).
+- Inspect (admin token): `GET /api/v1/verifiable-credentials/status[?holder_did=...]`.
+- Deleting a participant, self-offboarding and leaving the virtual connector revoke that participant's
+  credentials before their records are removed.
+- Credentials issued before this existed have no status entry and cannot be revoked; re-issue them.
+
+## Credential renewal
+
+Every `VC_RENEWAL_INTERVAL_HOURS` (24) the hub re-issues its credentials that expire within
+`VC_RENEW_BEFORE_DAYS` (30) for the holders whose Identity Hub it manages: the Federated Catalog and the
+virtual connector's tenants (`VIRTUAL_CONNECTOR_CREDENTIAL_TYPES`, default all hub types; `[]` on SAGE, where
+the iSHARE issuer covers membership). A renewed tenant `DataProcessorCredential` keeps the region/purpose the
+user declared. External connectors request new credentials themselves; the portal shows each expiry date.
 
 ## Virtual connector key naming
 Two different identifiers, do not merge them (`api/services/clients/virtual_connector_service.py`):

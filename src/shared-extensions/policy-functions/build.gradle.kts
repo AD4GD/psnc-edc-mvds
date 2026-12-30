@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":dataspace-trust"))
     api(libs.edc.spi.policy.engine)
     api(libs.edc.spi.participant)
     implementation(libs.edc.spi.contract)       // ContractNegotiationPolicyContext, TransferProcessPolicyContext

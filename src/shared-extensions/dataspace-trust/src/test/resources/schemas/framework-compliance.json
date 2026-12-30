@@ -1,0 +1,522 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ishare.eu/v3/framework-compliance/schema.json",
+  "title": "Verifiable Credential: Framework Compliance Credential",
+  "description": "Verifiable Credential envelope for iSHARE framework compliance. The credentialSubject carries the participant identity and a list of frameworks the participant adheres to, each with its roles, agreements, X.509 certificates, and identity provider assertions. This schema describes the unsigned VC payload that can be secured and carried as a W3C EnvelopedVerifiableCredential.",
+  "type": "object",
+  "properties": {
+    "@context": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        {
+          "const": "https://www.w3.org/ns/credentials/v2"
+        },
+        {
+          "const": "https://schemas.ishare.eu/v3/framework-compliance/context.jsonld"
+        }
+      ]
+    },
+    "id": {
+      "type": "string",
+      "format": "uri"
+    },
+    "type": {
+      "type": "array",
+      "contains": {
+        "const": "VerifiableCredential"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "const": "FrameworkComplianceCredential"
+          }
+        }
+      ],
+      "minItems": 2,
+      "uniqueItems": true
+    },
+    "issuer": {
+      "$ref": "#/$defs/Issuer"
+    },
+    "validFrom": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "validUntil": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "credentialStatus": {
+      "$ref": "https://schemas.ishare.eu/v3/common/credential-status.json#/$defs/CredentialStatus"
+    },
+    "relatedResource": {
+      "description": "Required in iSHARE credentials. Lists every @context URL with its digest, plus every machine-readable, version-frozen definition the credential relies on (see related-resource.json).",
+      "allOf": [
+        {
+          "$ref": "https://schemas.ishare.eu/v3/common/related-resource.json#/$defs/RelatedResource"
+        },
+        {
+          "type": "array",
+          "allOf": [
+            {
+              "contains": {
+                "properties": {
+                  "id": {
+                    "const": "https://www.w3.org/ns/credentials/v2"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            },
+            {
+              "contains": {
+                "properties": {
+                  "id": {
+                    "const": "https://schemas.ishare.eu/v3/framework-compliance/context.jsonld"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "credentialSubject": {
+      "$ref": "#/$defs/FrameworkComplianceSubject"
+    }
+  },
+  "required": [
+    "@context",
+    "type",
+    "issuer",
+    "credentialStatus",
+    "credentialSubject",
+    "relatedResource"
+  ],
+  "additionalProperties": true,
+  "$defs": {
+    "Issuer": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uri"
+            },
+            "name": {
+              "type": "string"
+            },
+            "resolverUrl": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": true
+        }
+      ]
+    },
+    "IdentifierAlias": {
+      "type": "object",
+      "properties": {
+        "identifier": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "identifier",
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "AdditionalInfo": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "logo": {
+          "type": "string"
+        },
+        "website": {
+          "type": "string",
+          "format": "uri"
+        },
+        "companyPhone": {
+          "type": "string"
+        },
+        "companyEmail": {
+          "type": "string",
+          "format": "email"
+        },
+        "publiclyPublishable": {
+          "type": "boolean"
+        },
+        "countriesOfOperation": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sectorIndustry": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "description": "Keywords relevant for the party, one keyword per item. A single string, as in 3.0.0, still validates in the 3.0 line but is deprecated; 3.1 accepts only the array.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "string",
+              "deprecated": true
+            }
+          ]
+        }
+      },
+      "required": [
+        "publiclyPublishable"
+      ],
+      "additionalProperties": true
+    },
+    "FrameworkRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "registrarId": {
+          "type": "string"
+        },
+        "frameworkId": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "Role code: a term of the iSHARE vocabulary (for example ServiceProvider) or, for a dataspace-specific role, an absolute IRI in the dataspace's own namespace."
+        },
+        "typeName": {
+          "type": "string"
+        },
+        "loa": {
+          "type": "string",
+          "enum": [
+            "low",
+            "substantial",
+            "high",
+            "not-applicable"
+          ]
+        },
+        "compliancyVerified": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no",
+            "not-applicable"
+          ]
+        },
+        "legalAdherence": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no",
+            "not-applicable"
+          ]
+        },
+        "validFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "loa",
+        "compliancyVerified",
+        "legalAdherence"
+      ],
+      "additionalProperties": true
+    },
+    "FrameworkAgreement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "registrarId": {
+          "type": "string"
+        },
+        "frameworkId": {
+          "type": "string"
+        },
+        "typeName": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "Agreement code: a term of the iSHARE vocabulary (for example TermsOfUse) or, for a dataspace-specific agreement, an absolute IRI in the dataspace's own namespace."
+        },
+        "title": {
+          "type": "string"
+        },
+        "verificationHash": {
+          "type": "string"
+        },
+        "validFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "typeName",
+        "type",
+        "title"
+      ],
+      "additionalProperties": true
+    },
+    "X509Certificate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "registrarId": {
+          "type": "string"
+        },
+        "subjectName": {
+          "type": "string"
+        },
+        "certificateType": {
+          "type": "string"
+        },
+        "x5c": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "x5t#s256": {
+          "type": "string",
+          "description": "SHA-256 thumbprint of the DER encoding of the first certificate in x5c. Either 64 hexadecimal characters (upper or lower case), or 43 base64url characters without padding, as x5t#S256 in RFC 7515 section 4.1.8. A receiver accepts both and compares the decoded value with the thumbprint it computes from the first certificate in x5c."
+        },
+        "validFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "subjectName",
+        "certificateType",
+        "x5c",
+        "x5t#s256"
+      ],
+      "additionalProperties": true
+    },
+    "IdpAssertion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "registrarId": {
+          "type": "string"
+        },
+        "assertion": {
+          "type": "string"
+        },
+        "verificationHash": {
+          "type": "string"
+        },
+        "validFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "assertion"
+      ],
+      "additionalProperties": true
+    },
+    "FrameworkAuthRegistry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "registrarId": {
+          "type": "string"
+        },
+        "frameworkId": {
+          "type": "string"
+        },
+        "serviceProviderPartyId": {
+          "type": "string"
+        },
+        "authRegistryId": {
+          "type": "string"
+        },
+        "authUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "name": {
+          "type": "string"
+        },
+        "validFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "authRegistryId",
+        "authUrl",
+        "name"
+      ],
+      "additionalProperties": true
+    },
+    "Framework": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "version": {
+          "type": "string"
+        },
+        "defUrl": {
+          "description": "URL of the framework definition, the registry's defUrl for the framework (the same value as id). Listed in relatedResource with its digest only when it points at a machine-readable, version-frozen definition; a documentation site is not pinned.",
+          "type": "string",
+          "format": "uri"
+        },
+        "capabilityUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "additionalInfo": {
+          "$ref": "#/$defs/AdditionalInfo"
+        },
+        "validFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FrameworkRole"
+          },
+          "minItems": 1
+        },
+        "agreements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FrameworkAgreement"
+          },
+          "minItems": 1
+        },
+        "x509Certificates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/X509Certificate"
+          },
+          "minItems": 1
+        },
+        "idpAssertions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IdpAssertion"
+          },
+          "minItems": 1
+        },
+        "authRegistries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FrameworkAuthRegistry"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": true
+    },
+    "FrameworkComplianceSubject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "frameworks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Framework"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id",
+        "frameworks"
+      ],
+      "additionalProperties": true
+    }
+  }
+}
