@@ -182,15 +182,16 @@ class VaultService:
         response: Dict = self.transit.list_keys(mount_point=self.transit_mount)
         return response.get("data", {}).get("keys", [])
 
-    def prepare_did_document(self):
+    def prepare_did_document(self, did: Optional[str] = None, key_name: Optional[str] = None, services: Optional[list] = None):
         """ 
         Prepare a DID Document publishing the public key of EVERY retained
-        Transit key version.
+        Transit key version. Defaults to the issuer's DID and key.
 
         Returns:
             DID Document dict
         """
-        response = self.transit.read_key(name=self.key_name, mount_point=self.transit_mount)
+        did = did or ProjectSettings.issuer_did
+        response = self.transit.read_key(name=key_name or self.key_name, mount_point=self.transit_mount)
         key_data = response["data"]
         keys = key_data.get("keys", {})
 
@@ -202,8 +203,8 @@ class VaultService:
                 render_json_template_string(
                     verification_method_template,
                     VerificationMethodDict(
-                        issuer=ProjectSettings.issuer_did,
-                        issuer_key_id=f"{ProjectSettings.issuer_did}#key-{version}",
+                        issuer=did,
+                        issuer_key_id=f"{did}#key-{version}",
                         key_hash=public_key_pem,
                     ),
                 )
@@ -213,7 +214,8 @@ class VaultService:
         did_k8s = render_json_template_string(
             did_k8s_template,
             DIDK8sDict(
-                issuer=ProjectSettings.issuer_did,
+                issuer=did,
+                services=services or [],
                 list_of_verification_methods=verification_methods,
                 list_of_key_ids=key_ids,
             ),

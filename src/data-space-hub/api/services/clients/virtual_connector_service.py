@@ -50,14 +50,14 @@ def ishare_cert_alias(ctx_id: str) -> str:
 
 class VirtualConnectorService:
     # ── Auth ──────────────────────────────────────────────────────────
-    async def get_management_token(self) -> str:
-        """Obtain a Keycloak bearer for the management API via the configured
-        service account (Resource-Owner Password grant)."""
+    async def get_management_token(self, username: str = VCS.kc_username, password: str = VCS.kc_password) -> str:
+        """Obtain a Keycloak bearer for the management API (Resource-Owner Password
+        grant), by default as the service account that provisions tenants."""
         data = {
             "grant_type": "password",
             "client_id": VCS.kc_client_id,
-            "username": VCS.kc_username,
-            "password": VCS.kc_password,
+            "username": username,
+            "password": password,
         }
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
             try:
@@ -149,7 +149,7 @@ class VirtualConnectorService:
             logger.warning(f"Rollback: failed to delete connector participant context {ctx_id}: {exc}")
 
     # ── Identity Hub participant context ──────────────────────────────
-    async def create_ih_participant_context(self, login: str, did: str, sts_secret_alias: str) -> None:
+    async def create_ih_participant_context(self, login: str, did: str, sts_secret_alias: str, public_key_pem: str | None = None) -> None:
         """Create the participant context in the virtual connector's Identity Hub
         (mirrors deployment/scripts/init-identity-hub). Uses the shared signing key
         and the IH super-user key; the IH provisions the STS client secret under
@@ -176,7 +176,7 @@ class VirtualConnectorService:
                 {
                     "keyId": key_id(did),
                     "privateKeyAlias": private_key_alias(did),
-                    "publicKeyPem": VCS.normalized_public_key_pem,
+                    "publicKeyPem": public_key_pem or VCS.normalized_public_key_pem,
                 }
             ],
             "additionalProperties": {"clientSecret": sts_secret_alias},
@@ -207,12 +207,12 @@ class VirtualConnectorService:
         seg = quote(quote(alias, safe=""), safe="")
         return f"{VCS.vault_url.rstrip('/')}/v1/{VCS.vault_secret_mount}/{api}/{seg}"
 
-    async def provision_keys(self, did: str) -> None:
+    async def provision_keys(self, did: str, public_key_pem: str | None = None, private_key_pem: str | None = None) -> None:
         """Write the participant's public + private keys into the virtual dataspace
         vault under per-participant aliases (KV v2, `{content: <pem>}`)."""
         await self._write_secrets([
-            (public_key_alias(did), VCS.normalized_public_key_pem),
-            (private_key_alias(did), VCS.normalized_private_key_pem),
+            (public_key_alias(did), public_key_pem or VCS.normalized_public_key_pem),
+            (private_key_alias(did), private_key_pem or VCS.normalized_private_key_pem),
         ])
 
     async def delete_keys(self, did: str) -> None:

@@ -3,6 +3,7 @@ import json
 from uuid import uuid4
 
 import httpx
+from api.core.database import AsyncSessionLocal
 from api.core.logging_config import setup_logging
 from api.models.dto.requests import GenerateVcRequest
 from api.services.app.vc_generator_service import (
@@ -14,12 +15,23 @@ from api.services.app.vc_generator_service import (
     vc_generator_service,
 )
 from api.services.clients import async_postgres_service
+from api.v2.services import roles
 from fastapi import HTTPException
 
 logger = setup_logging()
 
 
 class VcSaverService:
+
+    async def memberships_moved_to_v2(self) -> bool:
+      """Once an issuer is appointed, a membership rests on an admission decision (PTF 11.2) and is issued by API v2 only."""
+      async with AsyncSessionLocal() as session:
+        return await roles.issuer_was_appointed(session)
+
+    async def assert_membership_issuable(self):
+      if await self.memberships_moved_to_v2():
+        raise HTTPException(status_code=409, detail="The data space admits its participants through the application procedure of API v2, "
+                                                    "which issues the MembershipCredential after the admission decision.")
 
     async def generate_and_store(self, connector, credential_types, claims_by_type, participant_id: str | None = None):
       """
@@ -31,6 +43,8 @@ class VcSaverService:
       Returns the list of created issued_credentials records as dicts (or the
       raw VC manifests when nothing is persisted).
       """
+      if MEMBERSHIP_CREDENTIAL in credential_types:
+        await self.assert_membership_issuable()
       logger.info(f"Issuing {credential_types} for {connector.did}")
 
       vcs = await vc_generator_service.create_vc_set(GenerateVcRequest(
@@ -117,6 +131,7 @@ class VcSaverService:
       init-identity-hub): generate both credential types with default claims and,
       if an IH API key is provided in ctx, push them to the Identity Hub
       immediately."""
+      await self.assert_membership_issuable()
       claims_by_type = {
         MEMBERSHIP_CREDENTIAL: build_membership_claims(participant_context_id=ctx.participant_context_id),
         DATAPROCESSOR_CREDENTIAL: build_dataprocessor_claims("eu", "research"),

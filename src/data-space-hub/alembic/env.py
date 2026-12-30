@@ -5,6 +5,7 @@ from alembic import context
 from api.core.database import Base
 from api.core.settings import PostgreSQLSettings
 from api.models.db import __all__  # noqa: F401
+from api.v2.db import PtfBase
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
@@ -18,13 +19,15 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", PostgreSQLSettings.postgres_uri)
+# The tests point alembic at their own database; everything else uses the hub's settings.
+if config.get_main_option("sqlalchemy.url") == "driver://user:pass@localhost/dbname":
+    config.set_main_option("sqlalchemy.url", PostgreSQLSettings.postgres_uri)
 
 # add your model's MetaData object here
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
-target_metadata = Base.metadata
+target_metadata = [Base.metadata, PtfBase.metadata]
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

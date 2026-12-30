@@ -6,7 +6,7 @@
 | job | runs |
 | --- | --- |
 | Unit tests: [shared-extensions], [edc-connector], [federated-catalog], [identity-hub] | `gradlew test` in that Gradle build under `src/`; all but the first publish the shared extensions to the local Maven repository they read |
-| Unit tests: [data-space-hub] | `pytest` in `src/data-space-hub`, against a dev Vault service |
+| Unit tests: [data-space-hub] | `pytest` in `src/data-space-hub`, against a dev Vault service and a Postgres service for the API v2 tests |
 
 They run in every branch and merge request pipeline, none of them when `SKIP_BUILD` is `true`, and
 none is allowed to fail. The pipeline shows the five as one "Unit tests" group; click it for each

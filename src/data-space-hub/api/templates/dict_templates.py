@@ -57,5 +57,6 @@ class VerificationMethodDict(TypedDict):
 
 class DIDK8sDict(TypedDict):
     issuer: str
+    services: List[Dict[str, str]]
     list_of_verification_methods: List[str]
     list_of_key_ids: List[str]

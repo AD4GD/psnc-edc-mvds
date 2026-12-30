@@ -1,13 +1,21 @@
 import asyncio
 from contextlib import asynccontextmanager
 
+from api.core.database import AsyncSessionLocal
 from api.core.logging_config import setup_logging
-from api.core.settings import ProjectSettings
+from api.core.settings import ProjectSettings, PtfSettings
 from api.middleware.error_handlers import register_exception_handlers
 from api.routers.routers import main_router, public_router
 from api.services.app.fc_credential_service import fc_credential_service
 from api.services.clients import vault_service
 from api.services.clients.vault_init import initialize_vault
+from api.v2.app import app as api_v2
+from api.v2.identities import ensure_keys
+from api.v2.services import maintenance
+from api.v2.services.catalogue import get_catalogue
+from api.v2.services.hosting import get_hosting
+from api.v2.services.providers import get_mailer
+from api.v2.wallets import get_wallets
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -22,6 +30,7 @@ async def lifespan(app: FastAPI):
         logger.info("Initializing Vault...")
         try:
             summary = initialize_vault(create_default_keys=True)
+            ensure_keys()
             logger.info(f"Vault initialized: {summary}")
         except Exception as e:
             logger.error(f"Vault initialization failed: {e}")
@@ -36,12 +45,16 @@ async def lifespan(app: FastAPI):
 
     # Backgrounded: the catalog's Identity Hub boots slower than the hub, and issuance
     # being unavailable must not keep the API from serving.
-    fc_credentials = asyncio.create_task(fc_credential_service.ensure_on_startup())
+    background = [asyncio.create_task(fc_credential_service.ensure_on_startup())]
+    if PtfSettings.retry_minutes > 0:
+        recurring = maintenance.run_forever(AsyncSessionLocal, get_wallets(), get_hosting(), get_mailer(), get_catalogue())
+        background.append(asyncio.create_task(recurring))
 
     yield
 
     # Shutdown
-    fc_credentials.cancel()
+    for task in background:
+        task.cancel()
     logger.info("Application shutting down")
 
 
@@ -64,4 +77,5 @@ app.add_middleware(
 register_exception_handlers(app)
 
 app.include_router(main_router)
+app.mount("/api/v2", api_v2)
 app.include_router(public_router)

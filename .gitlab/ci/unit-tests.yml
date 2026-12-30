@@ -43,10 +43,18 @@ Unit tests:
       variables:
         VAULT_DEV_ROOT_TOKEN_ID: test-token
         SKIP_SETCAP: "true"
+    # The API v2 tests wipe and migrate this database; without DSH_TEST_DATABASE_URL they are skipped.
+    - name: postgres:17
+      alias: postgres
+      variables:
+        POSTGRES_USER: edc
+        POSTGRES_PASSWORD: edc
+        POSTGRES_DB: hub_test
   # The hub connects to Vault when its modules are imported, before any test runs.
   variables:
     VAULT_URL: http://vault:8200
     VAULT_TOKEN: test-token
+    DSH_TEST_DATABASE_URL: postgresql+psycopg://edc:edc@postgres:5432/hub_test
   script:
     - cd src/data-space-hub
     - cp ../../docker/data-space-hub/config/config.properties .env

@@ -361,6 +361,16 @@ def ensure_realm_roles(kc: KeycloakAdmin, realm: str, names: List[str]) -> None:
         kc.create_realm_role({"name": name}, skip_exists=True)
 
 
+def ensure_composite_realm_role(kc: KeycloakAdmin, realm: str, name: str, includes: List[str]) -> None:
+    """Make the realm role `name` also grant `includes`; a token then lists all of them."""
+    kc.change_current_realm(realm)
+    present = {r["name"] for r in kc.get_composite_realm_roles_of_role(name)}
+    missing = [kc.get_realm_role(n) for n in includes if n not in present]
+    if missing:
+        print(f"Adding {[r['name'] for r in missing]} to realm role '{name}'...")
+        kc.add_composite_realm_roles_to_role(name, missing)
+
+
 def assign_realm_roles(kc: KeycloakAdmin, realm: str, user_id: str, names: List[str]) -> None:
     kc.change_current_realm(realm)
     kc.assign_realm_roles(user_id, [kc.get_realm_role(name) for name in names])

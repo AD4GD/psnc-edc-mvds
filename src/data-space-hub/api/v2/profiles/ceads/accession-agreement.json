@@ -1,0 +1,12 @@
+{
+  "version": "0.2-draft",
+  "title": "Accession agreement of the Common European Agricultural Data Space",
+  "publishedAt": "2026-12-21T00:00:00Z",
+  "text": [
+    "This agreement is concluded between the applicant and the governing authority of the Common European Agricultural Data Space (CEADS). The template of the accession agreement is still being drafted (PTF core, Annex A); this text is a placeholder for review purposes.",
+    "By accepting this agreement, the participant accepts the PCSS Trust Framework (PTF) core 0.2 and the CEADS profile 0.2. The CEADS Rulebook and Code of Conduct prevail in case of conflict.",
+    "The participant undertakes to keep its registered data up to date, to keep its DID document, connector and wallet reachable and its keys protected, to honour the agreements it concludes, to retain evidence of its transactions, to report security incidents, to remain conformant with the current profile and to renew its credentials before they expire (PTF core 3.5).",
+    "The participant accepts that breaches of the rules may lead to a warning, a suspension or an exclusion as set out in PTF core 3.7, and that it may appeal a suspension or an exclusion to the steering function.",
+    "Governing law and liability limits are to be taken from the CEADS Rulebook or the consortium agreement."
+  ]
+}

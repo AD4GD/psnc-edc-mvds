@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException
 
 logger = setup_logging()
 
-def _pushes_targets() -> bool:
+def pushes_targets() -> bool:
     configured = FederatedCatalogSettings.push_targets
     return configured if configured is not None else not OnboardingSettings.ishare
 
@@ -16,19 +16,23 @@ class FederatedCatalogService:
         self.client = None
 
     async def create_target_node(self, did, dsp_url, participant_context_id):
-        """Add a connector as a target node in the Federated Catalog.
+        """Add a connector as a target node in the Federated Catalog."""
+        return await self.put_target_node(did, f"{dsp_url.rstrip('/')}/{participant_context_id}/2025-1")
+
+    async def put_target_node(self, did, dsp_address):
+        """Add or replace the target node of a DID; dsp_address includes the protocol version.
 
         The FC keys target nodes by the DID (node id doubles as the DSP
         counterPartyId), so there is exactly one entry per DID.
         """
-        if not _pushes_targets():
+        if not pushes_targets():
             logger.info(f"Not pushing '{did}' to the Federated Catalog: it discovers targets itself")
             return {}
         url = f"{FederatedCatalogSettings.targets_url}/v1/targets"
         headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}
         body = {
             "participantId": did,
-            "url": f"{dsp_url.rstrip('/')}/{participant_context_id}/2025-1",
+            "url": dsp_address,
             "supportedProtocols": ["dataspace-protocol-http:2025-1"]
         }
 
@@ -45,7 +49,7 @@ class FederatedCatalogService:
         literal %3A, which the FC's servlet container would percent-decode out of a path
         param. Returns False when the node was already gone (404).
         """
-        if not _pushes_targets():
+        if not pushes_targets():
             return False
         url = f"{FederatedCatalogSettings.targets_url}/v1/targets/delete"
         headers = {"x-api-key": FederatedCatalogSettings.api_key, "Content-Type": "application/json"}

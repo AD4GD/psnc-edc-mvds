@@ -12,6 +12,19 @@ try:
 except ImportError:
     import keycloak_utils as ku
 
+# The hub sets these on the users it creates: registration_id in API v1, application_id when an
+# applicant confirms its email address and participant_id at admission in API v2.
+USER_ATTRIBUTES = ["registration_id", "participant_id", "application_id", "community_id", "issuer_id"]
+# What API v2 reads from the token (src/data-space-hub/api/v2/session.py).
+SESSION_CLAIMS = ["participant_id", "application_id", "community_id", "issuer_id"]
+ROLES = ["admin", "participant", "applicant", "community", "issuer", "governing-authority"]
+GOVERNANCE_FUNCTIONS = ["steering-function", "admission-function", "technical-function"]
+
+
+def ensure_session_claims(kc, realm: str, client_uuid: str):
+    for claim in SESSION_CLAIMS:
+        ku.ensure_protocol_mapper(kc, realm, client_uuid, ku.user_attribute_mapper(claim))
+
 
 def ensure_cli_client(kc, realm: str, client_id: str, hub_client_id: str):
     """A public password-grant client for scripts; the portal client allows browser login only."""
@@ -24,6 +37,7 @@ def ensure_cli_client(kc, realm: str, client_id: str, hub_client_id: str):
         "directAccessGrantsEnabled": True,
     })
     ku.ensure_protocol_mapper(kc, realm, uuid, ku.audience_mapper(hub_client_id))
+    ensure_session_claims(kc, realm, uuid)
 
 
 def main():
@@ -47,9 +61,10 @@ def main():
 
     print(f"=== Configuring Data Space Realm '{realm}' ===")
     ku.ensure_realm(kc, realm, allow_http=allow_http)
-    # The hub sets these on the users it creates when it approves a registration.
-    ku.ensure_declared_user_attributes(kc, realm, ["registration_id", "participant_id"])
-    ku.ensure_realm_roles(kc, realm, ["admin", "participant"])
+    ku.ensure_declared_user_attributes(kc, realm, USER_ATTRIBUTES)
+    ku.ensure_realm_roles(kc, realm, ROLES + GOVERNANCE_FUNCTIONS)
+    for function in GOVERNANCE_FUNCTIONS:
+        ku.ensure_composite_realm_role(kc, realm, function, ["governing-authority"])
 
     ku.ensure_client(kc, realm, {
         "clientId": hub_client_id,
@@ -76,7 +91,7 @@ def main():
             "post.logout.redirect.uris": f"{portal_url}/*",
         },
     })
-    ku.ensure_protocol_mapper(kc, realm, portal_uuid, ku.user_attribute_mapper("participant_id"))
+    ensure_session_claims(kc, realm, portal_uuid)
     # Keycloak 26 refuses introspection by a client that is not in the token's audience.
     ku.ensure_protocol_mapper(kc, realm, portal_uuid, ku.audience_mapper(hub_client_id))
 

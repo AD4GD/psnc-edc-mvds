@@ -239,6 +239,35 @@ class VirtualConnectorSettings(BaseSettings):
     }
 
 
+class PtfSettings(BaseSettings):
+    """API v2, which follows the PCSS Trust Framework (README, "API v2")."""
+
+    # Holds profile.json and accession-agreement.json; the bundled CEADS profile when unset.
+    profile_dir: Optional[str] = Field(None, alias="PTF_PROFILE_DIR")
+    email_confirmation_hours: int = Field(168, alias="PTF_EMAIL_CONFIRMATION_HOURS")
+    # The authority signs the trusted issuer list and issues the issuer's own membership (1.2, 9.3).
+    # Unset, its DID is <ISSUER_DID>:governance, whose document the hub serves itself.
+    governing_authority_did: Optional[str] = Field(None, alias="PTF_GOVERNING_AUTHORITY_DID")
+    governing_authority_name: Optional[str] = Field(None, alias="PTF_GOVERNING_AUTHORITY_NAME")
+    governing_authority_key_name: Optional[str] = Field(None, alias="PTF_GOVERNING_AUTHORITY_KEY_NAME")
+    # Permits HTTP and private addresses for participants' DIDs and endpoints. Local development only.
+    allow_insecure_endpoints: bool = Field(False, alias="PTF_ALLOW_INSECURE_ENDPOINTS")
+    # How often unfinished issuances and deliveries are repeated; 0 turns it off.
+    retry_minutes: int = Field(5, alias="PTF_RETRY_MINUTES")
+    # The test participant of the conformance test: a tenant of the hosted connector (README).
+    conformance_participant_context: Optional[str] = Field(None, alias="PTF_CONFORMANCE_PARTICIPANT_CONTEXT")
+    # The connector lets VIRTUAL_CONNECTOR_KC_USERNAME create tenants, but not request catalogues or negotiate for them.
+    conformance_username: Optional[str] = Field(None, alias="PTF_CONFORMANCE_USERNAME")
+    conformance_password: Optional[str] = Field(None, alias="PTF_CONFORMANCE_PASSWORD")
+
+    model_config = {
+        "env_file": ".env",
+        "env_file_encoding": "utf-8",
+        "case_sensitive": False,
+        "extra": "ignore",
+    }
+
+
 ProjectSettings = ProjectSettings()
 PostgreSQLSettings = PostgreSQLSettings()
 KeycloakSettings = KeycloakSettings()
@@ -248,3 +277,4 @@ EmailServiceSettings = EmailServiceSettings()
 FederatedCatalogSettings = FederatedCatalogSettings()
 OnboardingSettings = OnboardingSettings()
 VirtualConnectorSettings = VirtualConnectorSettings()
+PtfSettings = PtfSettings()

@@ -190,6 +190,7 @@ class DIDResponse(BaseModel):
     service: List[Any]
     verificationMethod: List[Dict[str, Any]]
     authentication: List[str]
+    assertionMethod: List[str]
     id: str
     context: List[Any] = Field(alias="@context")
 

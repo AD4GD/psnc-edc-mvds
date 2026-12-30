@@ -162,6 +162,7 @@ class VirtualRegistrationService:
         did = f"{VCS.did_prefix}{login}"
         sts_secret_alias = f"{login}-sts-secret"
 
+        await vc_saver_service.assert_membership_issuable()
         # 1: one registration per participant
         if await async_postgres_service.get_virtual_connector(participant.id):
             raise HTTPException(

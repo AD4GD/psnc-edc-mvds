@@ -14,6 +14,7 @@ COPY src/data-space-hub/api/ /app/api/
 COPY src/data-space-hub/alembic/ /app/alembic/
 COPY src/data-space-hub/Makefile /app/Makefile
 COPY src/data-space-hub/alembic.ini /app/alembic.ini
+COPY ptf/spec/schemas/ /app/ptf/spec/schemas/
 
 COPY ../docker/data-space-hub/config/config.properties /app/.env
 COPY ../docker/data-space-hub/entrypoint.sh /app/entrypoint.sh
