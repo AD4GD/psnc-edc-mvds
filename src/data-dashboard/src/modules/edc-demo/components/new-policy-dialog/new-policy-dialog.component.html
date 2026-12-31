@@ -4,6 +4,7 @@
   <mat-form-field class="form-field-stretch" color="accent" id="form-field-name">
     <mat-label>Name</mat-label>
     <input [(ngModel)]="name" matInput required>
+    <mat-error>A policy needs a name.</mat-error>
   </mat-form-field>
 
   <mat-form-field class="form-field-stretch" color="accent" id="form-field-participants">
@@ -33,11 +34,11 @@
   <p class="note">A participant must meet all of them. Leave a field empty to ask for nothing.</p>
 
   <edc-demo-option-picker label="Location" [options]="locations" [(selected)]="conditions.locations"
-    [(operator)]="conditions.locationOperator" [hint]="locationHint">
+    [hint]="locationHint">
   </edc-demo-option-picker>
 
   <edc-demo-option-picker label="Purpose" [options]="purposes" [(selected)]="conditions.purposes"
-    [(operator)]="conditions.purposeOperator" [hint]="purposeHint">
+    hint="What the participant declared to use data for. Any of the chosen ones will do.">
   </edc-demo-option-picker>
 
   <ng-container *ngIf="ishare">
@@ -101,12 +102,12 @@
 </mat-dialog-content>
 
 <mat-dialog-actions>
-  <button (click)="onSave()" *ngIf="editMode" color="accent" mat-stroked-button [disabled]="periodError">
+  <button (click)="onSave()" *ngIf="editMode" color="accent" mat-stroked-button [disabled]="!name.trim() || periodError">
     <mat-icon>save</mat-icon>
     Save
   </button>
 
-  <button (click)="onSave()" *ngIf="!editMode" color="accent" mat-stroked-button [disabled]="periodError">
+  <button (click)="onSave()" *ngIf="!editMode" color="accent" mat-stroked-button [disabled]="!name.trim() || periodError">
     <mat-icon>add_circle_outline</mat-icon>
     Create
   </button>

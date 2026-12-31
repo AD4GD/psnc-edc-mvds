@@ -1,4 +1,3 @@
-import { CLAIM_OPERATORS, ClaimOperator } from './credential-claims';
 import { toBareRules } from './odrl-rules';
 
 export interface Option {
@@ -6,15 +5,10 @@ export interface Option {
   label: string;
 }
 
-export type ValueOperator = Extract<ClaimOperator, 'eq' | 'isAnyOf'>;
-export const VALUE_OPERATORS = CLAIM_OPERATORS.filter(o => o.id === 'eq' || o.id === 'isAnyOf');
-
 /** What a provider can ask of a participant in the policy form; an empty field asks nothing. */
 export interface Conditions {
   locations: string[];
-  locationOperator: ValueOperator;
   purposes: string[];
-  purposeOperator: ValueOperator;
   roles: string[];
   legalAdherence: boolean;
   /** Local date and time as a datetime-local input gives it. */
@@ -49,7 +43,7 @@ export const ROLES: Option[] = [
 ].map(term => ({ value: term, label: words(term) }));
 
 export const noConditions = (): Conditions => ({
-  locations: [], locationOperator: 'isAnyOf', purposes: [], purposeOperator: 'isAnyOf', roles: [], legalAdherence: false, from: '', until: '',
+  locations: [], purposes: [], roles: [], legalAdherence: false, from: '', until: '',
 });
 
 /** Options whose value or label contains the text; those that start with it, or equal it, come first. */
@@ -65,15 +59,15 @@ export function search(options: Option[], text: string): Option[] {
 export function permissionsFor(conditions: Conditions): any[] {
   const permission = (...constraint: any[]) => ({ action: 'use', constraint });
   // several values go into one string: EDC does not keep a list
-  const compare = (leftOperand: string, operator: ValueOperator, values: string[]) =>
+  const compare = (leftOperand: string, operator: 'eq' | 'isAnyOf', values: string[]) =>
     permission({ leftOperand, operator, rightOperand: values.join(',') });
   const at = (operator: string, local: string) =>
     ({ leftOperand: `${EDC}timeInterval`, operator, rightOperand: { '@type': 'xsd:date', '@value': new Date(local).toISOString() } });
 
-  const { locations, locationOperator, purposes, purposeOperator, roles, legalAdherence, from, until } = conditions;
+  const { locations, purposes, roles, legalAdherence, from, until } = conditions;
   return [
-    ...(locations.length ? [compare(`${EDC}regionLocation`, locationOperator, locations)] : []),
-    ...(purposes.length ? [compare(`${EDC}purpose`, purposeOperator, purposes)] : []),
+    ...(locations.length ? [compare(`${EDC}regionLocation`, 'isAnyOf', locations)] : []),
+    ...(purposes.length ? [compare(`${EDC}purpose`, 'isAnyOf', purposes)] : []),
     ...(roles.length ? [compare(`${PSNC}role`, roles.length > 1 ? 'isAnyOf' : 'eq', roles)] : []),
     ...(legalAdherence ? [permission({ leftOperand: `${PSNC}legalAdherence`, operator: 'eq', rightOperand: 'true' })] : []),
     ...(from || until ? [permission(...(from ? [at('gteq', from)] : []), ...(until ? [at('lteq', until)] : []))] : []),
@@ -133,11 +127,6 @@ export function takePermission(conditions: Conditions, permission: any): boolean
     return false;
   }
   conditions[field] = values;
-  if (field === 'locations') {
-    conditions.locationOperator = operator;
-  } else if (field === 'purposes') {
-    conditions.purposeOperator = operator;
-  }
   return true;
 }
 

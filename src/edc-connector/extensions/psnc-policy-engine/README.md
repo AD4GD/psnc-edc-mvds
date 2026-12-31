@@ -62,6 +62,9 @@ when the policy is saved (HTTP 400 with a readable message) and fails closed if 
 `DataProcessorCredential` and are not verified; a participant without that credential fails the constraint. `DataAccess.level`
 stays `dsh` only.
 
+A participant declares one purpose and one location, and a policy usually accepts several: use `isAnyOf`, as the policy form of
+the dashboard always does. `eq` takes a single value.
+
 The default is `dsh`, so a connector without the setting behaves as before. The catalog access list (which
 credential types a provider may request when the caller declares them) is a separate closed list in
 `PolicyVocabulary.CATALOG_ACCESS_CREDENTIAL_TYPES`; it is not a policy concept and only the Federated Catalog

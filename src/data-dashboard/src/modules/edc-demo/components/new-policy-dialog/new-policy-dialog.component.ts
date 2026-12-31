@@ -157,19 +157,9 @@ export class NewPolicyDialogComponent implements OnInit {
   }
 
   get locationHint(): string {
-    const { locations, locationOperator } = this.conditions;
-    if (locationOperator === 'eq') {
-      return 'The participant processes the data in this place and declared no other.';
-    }
-    return locations.includes('EU')
+    return this.conditions.locations.includes('EU')
       ? 'European Union means participants registered for the EU as a whole. Add single countries too if they should match.'
       : 'Where the participant processes the data. Any of the chosen ones will do.';
-  }
-
-  get purposeHint(): string {
-    return this.conditions.purposeOperator === 'eq'
-      ? 'The participant declared this purpose and no other.'
-      : 'What the participant declared to use data for. Any of the chosen ones will do.';
   }
 
   startRule(kind: 'claim' | 'odrl') {
@@ -220,7 +210,7 @@ export class NewPolicyDialogComponent implements OnInit {
 
     this.dialogRef.close({
       policy : this.policyDefinition.policy,
-      privateProperties: { ...this.privateProperties, ...(this.name ? { name: this.name } : {}) },
+      privateProperties: { ...this.privateProperties, name: this.name.trim() },
       // a new policy gets its id from the connector
       ...(this.editMode ? { '@id': this.policyDefinition.id } : {})
     })

@@ -6,7 +6,7 @@
       <button matChipRemove [attr.aria-label]="'Remove ' + labelOf(value)"><mat-icon>cancel</mat-icon></button>
     </mat-chip-row>
     <input #input #trigger="matAutocompleteTrigger" [matChipInputFor]="chips" [matAutocomplete]="list" (input)="text = input.value"
-           [placeholder]="!selected.length ? placeholder : operator === 'eq' ? 'Change' : 'Add another'" autocomplete="off">
+           [placeholder]="selected.length ? 'Add another' : placeholder" autocomplete="off">
   </mat-chip-grid>
   <button matSuffix mat-icon-button type="button" tabindex="-1" aria-hidden="true" (click)="$event.stopPropagation(); input.focus(); trigger.openPanel()">
     <mat-icon>arrow_drop_down</mat-icon>
@@ -16,10 +16,4 @@
     <mat-option *ngIf="matching.length === 0" disabled>Nothing found</mat-option>
   </mat-autocomplete>
   <mat-hint *ngIf="hint">{{ hint }}</mat-hint>
-</mat-form-field>
-<mat-form-field *ngIf="operator" class="operator" color="accent">
-  <mat-label>Condition</mat-label>
-  <mat-select [ngModel]="operator" (ngModelChange)="setOperator($event)" [aria-label]="label + ' condition'">
-    <mat-option *ngFor="let option of operators" [value]="option.id">{{ option.name }}</mat-option>
-  </mat-select>
 </mat-form-field>
