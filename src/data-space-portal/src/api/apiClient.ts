@@ -239,6 +239,17 @@ const orderedCredentials = (orders: CredentialOrder[]) =>
  * Returns a set of API helper functions that automatically include
  * the Keycloak bearer token on authenticated requests.
  */
+/** The sentence in the hub's answer, without the JSON around it. */
+async function failure(res: Response): Promise<Error> {
+  try {
+    const body = await res.json();
+    const reason = body.message ?? body.detail;
+    const text = reason && typeof reason === "object" ? Object.values(reason).join(", ") : reason;
+    if (text) return new Error(String(text).replace("Value error, ", ""));
+  } catch { /* not from the hub, e.g. a proxy's error page */ }
+  return new Error(`The request failed (${res.status}). Try again in a few minutes.`);
+}
+
 export function useApi() {
   const { apiBaseUrl } = useConfig();
   const { token } = useAuth();
@@ -277,7 +288,7 @@ export function useApi() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -287,7 +298,7 @@ export function useApi() {
     const res = await fetch(`${apiBaseUrl}/v1/auth/me`, {
       headers: authHeaders(),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -299,7 +310,7 @@ export function useApi() {
       { headers: authHeaders() }
     );
     if (res.status === 204 || res.status === 404) return [];
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -307,7 +318,7 @@ export function useApi() {
     const res = await fetch(`${apiBaseUrl}/v1/registration/request/${id}`, {
       headers: authHeaders(),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -316,7 +327,7 @@ export function useApi() {
       method: "PUT",
       headers: authHeaders(),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -326,7 +337,7 @@ export function useApi() {
       headers: authHeaders(),
       body: JSON.stringify({ reason }),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -335,7 +346,7 @@ export function useApi() {
       method: "PUT",
       headers: authHeaders(),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -348,7 +359,7 @@ export function useApi() {
       method: "DELETE",
       headers: authHeaders(),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -359,7 +370,7 @@ export function useApi() {
       method: "DELETE",
       headers: authHeaders(),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -371,7 +382,7 @@ export function useApi() {
       { headers: authHeaders() }
     );
     if (res.status === 204 || res.status === 404) return [];
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -379,7 +390,7 @@ export function useApi() {
     const res = await fetch(`${apiBaseUrl}/v1/participants/${id}`, {
       headers: authHeaders(),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -390,7 +401,7 @@ export function useApi() {
       headers: authHeaders(),
     });
     if (res.status === 204 || res.status === 404) return [];
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -403,7 +414,7 @@ export function useApi() {
       headers: authHeaders(),
       body: JSON.stringify({ participant_id: participantId }),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -414,14 +425,14 @@ export function useApi() {
       headers: authHeaders(),
       body: body && JSON.stringify(body),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
   /** What applying the data space's description to the catalog would change; PUT applies it. */
   async function catalogTrust(method: "GET" | "PUT"): Promise<string[]> {
     const res = await fetch(`${apiBaseUrl}/v1/fc/dataspace`, { method, headers: authHeaders() });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return (await res.json()).differences;
   }
 
@@ -439,7 +450,7 @@ export function useApi() {
     const res = await fetch(`${apiBaseUrl}/v1/participants/me`, {
       headers: authHeaders(),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -448,7 +459,7 @@ export function useApi() {
       headers: authHeaders(),
     });
     if (res.status === 204 || res.status === 404) return [];
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -456,7 +467,7 @@ export function useApi() {
     const res = await fetch(`${apiBaseUrl}/v1/participants/me/virtual-connector-registration`, {
       headers: authHeaders(),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -470,7 +481,7 @@ export function useApi() {
       headers: authHeaders(),
       body: JSON.stringify({ login, visible_in_catalog: visibleInCatalog, ishare }),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -481,7 +492,7 @@ export function useApi() {
       `${apiBaseUrl}/v1/participants/me/virtual-connector-registration/ishare-identity`,
       { method: "PUT", headers: authHeaders(), body: JSON.stringify(data) }
     );
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -490,7 +501,7 @@ export function useApi() {
       `${apiBaseUrl}/v1/participants/me/virtual-connector-registration/ishare-identity`,
       { method: "DELETE", headers: authHeaders() }
     );
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -499,7 +510,7 @@ export function useApi() {
       method: "DELETE",
       headers: authHeaders(),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -509,7 +520,7 @@ export function useApi() {
       headers: authHeaders(),
       body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -519,7 +530,7 @@ export function useApi() {
       headers: authHeaders(),
       body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -528,7 +539,7 @@ export function useApi() {
       method: "DELETE",
       headers: authHeaders(),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -548,7 +559,7 @@ export function useApi() {
         ...(claims ? { claims } : {}),
       }),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return (await res.json()).credentials;
   }
 
@@ -561,7 +572,7 @@ export function useApi() {
       headers: authHeaders(),
       body: JSON.stringify(body),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
@@ -569,13 +580,13 @@ export function useApi() {
 
   async function getDataspace(): Promise<DataspaceDescription> {
     const res = await fetch(dataspaceUrl);
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 
   async function changeDataspace(method: "PUT" | "DELETE", body?: DataspaceDescriptionUpdate): Promise<DataspaceDescription> {
     const res = await fetch(dataspaceUrl, { method, headers: authHeaders(), body: body && JSON.stringify(body) });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await failure(res);
     return res.json();
   }
 

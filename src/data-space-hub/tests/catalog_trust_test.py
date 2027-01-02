@@ -65,11 +65,13 @@ async def test_applying_puts_the_published_list_with_the_hubs_key(catalog):
 
 
 @pytest.mark.asyncio
-async def test_a_refusal_of_the_catalog_is_reported(catalog):
-    catalog.status = 400
+@pytest.mark.parametrize("status, message", [(400, "could not complete"), (401, "does not accept this hub's access key")])
+async def test_a_refusal_of_the_catalog_is_told_without_its_answer(catalog, status, message):
+    catalog.status = status
     with pytest.raises(HTTPException) as refused:
         await catalog_trust_service.apply()
     assert refused.value.status_code == 502
+    assert message in refused.value.detail and "trustedIssuers" not in refused.value.detail
 
 
 def test_only_the_admin_sees_and_applies_it():

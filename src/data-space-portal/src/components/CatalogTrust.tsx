@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApi } from "../api/apiClient";
-import { describeError } from "../pages/AdminDataspacePage";
+import { messageOf } from "./HolderCredentials";
 
 /** Whom the catalog trusts, against the Data space page: the admin sees what differs and applies it. */
 export function CatalogTrust() {
@@ -19,7 +19,7 @@ export function CatalogTrust() {
       setDifferences(await call());
       setNotice(done);
     } catch (err) {
-      setError(describeError(err));
+      setError(messageOf(err, "The request failed"));
     } finally {
       setBusy(false);
     }

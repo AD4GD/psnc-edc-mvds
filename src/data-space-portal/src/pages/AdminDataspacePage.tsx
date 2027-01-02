@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useApi, type DataspaceCredential, type DataspaceDescription } from "../api/apiClient";
+import { messageOf } from "../components/HolderCredentials";
 
 type Row = { key: string; type: string; issuer: string; holders: DataspaceCredential["holders"]; schemaUrl: string };
 type Draft = { dataspaceId: string; catalogRole: string; rows: Row[] };
@@ -22,16 +23,6 @@ const toDraft = (d: DataspaceDescription): Draft => ({
 
 const content = (draft: Draft) => JSON.stringify([draft.dataspaceId, draft.catalogRole, draft.rows.map((r) => [r.type, r.issuer, HOLDERS.map(([h]) => r.holders.includes(h)), r.schemaUrl])]);
 
-export function describeError(err: unknown): string {
-  const text = err instanceof Error ? err.message : String(err);
-  try {
-    const body = JSON.parse(text);
-    return String(body.message ?? body.detail ?? text).replace("Value error, ", "");
-  } catch {
-    return text;
-  }
-}
-
 export function AdminDataspacePage() {
   const api = useApi();
   // Only iSHARE credentials name the data space and the catalog's role; elsewhere the catalog has a credential of its own.
@@ -50,7 +41,7 @@ export function AdminDataspacePage() {
   };
 
   useEffect(() => {
-    api.getDataspace().then(show).catch((err) => setError(describeError(err)));
+    api.getDataspace().then(show).catch((err) => setError(messageOf(err, "The request failed")));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -62,7 +53,7 @@ export function AdminDataspacePage() {
       show(await call());
       setNotice(done);
     } catch (err) {
-      setError(describeError(err));
+      setError(messageOf(err, "The request failed"));
     } finally {
       setBusy(false);
       setResetting(false);
