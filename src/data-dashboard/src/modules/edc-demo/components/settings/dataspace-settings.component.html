@@ -18,16 +18,34 @@
     </div>
 
     <h4>From the connector configuration</h4>
-    <div *ngFor="let issuer of view.configuration.trustedIssuers" class="issuer">
-      <code>{{ issuer.id }}</code>
-      <span class="note">{{ issuer.supportedTypes.includes('*') ? 'every credential type' : issuer.supportedTypes.join(', ') }}</span>
+    <div class="split">
+      <div>
+        <table *ngIf="view.configuration.trustedIssuers.length > 0; else noIssuers" class="issuers">
+          <thead><tr><th scope="col">Issuer</th><th scope="col">Supported credentials</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let issuer of view.configuration.trustedIssuers">
+              <td><code>{{ issuer.id }}</code></td>
+              <td>
+                <ul *ngIf="!issuer.supportedTypes.includes('*'); else notLimited" class="types">
+                  <li *ngFor="let type of issuer.supportedTypes">{{ type }}</li>
+                </ul>
+                <ng-template #notLimited><span class="field-error">Not limited: list its credentials in the connector configuration.</span></ng-template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <ng-template #noIssuers><div class="empty">No issuers.</div></ng-template>
+      </div>
+      <dl *ngIf="ishare || view.configuration.dataspaceId || view.configuration.catalogRole" class="names">
+        <dt>Data space id</dt>
+        <dd>{{ view.configuration.dataspaceId || 'Not set' }}</dd>
+        <dt>Catalog role</dt>
+        <dd>{{ view.configuration.catalogRole || 'Not set' }}</dd>
+      </dl>
     </div>
-    <div *ngIf="view.configuration.trustedIssuers.length === 0" class="empty">No issuers.</div>
-    <div *ngIf="view.configuration.dataspaceId" class="note">Data space id: {{ view.configuration.dataspaceId }}</div>
-    <div *ngIf="view.configuration.catalogRole" class="note">Catalog role: {{ view.configuration.catalogRole }}</div>
 
     <h4>Added here</h4>
-    <div class="catalog-fields">
+    <div class="catalog-fields import">
       <mat-form-field class="field-wide">
         <mat-label>Import from an address</mat-label>
         <input matInput [(ngModel)]="importUrl" placeholder="https://dsh.example.org/api/v1/dataspace/credentials" spellcheck="false">
@@ -37,34 +55,54 @@
       <button mat-stroked-button (click)="importIssuers()" [disabled]="!importUrl.trim() || isBusy">Only add its issuers</button>
     </div>
 
-    <div *ngFor="let issuer of draft.issuers; let i = index" class="catalog-fields">
-      <mat-form-field class="field-wide">
-        <mat-label>Issuer DID</mat-label>
-        <input matInput [(ngModel)]="issuer.id" required placeholder="did:web:..." spellcheck="false">
-      </mat-form-field>
-      <mat-form-field class="field-wide">
-        <mat-label>Credential types</mat-label>
-        <input matInput [(ngModel)]="issuer.types" required placeholder="MembershipCredential, DataProcessorCredential" spellcheck="false">
-      </mat-form-field>
-      <button mat-icon-button color="warn" (click)="removeIssuer(i)" matTooltip="Remove" [attr.aria-label]="'Remove ' + (issuer.id || 'issuer')">
-        <mat-icon>delete</mat-icon>
-      </button>
-    </div>
-    <button mat-stroked-button color="accent" (click)="addIssuer()">
-      <mat-icon>add_circle_outline</mat-icon> Add issuer
-    </button>
-
-    <div *ngIf="ishare" class="catalog-fields names">
-      <mat-form-field class="field-wide">
-        <mat-label>Data space id</mat-label>
-        <input matInput [(ngModel)]="draft.dataspaceId" spellcheck="false">
-        <mat-hint>Optional, replaces the configured one.</mat-hint>
-      </mat-form-field>
-      <mat-form-field class="field-wide">
-        <mat-label>Catalog role</mat-label>
-        <input matInput [(ngModel)]="draft.catalogRole" spellcheck="false">
-        <mat-hint>Optional, replaces the configured one. Who has it sees every offer.</mat-hint>
-      </mat-form-field>
+    <div class="split">
+      <div>
+        <table *ngIf="draft.issuers.length > 0" class="issuers">
+          <thead><tr><th scope="col">Issuer</th><th scope="col">Supported credentials</th><th class="action"></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let issuer of draft.issuers; let i = index">
+              <td>
+                <mat-form-field subscriptSizing="dynamic">
+                  <input matInput [(ngModel)]="issuer.id" required placeholder="did:web:..." spellcheck="false" aria-label="Issuer DID">
+                </mat-form-field>
+              </td>
+              <td>
+                <mat-form-field subscriptSizing="dynamic">
+                  <mat-chip-grid #types [attr.aria-label]="'Credentials of ' + (issuer.id || 'the new issuer')">
+                    <mat-chip-row *ngFor="let type of issuer.types" (removed)="removeType(issuer, type)">
+                      {{ type }}
+                      <button matChipRemove [attr.aria-label]="'Remove ' + type"><mat-icon>cancel</mat-icon></button>
+                    </mat-chip-row>
+                    <input [matChipInputFor]="types" [matChipInputSeparatorKeyCodes]="typeSeparators" matChipInputAddOnBlur
+                           (matChipInputTokenEnd)="addTypes(issuer, $event.value); $event.chipInput.clear()"
+                           [placeholder]="issuer.types.length ? 'Add another' : 'Type and press Enter'" spellcheck="false">
+                  </mat-chip-grid>
+                </mat-form-field>
+              </td>
+              <td class="action">
+                <button mat-icon-button color="warn" (click)="removeIssuer(i)" matTooltip="Remove" [attr.aria-label]="'Remove ' + (issuer.id || 'issuer')">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <button mat-stroked-button color="accent" (click)="addIssuer()">
+          <mat-icon>add_circle_outline</mat-icon> Add issuer
+        </button>
+      </div>
+      <div *ngIf="ishare" class="names">
+        <mat-form-field>
+          <mat-label>Data space id</mat-label>
+          <input matInput [(ngModel)]="draft.dataspaceId" spellcheck="false">
+          <mat-hint>Optional, replaces the configured one.</mat-hint>
+        </mat-form-field>
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>Catalog role</mat-label>
+          <input matInput [(ngModel)]="draft.catalogRole" spellcheck="false">
+          <mat-hint>Optional, replaces the configured one. Who has it sees every offer.</mat-hint>
+        </mat-form-field>
+      </div>
     </div>
 
     <div *ngIf="changes.length > 0" class="changes" role="status">

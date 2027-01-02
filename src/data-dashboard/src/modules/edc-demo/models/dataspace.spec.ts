@@ -1,4 +1,4 @@
-import { descriptionOf, differences, draftOf, withIssuers } from './dataspace';
+import { descriptionOf, differences, draftOf, withIssuers, withTypes } from './dataspace';
 
 const hub = { id: 'did:web:hub', supportedTypes: ['A', 'B'] };
 const saved = { dataspaceId: 'https://ds', catalogRole: null, sourceUrl: 'https://hub/list', trustedIssuers: [hub] };
@@ -10,7 +10,7 @@ describe('data space description', () => {
   });
 
   it('reads types separated by commas, spaces or lines, once each', () => {
-    const draft = { ...draftOf(null), issuers: [{ id: ' did:web:hub ', types: 'A,B  C\nA,' }] };
+    const draft = { ...draftOf(null), issuers: [{ id: ' did:web:hub ', types: withTypes(['A'], 'A,B  C\nB,') }] };
     expect(descriptionOf(draft).trustedIssuers).toEqual([{ id: 'did:web:hub', supportedTypes: ['A', 'B', 'C'] }]);
   });
 

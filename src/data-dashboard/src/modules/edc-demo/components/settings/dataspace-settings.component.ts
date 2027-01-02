@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { COMMA, ENTER, SPACE } from '@angular/cdk/keycodes';
 import { Component, OnInit } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
 import { AppConfigService } from 'src/modules/app/app-config.service';
-import { DataspaceDescription, DataspaceDraft, DataspaceView, descriptionOf, differences, draftOf, withIssuers } from '../../models/dataspace';
+import { DataspaceDescription, DataspaceDraft, DataspaceView, descriptionOf, differences, draftOf, withIssuers, withTypes } from '../../models/dataspace';
 import { DataspaceService, NotificationService } from '../../services';
 import { ConfirmationDialogComponent, ConfirmDialogModel } from '../confirmation-dialog/confirmation-dialog.component';
 import { errorMessages } from './federated-catalog-settings.component';
@@ -22,6 +23,7 @@ export class DataspaceSettingsComponent implements OnInit {
   isBusy = false;
   /** Only iSHARE credentials name the data space and the catalog's role. */
   readonly ishare: boolean;
+  readonly typeSeparators = [ENTER, COMMA, SPACE];
 
   constructor(
     private readonly dataspaceService: DataspaceService,
@@ -51,7 +53,15 @@ export class DataspaceSettingsComponent implements OnInit {
   }
 
   addIssuer(): void {
-    this.draft.issuers.push({ id: '', types: '' });
+    this.draft.issuers.push({ id: '', types: [] });
+  }
+
+  addTypes(issuer: DataspaceDraft['issuers'][number], typed: string): void {
+    issuer.types = withTypes(issuer.types, typed);
+  }
+
+  removeType(issuer: DataspaceDraft['issuers'][number], type: string): void {
+    issuer.types = issuer.types.filter(t => t !== type);
   }
 
   removeIssuer(index: number): void {

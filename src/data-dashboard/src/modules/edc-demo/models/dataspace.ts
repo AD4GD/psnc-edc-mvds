@@ -25,7 +25,7 @@ export interface DataspaceDraft {
   dataspaceId: string;
   catalogRole: string;
   sourceUrl: string | null;
-  issuers: { id: string, types: string, schemaUrls?: Record<string, string> }[];
+  issuers: { id: string, types: string[], schemaUrls?: Record<string, string> }[];
 }
 
 export function draftOf(description: DataspaceDescription | null): DataspaceDraft {
@@ -33,7 +33,7 @@ export function draftOf(description: DataspaceDescription | null): DataspaceDraf
     dataspaceId: description?.dataspaceId ?? '',
     catalogRole: description?.catalogRole ?? '',
     sourceUrl: description?.sourceUrl ?? null,
-    issuers: (description?.trustedIssuers ?? []).map(i => ({ id: i.id, types: i.supportedTypes.join(', '), schemaUrls: i.schemaUrls })),
+    issuers: (description?.trustedIssuers ?? []).map(i => ({ id: i.id, types: i.supportedTypes, schemaUrls: i.schemaUrls })),
   };
 }
 
@@ -43,7 +43,7 @@ export function descriptionOf(draft: DataspaceDraft): DataspaceDescription {
     catalogRole: draft.catalogRole.trim() || null,
     sourceUrl: draft.sourceUrl,
     trustedIssuers: draft.issuers.map(i => ({
-      id: i.id.trim(), supportedTypes: typesOf(i.types), ...(i.schemaUrls ? { schemaUrls: i.schemaUrls } : {}),
+      id: i.id.trim(), supportedTypes: i.types, ...(i.schemaUrls ? { schemaUrls: i.schemaUrls } : {}),
     })),
   };
 }
@@ -54,10 +54,10 @@ export function withIssuers(draft: DataspaceDraft, added: TrustedIssuer[]): Data
   for (const { id, supportedTypes, schemaUrls } of added) {
     const known = issuers.find(i => i.id.trim() === id);
     if (known) {
-      known.types = [...new Set([...typesOf(known.types), ...supportedTypes])].join(', ');
+      known.types = [...new Set([...known.types, ...supportedTypes])];
       known.schemaUrls = known.schemaUrls || schemaUrls ? { ...known.schemaUrls, ...schemaUrls } : undefined;
     } else {
-      issuers.push({ id, types: supportedTypes.join(', '), schemaUrls });
+      issuers.push({ id, types: supportedTypes, schemaUrls });
     }
   }
   return { ...draft, issuers };
@@ -83,8 +83,9 @@ export function differences(from: DataspaceDescription | null, to: DataspaceDesc
   return lines;
 }
 
-function typesOf(types: string): string[] {
-  return [...new Set(types.split(/[\s,]+/).filter(t => t))];
+/** The types with the typed or pasted ones added, once each. */
+export function withTypes(types: string[], typed: string): string[] {
+  return [...new Set([...types, ...typed.split(/[\s,]+/).filter(t => t)])];
 }
 
 function pairs(description: DataspaceDescription | null): string[] {
