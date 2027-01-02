@@ -343,6 +343,67 @@
   border-color: #e57373;
 }
 
+/* ── Drop-down with search ──────────────────────────── */
+.search-select {
+  position: relative;
+}
+
+.search-select input {
+  padding-right: 34px;
+  cursor: pointer;
+}
+
+.search-select::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  border: 5px solid transparent;
+  border-top-color: #888;
+  border-bottom-width: 0;
+  pointer-events: none;
+}
+
+.search-select ul {
+  position: fixed;
+  z-index: 1001;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  background: #0f1115;
+  border: 1px solid #2a2d35;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.search-select li {
+  padding: 8px 28px 8px 10px;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.search-select li:hover,
+.search-select li.active {
+  background: rgba(128, 128, 128, 0.2);
+}
+
+.search-select li[aria-selected="true"] {
+  position: relative;
+  font-weight: 600;
+  background: rgba(52, 107, 234, 0.25);
+}
+
+.search-select li[aria-selected="true"]::after {
+  content: "✓" / "";
+  position: absolute;
+  right: 10px;
+}
+
 .form-hint {
   font-size: 12px;
   color: #888;

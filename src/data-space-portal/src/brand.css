@@ -366,6 +366,16 @@ body.branded .input-sm:focus {
   outline: none;
   border-color: var(--brand-green);
 }
+body.branded .search-select input {
+  padding-right: 34px;
+}
+body.branded .search-select ul {
+  background: var(--brand-bg);
+  border-color: var(--brand-border);
+}
+body.branded .search-select li[aria-selected="true"] {
+  background: rgba(53, 160, 74, 0.25);
+}
 body.branded input[type="checkbox"] {
   accent-color: var(--brand-green);
 }
