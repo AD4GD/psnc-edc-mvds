@@ -11,6 +11,7 @@
 package org.eclipse.edc.demo.dcp.core;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.eclipse.edc.spi.system.configuration.ConfigFactory;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -35,6 +36,15 @@ class TrustedIssuersTest {
         assertThat(TrustedIssuers.parse(mapper, json)).isEqualTo(Map.of(
                 "did:web:dsh", Set.of("*"),
                 "did:web:ishare", Set.of("PartyIdCredential", "FrameworkComplianceCredential")));
+    }
+
+    @Test
+    void leftoverEntryDoesNotWidenAnIssuerNamedByTheNewKeys() throws Exception {
+        var issuers = TrustedIssuers.parse(mapper, "[\"did:web:dsh\", \"did:web:old\"]");
+
+        TrustedIssuers.dropConfigured(issuers, ConfigFactory.fromMap(Map.of("hub.id", "did:web:dsh", "hub.supportedtypes", "[\"MembershipCredential\"]")));
+
+        assertThat(issuers).isEqualTo(Map.of("did:web:old", Set.of("*")));
     }
 
     @Test

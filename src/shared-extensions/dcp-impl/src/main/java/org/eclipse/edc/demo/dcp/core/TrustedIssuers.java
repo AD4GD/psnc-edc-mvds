@@ -13,6 +13,7 @@ package org.eclipse.edc.demo.dcp.core;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.eclipse.edc.spi.system.configuration.Config;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -49,6 +50,11 @@ final class TrustedIssuers {
             }
         }
         return issuers;
+    }
+
+    /** An issuer the new keys name has its types there; a leftover deprecated entry would trust it for every type. */
+    static void dropConfigured(Map<String, Set<String>> issuers, Config trustedIssuerSettings) {
+        trustedIssuerSettings.partition().map(issuer -> issuer.getString("id", "").trim()).forEach(issuers::remove);
     }
 
     private static String requireDid(JsonNode entry) {

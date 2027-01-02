@@ -34,6 +34,7 @@ import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 public class DcpPatchExtension implements ServiceExtension {
 
     public static final String TRUSTED_ISSUERS_SETTING = "edc.trusted.issuers";
+    private static final String TRUSTED_ISSUER_SETTINGS = "edc.iam.trustedissuer";
 
     @Inject
     private TypeManager typeManager;
@@ -59,13 +60,14 @@ public class DcpPatchExtension implements ServiceExtension {
         var trustedIssuersRaw = context.getSetting(TRUSTED_ISSUERS_SETTING, "[]");
         try {
             var issuers = TrustedIssuers.parse(typeManager.getMapper(), trustedIssuersRaw);
+            if (!issuers.isEmpty()) {
+                context.getMonitor().warning("'%s' is deprecated and will be removed, use 'edc.iam.trustedissuer.<alias>.id' and '.supportedtypes'".formatted(TRUSTED_ISSUERS_SETTING));
+            }
+            TrustedIssuers.dropConfigured(issuers, context.getConfig(TRUSTED_ISSUER_SETTINGS));
             issuers.forEach((did, types) -> {
                 context.getMonitor().info("Registering trusted issuer: %s for types %s".formatted(did, types));
                 types.forEach(type -> trustedIssuerRegistry.register(new Issuer(did, Map.of()), type));
             });
-            if (!issuers.isEmpty()) {
-                context.getMonitor().warning("'%s' is deprecated and will be removed, use 'edc.iam.trustedissuer.<alias>.id' and '.supportedtypes'".formatted(TRUSTED_ISSUERS_SETTING));
-            }
         } catch (Exception e) {
             context.getMonitor().severe("Failed to parse trusted issuers JSON from '%s': %s".formatted(TRUSTED_ISSUERS_SETTING, e.getMessage()));
         }

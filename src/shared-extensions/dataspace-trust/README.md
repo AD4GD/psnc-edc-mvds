@@ -21,7 +21,7 @@ edc.iam.trustedissuer.hub.supportedtypes=["MembershipCredential","DataProcessorC
 ```
 
 Without `supportedtypes` EDC trusts the issuer for every type. `edc.trusted.issuers` (a JSON array) still works for one
-release and logs a warning. `psnc.policy.dataspace.id` and `psnc.policy.catalog.role` give the start values of the names.
+release and logs a warning; an issuer the keys above name is ignored in it. `psnc.policy.dataspace.id` and `psnc.policy.catalog.role` give the start values of the names.
 
 ## API
 
