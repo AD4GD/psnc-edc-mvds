@@ -3,21 +3,24 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useApi, type DataspaceCredential, type DataspaceDescription } from "../api/apiClient";
 
-type Row = { key: string; type: string; issuer: string; holder: DataspaceCredential["holder"]; schemaUrl: string };
+type Row = { key: string; type: string; issuer: string; holders: DataspaceCredential["holders"]; schemaUrl: string };
 type Draft = { dataspaceId: string; catalogRole: string; rows: Row[] };
 
+const HOLDERS = [["participant", "Participants"], ["federated-catalog", "Federated Catalog"]] as const;
+// Opens every offer to whoever presents it, so the hub refuses it to participants.
+const CATALOG_ONLY = "FederatedCatalogCredential";
 const DID = "did:[a-z0-9]+:\\S+";
 const IRI = "[a-z][a-z0-9+.\\-]*:\\S+";
 
-const emptyRow = (): Row => ({ key: crypto.randomUUID(), type: "", issuer: "", holder: "participant", schemaUrl: "" });
+const emptyRow = (): Row => ({ key: crypto.randomUUID(), type: "", issuer: "", holders: ["participant"], schemaUrl: "" });
 
 const toDraft = (d: DataspaceDescription): Draft => ({
   dataspaceId: d.dataspaceId ?? "",
   catalogRole: d.catalogRole ?? "",
-  rows: d.credentials.map((c) => ({ key: crypto.randomUUID(), type: c.type, issuer: c.issuer, holder: c.holder, schemaUrl: c.schemaUrl ?? "" })),
+  rows: d.credentials.map((c) => ({ key: crypto.randomUUID(), type: c.type, issuer: c.issuer, holders: c.holders, schemaUrl: c.schemaUrl ?? "" })),
 });
 
-const content = (draft: Draft) => JSON.stringify([draft.dataspaceId, draft.catalogRole, draft.rows.map((r) => [r.type, r.issuer, r.holder, r.schemaUrl])]);
+const content = (draft: Draft) => JSON.stringify([draft.dataspaceId, draft.catalogRole, draft.rows.map((r) => [r.type, r.issuer, HOLDERS.map(([h]) => r.holders.includes(h)), r.schemaUrl])]);
 
 export function describeError(err: unknown): string {
   const text = err instanceof Error ? err.message : String(err);
@@ -72,12 +75,15 @@ export function AdminDataspacePage() {
     change(() => api.updateDataspace({
       dataspaceId: (ishare && draft.dataspaceId) || null,
       catalogRole: (ishare && draft.catalogRole) || null,
-      credentials: draft.rows.map(({ type, issuer, holder, schemaUrl }) => ({ type, issuer, holder, schemaUrl: schemaUrl || null })),
+      credentials: draft.rows.map(({ type, issuer, holders, schemaUrl }) => ({ type, issuer, holders, schemaUrl: schemaUrl || null })),
     }), "Saved. Now apply it on the Federated Catalog page; connectors keep their list until they import this one.");
   };
 
   const setRow = (key: string, patch: Partial<Row>) =>
     setDraft((d) => d && { ...d, rows: d.rows.map((r) => (r.key === key ? { ...r, ...patch } : r)) });
+
+  const setType = (key: string, type: string) =>
+    setRow(key, type === CATALOG_ONLY ? { type, holders: ["federated-catalog"] } : { type });
 
   const copyAddress = async () => {
     await navigator.clipboard.writeText(api.dataspaceUrl);
@@ -132,11 +138,15 @@ export function AdminDataspacePage() {
           </div>
         </fieldset>}
 
+        <p className="text-muted" style={{ fontSize: "13px", margin: 0 }}>
+          A credential is issued only to the holders ticked here. Clearing one stops new credentials; those already issued stay valid until they expire or are revoked.
+          The catalog needs every type the connectors ask for, usually the membership and the DataProcessorCredential; without one they refuse to list their offers to it.
+        </p>
+
         <datalist id="issuers">{issuers.map((i) => <option key={i} value={i} />)}</datalist>
 
         {draft.rows.map((row) => {
           const fromHub = row.issuer === hubIssuer;
-          const needsSchema = !fromHub && row.holder === "participant";
           const id = (field: string) => `${field}-${row.key}`;
           return (
             <fieldset key={row.key}>
@@ -145,14 +155,25 @@ export function AdminDataspacePage() {
                 <div className="form-field">
                   <label htmlFor={id("type")}>Type</label>
                   <input id={id("type")} value={row.type} required pattern="[A-Za-z][A-Za-z0-9]*" title="Letters and digits, e.g. MembershipCredential"
-                    autoCapitalize="none" spellCheck={false} onChange={(e) => setRow(row.key, { type: e.target.value.trim() })} />
+                    autoCapitalize="none" spellCheck={false} onChange={(e) => setType(row.key, e.target.value.trim())} />
                 </div>
                 <div className="form-field">
-                  <label htmlFor={id("holder")}>Held by</label>
-                  <select id={id("holder")} value={row.holder} onChange={(e) => setRow(row.key, { holder: e.target.value as Row["holder"] })}>
-                    <option value="participant">Participants</option>
-                    <option value="federated-catalog">Federated Catalog</option>
-                  </select>
+                  <span id={id("holders")} className="form-hint">Can be held by</span>
+                  <div role="group" aria-labelledby={id("holders")} style={{ display: "flex", gap: "8px 20px", flexWrap: "wrap" }}>
+                    {HOLDERS.map(([holder, name]) => (
+                      <label key={holder} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px 0" }}>
+                        <input type="checkbox" checked={row.holders.includes(holder)} disabled={holder === "participant" && row.type === CATALOG_ONLY}
+                          required={row.holders.length === 0}
+                          onInvalid={(e) => e.currentTarget.setCustomValidity("Choose at least one holder")}
+                          onChange={(e) => {
+                            e.currentTarget.closest("[role=group]")?.querySelectorAll("input").forEach((i) => i.setCustomValidity(""));
+                            setRow(row.key, { holders: e.target.checked ? [...row.holders, holder] : row.holders.filter((h) => h !== holder) });
+                          }} />
+                        {name}
+                      </label>
+                    ))}
+                  </div>
+                  {row.type === CATALOG_ONLY && <span className="form-hint">Its holder sees every offer, so participants cannot have it.</span>}
                 </div>
                 <div className="form-field">
                   <label htmlFor={id("issuer")}>Issuer DID{fromHub && " (this hub)"}</label>
@@ -160,8 +181,8 @@ export function AdminDataspacePage() {
                     autoCapitalize="none" spellCheck={false} onChange={(e) => setRow(row.key, { issuer: e.target.value.trim() })} />
                 </div>
                 <div className="form-field">
-                  <label htmlFor={id("schema")}>Schema URL{!needsSchema && " (optional)"}</label>
-                  <input id={id("schema")} value={row.schemaUrl} required={needsSchema} pattern={IRI} title="The credential's id in its issuer's metadata"
+                  <label htmlFor={id("schema")}>Schema URL{fromHub && " (optional)"}</label>
+                  <input id={id("schema")} value={row.schemaUrl} required={!fromHub} pattern={IRI} title="The credential's id in its issuer's metadata"
                     autoCapitalize="none" spellCheck={false} onChange={(e) => setRow(row.key, { schemaUrl: e.target.value.trim() })} />
                 </div>
               </div>

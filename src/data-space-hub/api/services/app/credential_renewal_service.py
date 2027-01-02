@@ -6,10 +6,10 @@ from api.core.dataspace_credentials import DEFAULT_PURPOSE, DEFAULT_REGION
 from api.core.logging_config import setup_logging
 from api.core.settings import VerifiableCredentialsSettings as VCS_SETTINGS
 from api.core.settings import VirtualConnectorSettings as VCS
+from api.services.app.dataspace_service import dataspace_service
 from api.services.app.vc_generator_service import (
     DATAPROCESSOR_CREDENTIAL,
     MEMBERSHIP_CREDENTIAL,
-    SUPPORTED_CREDENTIAL_TYPES,
     build_dataprocessor_claims,
     build_membership_claims,
 )
@@ -18,11 +18,6 @@ from api.services.clients import async_postgres_service
 logger = setup_logging()
 
 ISSUED_STATES = (500, "ISSUED")
-
-
-def virtual_connector_credential_types() -> list[str]:
-    """Types the hub issues to managed (virtual) tenants; empty where another issuer covers them (SAGE)."""
-    return list(SUPPORTED_CREDENTIAL_TYPES if VCS.credential_types is None else VCS.credential_types)
 
 
 def _credential(entry: dict) -> dict:
@@ -73,7 +68,7 @@ class CredentialRenewalService:
     async def renew_virtual_connectors(self) -> dict:
         from api.services.app.vc_saver_service import vc_saver_service  # import cycle with vc_saver_service
 
-        types = virtual_connector_credential_types()
+        types = (await dataspace_service.description()).hub_types_for("participant")
         renewed, failed = {}, {}
         if not types:
             return {"renewed": renewed, "failed": failed}

@@ -60,23 +60,6 @@ def ishare_mode(monkeypatch):
     monkeypatch.setattr(OnboardingSettings, "mode", "ishare")
 
 
-@pytest.fixture(autouse=True)
-def stored(monkeypatch):
-    """The description in the database; None, the profile's default, unless a test stores one."""
-    row = SimpleNamespace(description=None)
-
-    async def save(description):
-        row.description = description.model_dump(by_alias=True)
-
-    async def reset():
-        row.description = None
-
-    monkeypatch.setattr(dataspace_service, "_stored", AsyncMock(side_effect=lambda: row.description))
-    monkeypatch.setattr(dataspace_service, "save", save)
-    monkeypatch.setattr(dataspace_service, "reset", reset)
-    return row
-
-
 @pytest.fixture
 def default_mode(ishare_mode, monkeypatch):
     monkeypatch.setattr(OnboardingSettings, "mode", "default")
@@ -445,8 +428,8 @@ def test_the_credentials_of_the_dataspace_are_public(monkeypatch, mode, particip
     body = TestClient(app).get("/api/v1/dataspace/credentials").json()
 
     assert body["profile"] == mode
-    assert [c["type"] for c in body["credentials"] if c["holder"] == "participant"] == participant_types
-    assert [c["type"] for c in body["credentials"] if c["holder"] == "federated-catalog"] == ["FederatedCatalogCredential"]
+    assert [c["type"] for c in body["credentials"] if "participant" in c["holders"]] == participant_types
+    assert [c["type"] for c in body["credentials"] if "federated-catalog" in c["holders"]] == [participant_types[0], "DataProcessorCredential", "FederatedCatalogCredential"]
     assert {c["issuer"] for c in body["credentials"] if c["issued_by"] == "issuer"} <= {ISSUER}
     declared = next(c["claims"] for c in body["credentials"] if c["type"] == "DataProcessorCredential")
     assert {"EU", "PL"} <= set(declared["region"]) and RESEARCH in declared["purpose"]
@@ -500,10 +483,32 @@ def test_the_schemas_describe_what_the_hub_issues():
     ([EXTERNAL, EXTERNAL], "listed twice"),
     ([{**EXTERNAL, "schemaUrl": None}], "needs schemaUrl"),
     ([{**EXTERNAL, "issuer": "https://soil.example"}], "match pattern"),
+    ([{**EXTERNAL, "holders": []}], "at least 1"),
+    ([{"type": "FederatedCatalogCredential", "issuer": HUB_DID, "holders": ["participant", "federated-catalog"]}], "participants cannot hold"),
     ([{"type": "SoilCredential", "issuer": HUB_DID}], "does not issue")])
 def test_a_description_nobody_could_follow_is_refused(credentials, reason):
     with pytest.raises(ValueError, match=reason):
         DataspaceDescription.model_validate({"credentials": credentials})
+
+
+def test_a_description_saved_with_a_single_holder_is_still_read():
+    description = DataspaceDescription.model_validate({"credentials": [
+        {"type": "FederatedCatalogCredential", "issuer": HUB_DID, "holder": "federated-catalog"}, {**EXTERNAL, "holder": "participant"}]})
+
+    assert [c.holders for c in description.credentials] == [["federated-catalog"], ["participant", "federated-catalog"]]
+
+
+def test_the_hub_does_not_issue_what_the_admin_took_from_participants(client, stored, default_mode):
+    """The way without Identity Hub access, where the portal's list is not the only guard."""
+    stored.description = {"credentials": [{"type": "MembershipCredential", "issuer": HUB_DID, "holders": ["federated-catalog"]}]}
+    participant = SimpleNamespace(id=uuid4(), name="PSNC", full_name="PSNC Poznan", VAT_number="PL1", email="a@b.pl", created_at=NOW, location=None)
+    connector = SimpleNamespace(id=uuid4(), participant_id=participant.id, did="did:web:c", participant_context_id="c")
+    client.app.dependency_overrides[get_onboarding_participant] = lambda: participant
+
+    with patch("api.routers.vc.async_postgres_service.get_connector", AsyncMock(return_value=connector)):
+        response = client.post("/api/v1/verifiable-credentials/request", json={"connector_id": str(connector.id), "credential_types": ["MembershipCredential"]})
+
+    assert response.status_code == 422 and "does not issue MembershipCredential to a participant" in response.text
 
 
 @pytest.mark.asyncio

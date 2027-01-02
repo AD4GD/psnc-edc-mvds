@@ -34,6 +34,8 @@ DEFAULT_PURPOSE = PURPOSES[0]
 
 
 HUB_CREDENTIALS = (MEMBERSHIP_CREDENTIAL, DATAPROCESSOR_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL)
+Holder = Literal["participant", "federated-catalog"]
+EVERYONE: list[Holder] = ["participant", "federated-catalog"]
 DID = r"^did:[a-z0-9]+:\S+$"
 IRI = r"^[a-z][a-z0-9+.-]*:\S+$"
 
@@ -47,9 +49,17 @@ class DataspaceCredential(BaseModel):
 
     type: str = Field(..., pattern=r"^[A-Za-z][A-Za-z0-9]*$", max_length=100)
     issuer: str = Field(..., pattern=DID, max_length=500)
-    holder: Literal["participant", "federated-catalog"] = "participant"
+    holders: list[Holder] = Field(["participant"], min_length=1, max_length=2)
     # also the credential's id in the issuer's metadata, by which the Identity Hub orders it
     schema_url: Optional[str] = Field(None, alias="schemaUrl", pattern=IRI, max_length=500)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _single_holder(cls, data):
+        """Descriptions saved before a credential could have several holders; the catalog got participants' credentials too."""
+        if isinstance(data, dict) and "holder" in data and "holders" not in data:
+            return {**data, "holders": EVERYONE if data["holder"] == "participant" else [data["holder"]]}
+        return data
 
     @property
     def issued_by_hub(self) -> bool:
@@ -87,13 +97,19 @@ class DataspaceDescription(BaseModel):
         for credential in self.credentials:
             if credential.issued_by_hub and credential.type not in HUB_CREDENTIALS:
                 raise ValueError(f"the hub does not issue {credential.type}, name its issuer")
-            if not credential.issued_by_hub and credential.holder == "participant" and not credential.schema_url:
+            if credential.type == FEDERATED_CATALOG_CREDENTIAL and "participant" in credential.holders:
+                raise ValueError(f"participants cannot hold {credential.type}: it opens every offer, whatever its access policy")
+            if not credential.issued_by_hub and not credential.schema_url:
                 raise ValueError(f"{credential.type} needs schemaUrl: the credential's id at its issuer")
         return self
 
-    def participant_credentials(self) -> dict[str, DataspaceCredential]:
-        """What a participant can hold here, by type, in display order."""
-        return {c.type: c for c in self.credentials if c.holder == "participant"}
+    def held_by(self, holder: Holder) -> dict[str, DataspaceCredential]:
+        """What this holder can have here, by type, in display order."""
+        return {c.type: c for c in self.credentials if holder in c.holders}
+
+    def hub_types_for(self, holder: Holder) -> list[str]:
+        """What the hub itself issues to this holder."""
+        return [t for t, c in self.held_by(holder).items() if c.issued_by_hub]
 
     def trusted_issuers(self) -> list[dict]:
         issuers: dict[str, dict] = {}
@@ -121,13 +137,14 @@ def default_description() -> DataspaceDescription:
     def ishare_credential(credential_type: str, schema: str) -> DataspaceCredential:
         return DataspaceCredential(type=credential_type, issuer=ishare, schema_url=f"https://schemas.ishare.eu/v3/{schema}/schema.json")
 
+    # Connectors ask the catalog, like any requester, for the membership and the DataProcessorCredential and answer 401 without them.
     membership = [
-        ishare_credential(ISHARE_MEMBERSHIP_CREDENTIAL, "trusted-participant"),
+        ishare_credential(ISHARE_MEMBERSHIP_CREDENTIAL, "trusted-participant").model_copy(update={"holders": EVERYONE}),
         ishare_credential("PartyIdCredential", "party-id"),
         ishare_credential("FrameworkComplianceCredential", "framework-compliance"),
-    ] if OnboardingSettings.ishare else [DataspaceCredential(type=MEMBERSHIP_CREDENTIAL, issuer=hub)]
+    ] if OnboardingSettings.ishare else [DataspaceCredential(type=MEMBERSHIP_CREDENTIAL, issuer=hub, holders=EVERYONE)]
     return DataspaceDescription(credentials=[
         *membership,
-        DataspaceCredential(type=DATAPROCESSOR_CREDENTIAL, issuer=hub),
-        DataspaceCredential(type=FEDERATED_CATALOG_CREDENTIAL, issuer=hub, holder="federated-catalog"),
+        DataspaceCredential(type=DATAPROCESSOR_CREDENTIAL, issuer=hub, holders=EVERYONE),
+        DataspaceCredential(type=FEDERATED_CATALOG_CREDENTIAL, issuer=hub, holders=["federated-catalog"]),
     ])

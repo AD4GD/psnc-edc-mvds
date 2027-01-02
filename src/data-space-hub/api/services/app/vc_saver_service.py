@@ -6,10 +6,10 @@ import httpx
 from api.core.dataspace_credentials import DEFAULT_PURPOSE, DEFAULT_REGION
 from api.core.logging_config import setup_logging
 from api.models.dto.requests import GenerateVcRequest
+from api.services.app.dataspace_service import dataspace_service
 from api.services.app.vc_generator_service import (
     DATAPROCESSOR_CREDENTIAL,
     MEMBERSHIP_CREDENTIAL,
-    SUPPORTED_CREDENTIAL_TYPES,
     build_dataprocessor_claims,
     build_membership_claims,
     vc_generator_service,
@@ -119,9 +119,9 @@ class VcSaverService:
         if r.status_code not in (204, 409):
           raise HTTPException(status_code=502, detail={"store_credential_error": f"Identity Hub responded {r.status_code}: {r.text}"})
 
-    async def issue_and_store_vcs(self, ctx, participant_id: str | None = None, credential_types=SUPPORTED_CREDENTIAL_TYPES):
+    async def issue_and_store_vcs(self, ctx, participant_id: str | None = None):
       """Bootstrap flow (kept for the API-key protected /issue endpoint and
-      init-identity-hub): generate both credential types with default claims and,
+      init-identity-hub): generate what the hub issues to participants, with default claims, and,
       if an IH API key is provided in ctx, push them to the Identity Hub
       immediately."""
       claims_by_type = {
@@ -132,7 +132,7 @@ class VcSaverService:
         connector_did=ctx.connector_did,
         participant_context_id=ctx.participant_context_id,
         vc_format="VC1_0_JWT",
-        credential_types=list(credential_types),
+        credential_types=(await dataspace_service.description()).hub_types_for("participant"),
         claims_by_type=claims_by_type,
       ))
 

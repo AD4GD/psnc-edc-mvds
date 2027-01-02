@@ -1,11 +1,12 @@
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
-from api.core.dataspace_credentials import DATAPROCESSOR_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL, MEMBERSHIP_CREDENTIAL
+from api.core.dataspace_credentials import DATAPROCESSOR_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL, MEMBERSHIP_CREDENTIAL, Holder
 from api.core.logging_config import setup_logging
 from api.core.settings import KeyVaultSettings, VerifiableCredentialsSettings
 from api.models.dto.local import PublicKeyType
 from api.models.dto.requests import GenerateVcRequest
+from api.services.app.dataspace_service import dataspace_service
 from api.services.app.status_list_service import status_entry, status_list_service
 from api.services.clients import async_postgres_service, vault_service
 from api.templates.credentials import (
@@ -16,13 +17,9 @@ from api.templates.credentials import (
 )
 from api.templates.dict_templates import JsonLdDict
 from api.templates.template_filler import render_json_template_string
+from fastapi import HTTPException
 
 logger = setup_logging()
-
-# what participants can obtain; FEDERATED_CATALOG_CREDENTIAL is issued to the Federated Catalog only
-SUPPORTED_CREDENTIAL_TYPES = [MEMBERSHIP_CREDENTIAL, DATAPROCESSOR_CREDENTIAL]
-# Default set for the catalog. A dataspace can narrow it (iSHARE keeps only the catalog credential).
-FEDERATED_CATALOG_CREDENTIAL_TYPES = [*SUPPORTED_CREDENTIAL_TYPES, FEDERATED_CATALOG_CREDENTIAL]
 
 # JSON-LD term mappings per credential type - must cover the claims the builders below emit.
 CONTEXTS_BY_TYPE = {
@@ -140,7 +137,12 @@ class VcGeneratorService:
 
         return token
 
-    async def create_vc_set(self, req: GenerateVcRequest, allowed_types=SUPPORTED_CREDENTIAL_TYPES) -> list[tuple[dict, str]]:
+    async def create_vc_set(self, req: GenerateVcRequest, holder: Holder = "participant") -> list[tuple[dict, str]]:
+        """Every credential the hub issues passes here, so here it is checked that its holder may have it."""
+        allowed = (await dataspace_service.description()).hub_types_for(holder)
+        refused = [t for t in req.credential_types if t not in allowed]
+        if refused:
+            raise HTTPException(status_code=422, detail=f"In this data space the hub does not issue {', '.join(refused)} to a {holder}")
 
         public_key: PublicKeyType = vault_service.get_public_key(self.key_name)
         now = datetime.now(timezone.utc).replace(microsecond=0)
@@ -152,9 +154,6 @@ class VcGeneratorService:
 
         generated_vcs = []
         for credential_type in req.credential_types:
-            if credential_type not in allowed_types:
-                raise ValueError(f"Unsupported credential type: {credential_type}")
-
             cred_props_json = {
                 "claims": dict(req.claims_by_type.get(credential_type, {})),
                 "id": req.connector_did,

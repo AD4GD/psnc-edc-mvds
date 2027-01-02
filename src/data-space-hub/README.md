@@ -46,10 +46,11 @@ offboard route).
 ## Federated Catalog credentials
 
 On startup, and on `POST /api/v1/fc/credentials` (admin; `?force=true` re-issues everything), the hub
-issues the Federated Catalog the credential types it does not hold yet. The set is configuration
-(`FEDERATED_CATALOG_CREDENTIAL_TYPES`): an iSHARE dataspace issues only `FederatedCatalogCredential`,
-a DSH one also `MembershipCredential`. With the catalog credential connectors list every offer to the
-catalog, whatever its access policy (`src/edc-connector/extensions/psnc-policy-engine/README.md`,
+issues the Federated Catalog the credential types it does not hold yet: those of the hub whose holders in the
+[data space's description](#credentials-of-the-data-space) include the catalog. By default these are
+`DataProcessorCredential` and `FederatedCatalogCredential`, on a DSH dataspace also `MembershipCredential`. The catalog
+needs every type the connectors ask any requester for (their `default` DCP scopes): without one they answer its crawl
+with 401. With the catalog credential connectors list every offer to the catalog, whatever its access policy (`src/edc-connector/extensions/psnc-policy-engine/README.md`,
 "Federated Catalog listing").
 
 ```bash
@@ -68,17 +69,20 @@ curl -X POST "$HUB_URL/api/v1/fc/credentials" -H "Authorization: Bearer $ADMIN_T
   issuer trusted for any one of a credential's types.
 - Connectors ask for it through a `default` DCP scope of their own
   (`edc.iam.dcp.scopes.federatedcatalog`), so no policy constraint has to be added anywhere.
-- Participants cannot obtain it: `/verifiable-credentials/request` accepts the two participant
-  types only, the bootstrap `/issue` issues those two, and the generator refuses it unless the
-  caller explicitly allows it.
+- Participants cannot obtain it: a description that lists them among its holders is refused.
 - The claims are the membership claims (`membershipType`, `name`, `since`), so a policy that reads
   them keeps working when it is pointed at the catalog credential's type.
 
 ## Credentials of the data space
 
-One hub serves one data space, so its description is the data space's only one: the credentials (type, issuer, holder,
+One hub serves one data space, so its description is the data space's only one: the credentials (type, issuer, holders,
 schema), the data space's id in credentials and the role of its catalog. The hub decides by it what a connector's
 credentials screen shows and what can be ordered.
+
+`holders` says who may have a credential: `participant`, `federated-catalog` or both. The generator checks it for every
+credential the hub issues, also at startup, in the renewal and for the virtual connector's tenants. Taking a holder away
+does not revoke what it already has. A description saved with the former single `holder` is read with the catalog
+among the holders of participants' credentials, as it got them then too.
 
 - The admin edits it in the portal under Data space (`PUT` and `DELETE /api/v1/dataspace/credentials`, admin token). It is
   kept in table `dataspace_description`; until then the default of the onboarding profile (`ONBOARDING_MODE`,
@@ -120,7 +124,7 @@ default), so a revocation takes effect within that time.
 
 Every `VC_RENEWAL_INTERVAL_HOURS` (24) the hub re-issues its credentials that expire within
 `VC_RENEW_BEFORE_DAYS` (30) for the holders whose Identity Hub it manages: the Federated Catalog and the
-virtual connector's tenants (`VIRTUAL_CONNECTOR_CREDENTIAL_TYPES`, default all hub types; `[]` on SAGE, where
+virtual connector's tenants (the hub's types participants may hold; on SAGE only `DataProcessorCredential`, as
 the iSHARE issuer covers membership). A renewed tenant `DataProcessorCredential` keeps the region/purpose the
 user declared. External connectors request new credentials themselves; the portal shows each expiry date.
 

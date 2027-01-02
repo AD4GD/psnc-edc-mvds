@@ -2,9 +2,8 @@
 import json
 from types import SimpleNamespace
 
-from api.core.dataspace_credentials import ISHARE_MEMBERSHIP_CREDENTIAL, DataspaceCredential
+from api.core.dataspace_credentials import DataspaceCredential
 from api.core.settings import FederatedCatalogSettings as FCS
-from api.core.settings import VerifiableCredentialsSettings as VCS_SETTINGS
 from api.models.dto.requests import DataProcessorClaimsRequest, DeleteCredentialRequest, OrderCredentialsRequest, OrderStatusRequest
 from api.services.app.connector_credentials_service import ConnectorCredentialsService
 from api.services.app.dataspace_service import dataspace_service
@@ -38,11 +37,7 @@ class CatalogCredentialsService(ConnectorCredentialsService):
         return await self.delete(_catalog(), requested.model_copy(update=_access()))
 
     async def _managed(self) -> dict[str, DataspaceCredential]:
-        """The hub's types configured for the catalog; on iSHARE also the credential that carries its catalog role."""
-        described = {c.type: c for c in (await dataspace_service.description()).credentials}
-        own = {t: DataspaceCredential(type=t, issuer=VCS_SETTINGS.vc_issuer_did) for t in fc_credential_service.credential_types()}
-        role = described.get(ISHARE_MEMBERSHIP_CREDENTIAL)
-        return {**({role.type: role} if role else {}), **own}
+        return (await dataspace_service.description()).held_by("federated-catalog")
 
     async def _issue_from_hub(self, credential_type, connector, participant, declared, url, key) -> None:
         # not recorded in issued_credentials, which needs a participant

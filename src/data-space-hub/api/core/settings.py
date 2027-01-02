@@ -147,10 +147,6 @@ class FederatedCatalogSettings(BaseSettings):
     credential_region: str = Field("EU", alias="FEDERATED_CATALOG_CREDENTIAL_REGION")
     credential_purpose: str = Field("https://w3id.org/dpv#ScientificResearch", alias="FEDERATED_CATALOG_CREDENTIAL_PURPOSE")
 
-    # Credential types issued to the catalog. None keeps the module default (membership,
-    # data processor and the catalog credential); iSHARE dataspace sets only the last one.
-    credential_types: Optional[list[str]] = Field(None, alias="FEDERATED_CATALOG_CREDENTIAL_TYPES")
-
     provision_participant_context: bool = Field(True, alias="FEDERATED_CATALOG_PROVISION_PARTICIPANT_CONTEXT")
     identity_hub_base_url: str = Field("", alias="FEDERATED_CATALOG_IDENTITY_HUB_BASE_URL")
     vault_url: str = Field("", alias="FEDERATED_CATALOG_VAULT_URL")
@@ -189,8 +185,6 @@ class VirtualConnectorSettings(BaseSettings):
     identity_hub_identity_url: str = Field("http://virtual.ih.localhost/api/identity", alias="VIRTUAL_CONNECTOR_IH_IDENTITY_URL")
     identity_hub_credentials_url: str = Field("http://virtual.ih.localhost/api/credentials", alias="VIRTUAL_CONNECTOR_IH_CREDENTIALS_URL")
     identity_hub_api_key: str = Field("c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=", alias="VIRTUAL_CONNECTOR_IH_SUPERUSER_KEY")
-    # Hub-issued types for managed tenants; unset = all the hub issues, [] where another issuer covers them.
-    credential_types: Optional[list[str]] = Field(None, alias="VIRTUAL_CONNECTOR_CREDENTIAL_TYPES")
     # STS / dataspace profile
     sts_token_url: str = Field("http://virtual.ih.localhost/api/sts/token", alias="VIRTUAL_CONNECTOR_STS_TOKEN_URL")
     dataspace_profile: str = Field("http-dsp-profile-2025-1", alias="VIRTUAL_CONNECTOR_DATASPACE_PROFILE")

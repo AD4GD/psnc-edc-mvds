@@ -31,7 +31,8 @@ export interface DataspaceCredential {
   type: string;
   issuer: string;
   issued_by: "hub" | "issuer";
-  holder: "participant" | "federated-catalog";
+  /** Who may have it: the hub issues and orders it for nobody else. */
+  holders: ("participant" | "federated-catalog")[];
   schemaUrl: string | null;
   /** Allowed values of the claims the holder declares when requesting it. */
   claims: { region?: string[]; purpose?: string[] };
@@ -47,7 +48,7 @@ export interface DataspaceDescription {
 }
 
 export type DataspaceDescriptionUpdate = Pick<DataspaceDescription, "dataspaceId" | "catalogRole"> & {
-  credentials: Pick<DataspaceCredential, "type" | "issuer" | "holder" | "schemaUrl">[];
+  credentials: Pick<DataspaceCredential, "type" | "issuer" | "holders" | "schemaUrl">[];
 };
 
 /** Identity Hub of an own connector; managed connectors need none (the hub uses its own access). */

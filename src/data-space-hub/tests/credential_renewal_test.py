@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from api.core.settings import VerifiableCredentialsSettings
+from api.core.settings import OnboardingSettings, VerifiableCredentialsSettings
 from api.services.app import credential_renewal_service as renewal
 from api.services.app.fc_credential_service import fc_credential_service
 from api.services.app.vc_generator_service import DATAPROCESSOR_CREDENTIAL, MEMBERSHIP_CREDENTIAL
@@ -52,8 +52,7 @@ async def test_a_tenant_gets_only_the_types_due_and_keeps_its_declared_claims():
             patch.object(renewal.async_postgres_service, "get_participant", AsyncMock(return_value=None)), \
             patch.object(renewal.async_postgres_service, "list_issued_credentials", AsyncMock(return_value=[declared])), \
             patch("api.services.app.vc_saver_service.vc_saver_service") as saver, \
-            patch.object(renewal, "build_membership_claims", return_value={"name": "t1"}), \
-            patch.object(renewal.VCS, "credential_types", None):
+            patch.object(renewal, "build_membership_claims", return_value={"name": "t1"}):
         saver.list_identity_hub_credentials = AsyncMock(return_value=[
             entry(MEMBERSHIP_CREDENTIAL, 300), entry(DATAPROCESSOR_CREDENTIAL, 3)])
         saver.generate_and_store = AsyncMock(return_value=records)
@@ -78,7 +77,7 @@ async def test_on_sage_the_hub_renews_only_the_data_processor_credential():
             patch.object(renewal.async_postgres_service, "list_issued_credentials", AsyncMock(return_value=[declared])), \
             patch("api.services.app.vc_saver_service.vc_saver_service") as saver, \
             patch.object(renewal, "build_membership_claims", return_value={"name": "t1"}), \
-            patch.object(renewal.VCS, "credential_types", [DATAPROCESSOR_CREDENTIAL]):
+            patch.object(OnboardingSettings, "mode", "ishare"):
         saver.list_identity_hub_credentials = AsyncMock(return_value=[entry("TrustedParticipantCredential", 300)])
         saver.generate_and_store = AsyncMock(return_value=[{"credential_metadata": {"raw_vc": "manifest"}}])
         saver.push_to_identity_hub = AsyncMock()
@@ -90,8 +89,8 @@ async def test_on_sage_the_hub_renews_only_the_data_processor_credential():
 
 
 @pytest.mark.asyncio
-async def test_nothing_is_issued_where_the_hub_issues_no_tenant_credentials():
-    with patch.object(renewal.VCS, "credential_types", []), \
-            patch.object(renewal.async_postgres_service, "list_virtual_connectors", AsyncMock()) as listing:
+async def test_nothing_is_issued_where_the_hub_issues_no_tenant_credentials(stored):
+    stored.description = {"credentials": [{"type": MEMBERSHIP_CREDENTIAL, "issuer": HUB, "holders": ["federated-catalog"]}]}
+    with patch.object(renewal.async_postgres_service, "list_virtual_connectors", AsyncMock()) as listing:
         assert await renewal.credential_renewal_service.renew_virtual_connectors() == {"renewed": {}, "failed": {}}
     listing.assert_not_awaited()

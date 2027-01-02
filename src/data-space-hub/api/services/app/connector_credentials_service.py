@@ -162,7 +162,7 @@ class ConnectorCredentialsService:
 
     async def _managed(self) -> dict[str, DataspaceCredential]:
         """The types shown and ordered for the holder, by type."""
-        return (await dataspace_service.description()).participant_credentials()
+        return (await dataspace_service.description()).held_by("participant")
 
     async def state(self, connector, requested: IdentityHubAccessRequest) -> dict:
         url, key = identity_hub_access(connector, requested)

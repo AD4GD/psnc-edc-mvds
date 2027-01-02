@@ -4,13 +4,11 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from api.core.dataspace_credentials import default_description
 from api.core.settings import FederatedCatalogSettings as FCS
 from api.core.settings import OnboardingSettings, VerifiableCredentialsSettings
 from api.models.dto.requests import DeleteCredentialRequest
 from api.services.app import connector_credentials_service as service
 from api.services.app.catalog_credentials_service import catalog_credentials_service
-from api.services.app.dataspace_service import dataspace_service
 from api.services.app.fc_credential_service import fc_credential_service
 
 HUB = VerifiableCredentialsSettings.vc_issuer_did
@@ -26,8 +24,6 @@ def entry(credential_type, issuer=HUB, expires="2099-01-01T00:00:00Z"):
 @pytest.fixture(params=["default", "ishare"])
 def mode(request, monkeypatch):
     monkeypatch.setattr(OnboardingSettings, "mode", request.param)
-    monkeypatch.setattr(FCS, "credential_types", ["FederatedCatalogCredential"] if request.param == "ishare" else ["MembershipCredential", "FederatedCatalogCredential"])
-    monkeypatch.setattr(dataspace_service, "description", AsyncMock(side_effect=lambda: default_description()))
     return request.param
 
 
@@ -43,14 +39,15 @@ def identity_hub():
 
 
 @pytest.mark.asyncio
-async def test_it_shows_the_configured_types_and_on_ishare_the_one_with_the_catalog_role(mode, identity_hub):
+async def test_it_shows_the_types_the_catalog_may_hold(mode, identity_hub):
     identity_hub.listing.return_value = [entry("FederatedCatalogCredential", expires="2026-01-02T00:00:00Z"), entry("DataProcessorCredential")]
 
     state = await catalog_credentials_service.catalog_state()
 
     other = "TrustedParticipantCredential" if mode == "ishare" else "MembershipCredential"
     assert state["holder_did"] == FCS.did
-    assert [(r["type"], r["state"]) for r in state["credentials"]] == [(other, "missing"), ("FederatedCatalogCredential", "expired")]
+    assert [(r["type"], r["state"]) for r in state["credentials"]] == [
+        (other, "missing"), ("DataProcessorCredential", "valid"), ("FederatedCatalogCredential", "expired")]
     identity_hub.listing.assert_awaited_once_with(*ACCESS)
 
 
@@ -76,6 +73,16 @@ async def test_the_credential_with_the_catalog_role_is_ordered_from_its_issuer(m
 
     assert orders[0]["outcome"] == "requested"
     assert identity_hub.await_args.kwargs["json"]["issuerDid"] == VerifiableCredentialsSettings.ishare_issuer_did
+
+
+@pytest.mark.asyncio
+async def test_the_catalog_orders_only_what_the_admin_gave_it(stored, mode, identity_hub):
+    stored.description = {"credentials": [
+        {"type": "MembershipCredential", "issuer": HUB}, {"type": "DataProcessorCredential", "issuer": HUB, "holders": ["federated-catalog"]}]}
+
+    assert [r["type"] for r in (await catalog_credentials_service.catalog_state())["credentials"]] == ["DataProcessorCredential"]
+    with pytest.raises(service.HTTPException, match="Not used"):
+        await catalog_credentials_service.catalog_order(["MembershipCredential"])
 
 
 @pytest.mark.asyncio

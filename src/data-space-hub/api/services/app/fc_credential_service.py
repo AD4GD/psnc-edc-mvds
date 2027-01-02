@@ -8,8 +8,9 @@ init-identity-hub by hand. The hub is the dataspace authority and the issuer of 
 so it provisions them itself on startup - including the participant context that
 holds them, via fc_identity_hub_service, when the Identity Hub has none.
 
-Besides the participant credentials the catalog holds a FederatedCatalogCredential, which
-makes connectors list every offer to it regardless of the access policy (see README).
+Which types the catalog gets is in the data space's description. One of them is the
+FederatedCatalogCredential, which makes connectors list every offer to it regardless of the
+access policy (see README).
 
 De-duplication has to happen against the Identity Hub: issued_credentials requires a
 participant row and the catalog has none, so the hub keeps no local record of what
@@ -24,10 +25,10 @@ import httpx
 from api.core.logging_config import setup_logging
 from api.core.settings import FederatedCatalogSettings as FCS
 from api.models.dto.requests import GenerateVcRequest
+from api.services.app.dataspace_service import dataspace_service
 from api.services.app.vc_generator_service import (
     DATAPROCESSOR_CREDENTIAL,
     FEDERATED_CATALOG_CREDENTIAL,
-    FEDERATED_CATALOG_CREDENTIAL_TYPES,
     MEMBERSHIP_CREDENTIAL,
     build_dataprocessor_claims,
     build_membership_claims,
@@ -100,11 +101,11 @@ class FederatedCatalogCredentialService:
             vc_format="VC1_0_JWT",
             credential_types=types,
             claims_by_type=self._claims_for(types),
-        ), allowed_types=self.credential_types())
+        ), holder="federated-catalog")
 
     async def ensure_credentials(self, force: bool = False) -> dict:
         """Issue the credential types the catalog is missing and push them to its Identity Hub."""
-        credential_types = self.credential_types()
+        credential_types = (await dataspace_service.description()).hub_types_for("federated-catalog")
         present = self._present_types(await self._list_credentials_provisioning())
         missing = list(credential_types) if force else [
             t for t in credential_types if t not in present
@@ -164,10 +165,6 @@ class FederatedCatalogCredentialService:
             "Federated Catalog credentials not issued - the catalog cannot crawl connectors. "
             "Retry via POST /fc/credentials"
         )
-
-    @staticmethod
-    def credential_types() -> List[str]:
-        return list(FCS.credential_types or FEDERATED_CATALOG_CREDENTIAL_TYPES)
 
     @staticmethod
     def _claims_for(credential_types: List[str]) -> dict:

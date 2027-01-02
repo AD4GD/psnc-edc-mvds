@@ -8,6 +8,7 @@ import {
   type IssuedVc,
 } from "../api/apiClient";
 import { HolderCredentials, STATE_BADGE, messageOf, needsAttention, useHolderCredentials } from "../components/HolderCredentials";
+import { SearchSelect } from "../components/SearchSelect";
 
 function EyeIcon({ off }: { off: boolean }) {
   return (
@@ -61,7 +62,7 @@ export function ConnectorCredentialsPage() {
   useEffect(() => {
     api.getDataspaceCredentials().then(
       (list) => {
-        const participant = list.filter((c) => c.holder === "participant");
+        const participant = list.filter((c) => c.holders.includes("participant"));
         const declared = participant.map((c) => c.claims).find((c) => c.region && c.purpose);
         setCatalogue(participant);
         setClaims({ region: declared?.region?.[0] ?? "", purpose: declared?.purpose?.[0] ?? "" });
@@ -251,18 +252,10 @@ export function ConnectorCredentialsPage() {
             ))}
             {claimOptions && (
               <div className="form-grid" style={{ marginLeft: "24px" }}>
-                <div className="form-field">
-                  <label>Region</label>
-                  <select value={claims.region} onChange={(e) => setClaims((p) => ({ ...p, region: e.target.value }))}>
-                    {claimOptions.region?.map((r) => <option key={r} value={r}>{regionLabel(r)}</option>)}
-                  </select>
-                </div>
-                <div className="form-field">
-                  <label>Purpose</label>
-                  <select value={claims.purpose} onChange={(e) => setClaims((p) => ({ ...p, purpose: e.target.value }))}>
-                    {claimOptions.purpose?.map((p) => <option key={p} value={p}>{purposeLabel(p)}</option>)}
-                  </select>
-                </div>
+                <SearchSelect label="Region" value={claims.region} options={claimOptions.region ?? []} optionLabel={regionLabel}
+                  onChange={(region) => setClaims((p) => ({ ...p, region }))} />
+                <SearchSelect label="Purpose" value={claims.purpose} options={claimOptions.purpose ?? []} optionLabel={purposeLabel}
+                  onChange={(purpose) => setClaims((p) => ({ ...p, purpose }))} />
               </div>
             )}
             {confirming && (

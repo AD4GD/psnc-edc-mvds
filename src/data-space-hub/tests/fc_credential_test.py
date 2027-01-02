@@ -3,15 +3,15 @@ import json
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 
-from api.core.settings import FederatedCatalogSettings as FCS
+from api.core.settings import OnboardingSettings
 from api.models.dto.requests import GenerateVcRequest, IssueVcRequest
 from api.services.app.fc_credential_service import fc_credential_service
 from api.services.app.vc_generator_service import (
     DATAPROCESSOR_CREDENTIAL,
     FEDERATED_CATALOG_CREDENTIAL,
-    FEDERATED_CATALOG_CREDENTIAL_TYPES,
     MEMBERSHIP_CREDENTIAL,
     vc_generator_service,
 )
@@ -46,14 +46,14 @@ def test_participants_cannot_request_it():
 
 @pytest.mark.asyncio
 async def test_the_generator_refuses_it_by_default(vault):
-    with pytest.raises(ValueError, match=FEDERATED_CATALOG_CREDENTIAL):
+    with pytest.raises(HTTPException, match=FEDERATED_CATALOG_CREDENTIAL):
         await vc_generator_service.create_vc_set(generate(FEDERATED_CATALOG_CREDENTIAL))
 
 
 @pytest.mark.asyncio
 async def test_it_is_typed_only_as_the_catalog_credential(vault):
     [(manifest, credential_type)] = await vc_generator_service.create_vc_set(
-        generate(FEDERATED_CATALOG_CREDENTIAL), allowed_types=FEDERATED_CATALOG_CREDENTIAL_TYPES)
+        generate(FEDERATED_CATALOG_CREDENTIAL), holder="federated-catalog")
 
     assert credential_type == FEDERATED_CATALOG_CREDENTIAL
     assert manifest["verifiableCredentialContainer"]["credential"]["type"] == CATALOG_CREDENTIAL_TYPES
@@ -87,14 +87,14 @@ async def test_a_catalog_holding_it_gets_nothing_new(vault):
 
 
 @pytest.mark.asyncio
-async def test_an_ishare_catalog_gets_only_its_own_credential(vault):
-    """SAGE must not issue membership to the catalog: the dataspace config narrows the set."""
-    with patch.object(FCS, "credential_types", [FEDERATED_CATALOG_CREDENTIAL]), \
+async def test_an_ishare_catalog_gets_no_membership_from_the_hub(vault):
+    """SAGE must not issue membership to the catalog: it comes from the iSHARE issuer."""
+    with patch.object(OnboardingSettings, "mode", "ishare"), \
             patch.object(fc_credential_service, "_list_credentials_provisioning", AsyncMock(return_value=[])), \
             patch.object(vc_saver_service, "push_to_identity_hub", AsyncMock()) as push:
         result = await fc_credential_service.ensure_credentials()
 
-    assert result["issued"] == [FEDERATED_CATALOG_CREDENTIAL]
-    assert len(push.call_args_list) == 1
+    assert result["issued"] == [DATAPROCESSOR_CREDENTIAL, FEDERATED_CATALOG_CREDENTIAL]
+    assert len(push.call_args_list) == 2
     pushed = json.loads(push.call_args.args[0])
     assert pushed["verifiableCredentialContainer"]["credential"]["type"] == CATALOG_CREDENTIAL_TYPES

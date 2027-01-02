@@ -8,10 +8,12 @@ import os
 import sys
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from api.services.app.dataspace_service import dataspace_service
 from api.services.clients import VaultInitializer, VaultService
 
 # Add project root to path
@@ -22,6 +24,23 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
+
+
+@pytest.fixture(autouse=True)
+def stored(monkeypatch):
+    """The description in the database; None, the profile's default, unless a test stores one."""
+    row = SimpleNamespace(description=None)
+
+    async def save(description):
+        row.description = description.model_dump(by_alias=True)
+
+    async def reset():
+        row.description = None
+
+    monkeypatch.setattr(dataspace_service, "_stored", AsyncMock(side_effect=lambda: row.description))
+    monkeypatch.setattr(dataspace_service, "save", save)
+    monkeypatch.setattr(dataspace_service, "reset", reset)
+    return row
 
 
 # Environment setup
